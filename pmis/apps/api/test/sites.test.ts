@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeUser, startApp, superDb } from './helpers';
 import { actor, addAssignment, makeSite, makeTask, newRole, plainAdmin, setCell, Site } from './wf-helpers';
 
-/** The Site Register: site list (region and module scope, filters, streams), site detail, task grid. */
+/** The Excel workbook: site list (region and module scope, filters, streams), site detail, task grid. */
 const PREFIX = `WFS${randomBytes(3).toString('hex').toUpperCase()}`;
 let app: NestExpressApplication;
 let db: PgClient;

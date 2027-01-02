@@ -16472,7 +16472,7 @@ export interface paths {
         put?: never;
         /**
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
-         * @description All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
+         * @description All sheets and the 187 columns of the Site Master layout (the system's own `excel_columns` are the reference, not a file), plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
          *     the comparison. Starting the export is audited.
          *
@@ -27322,7 +27322,7 @@ export interface paths {
         };
         /**
          * The relations map of a site, from the declared links (0.15.859)
-         * @description 0.15.859 (L8, migration 0859). `nodes`: the enabled site registers with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
+         * @description 0.15.859 (L8, migration 0859). `nodes`: the enabled excel workbooks with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
          */
         get: operations["getSiteRelations"];
         put?: never;
@@ -33670,7 +33670,7 @@ export interface paths {
         put?: never;
         /**
          * Restore a voided register record to a draft (System Admin)
-         * @description 0.15.150. Only a voided record inside the retention window; it returns as `entry`, level 1, and goes through the workflow again. Refused when a newer open version exists or the site already has another record in a one-per-site register. Needs If-Match (the record version), a reason and a step-up. Audited as `register_record_restore`.
+         * @description 0.15.150. Only a voided record inside the retention window; it returns as `entry`, level 1, and goes through the workflow again. Refused when a newer open version exists or the site already has another record in a one-per-excel workbook. Needs If-Match (the record version), a reason and a step-up. Audited as `register_record_restore`.
          */
         post: operations["restoreRegisterRecord"];
         delete?: never;
@@ -36201,7 +36201,7 @@ export interface paths {
          *     The data sheet `Data` has the locked header row (Master order, then the custom fields that appear in templates, then `Record ID`), drop-downs for the list fields, and grey locked columns for calculated values (never read on upload).
          *     The very-hidden `_tpl` sheet holds `template_id`, `version`, `kind`, `register_key`, `stream`, `header_checksum`, `field_set_hash`, `issued_by` and `issued_at`.
          *     For a pre-filled copy pass `prefill=true`, `task_id` (the task's site; the task must use this template, else 422 `template_rejected` with `wrong_template`) or `site_ids`: the records in force inside the caller's regions, with their `Record ID`.
-         *     **Site Register stream templates and TPL-MASTER (0.11.5).** They need `view` on the Site Register (`sites`) and `download_documents` on `templates`. A stream template has the sheet `Data` (Site ID, Site Name, Region and Delivery Scenario in grey, then the task columns of the stream in Master order); TPL-MASTER has the sheet `Master` (the 187 Master columns) and one sheet per register the caller may view, under the Master sheet names. A visible `Columns` sheet lists every header with its Master column, task, field and whether it is typed or never read (grey). A pre-filled copy holds one row per site of the caller's regions that has a task of the stream (cancelled sites only when named in `site_ids`), sorted by Site ID, with the current values of the tasks, and, grey, the dates the workflow sets, the milestone dates and the register-owned fields. The `task_id` of a task of another stream is 422 `wrong_template`.
+         *     **Excel workbook stream templates and TPL-MASTER (0.11.5).** They need `view` on the Excel workbook (`sites`) and `download_documents` on `templates`. A stream template has the sheet `Data` (Site ID, Site Name, Region and Delivery Scenario in grey, then the task columns of the stream in Master order); TPL-MASTER has the sheet `Master` (the 187 Master columns) and one sheet per register the caller may view, under the Master sheet names. A visible `Columns` sheet lists every header with its Master column, task, field and whether it is typed or never read (grey). A pre-filled copy holds one row per site of the caller's regions that has a task of the stream (cancelled sites only when named in `site_ids`), sorted by Site ID, with the current values of the tasks, and, grey, the dates the workflow sets, the milestone dates and the register-owned fields. The `task_id` of a task of another stream is 422 `wrong_template`.
          */
         get: operations["downloadTemplate"];
         put?: never;
@@ -39925,7 +39925,7 @@ export interface paths {
         /**
          * The sites of the dashboard map (OV-12, SC-10; 0.14.5)
          * @description 0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
-         *     One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
+         *     One compact row per active site the caller may see, for the map of the dashboard and of the Excel workbook (owner request 2026-11-05). The map is drawn in the browser
          *     from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
          *     **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
          *     are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
@@ -64727,7 +64727,7 @@ export interface components {
             name_ar?: string | null;
             sort_order: number;
         };
-        /** @description 0.4.7. A view of the Site Register (CW, TE, OM): a tab that shows only its own tasks. Seed data, admin-configurable and versioned with the workflow, like a stream. */
+        /** @description 0.4.7. A view of the Excel workbook (CW, TE, OM): a tab that shows only its own tasks. Seed data, admin-configurable and versioned with the workflow, like a stream. */
         ViewRef: {
             /** @description Stable code, for example CW, TE, OM. */
             code: string;
@@ -65092,7 +65092,7 @@ export interface components {
             stale_after_wd?: number;
             /** @description Why the task is locked (empty when it is not), so "Why locked?" needs no extra call. */
             lock_reasons?: components["schemas"]["LockReason"][];
-            /** @description 0.4.9. Only in the Site Register task grid. Register-owned fields shown read-through; edit them in the source register (Q73, Q99). */
+            /** @description 0.4.9. Only in the Excel workbook task grid. Register-owned fields shown read-through; edit them in the source register (Q73, Q99). */
             register_fields?: components["schemas"]["TaskRegisterField"][];
             version: number;
         };
@@ -68716,13 +68716,13 @@ export interface components {
             kind: "data_import" | "assignment_import" | "config_import" | "master";
             module_key?: components["schemas"]["ModuleKey"];
             /**
-             * @description A register template (one per register), a Site Register stream template (`TPL-DESIGN-ACQ`, `-CW`, `-TE`, `-CL`), the whole Master (`TPL-MASTER`) or, since 0.14.0, the New sites template (`TPL-NEW-SITES`, kind `sites`: one row per new site, entered through batch and L2). `list_values` (0.15.23): the values of a list (`TPL-LISTVALUES`). `holidays` (0.15.61): the holidays of the work calendar (`TPL-HOLIDAYS`, for a System Admin or a delegate of the calendar). `daily_plan` (0.15.407): the Daily Plan (`TPL-DAILY-PLAN`), downloaded here and uploaded with `POST /daily-plans/import`. `company_contacts`, `company_documents`, `company_onboarding` (0.15.626): the company templates, uploaded with `POST /companies/import`.
+             * @description A register template (one per register), a Excel workbook stream template (`TPL-DESIGN-ACQ`, `-CW`, `-TE`, `-CL`), the whole Master (`TPL-MASTER`) or, since 0.14.0, the New sites template (`TPL-NEW-SITES`, kind `sites`: one row per new site, entered through batch and L2). `list_values` (0.15.23): the values of a list (`TPL-LISTVALUES`). `holidays` (0.15.61): the holidays of the work calendar (`TPL-HOLIDAYS`, for a System Admin or a delegate of the calendar). `daily_plan` (0.15.407): the Daily Plan (`TPL-DAILY-PLAN`), downloaded here and uploaded with `POST /daily-plans/import`. `company_contacts`, `company_documents`, `company_onboarding` (0.15.626): the company templates, uploaded with `POST /companies/import`.
              * @enum {string}
              */
             template_kind?: "register" | "stream" | "master" | "sites" | "list_values" | "holidays" | "daily_plan" | "company_contacts" | "company_documents" | "company_onboarding";
-            /** @description The register the template enters (`gecol` for TPL-GECOL). Null for a Site Register stream template or TPL-MASTER. */
+            /** @description The register the template enters (`gecol` for TPL-GECOL). Null for a Excel workbook stream template or TPL-MASTER. */
             register_key?: string | null;
-            /** @description The stream of a Site Register stream template (Q73): DESIGN_ACQ, CW, TE or CLOSURE. */
+            /** @description The stream of a Excel workbook stream template (Q73): DESIGN_ACQ, CW, TE or CLOSURE. */
             stream?: string | null;
             /** @description Shown as "v3". Exactly one version is current; older versions are rejected on upload. A new version is issued by the database when the register's fields or custom fields change. */
             current_version: number;
@@ -69395,7 +69395,7 @@ export interface components {
         };
         TemplateMapping: {
             fields: components["schemas"]["TemplateTaskField"][];
-            master_columns: {
+            excel_columns: {
                 letter?: string;
                 header?: string;
                 owner?: string;
@@ -74659,7 +74659,7 @@ export interface components {
         };
         /** @description 0.15.1. A main heading of the side menu: screen keys and sub-headings, in order. */
         NavHeading: {
-            /** @description Unique among all headings. The default headings are work, site_register, registers, data, admin, logs. */
+            /** @description Unique among all headings. The default headings are work, excel_workbook, registers, data, admin, logs. */
             id: string;
             name_en: string;
             name_ar: string;
@@ -82535,7 +82535,7 @@ export interface components {
             /** @description True when more values match than `limit`. */
             truncated: boolean;
         };
-        /** @description A list screen (0.12.12): `sites`, `sites-stream`, `site-tasks`, `register-<register key>`, `audit-log`, `field-changes`, `security-log`, `system-log` (0.15.2), `tasks-board` (0.15.32, F5). 0.15.45: `GET /saved-views/filter-fields` also takes `site360-<menu>` (menu: master, design_acq, sow, cw, te, hoto, dismantle, om) and `dashboard`. 0.15.49: these two screens have saved views too (the module of `site360-<menu>` is `sites`, the module of `dashboard` is `dashboard`, and a `dashboard` view also needs the Site Register right). 0.15.69: a `register-<register key>` view keeps the layout in `filters` (`layout`, `board_by`, `lane`; see the version note). */
+        /** @description A list screen (0.12.12): `sites`, `sites-stream`, `site-tasks`, `register-<register key>`, `audit-log`, `field-changes`, `security-log`, `system-log` (0.15.2), `tasks-board` (0.15.32, F5). 0.15.45: `GET /saved-views/filter-fields` also takes `site360-<menu>` (menu: master, design_acq, sow, cw, te, hoto, dismantle, om) and `dashboard`. 0.15.49: these two screens have saved views too (the module of `site360-<menu>` is `sites`, the module of `dashboard` is `dashboard`, and a `dashboard` view also needs the Excel workbook right). 0.15.69: a `register-<register key>` view keeps the layout in `filters` (`layout`, `board_by`, `lane`; see the version note). */
         SavedViewScreenKey: string;
         /** @description Column control of the screen: order, hidden columns, widths in px and density. Hiding a column never changes a permission. */
         SavedViewColumns: {
@@ -152062,7 +152062,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Batches. Those the caller uploaded, those of registers whose module the caller may view, and the stream batches when the caller may view the Site Register (inside the caller's regions). */
+            /** @description Batches. Those the caller uploaded, those of registers whose module the caller may view, and the stream batches when the caller may view the Excel workbook (inside the caller's regions). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -152104,7 +152104,7 @@ export interface operations {
                      * @enum {string}
                      */
                     mode?: "submit" | "draft";
-                    /** @description Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader). */
+                    /** @description Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Excel workbook stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader). */
                     historical_load_reason?: string;
                 };
             };

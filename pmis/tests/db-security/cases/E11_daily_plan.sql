@@ -1,6 +1,6 @@
 -- My Work > Daily Plan (plan W7, migration 0149, contract 0.15.67): daily_plans and daily_plan_rows have row security by region and no right for sham_app; every
 -- write goes through the doors dp_save_row, dp_add_site, dp_remove_site, dp_lock, dp_unlock (admin override: reason and step-up) and
--- admin_set_daily_plan_settings; the setting daily_plan.settings is a guarded key. Alice: CW Team Lead in Tripoli with an entry assignment on the Site Register,
+-- admin_set_daily_plan_settings; the setting daily_plan.settings is a guarded key. Alice: CW Team Lead in Tripoli with an entry assignment on the Excel workbook,
 -- not a holder of the Matrix row daily_plan (its seed names the roles Site Engineers CW/TE and CW/TE Team Lead, which Alice's fixture role is not). ADMIN: the
 -- System Admin. "\ctx ADMIN stepup=300" is a System Admin whose step-up is valid for five minutes. Each case is rolled back.
 

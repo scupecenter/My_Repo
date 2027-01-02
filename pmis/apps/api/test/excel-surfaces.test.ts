@@ -116,7 +116,7 @@ describe('excel surface registry (item 9)', () => {
       const path = join(__dirname, '..', surface.file);
       if (!existsSync(path)) continue; // pmo-export-package lands with the restack; the scan above then guards it
       const text = readFileSync(path, 'utf8');
-      const linked = text.includes('excel/excel-gateway') || text.includes('excel/excel-engine') || surface.id === 'master-export';
+      const linked = text.includes('excel/excel-gateway') || text.includes('excel/excel-engine') || surface.id === 'excel-workbook-export';
       expect(linked, `${surface.id} (${surface.file}) is not linked to the Excel gateway/engine`).toBe(true);
     }
   });
@@ -193,9 +193,9 @@ describe('excel gateway relations (item 9)', () => {
       },
       remove: async (key: string) => { stored.delete(key); },
     };
-    const key = await storeExcelSurfaceWorkbook(storage, 'master-export', Buffer.from('x'), 'generated');
+    const key = await storeExcelSurfaceWorkbook(storage, 'excel-workbook-export', Buffer.from('x'), 'generated');
     expect(key.startsWith('exports/')).toBe(true);
-    await expect(readStoredExcelSurfaceWorkbook(storage, 'master-export', key)).resolves.toEqual(Buffer.from('x'));
+    await expect(readStoredExcelSurfaceWorkbook(storage, 'excel-workbook-export', key)).resolves.toEqual(Buffer.from('x'));
     await expect(storeExcelSurfaceWorkbook(storage, 'dashboard-export', Buffer.from('x'), 'generated')).rejects.toThrow(/never stored/);
     // The streaming twin keeps the large generated exports out of memory under the same registry prefix.
     const { Readable } = await import('node:stream');
@@ -226,7 +226,7 @@ describe('excel gateway relations (item 9)', () => {
     ].sort());
     // storage: the uploaded Master original and the finished Master/weekly-pack file
     expect(callers('storeExcelSurfaceWorkbook')).toEqual([join('master-import', 'master-import.service.ts')]);
-    expect(callers('storeExcelSurfaceWorkbookStream')).toEqual([join('exports', 'master-export.service.ts')]);
+    expect(callers('storeExcelSurfaceWorkbookStream')).toEqual([join('exports', 'excel-workbook-export.service.ts')]);
     expect(callers('readStoredExcelSurfaceWorkbook')).toEqual([join('master-import', 'master-import.service.ts')]);
     // the legacy Master gate is templates administer (mi_can_use), never the import grant
     expect(excelSurface('master-import').permission).toEqual({ module: 'templates', action: 'administer' });
@@ -300,9 +300,9 @@ describe('one engine, real cycle through the gateway (item 9/10)', () => {
     const dir = mkdtempSync(joinPath(process.cwd(), '.excel-stream-test-'));
     try {
       const filename = joinPath(dir, 'master.xlsx');
-      const writer = streamExcelWorkbookWriter('master-layout', filename);
+      const writer = streamExcelWorkbookWriter('excel-workbook-layout', filename);
       writer.creator = 'Workspace';
-      const ws = writer.addWorksheet('Master', { views: [{ state: 'frozen', xSplit: 2, ySplit: 4 }] });
+      const ws = writer.addWorksheet('Excel workbook', { views: [{ state: 'frozen', xSplit: 2, ySplit: 4 }] });
       for (let r = 1; r <= 500; r++) {
         const row = ws.getRow(r);
         row.getCell(1).value = r;
@@ -314,7 +314,7 @@ describe('one engine, real cycle through the gateway (item 9/10)', () => {
       await ws.commit();
       await writer.commit();
       const back = await loadExcelWorkbook('weekly-pack', readFileSync(filename), { uploaded: false });
-      const master = back.getWorksheet('Master');
+      const master = back.getWorksheet('Excel workbook');
       expect(master?.rowCount).toBe(500);
       expect(master?.getCell('B500').value).toBe('XX500');
       expect(master?.getCell('C2').value).toBe('سبها');

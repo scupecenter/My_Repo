@@ -73,7 +73,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-  // the Site Register rights (view, edit, approve) and export: the menu, the read and the export of the Daily Plan follow view and export on daily_plan or sites
+  // the Excel workbook rights (view, edit, approve) and export: the menu, the read and the export of the Daily Plan follow view and export on daily_plan or sites
   l1 = await actor(app, db, { level: 'entry', regions: [REGION], grants: [['sites', 'view'], ['sites', 'edit'], ['sites', 'export'], ['approvals', 'view']] });
   l2 = await actor(app, db, { level: 'approve', regions: [REGION] });
   viewer = await actor(app, db, { level: 'entry', regions: [REGION] });

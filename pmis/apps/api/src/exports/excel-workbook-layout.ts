@@ -1,9 +1,11 @@
 import { streamExcelWorkbookWriter, type ExcelCellValue, type ExcelWorksheet, type ExcelWorkbookWriter } from '../excel/excel-gateway';
+// Register maps are read in reverse for the register sheet layouts. The legacy import
+// carrier retires that module; on absorption this dependency moves with the maps it keeps.
 import { isPersonal, normHeader, type RegisterMap } from '../master-import/register-sheets';
 
 /**
- * The Site Master layout of the Master-format export (contract 0.2.2, 0.2.3, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file").
- * Pure helpers: which parts exist, which Master columns each part fills, the register sheet layouts (the register maps of the Master import,
+ * The Excel workbook layout of the Excel workbook format export (contract 0.2.2, 0.2.3, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Excel workbook file").
+ * Pure helpers: which parts exist, which Excel workbook columns each part fills, the register sheet layouts (the register maps of the Excel workbook import,
  * read in reverse) and the streaming workbook writer. No database access here.
  */
 
@@ -15,13 +17,13 @@ export const PART_KEYS = [
 ] as const;
 export type PartKey = (typeof PART_KEYS)[number];
 
-/** Parts written on the Master sheet (one row per site). Dismantle also writes its register sheet. */
-export const MASTER_SHEET_PARTS: readonly PartKey[] = ['sites', 'milestones', 'tasks', 'dismantle'];
+/** Parts written on the Excel workbook sheet (one row per site). Dismantle also writes its register sheet. */
+export const EXCEL_WORKBOOK_SHEET_PARTS: readonly PartKey[] = ['sites', 'milestones', 'tasks', 'dismantle'];
 export const NON_REGISTER: readonly PartKey[] = ['sites', 'milestones', 'tasks', 'project_status'];
 
-export const MASTER_SHEET = 'Master';
-/** The Master sheet: row 1 the top group, row 2 the middle group, row 3 the column name, row 4 the subtotal row of the Master, data from row 5. */
-export const MASTER_FIRST_DATA_ROW = 5;
+export const EXCEL_WORKBOOK_SHEET = 'Excel workbook';
+/** The Excel workbook sheet: row 1 the top group, row 2 the middle group, row 3 the column name, row 4 the subtotal row of the Excel workbook sheet, data from row 5. */
+export const EXCEL_WORKBOOK_FIRST_DATA_ROW = 5;
 
 /** Labels of the non-register parts (register parts take the register's own name). */
 export const PART_LABELS: Partial<Record<PartKey, [string, string]>> = {
@@ -40,19 +42,19 @@ const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
 };
 
 export function partSheet(key: PartKey, map: RegisterMap | undefined): string {
-  if (key === 'sites' || key === 'milestones' || key === 'tasks') return MASTER_SHEET;
+  if (key === 'sites' || key === 'milestones' || key === 'tasks') return EXCEL_WORKBOOK_SHEET;
   if (key === 'project_status') return 'Project Status';
-  return map?.master_sheet ?? DEFAULT_SHEETS[key] ?? key;
+  return map?.register_sheet ?? DEFAULT_SHEETS[key] ?? key;
 }
 
-export interface MasterColumn { ord: number; letter: string; group_top: string | null; group_mid: string | null; name: string | null; header: string; owner: string }
+export interface RegisterColumn { ord: number; letter: string; group_top: string | null; group_mid: string | null; name: string | null; header: string; owner: string }
 
 /**
- * The part a Master column belongs to: the identity, scope, baseline, issue and calculated status columns are the sites part; the milestone and phase
+ * The part a Excel workbook column belongs to: the identity, scope, baseline, issue and calculated status columns are the sites part; the milestone and phase
  * gate columns (stage_definitions / phase_gate_rules master_export_column) the milestones part; the workflow task columns the tasks part; FN:FW the
  * dismantle part. The row number (A) and the Site ID (B) belong to every part.
  */
-export function columnPart(c: MasterColumn, milestoneLetters: Set<string>): PartKey | 'all' {
+export function columnPart(c: RegisterColumn, milestoneLetters: Set<string>): PartKey | 'all' {
   if (c.owner === 'row' || c.owner === 'key') return 'all';
   if (milestoneLetters.has(c.letter)) return 'milestones';
   if (c.owner === 'task') return 'tasks';
@@ -60,25 +62,25 @@ export function columnPart(c: MasterColumn, milestoneLetters: Set<string>): Part
   return 'sites';
 }
 
-/** A position of the Master sheet that holds no column (a deleted or deactivated one): the letters of the columns after it stay true. */
-export const BLANK_MASTER_OWNER = 'blank';
+/** A position of the Excel workbook sheet that holds no column (a deleted or deactivated one): the letters of the columns after it stay true. */
+export const BLANK_REGISTER_OWNER = 'blank';
 
 /**
- * 0133 (contract 0.15.43): the active columns in Master order, with an empty placeholder for every order that has no active column up to the last one, so a
+ * 0133 (contract 0.15.43): the active columns in Excel workbook order, with an empty placeholder for every order that has no active column up to the last one, so a
  * column always sits at the position of its letter (A = 1) even after a column was deleted or deactivated.
  */
-export function padMasterColumns(cols: readonly MasterColumn[]): MasterColumn[] {
+export function padRegisterColumns(cols: readonly RegisterColumn[]): RegisterColumn[] {
   const byOrd = new Map(cols.map((c) => [c.ord, c]));
   const last = cols.reduce((m, c) => Math.max(m, c.ord), 0);
-  const out: MasterColumn[] = [];
+  const out: RegisterColumn[] = [];
   for (let o = 1; o <= last; o++) {
-    out.push(byOrd.get(o) ?? { ord: o, letter: '', group_top: null, group_mid: null, name: null, header: '', owner: BLANK_MASTER_OWNER });
+    out.push(byOrd.get(o) ?? { ord: o, letter: '', group_top: null, group_mid: null, name: null, header: '', owner: BLANK_REGISTER_OWNER });
   }
   return out;
 }
 
-/** The three header rows of the Master sheet: a group label is written where its span starts (the Master merges the rest of the span). */
-export function masterHeaderRows(cols: { group_top: string | null; group_mid: string | null; name: string | null }[]): (string | null)[][] {
+/** The three header rows of the Excel workbook sheet: a group label is written where its span starts (the sheet merges the rest of the span). */
+export function registerHeaderRows(cols: { group_top: string | null; group_mid: string | null; name: string | null }[]): (string | null)[][] {
   const top: (string | null)[] = [];
   const mid: (string | null)[] = [];
   const name: (string | null)[] = [];
@@ -105,9 +107,9 @@ const sourceOf = (c: TplCol): RegisterSheetColumn['source'] =>
 const PERSONAL = /landlord|contact|phone|e-?mail/i;
 
 /**
- * The register sheet in its Master layout. With a register map (the Master import's `register-maps`, read in reverse): the mapped columns in the map's
- * order under their Master header (the first alias), then the template columns the map does not name; header and data rows as the map says, so the
- * sheet can be pasted back into the Master and read again by the import. Without a map: the template columns in order, header in row 1.
+ * The register sheet in its Excel workbook layout. With a register map (the Excel workbook import's `register-maps`, read in reverse): the mapped columns in the map's
+ * order under their Excel workbook header (the first alias), then the template columns the map does not name; header and data rows as the map says, so the
+ * sheet can be pasted back into the Excel workbook sheet and read again by the import. Without a map: the template columns in order, header in row 1.
  * Personal columns (landlord, contact person, phone, e-mail; decision Q469) keep their header and stay empty.
  */
 export function registerLayout(key: PartKey, tpl: TplCol[], map: RegisterMap | undefined, siteScoped: boolean): RegisterSheetLayout {
@@ -186,7 +188,7 @@ export class SheetWriter {
 
 /** The streaming writer of the Excel gateway (item 9): each committed row goes to the temporary file, nothing is kept in memory. */
 export function workbookWriter(filename: string): ExcelWorkbookWriter {
-  const wb = streamExcelWorkbookWriter('master-layout', filename);
+  const wb = streamExcelWorkbookWriter('excel-workbook-layout', filename);
   wb.creator = 'Workspace';
   wb.created = new Date();
   return wb;

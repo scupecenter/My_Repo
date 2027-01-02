@@ -31,13 +31,13 @@ const SAVED = { ...BATCH_POLL }, SAVED_RUN = RUN_POLL.ms;
 beforeEach(() => { Object.assign(BATCH_POLL, { parsing: 40, job: 40, pending: 40, processing: 40 }); RUN_POLL.ms = 40; });
 afterEach(() => { Object.assign(BATCH_POLL, SAVED); RUN_POLL.ms = SAVED_RUN; });
 
-describe('a big TPL-MASTER upload (0.15.3)', () => {
+describe('a big TPL-EXCEL-WORKBOOK upload (0.15.3)', () => {
   it('closes the dialog into the batch page, follows the progress of the check, then lists the batch of each part and the warnings', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    await u.click(await screen.findByTestId('tpl-upload-TPL-MASTER'));
-    await u.upload(await screen.findByTestId('template-upload-file'), new File(['bigmaster469'], 'master-all.xlsx'));
+    await u.click(await screen.findByTestId('tpl-upload-TPL-EXCEL-WORKBOOK'));
+    await u.upload(await screen.findByTestId('template-upload-file'), new File(['bigsiteregister469'], 'master-all.xlsx'));
     await u.click(screen.getByTestId('template-upload-submit'));
     // the dialog is gone: the page of the upload shows the check and its progress
     const page = await screen.findByTestId('page-upload');
@@ -83,7 +83,7 @@ describe('a big legacy Master (0.15.3)', () => {
     renderApp(<Routed />, { route: '/templates/master-import' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
-    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet bigmaster469'], 'PMIS_Site_Master.xlsx'));
+    await u.upload(screen.getByTestId('mi-file'), new File(['Excel workbook sheet bigsiteregister469'], 'PMIS_Site_Master.xlsx'));
     await u.click(screen.getByTestId('mi-upload'));
     const staging = await screen.findByTestId('mi-staging');
     expect(within(staging).getByTestId('mi-staging-label')).toHaveTextContent(/Comparing the Master: \d+% \(\d+ of 469 rows\)/);
@@ -100,7 +100,7 @@ describe('a big legacy Master (0.15.3)', () => {
     renderApp(<Routed />, { route: '/templates/master-import' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
-    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet bigmaster469'], 'PMIS_Site_Master.xlsx'));
+    await u.upload(screen.getByTestId('mi-file'), new File(['Excel workbook sheet bigsiteregister469'], 'PMIS_Site_Master.xlsx'));
     await u.click(screen.getByTestId('mi-upload'));
     await u.click(await screen.findByTestId('mi-apply', {}, { timeout: 10_000 }));
     await u.click(screen.getByTestId('mi-mode-draft'));
@@ -118,7 +118,7 @@ describe('a big legacy Master (0.15.3)', () => {
     await api.post('/__mock/step-up');
     renderApp(<Routed />, { route: '/templates/master-import', locale: 'ar' });
     const u = userEvent.setup();
-    await u.upload(await screen.findByTestId('mi-file'), new File(['Master sheet bigmaster120'], 'PMIS_Site_Master.xlsx'));
+    await u.upload(await screen.findByTestId('mi-file'), new File(['Excel workbook sheet bigsiteregister120'], 'PMIS_Site_Master.xlsx'));
     await u.click(screen.getByTestId('mi-upload'));
     await u.click(await screen.findByTestId('mi-apply', {}, { timeout: 10_000 }));
     await u.click(screen.getByTestId('mi-mode-draft'));

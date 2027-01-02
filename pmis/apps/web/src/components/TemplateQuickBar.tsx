@@ -64,7 +64,7 @@ export function TemplateQuickBar({ testid = 'quickbar' }: { testid?: string }) {
         <Go {...ICON_PROPS} size={16} />
         <span>{t('dhub.quick_go')}</span>
       </button>
-      {upload && <TemplateUploadDialog open onClose={() => setUpload(null)} templateId={upload.template_id} templateName={nameOf(upload)} kind={upload.stream ? 'stream' : upload.template_kind === 'master' ? 'master' : upload.template_kind === 'sites' ? 'sites' : 'register'} onDone={() => qc.invalidateQueries({ queryKey: ['data-hub'] })} />}
+      {upload && <TemplateUploadDialog open onClose={() => setUpload(null)} templateId={upload.template_id} templateName={nameOf(upload)} kind={upload.stream ? 'stream' : upload.template_kind === 'excel_workbook' ? 'excel_workbook' : upload.template_kind === 'sites' ? 'sites' : 'register'} onDone={() => qc.invalidateQueries({ queryKey: ['data-hub'] })} />}
     </div>
   );
 }

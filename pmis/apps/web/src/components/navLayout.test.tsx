@@ -25,7 +25,7 @@ const live = () => screen.getByTestId('nav-edit-live').textContent ?? '';
 describe('the layout model (lib/navLayout)', () => {
   it('the default is the unified menu: 7 groups (144), every screen exactly once', () => {
     const d = defaultLayout();
-    expect(d.headings.map((h) => h.id)).toEqual(['home', 'site_register', 'registers', 'work', 'connect', 'ai', 'admin']);
+    expect(d.headings.map((h) => h.id)).toEqual(['home', 'excel_workbook', 'registers', 'work', 'connect', 'ai', 'admin']);
     expect(d.headings[0]!.children).toEqual(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center']); // Steering Committee prominent in Dashboard, above PMO
     expect(d.headings[1]).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع', children: ['portfolios', 'sites'] }); // Site Hub under the project, never PMO; Dismantle is a Site Hub sub-menu, not a screen key
     const regs = d.headings[2]!.children;
@@ -101,7 +101,7 @@ describe('the layout model (lib/navLayout)', () => {
     // Templates, Master import and Column mapping are tabs of the Data hub page (decision 4): in the catalogue, not in the menu.
     // Dismantle likewise stays a hidden 0081 catalogue key only: it is the seventh Site Hub sub-menu inside Projects, never a side-menu screen (resolveLayout drops it from a saved layout).
     // The catalogue default_group is the historical seed; the menu hierarchy regrouped these screens in the code (the code group governs).
-    const REGROUPED: Record<string, string> = { daily_plan: 'site_register', mail: 'connect', capacity: 'registers', portfolios: 'site_register', ai: 'ai', pmo_allocation: 'registers', ask: 'ai', steering_committee: 'steering', pmo: 'registers' };
+    const REGROUPED: Record<string, string> = { daily_plan: 'excel_workbook', mail: 'connect', capacity: 'registers', portfolios: 'excel_workbook', ai: 'ai', pmo_allocation: 'registers', ask: 'ai', steering_committee: 'steering', pmo: 'registers' };
     for (const a of added.filter((x) => !['master_import', 'column_mapping'].includes(x.key))) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(REGROUPED[a.key] ?? a.group);
     expect(cleanNavLayout(defaultLayout()).errors).toEqual([]);
   });
@@ -157,7 +157,7 @@ describe('the layout model (lib/navLayout)', () => {
     const risk = (regs().children as { id: string; children: string[] }[]).find((c) => c.id === 'reg_risk')!;
     expect(risk.children.slice(risk.children.indexOf('workload'), risk.children.indexOf('workload') + 2)).toEqual(['workload', 'pmo']);
     l = dropOn(l, itemRef('data_hub'), itemRef('sites'))!; // another list: before the target
-    expect(l.headings.find((h) => h.id === 'site_register')!.children).toEqual(['portfolios', 'data_hub', 'sites']); // no dismantle screen key: it is a Site Hub sub-menu
+    expect(l.headings.find((h) => h.id === 'excel_workbook')!.children).toEqual(['portfolios', 'data_hub', 'sites']); // no dismantle screen key: it is a Site Hub sub-menu
 
     l = dropOn(l, headRef(sub), headRef('logs'))!;
     expect(l.headings.find((h) => h.id === 'admin')!.children).toContainEqual(expect.objectContaining({ id: sub }));
@@ -192,11 +192,11 @@ describe('the side menu with a shared layout', () => {
   it('drops a saved dismantle screen key: Dismantle is a Site Hub sub-menu, not a screen of the side menu', () => {
     const d = defaultLayout();
     const saved = {
-      headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: ['dismantle', ...h.children] } : h)),
+      headings: d.headings.map((h) => (h.id === 'excel_workbook' ? { ...h, name_en: 'SITE 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: ['dismantle', ...h.children] } : h)),
     };
     const r = resolveLayout(saved);
-    expect(r.headings.find((h) => h.id === 'site_register')).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع' }); // a layout saved under the old name shows the current one
-    expect(r.headings.find((h) => h.id === 'site_register')!.children).toEqual(expect.arrayContaining(['sites', 'portfolios']));
+    expect(r.headings.find((h) => h.id === 'excel_workbook')).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع' }); // a layout saved under the old name shows the current one
+    expect(r.headings.find((h) => h.id === 'excel_workbook')!.children).toEqual(expect.arrayContaining(['sites', 'portfolios']));
     const regs = r.headings.find((h) => h.id === 'registers')!;
     expect(regs.children).not.toContain('dismantle');
     expect(r.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)))).not.toContain('dismantle');
@@ -208,12 +208,12 @@ describe('the side menu with a shared layout', () => {
     const d = defaultLayout();
     const saved = {
       headings: d.headings.filter((h) => !['steering', 'connect', 'notifications', 'ai'].includes(h.id))
-        .map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: h.children.filter((k) => k !== 'dismantle') } : h)),
+        .map((h) => (h.id === 'excel_workbook' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: h.children.filter((k) => k !== 'dismantle') } : h)),
     };
     const r = resolveLayout(saved);
     expect(r.headings.map((h) => h.id)).toEqual(expect.arrayContaining(['steering', 'connect', 'notifications', 'ai'])); // hierarchy headings inserted for a legacy layout
-    expect(r.headings.find((h) => h.id === 'site_register')).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع' });
-    expect(r.headings.find((h) => h.id === 'site_register')!.children).toEqual(expect.arrayContaining(['sites', 'daily_plan', 'portfolios']));
+    expect(r.headings.find((h) => h.id === 'excel_workbook')).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع' });
+    expect(r.headings.find((h) => h.id === 'excel_workbook')!.children).toEqual(expect.arrayContaining(['sites', 'daily_plan', 'portfolios']));
     expect(r.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)))).not.toContain('dismantle'); // Dismantle is a Site Hub sub-menu, not a screen key
     expect(r.headings.find((h) => h.id === 'registers')!.children).not.toContain('dismantle');
     expect(r.headings.find((h) => h.id === 'connect')!.children).toEqual(expect.arrayContaining(['mail', 'messages']));
@@ -252,7 +252,7 @@ describe('the side menu with a shared layout', () => {
 
   it('a saved Site Master heading holding sites and dismantle renders under Projects, never under PMO', async () => {
     const d = defaultLayout();
-    store({ headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h)) });
+    store({ headings: d.headings.map((h) => (h.id === 'excel_workbook' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h)) });
     await signIn('pm');
     app();
     await screen.findByTestId('nav-sites');
@@ -261,7 +261,7 @@ describe('the side menu with a shared layout', () => {
     expect(screen.getByTestId('nav-site-master-menus').querySelectorAll('a')).toHaveLength(7);
     expect(screen.getByTestId('nav-site-master-dismantle')).toHaveAttribute('href', '/sites?section=dismantle');
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-group-site_register')).toContainElement(screen.getByTestId('nav-site-master-dismantle'));
+    expect(screen.getByTestId('nav-group-excel_workbook')).toContainElement(screen.getByTestId('nav-site-master-dismantle'));
     expect(screen.queryByTestId('nav-group-registers')?.contains(screen.getByTestId('nav-site-master-dismantle')) ?? false).toBe(false); // never under PMO
   });
   it('applies the permission filter after the layout: hidden screens stay hidden and a heading with no open screen is hidden', async () => {
@@ -324,7 +324,7 @@ describe('the side menu with a shared layout', () => {
     key('h:ai', 'ArrowUp');
     key('h:ai', 'Enter');
     expect([...screen.getByTestId('nav-edit-tree').children].map((li) => li.getAttribute('data-testid'))).toEqual(
-      ['home', 'site_register', 'registers', 'work', 'ai', 'connect', 'admin'].map((id) => `nav-edit-heading-${id}`));
+      ['home', 'excel_workbook', 'registers', 'work', 'ai', 'connect', 'admin'].map((id) => `nav-edit-heading-${id}`));
 
     await u.click(screen.getByTestId('nav-edit-save'));
     const dlg = await screen.findByTestId('nav-edit-confirm');

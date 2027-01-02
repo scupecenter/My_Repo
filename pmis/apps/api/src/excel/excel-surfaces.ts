@@ -1,5 +1,5 @@
 /**
- * The Excel surface registry (item 9, Ahmed 2026-12-16, Master 8740-8749): every template, import,
+ * The Excel surface registry (item 9, 2026-12-16, items 8740-8749): every template, import,
  * export and report surface that touches a workbook, named once, with its relations to the settings,
  * permissions, storage and audit engines. The 15 source files below are the complete census of the
  * surfaces that once mentioned the previous spreadsheet library; every one now reaches the one
@@ -29,7 +29,7 @@ export interface ExcelSurface {
   file: string;
   kind: ExcelSurfaceKind;
   direction: ExcelSurfaceDirection;
-  /** How the surface reaches the one engine: through the gateway (buffer/stream), directly (the legacy Master reader), or by gateway types only. */
+  /** How the surface reaches the one engine: through the gateway (buffer/stream), directly (the legacy reader), or by gateway types only. */
   via: 'gateway' | 'engine' | 'type-only';
   permission: { module: string; action: 'view' | 'create' | 'edit' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer' };
   settings: { excelSecurity: true; opsLimits: readonly string[] };
@@ -51,19 +51,19 @@ export const EXCEL_SURFACES: readonly ExcelSurface[] = [
     storage: { prefix: null, retention: 'none' }, audit: { action: 'export', viaGateway: false },
   },
   {
-    id: 'master-export', file: 'src/exports/master-export.service.ts', kind: 'export', direction: 'stream-write', via: 'gateway',
+    id: 'excel-workbook-export', file: 'src/exports/excel-workbook-export.service.ts', kind: 'export', direction: 'stream-write', via: 'gateway',
     permission: { module: 'exports', action: 'export' }, settings: S(['export.max_rows']),
-    storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'master_export.start', viaGateway: false },
+    storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'excel_workbook_export.start', viaGateway: false },
   },
   {
-    id: 'master-layout', file: 'src/exports/master-layout.ts', kind: 'export', direction: 'stream-write', via: 'gateway',
+    id: 'excel-workbook-layout', file: 'src/exports/excel-workbook-layout.ts', kind: 'export', direction: 'stream-write', via: 'gateway',
     permission: { module: 'exports', action: 'export' }, settings: S(['export.max_rows']),
-    storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'master_export.start', viaGateway: false },
+    storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'excel_workbook_export.start', viaGateway: false },
   },
   {
     id: 'weekly-pack', file: 'src/exports/weekly-pack.service.ts', kind: 'export', direction: 'read-write', via: 'gateway',
     permission: { module: 'dashboard', action: 'export' }, settings: S(['rate.export_per_minute']),
-    storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'master_export.start', viaGateway: false },
+    storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'excel_workbook_export.start', viaGateway: false },
   },
   {
     id: 'import-runner', file: 'src/imports/import-runner.ts', kind: 'import', direction: 'read', via: 'gateway',

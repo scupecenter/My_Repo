@@ -276,7 +276,7 @@ describe('adding a column', () => {
     });
     expect(unknown.status).toBe(422);
     expect(
-      (await q(db, `SELECT 1 FROM master_columns WHERE ord > 187`)).length,
+      (await q(db, `SELECT 1 FROM excel_columns WHERE ord > 187`)).length,
     ).toBe(0);
   });
 

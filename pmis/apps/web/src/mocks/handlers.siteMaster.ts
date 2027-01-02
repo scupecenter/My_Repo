@@ -3,7 +3,7 @@ import { API_BASE } from '@/api/client';
 
 /**
  * Synthetic Site Master menus (contract 0.15.21). A small subset of the 187 Master columns, with the same sections as the
- * API's defaults, so the grid can be tested. The real columns come from master_columns.
+ * API's defaults, so the grid can be tested. The real columns come from excel_columns.
  */
 type Col = { ord: number; letter: string; group_top: string | null; group_mid: string | null; header: string; sections: string[]; source_kind: string; source_note?: string | null; value_type?: 'date' };
 const COLS: Col[] = [

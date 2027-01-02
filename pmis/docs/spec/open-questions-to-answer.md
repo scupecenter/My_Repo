@@ -797,7 +797,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q207
 
-**Who maintains the template field mapping.** `master_columns`, `template_task_fields`, `template_task_rules` (Dismantle E1 to E3 excluded, B14 and D4b calculated) and `template_parts` (the sheet names of TPL-MASTER) are configuration; a change issues the next template version, but only a migration changes them today.
+**Who maintains the template field mapping.** `excel_columns`, `template_task_fields`, `template_task_rules` (Dismantle E1 to E3 excluded, B14 and D4b calculated) and `template_parts` (the sheet names of TPL-MASTER) are configuration; a change issues the next template version, but only a migration changes them today.
 
 **Proposed default / question:** Add an admin screen (a delegable `templates.edit` action, reason and audit like the other settings) in the next step. Confirm the rule and the owner of the screen.
 
@@ -931,7 +931,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q225
 
-**Who edits a site field such as near_airport, and is it approved?** The Site Register has no L1 / L2 path for its own attributes yet (sites come from the Master import). Migration 0047 edits a site custom field directly through `PATCH /sites/{id}` (`sites` edit in the region plus the field-level rule), audited with before and after, without an L2 step.
+**Who edits a site field such as near_airport, and is it approved?** The Excel workbook has no L1 / L2 path for its own attributes yet (sites come from the Master import). Migration 0047 edits a site custom field directly through `PATCH /sites/{id}` (`sites` edit in the region plus the field-level rule), audited with before and after, without an L2 step.
 
 **Proposed default / question:** Direct edit by `sites` edit holders, audited; the field can be made read-only for chosen roles in the field-level rules. Confirm, or say whether a site field change must go through L1 then L2 like a register record.
 

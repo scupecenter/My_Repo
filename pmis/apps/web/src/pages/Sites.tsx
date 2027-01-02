@@ -53,7 +53,7 @@ const DEFS_ALL: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: tr
 const DEFS_STREAM: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'stream_status', w: 130, min: 90 }, { id: 'stage', w: 150, min: 90 }, { id: 'progress', w: 90, min: 60 }, { id: 'late', w: 80, min: 60 }, { id: 'milestone', w: 120, min: 90 }];
 const LABEL: Record<string, string> = { rowno: 'tstd.rowno', code: 'sites.code', name: 'sites.name', region: 'sites.region', scenario: 'sites.scenario', status: 'sites.status', pipeline: 'sites.pipeline', late: 'sites.late', stream_status: 'sites.stream_status', stage: 'sites.current_stage', progress: 'sites.progress', milestone: 'sites.milestone', locks: 'sites.locks', gaps: 'sites.gaps' };
 const F_KEYS = ['q', 'region_id', 'scenario', 'overall_status', 'stage_code'] as const;
-// P10: what a saved view of the Site Register keeps (the filters of the URL, the quick filter included).
+// P10: what a saved view of the Excel workbook keeps (the filters of the URL, the quick filter included).
 const VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '', bucket: '' };
 /** REN-1d: a saved view of the Site list also keeps how it is shown: the board, map, timeline or calendar layout, the board swimlane and the calendar date column. */
 const BOARD_LAYOUTS = ['board', 'map', 'timeline', 'calendar'];
@@ -201,7 +201,7 @@ function SitesList() {
   const regions = useRegions();
   const viewsQ = useViews();
   const streamsQ = useStreams();
-  // Name of the Site Register sub-menu that is open (sidebar request 2026-11-05): the view wins, else the stream; empty = all sites.
+  // Name of the Excel workbook sub-menu that is open (sidebar request 2026-11-05): the view wins, else the stream; empty = all sites.
   const viewRef = view ? (viewsQ.data ?? DEFAULT_VIEWS).find((x) => x.code === view) : undefined;
   const streamRef = stream ? (streamsQ.data?.length ? streamsQ.data : DEFAULT_STREAMS).find((x) => x.code === stream) : undefined;
   const navSection = section && section !== SITE_MASTER_MASTER ? SITE_MASTER_NAV.find((m) => m.key === section) : undefined;

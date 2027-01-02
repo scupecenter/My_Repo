@@ -7,7 +7,7 @@ Missing data in the workbook does not block work; it will be filled later.
 
 ## Shared rule: one source of truth
 
-Every view below reads and writes the same records (site register, workflow steps, registers). An edit saved in Master shows in CW, TE, the task drawer and the dashboard without a refresh step, and the reverse. No view keeps its own copy. Lock/unlock, audit and permissions (B3 region and module) apply the same way in every view.
+Every view below reads and writes the same records (excel workbook, workflow steps, registers). An edit saved in Master shows in CW, TE, the task drawer and the dashboard without a refresh step, and the reverse. No view keeps its own copy. Lock/unlock, audit and permissions (B3 region and module) apply the same way in every view.
 
 Every Site Master list and register gets the same toolbar: Grid (Excel-like) / Vertical (current) toggle, multi Site ID paste search, multi-value filters (same set as the dashboard: region, sub region, phase, batch, scenario, delivery model, contractor, owner, status, milestone), lock/unlock, download, template upload, add column, saved views.
 
@@ -100,7 +100,7 @@ Old routes redirect to the new tab and section. CHANGELOG 149, no contract chang
 
 ## F20 Dashboard follow-up (after #138)
 
-- The dashboard reads from the same sources as Site Master and the registers (site_master_values view, task steps, register records); no own copy, so every edit anywhere shows on the dashboard.
+- The dashboard reads from the same sources as Site Master and the registers (excel_values view, task steps, register records); no own copy, so every edit anywhere shows on the dashboard.
 - New edit options on the dashboard: admin-set targets (sites per batch, monthly On-Air target), KPI thresholds (green/amber/red), which cards each tab shows and their order, saved filter sets; global ones in Settings, per-user layout local.
 - New counters: SLA breaches and at-risk (warning %) per stage; weighted progress vs plan (from F14 weights); sites per Site Master menu stage; locked rows/sites count; data quality (empty mandatory cells per menu); advances open after work closed and vehicle-ready rate (Car Dispatcher, Financial Advances); dismantle CW/TE pending; As-Built submitted vs PAC; time-in-state median/P85 (F1); stale tasks (idle N days).
 - CHANGELOG 150, contract next free number at build time.

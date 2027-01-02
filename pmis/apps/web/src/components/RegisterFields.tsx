@@ -29,7 +29,7 @@ export function showValue(f: RegisterField, v: unknown, lang: string, t: ReturnT
 
 /**
  * Sites named by their code inside a register field (item 12): the value stays the text the field always held (a site code, or a list of codes joined by ", "),
- * so the data, the rules and the exports do not change; only the typing is replaced by a search of the Site Register. `naOption` adds "N/A" for the fields that accept it.
+ * so the data, the rules and the exports do not change; only the typing is replaced by a search of the Excel workbook. `naOption` adds "N/A" for the fields that accept it.
  */
 export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, disabled, invalid }: {
   id: string; value: unknown; onChange: (v: string | null) => void; multi?: boolean; naOption?: boolean; selfCode?: string | null; disabled?: boolean; invalid?: boolean;
@@ -61,7 +61,7 @@ export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, 
   );
 }
 
-/** Site chooser: search the Site Register by code or name (V1: the site must exist). */
+/** Site chooser: search the Excel workbook by code or name (V1: the site must exist). */
 export function SitePicker({ value, onChange, disabled, invalid }: { value: { id: string; code: string } | null; onChange: (s: { id: string; code: string; region_id: number } | null) => void; disabled?: boolean; invalid?: boolean }) {
   const { t } = useTranslation();
   if (value) return (

@@ -6,7 +6,7 @@ import { G, patch, post, recPath, regCell, team } from './reg-helpers';
 import { actor, makeTask } from './wf-helpers';
 
 /**
- * Migration 0029 / contract 0.4.9: write-through edits from the Site Register task grid (spec registers-and-streams.md 2.7, Q73, Q99).
+ * Migration 0029 / contract 0.4.9: write-through edits from the Excel workbook task grid (spec registers-and-streams.md 2.7, Q73, Q99).
  * The grid shows register_fields read from the source register; the edit goes to the register's own endpoints. Region 1 is used for the
  * As-Built and Dismantle cells by this suite only; region 2 is the "other region" of the permission cases.
  */

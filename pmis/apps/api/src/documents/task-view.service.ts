@@ -113,7 +113,7 @@ export interface TaskSummaryDto {
   /** F2 (0.15.30): the idle limit in force (dashboard setting stale_idle_days, default 2). */
   stale_after_wd: number;
   lock_reasons: { kind: string; ref_code: string | null; message: string; count: number | null }[];
-  /** Only in the Site Register task grid: register-owned fields shown read-through, editable through the source register (spec 2.7). */
+  /** Only in the Excel workbook task grid: register-owned fields shown read-through, editable through the source register (spec 2.7). */
   register_fields?: Record<string, unknown>[];
   version: number;
 }

@@ -22,7 +22,7 @@ const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /><
 const A1 = taskIdOf(0, 0);
 
 describe('Site Master: streams', () => {
-  it('names the module Site Register, has no tab bars (the sidebar switches) and titles the open stream with the API name', async () => {
+  it('names the module Excel workbook, has no tab bars (the sidebar switches) and titles the open stream with the API name', async () => {
     await signIn('pm');
     renderApp(<Sites />, { route: '/sites?layout=list' });
     expect(screen.getByRole('heading', { name: 'Site Master' })).toBeInTheDocument();

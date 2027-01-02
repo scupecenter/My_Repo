@@ -250,7 +250,7 @@ export const masterImportHandlers = [
 
   http.get(`${B}/template-mapping`, () => guard() ?? HttpResponse.json({
     fields: st().fields, can_edit: isAdmin(),
-    master_columns: [{ letter: 'AO', header: 'CW Survey & Analysis Report / Actual Date', owner: 'task', fields: 1 }, { letter: 'V', header: 'Milestone / Site Release Date', owner: 'calc', fields: 1 }],
+    excel_columns: [{ letter: 'AO', header: 'CW Survey & Analysis Report / Actual Date', owner: 'task', fields: 1 }, { letter: 'V', header: 'Milestone / Site Release Date', owner: 'calc', fields: 1 }],
     tasks: [{ code: 'B4', name_en: 'CW survey', name_ar: null, stream: 'CW', mode: 'edit' }, { code: 'B7', name_en: 'Layout approval and CW DN', name_ar: null, stream: 'CW', mode: 'edit' }],
   })),
   http.post(`${B}/template-mapping`, async ({ request }) => {

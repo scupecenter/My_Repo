@@ -482,7 +482,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_user_prefs | KEEP | Per-user PMO prefs: favourite dashboard, PMO role, last filter (10286). |
 | initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12223); they follow their project/initiation card and are never official records. |
 | report_alert_hits | LOG | Report and PMO alert hits (migration 0900): one row per fired alert mode, rule, target and period, with its channels, recipients and status. |
-| sla_master_columns | KEEP | SLA to Master column map (reference). |
+| sla_excel_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | pmo_fx_rates | KEEP | The FX rates of PMO finance (migration 9613): the rate of a currency pair on a day, shared reference data, never deleted by a reset. |
@@ -529,7 +529,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | matrix_state | KEEP | Matrix revision (ETag). |
 | settings | KEEP | All settings, UI identity, notification policy, the Daily Plan settings (`daily_plan.settings`, migration 0149) and `table.display` (the Display defaults of the site-data tables, migration 0148, W8: configuration; no new table) included. |
 | nav_item_catalogue | KEEP | Menu keys. |
-| master_columns | KEEP | Master columns. |
+| excel_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | import_column_mappings | KEEP | Learned import column mappings per profile (migration 10960, classified by 10961): header-to-field configuration with confirmation counts, no site or record data; kept like the accepted Master header aliases so imports keep mapping themselves after a reset. |
 | commercial_checklist_items | KEEP | Commercial checklist steps of Client Setup (migration 10870): client configuration from sale to operation, no project data. |

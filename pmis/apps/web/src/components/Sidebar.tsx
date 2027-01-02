@@ -23,7 +23,7 @@ const RECENT_MAX = 5;
 /** Stored list of strings, tolerant of anything else that may sit in localStorage. */
 const loadList = (key: string): string[] => { const v = loadPref<unknown>(key, []); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; };
 
-/** What the Site Register URL selects: a stream (`?stream=`), a work view (`?view=`) or everything. */
+/** What the Excel workbook URL selects: a stream (`?stream=`), a work view (`?view=`) or everything. */
 function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
   if (!pathname.startsWith('/sites')) return { stream: '', view: '', section: '' };
   const p = new URLSearchParams(search);
@@ -176,7 +176,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   // dedupe by path: a screen reachable under two keys (or a stale doubled key in storage) shows once
   const recentItems = recent.filter((k) => k !== activeKey).map(byKey).filter((x): x is NavItem => !!x).filter((x, i, a) => a.findIndex((y) => y.to === x.to) === i);
 
-  /** A screen of a heading. The Site Register entry "Site Master" carries the seven Site Master sub-menus, Dismantle included; Dismantle has no plain row of its own under Registers & Logs. */
+  /** A screen of a heading. The Excel workbook entry "Site Master" carries the seven Site Master sub-menus, Dismantle included; Dismantle has no plain row of its own under Registers & Logs. */
   const itemNode = (k: string) => {
     const n = byKey(k);
     if (!n) return null;

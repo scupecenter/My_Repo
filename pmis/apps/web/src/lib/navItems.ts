@@ -7,19 +7,19 @@ import type { Concept } from '@/lib/icons';
  * independent registers that the Financial Hub reads, never a third register) > Projects (Plan, Tasks, Site Hub;
  * Dismantle is a Site Hub sub-menu inside the project, never PMO) > Connect > Notifications (one central unit,
  * not part of Connect) > AI/Ask > Work/Data/Library/Logs > Settings. Group ids 'home', 'registers',
- * 'site_register' and 'admin' are kept from the previous layout so saved layouts and catalogue rows stay valid;
+ * 'excel_workbook' and 'admin' are kept from the previous layout so saved layouts and catalogue rows stay valid;
  * their labels now read Dashboard, PMO, Projects and Settings. Keys and routes are unchanged.
  */
 
-export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'steering' | 'registers' | 'site_register' | 'connect' | 'notifications' | 'ai' | 'work' | 'data' | 'library' | 'logs' | 'admin' }[] = [
+export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'steering' | 'registers' | 'excel_workbook' | 'connect' | 'notifications' | 'ai' | 'work' | 'data' | 'library' | 'logs' | 'admin' }[] = [
   { key: 'my_work', to: '/my-work', icon: 'home', group: 'work' },
   // 0149 (W7): My Work > Daily Plan
-  { key: 'daily_plan', to: '/my-work/daily-plan', icon: 'dailyPlan', group: 'site_register' },
+  { key: 'daily_plan', to: '/my-work/daily-plan', icon: 'dailyPlan', group: 'excel_workbook' },
   { key: 'inbox', to: '/inbox', icon: 'inbox', group: 'registers' },
   { key: 'mail', to: '/mail', icon: 'mail', group: 'connect' }, // 2200 (M5): the Mail section
   { key: 'approvals', to: '/approvals', icon: 'approval', group: 'registers' },
   { key: 'workload', to: '/workload', icon: 'workload', group: 'registers' },
-  { key: 'portfolios', to: '/portfolios', icon: 'dashboard', group: 'site_register' },
+  { key: 'portfolios', to: '/portfolios', icon: 'dashboard', group: 'excel_workbook' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   // PMO dashboards (3977): display-only live readings; every card opens the owning hub, no work is done here
@@ -35,7 +35,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'messages', to: '/connect/chat', icon: 'message', group: 'connect' },
   // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
   { key: 'ai', to: '/ai', icon: 'message', group: 'ai' },
-  { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
+  { key: 'sites', to: '/sites', icon: 'site', group: 'excel_workbook' },
   // Dismantle has no entry here: it is a Site Hub sub-menu inside Projects (project execution, like CW), reached under Site 360°, never an independent register and never PMO.
   { key: 'procurement', to: '/registers/procurement', icon: 'procurement', group: 'registers' },
   { key: 'gecol', to: '/registers/gecol', icon: 'power', group: 'registers' },

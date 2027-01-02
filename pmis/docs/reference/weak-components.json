@@ -405,7 +405,7 @@
   {
    "tables": [
     "sla_e2e_bounds",
-    "sla_master_columns"
+    "sla_excel_columns"
    ],
    "disposition": "intentional-standalone-domain",
    "reason": "SLA end-to-end bounds with its master columns; seeded reference pair, no parent register"

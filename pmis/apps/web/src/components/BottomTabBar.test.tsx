@@ -5,7 +5,7 @@ import '@/i18n';
 import { BottomTabBar } from './BottomTabBar';
 
 const ITEMS = [
-  { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
+  { key: 'sites', to: '/sites', icon: 'site', group: 'excel_workbook' },
   { key: 'my_work', to: '/my-work', icon: 'home', group: 'work' },
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
 ] as never;

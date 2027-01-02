@@ -36,7 +36,7 @@
   `portfolio_site_set` / `portfolio_site_remove` / `portfolio_status_post`).
 - Web: `/portfolios` (list + create, delete for editors) and `/portfolios/{id}` (the grid with a
   progress bar per row, priority editing, add/remove site, the status form and the update list). The
-  nav entry `portfolios` opens with Site Register + Reports view, like `workload`.
+  nav entry `portfolios` opens with Excel workbook + Reports view, like `workload`.
 
 ## Files
 

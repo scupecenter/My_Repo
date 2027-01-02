@@ -745,7 +745,7 @@ export class AskService extends DoorService {
     if (intent.engine === 'count') {
       // Status and counts (the plan's item 1): the phrasing becomes a filter tree of the Sites list, compiled by the
       // existing catalogue machinery (whitelist fields, bound values) and evaluated for the caller, as dash_sites does:
-      // the tree only narrows the caller's own scoped list. The Site Register right is needed, as for the list itself.
+      // the tree only narrows the caller's own scoped list. The Excel workbook right is needed, as for the list itself.
       const tree = intent.conditions.length ? { op: 'and', items: intent.conditions } : null;
       return this.countSites(auth, intent.screen, tree ? JSON.stringify(tree) : null);
     }

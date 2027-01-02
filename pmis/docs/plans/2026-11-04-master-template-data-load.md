@@ -64,7 +64,7 @@
 
 ### 1.3 Column differences
 
-**Master.** Same 187 columns, letters and header rows as the reference, with one exception: **CL3 is "IP Router"; the reference and `master_columns` have "Indoor IP Router"**. Row 4 sums to row 536 instead of 504. There are 25 data validations instead of 18, and several now hold typed lists instead of named lists. All 187 columns are typed values. The calculated columns of the reference (V, W, AH:AL, AV:AX, BO:BQ, BW:CB, CE, CT:CV, CZ, DG:DI, DO:DQ, EK:EN, EQ:EZ, FA, FB, FF, FG, FK:FM, FX:FZ) are empty, except R (Configuration) and AL (CW Access Date), which hold pasted values.
+**Master.** Same 187 columns, letters and header rows as the reference, with one exception: **CL3 is "IP Router"; the reference and `excel_columns` have "Indoor IP Router"**. Row 4 sums to row 536 instead of 504. There are 25 data validations instead of 18, and several now hold typed lists instead of named lists. All 187 columns are typed values. The calculated columns of the reference (V, W, AH:AL, AV:AX, BO:BQ, BW:CB, CE, CT:CV, CZ, DG:DI, DO:DQ, EK:EN, EQ:EZ, FA, FB, FF, FG, FK:FM, FX:FZ) are empty, except R (Configuration) and AL (CW Access Date), which hold pasted values.
 
 **RF & Design** (every column from W onward is shifted):
 - Added (6): Coverage Objective, RF Survey Plan Date, RF Survey Report Ref, Candidate Approval Date, Candidate Approved By, Busbar Height (m).
@@ -119,7 +119,7 @@
 
 Legend: **site** = `sites` column. **task X.f** = `template_task_fields` row of task X (migration 0051, 0060). **reg k.f** = `register_fields` of register k. **list** = list catalogue code (0057). **calc** = calculated, never imported. **none** = no target today.
 
-### 2.1 Master sheet (P3 legacy import; `master_columns.owner` from 0051)
+### 2.1 Master sheet (P3 legacy import; `excel_columns.owner` from 0051)
 
 | Master columns | Target | Loaded by P3 apply? | Notes |
 |---|---|---|---|
@@ -136,7 +136,7 @@ Legend: **site** = `sites` column. **task X.f** = `template_task_fields` row of 
 | AL | calc (from Permits: Access - CW Valid From, task B3) | no | Typed in the file (382) |
 | AM, AN, AO | task B4 `v:aat_se_name`, `planned_date`, `actual_date` | yes | |
 | AP, AQ | task B5 `v:analysis_type`, `v:analysis_result` | yes | |
-| **AR, AS** | `master_columns` owner `task`, **no `template_task_fields` row** | **no** | The catalogue reads them as B6 Layout Submitted and B7 Layout Approved; the old `mapping.csv` reads them as STA submitted and approved (Q467) |
+| **AR, AS** | `excel_columns` owner `task`, **no `template_task_fields` row** | **no** | The catalogue reads them as B6 Layout Submitted and B7 Layout Approved; the old `mapping.csv` reads them as STA submitted and approved (Q467) |
 | AT, AU | task B7 `submitted_date`, `approved_date` (read-only, set by the workflow) | no | Empty |
 | AY, AZ | task B8 or B9 `planned_date`, `actual_date` (scenario- and scope-aware, Q205) | yes | |
 | BA:BC | task B10 tower items (CompletionStatus) | yes | |
@@ -310,7 +310,7 @@ The importing user needs these rights:
 | Step | Content | Path | Batches and L2 |
 |---|---|---|---|
 | 0 | Owner fixes or confirms the file (section 6). The external link is broken in Excel (Data → Edit Links → Break Link) and the file is saved again as `.xlsx`. CL3 is restored, or an alias is added (G2). | owner | none |
-| 1 | **Sites (469)**: Site ID, Region (alias), Site Name, the identity fields RF & Design owns, and scope X:AG | **new** bulk "New site" template (G1, Q460) | one batch; L2 of the Site Register (stage 1) row |
+| 1 | **Sites (469)**: Site ID, Region (alias), Site Name, the identity fields RF & Design owns, and scope X:AG | **new** bulk "New site" template (G1, Q460) | one batch; L2 of the Excel workbook (stage 1) row |
 | 2 | RF & Design (475 rows; 6 Site IDs not in the Master are left out or added in step 1) | TPL-RF | one batch → L2 of the RF & Design row, row by row or all at once |
 | 3 | Acquisition (474) | TPL-ACQ | one batch → L2 Acquisition. Blocked until the candidate letter and the selection date exist (Q468). |
 | 4 | Permits: 255 "Access - CW" rows | TPL-PRM | one batch → L2 Permits & HSE. An approved row is the source of B3 (0019 task source) once B3 is open. |
@@ -361,7 +361,7 @@ Why registers come before the Master:
 
 | # | Gap | Proposed solution | Size |
 |---|---|---|---|
-| G1 | **No site creation.** There is no `POST /sites` and no site template. P3 never creates a site (Q350). The scope columns X:AG have no write path except Change Control on an existing site. | Build the Q46 default: a "New site" form in the Site Register, with an Identity section stored in the site's RF & Design record and a Scope section (X:AG). Add a bulk template `TPL-SITE-NEW` (Site ID, Region, Name, identity, scope) through batch → L2 of the stage-1 row. Contract first, then migration (`site_create` definer function, region check, duplicate refusal DQ01, workflow version), API, web and tests. | L |
+| G1 | **No site creation.** There is no `POST /sites` and no site template. P3 never creates a site (Q350). The scope columns X:AG have no write path except Change Control on an existing site. | Build the Q46 default: a "New site" form in the Excel workbook, with an Identity section stored in the site's RF & Design record and a Scope section (X:AG). Add a bulk template `TPL-SITE-NEW` (Site ID, Region, Name, identity, scope) through batch → L2 of the stage-1 row. Contract first, then migration (`site_create` definer function, region check, duplicate refusal DQ01, workflow version), API, web and tests. | L |
 | G2 | **The upload guard refuses external links**, and **CL is renamed**. | (a) The owner breaks the link and saves the file again (no code). (b) Restore CL3, or add a header alias table for the Master (`master_column_aliases`, read by `mi_stage_run`, edited on the mapping screen, audited) so a known rename is accepted and reported. | S |
 | G3 | **The register sheets have no loader in P3** (Q352). The columns of this file differ from the issued templates (sections 1.3 and 2.2). | **Built 2026-11-05 (CHANGELOG 103):** the offline helper `tools/master-import/fill-templates.py` with one mapping file per register (now in `apps/api/src/master-import/register-maps/`, shared with the API since CHANGELOG 135; README in `tools/master-import/`; questions Q490 to Q494). It covers TPL-RF, ACQ, PRM, PO, Grid Power, Optical Fiber, ASB and RSK. Later, if the owner wants register sheets compared: a per-register column mapping in P3 (structure, preview, comparison). | S–M (helper); L (P3 extension) |
 | G4 | **Stage 1 has no data** (TSSR, LLD, SAR, selection date), so MS1 and gate W never open and the CW history is held (Q208). | Owner data: the dates per site (Q461). With them, no code is needed. Without them, any "historical Site Release" rule is a new owner decision and an ADR (it would bypass D32). Not proposed by default. | data / L |

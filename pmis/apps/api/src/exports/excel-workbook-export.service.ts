@@ -23,9 +23,9 @@ import { SitesService } from '../sites/sites.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import { ExportTotals } from './export-totals';
 import {
-  BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
-  registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
-} from './master-layout';
+  BLANK_REGISTER_OWNER, EXCEL_WORKBOOK_FIRST_DATA_ROW, EXCEL_WORKBOOK_SHEET, EXCEL_WORKBOOK_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, registerHeaderRows, padRegisterColumns, partSheet,
+  registerLayout, SheetWriter, workbookWriter, type RegisterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
+} from './excel-workbook-layout';
 
 const CODE = /^(cf:)?[a-z][a-z0-9_]{1,60}$/;
 const viewSchema = z.object({
@@ -50,10 +50,10 @@ const bodySchema = z.object({
 type Body = z.infer<typeof bodySchema>;
 type View = z.infer<typeof viewSchema>;
 
-export interface ExportColumnDto { code: string; label_en: string; label_ar: string; master_column: string | null; custom?: boolean; default_visible?: boolean }
-export interface ExportPartDto { key: PartKey; label_en: string; label_ar: string; master_sheet: string; columns?: ExportColumnDto[] }
+export interface ExportColumnDto { code: string; label_en: string; label_ar: string; register_column: string | null; custom?: boolean; default_visible?: boolean }
+export interface ExportPartDto { key: PartKey; label_en: string; label_ar: string; register_sheet: string; columns?: ExportColumnDto[] }
 
-/** The job row of a Master export (document_export_jobs, scope.kind = master_export; migration 0038: owner-only RLS, writes through doc_job_*). */
+/** The job row of a Excel workbook export (document_export_jobs, scope.kind = the stored export job kind (alias, excel-workbook-aliases); migration 0038: owner-only RLS, writes through doc_job_*). */
 interface JobRow {
   id: string;
   requested_by: string;
@@ -86,9 +86,9 @@ interface Scope {
 interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean; map: RegisterMap | undefined }
 interface SheetCount { sheet: string; part: string; rows: number }
 
-/** Parts a site pack leaves out: project-wide, or part of the Master sheet (a site pack has the site's Master row, its tasks and its registers). */
+/** Parts a site pack leaves out: project-wide, or part of the Excel workbook sheet (a site pack has the site's Excel workbook row, its tasks and its registers). */
 const SITE_PACK_SKIP: PartKey[] = ['project_status', 'dismantle'];
-const MASTER_ROW_BATCH = 200;
+const EXCEL_WORKBOOK_ROW_BATCH = 200;
 const LIST_PAGE = '200';
 const SITE_FIXED: Record<string, { ord: number | null; en: string; ar: string }> = {
   site_code: { ord: 2, en: 'Site ID', ar: 'رمز الموقع' },
@@ -113,14 +113,14 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '');
 const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
 
 /**
- * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file, on demand"). The request checks the `export`
+ * Excel workbook format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Excel workbook file, on demand"). The request checks the `export`
  * grant per part (B3) and records a job; the workbook is written after the response, outside the request transaction, by a worker that runs with the
  * requester's own verified context (so row-level security and the read paths limit the content exactly as they limit the screens), streams the file to a
- * temporary file with the Excel gateway streaming writer (master-layout, item 9) and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
+ * temporary file with the Excel gateway streaming writer (excel-workbook-layout, item 9) and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
  * every download are audited with the parts, the filters and the row counts.
  */
 @Injectable()
-export class MasterExportService extends ExportJobService {
+export class ExcelWorkbookExportService extends ExportJobService {
   constructor(
     db: DbService,
     access: AccessService,
@@ -134,11 +134,11 @@ export class MasterExportService extends ExportJobService {
     private readonly mail: MailService,
     private readonly pack: WeeklyPackService,
   ) {
-    super(db, access, storage, idem, syslog, limiter, 'master_export', 'MasterExport');
+    super(db, access, storage, idem, syslog, limiter, 'master_export', 'ExcelWorkbookExport');
   }
 
   // ------------------------------------------------------------------ parts and their columns
-  /** Every part of the Master export, in dialog order (the five registers with no Master columns write their own sheet: contract 0.15.310). */
+  /** Every part of the Excel workbook export, in dialog order (the five registers with no Excel workbook columns write their own sheet: contract 0.15.310). */
   private async catalogue(): Promise<PartInfo[]> {
     const defs = new Map((await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string; site_scoped: boolean }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key, site_scoped FROM register_definitions WHERE is_active AND enabled`)).map((d) => [d.register_key, d]));
@@ -156,7 +156,7 @@ export class MasterExportService extends ExportJobService {
     return out;
   }
 
-  /** The parts the caller may not export in any region: their Master columns are not offered in a view export. */
+  /** The parts the caller may not export in any region: their Excel workbook columns are not offered in a view export. */
   private async blockedParts(): Promise<Set<PartKey>> {
     const cat = await this.catalogue();
     const out = new Set<PartKey>(PART_KEYS.filter((k) => !cat.some((p) => p.key === k)));
@@ -172,9 +172,9 @@ export class MasterExportService extends ExportJobService {
     return this.access.regions(p.module, 'export');
   }
 
-  private async masterColumns(): Promise<MasterColumn[]> {
-    return this.db.tx.$queryRaw<MasterColumn[]>(Prisma.sql`
-      SELECT ord, letter, group_top, group_mid, NULLIF(name, '') AS name, header, owner FROM master_columns WHERE is_active ORDER BY ord`);
+  private async registerCatalog(): Promise<RegisterColumn[]> {
+    return this.db.tx.$queryRaw<RegisterColumn[]>(Prisma.sql`
+      SELECT ord, letter, group_top, group_mid, NULLIF(name, '') AS name, header, owner FROM excel_columns WHERE is_active ORDER BY ord`);
   }
 
   private async milestoneLetters(): Promise<Set<string>> {
@@ -184,7 +184,7 @@ export class MasterExportService extends ExportJobService {
     return new Set(r.map((x) => x.l));
   }
 
-  /** Site custom fields that carry a Master export column and that the caller may read (field-level rules; System Admin sees all). */
+  /** Site custom fields that carry a Excel workbook export column and that the caller may read (field-level rules; System Admin sees all). */
   private async siteCustomFields(auth: AuthContext): Promise<{ code: string; label_en: string; label_ar: string | null; letter: string }[]> {
     return this.db.tx.$queryRaw(Prisma.sql`
       SELECT fd.code, fd.label_en, fd.label_ar, fd.master_export_column AS letter FROM field_definitions fd
@@ -206,33 +206,33 @@ export class MasterExportService extends ExportJobService {
   }
 
   /** The stable column codes of a part (GET /exports/parts?include_columns=true and the check of ExportView.columns). */
-  private async columnsOf(auth: AuthContext, p: PartInfo, cols?: MasterColumn[], ms?: Set<string>): Promise<ExportColumnDto[]> {
-    if (p.key === 'tasks') return Object.entries(TASK_COLUMNS).map(([code, [en, ar]]) => ({ code, label_en: en, label_ar: ar, master_column: null, default_visible: true }));
-    if (p.key === 'project_status') return Object.entries(PS_COLUMNS).map(([code, [en, ar]]) => ({ code, label_en: en, label_ar: ar, master_column: null, default_visible: true }));
+  private async columnsOf(auth: AuthContext, p: PartInfo, cols?: RegisterColumn[], ms?: Set<string>): Promise<ExportColumnDto[]> {
+    if (p.key === 'tasks') return Object.entries(TASK_COLUMNS).map(([code, [en, ar]]) => ({ code, label_en: en, label_ar: ar, register_column: null, default_visible: true }));
+    if (p.key === 'project_status') return Object.entries(PS_COLUMNS).map(([code, [en, ar]]) => ({ code, label_en: en, label_ar: ar, register_column: null, default_visible: true }));
     if (p.key === 'sites' || p.key === 'milestones') {
-      const mcols = cols ?? (await this.masterColumns());
+      const mcols = cols ?? (await this.registerCatalog());
       const byOrd = new Map(mcols.map((c) => [c.ord, c]));
       const letters = ms ?? (await this.milestoneLetters());
       const out: ExportColumnDto[] = [];
       const fixed = p.key === 'sites' ? Object.entries(SITE_FIXED) : [['site_code', SITE_FIXED.site_code!] as const];
-      for (const [code, f] of fixed) out.push({ code, label_en: f.en, label_ar: f.ar, master_column: f.ord ? (byOrd.get(f.ord)?.letter ?? null) : null, default_visible: true });
+      for (const [code, f] of fixed) out.push({ code, label_en: f.en, label_ar: f.ar, register_column: f.ord ? (byOrd.get(f.ord)?.letter ?? null) : null, default_visible: true });
       const blocked = await this.blockedParts();
       for (const c of mcols) {
         if (p.key === 'milestones' && !letters.has(c.letter)) continue;
         const own = columnPart(c, letters);
         if (own !== 'all' && blocked.has(own)) continue; // a column of another part needs that part's export grant
-        out.push({ code: letterCode(c.letter), label_en: c.header, label_ar: c.header, master_column: c.letter, default_visible: false });
+        out.push({ code: letterCode(c.letter), label_en: c.header, label_ar: c.header, register_column: c.letter, default_visible: false });
       }
       if (p.key === 'sites') {
-        for (const f of await this.siteCustomFields(auth)) out.push({ code: `cf:${f.code}`, label_en: f.label_en, label_ar: f.label_ar ?? f.label_en, master_column: f.letter, custom: true, default_visible: false });
+        for (const f of await this.siteCustomFields(auth)) out.push({ code: `cf:${f.code}`, label_en: f.label_en, label_ar: f.label_ar ?? f.label_en, register_column: f.letter, custom: true, default_visible: false });
       }
       return out.filter((c) => CODE.test(c.code));
     }
-    const out: ExportColumnDto[] = Object.entries(REG_FIXED).map(([code, [en, ar]]) => ({ code, label_en: en, label_ar: ar, master_column: null, default_visible: true }));
+    const out: ExportColumnDto[] = Object.entries(REG_FIXED).map(([code, [en, ar]]) => ({ code, label_en: en, label_ar: ar, register_column: null, default_visible: true }));
     const layout = await this.exportLayout(p);
     for (const c of layout.columns) {
       if ((c.source !== 'field' && c.source !== 'custom') || !c.code || !CODE.test(c.code) || out.some((x) => x.code === c.code)) continue;
-      out.push({ code: c.code, label_en: c.header, label_ar: c.header, master_column: null, custom: c.source === 'custom', default_visible: true });
+      out.push({ code: c.code, label_en: c.header, label_ar: c.header, register_column: null, custom: c.source === 'custom', default_visible: true });
     }
     return out;
   }
@@ -241,12 +241,12 @@ export class MasterExportService extends ExportJobService {
   async parts(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: ExportPartDto[] }> {
     const withCols = q.include_columns === 'true' || q.include_columns === true;
     const items: ExportPartDto[] = [];
-    const cols = withCols ? await this.masterColumns() : undefined;
+    const cols = withCols ? await this.registerCatalog() : undefined;
     const ms = withCols ? await this.milestoneLetters() : undefined;
     for (const p of await this.catalogue()) {
       const r = await this.exportRegions(p);
       if (r !== null && r.length === 0) continue;
-      const dto: ExportPartDto = { key: p.key, label_en: p.label_en, label_ar: p.label_ar, master_sheet: p.key === 'dismantle' ? MASTER_SHEET : partSheet(p.key, p.map) };
+      const dto: ExportPartDto = { key: p.key, label_en: p.label_en, label_ar: p.label_ar, register_sheet: p.key === 'dismantle' ? EXCEL_WORKBOOK_SHEET : partSheet(p.key, p.map) };
       if (withCols) dto.columns = await this.columnsOf(auth, p, cols, ms);
       items.push(dto);
     }
@@ -289,7 +289,7 @@ export class MasterExportService extends ExportJobService {
     const today = await this.today();
     if (body.as_of && body.as_of > today) throw problems.validation([{ path: '/as_of', code: 'future_date', message: 'The date is in the future.' }]);
     if (body.as_of && body.as_of < today) {
-      // the Master values are the live read model (site_master_values); there is no history to rebuild an earlier day from (contract 0.15.34)
+      // the Excel workbook values are the live read model (excel_values); there is no history to rebuild an earlier day from (contract 0.15.34)
       throw problems.validation([{ path: '/as_of', code: 'as_of_unsupported', message: 'Only today can be exported: past values are not kept.' }]);
     }
 
@@ -297,10 +297,10 @@ export class MasterExportService extends ExportJobService {
       const format: PackFormat = body.format ?? 'xlsx';
       await this.pack.precheck(auth, format);
       const packScope: Scope = { kind: 'master_export', export_kind: 'pack', parts: [], view: null, regions: null, as_of: today, pack_format: format };
-      return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
+      return this.idem.run(auth.user.id, 'startExcelWorkbookExport', idemKey, body, async () => {
         const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(packScope)}::jsonb)::text AS id`);
         const id = (r[0] as { id: string }).id;
-        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.start', 'master_export', ${id}::text, NULL, ${JSON.stringify({ kind: 'pack', pack: 'weekly', format, as_of: today })}::jsonb, NULL)`);
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('excel_workbook_export.start', 'master_export', ${id}::text, NULL, ${JSON.stringify({ kind: 'pack', pack: 'weekly', format, as_of: today })}::jsonb, NULL)`);
         onStarted(() => this.schedule(id, auth, packScope, notify));
         return { id, kind: 'master_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date(), finished_at: null };
       });
@@ -361,10 +361,10 @@ export class MasterExportService extends ExportJobService {
       view = body.view;
     }
     const scope: Scope = { kind: 'master_export', export_kind: exportKind, parts: exportKind === 'view' ? [] : parts, view, regions: body.regions ?? null, as_of: body.as_of ?? today, ...(pack ? { site_id: pack.id, site_code: pack.site_code } : {}) };
-    return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
+    return this.idem.run(auth.user.id, 'startExcelWorkbookExport', idemKey, body, async () => {
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(scope)}::jsonb)::text AS id`);
       const id = (r[0] as { id: string }).id;
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.start', 'master_export', ${id}::text, NULL,
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('excel_workbook_export.start', 'master_export', ${id}::text, NULL,
         ${JSON.stringify({ kind: exportKind, parts, view, regions: scope.regions, as_of: scope.as_of, site_id: scope.site_id ?? null })}::jsonb, NULL)`);
       onStarted(() => this.schedule(id, auth, scope, notify));
       return { id, kind: 'master_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date(), finished_at: null };
@@ -389,21 +389,21 @@ export class MasterExportService extends ExportJobService {
     };
   }
 
-  /** The file name: the full Master, one part, or several parts. */
+  /** The file name: the full Excel workbook, one part, or several parts. */
   private fileName(s: Scope, at: Date): string {
     if (s.export_kind === 'site_pack') return `PMIS_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.zip`;
     if (s.export_kind === 'pack') return `PMIS_Weekly_Pack_${ymd(at)}.${s.pack_format === 'pdf' ? 'pdf' : 'xlsx'}`;
-    if (s.export_kind === 'full') return `PMIS_Site_Master_${ymd(at)}.xlsx`;
+    if (s.export_kind === 'full') return `PMIS_Site_Register_${ymd(at)}.xlsx`;
     const parts = s.export_kind === 'view' && s.view ? [s.view.source] : s.parts;
     const tag = parts.length === 1 ? (parts[0] as string).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('') : 'Parts';
     return `PMIS_${tag}_${ymd(at)}.xlsx`;
   }
 
-  /** GET /exports/master/{id}/download: the requester's own finished file only (anyone else: 404), audited before the first byte. */
+  /** GET /exports/excel-workbook/{id}/download (the retired /exports/master path is an alias): the requester's own finished file only (anyone else: 404), audited before the first byte. */
   async download(auth: AuthContext, rawId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
     const j = await this.ownedJob<JobRow>(auth, rawId);
     const name = this.fileName(j.scope, j.created_at);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.download', 'master_export', ${j.id}::text, NULL,
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('excel_workbook_export.download', 'master_export', ${j.id}::text, NULL,
       ${JSON.stringify({ export_id: j.id, download_name: name, site_id: j.scope.site_id ?? null, kind: j.scope.export_kind, parts: j.scope.parts, view: j.scope.view, regions: j.scope.regions,
         row_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb, NULL)`);
     return this.downloadFile(j, name,
@@ -412,13 +412,13 @@ export class MasterExportService extends ExportJobService {
 
   // ------------------------------------------------------------------ the worker
   private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): void {
-    this.scheduleWork(id, 'master export', () => this.work(id, auth, scope, notify));
+    this.scheduleWork(id, 'excel workbook export', () => this.work(id, auth, scope, notify));
   }
 
   private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
-    const tmp = join(tmpdir(), `workspace-master-${id}.${pack ? 'zip' : 'xlsx'}`);
+    const tmp = join(tmpdir(), `workspace-excel-workbook-${id}.${pack ? 'zip' : 'xlsx'}`);
     let key: string | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
@@ -438,14 +438,14 @@ export class MasterExportService extends ExportJobService {
         }
         const size = (await fs.stat(tmp)).size;
         // generated by Workspace from database values only: stored encrypted, not sent to the virus scanner (Q195, as the log exports);
-        // the key comes from the Excel surface registry prefix (weekly pack and Master export are distinct surfaces)
+        // the key comes from the Excel surface registry prefix (weekly pack and Excel workbook export are distinct surfaces)
         key = await storeExcelSurfaceWorkbookStream(
-          this.storage.store, scope.export_kind === 'pack' ? 'weekly-pack' : 'master-export', createReadStream(tmp), size,
+          this.storage.store, scope.export_kind === 'pack' ? 'weekly-pack' : 'excel-workbook-export', createReadStream(tmp), size,
         );
-        const master = pack ? undefined : counts.find((c) => c.sheet === MASTER_SHEET);
-        const rowCount = master ? master.rows : counts.reduce((n, c) => n + c.rows, 0);
+        const registerSheet = pack ? undefined : counts.find((c) => c.sheet === EXCEL_WORKBOOK_SHEET);
+        const rowCount = registerSheet ? registerSheet.rows : counts.reduce((n, c) => n + c.rows, 0);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${rowCount}::int, ${size}::bigint, ${key}::text, NULL)`);
-        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.done', 'master_export', ${id}::text, NULL,
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('excel_workbook_export.done', 'master_export', ${id}::text, NULL,
           ${JSON.stringify({ kind: scope.export_kind, parts: scope.parts, view: scope.view, regions: scope.regions, site_id: scope.site_id ?? null, row_count: rowCount, sheets: counts, size_bytes: size })}::jsonb, NULL)`);
         if (notify && notify.mail !== false) await this.notifyOwner(auth, id, notify.name, true, rowCount, null);
         // R1-3 (0900): the schedule alert slot is evaluated with the row count this run produced; a failing
@@ -463,7 +463,7 @@ export class MasterExportService extends ExportJobService {
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
       if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
-      await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
+      await this.syslog.write('error', 'excel workbook export failed', { job_id: id, error: msg });
     } finally {
       await fs.rm(tmp, { force: true }).catch(() => undefined);
     }
@@ -488,7 +488,7 @@ export class MasterExportService extends ExportJobService {
 
   /**
    * D5 (0.15.461): the site pack of one site, a zip with one workbook per part and a README. It runs as the requester (row-level security, the export
-   * grant per part and region), offers only the columns the caller may export (a Master column of another part needs that part's grant; a hidden site
+   * grant per part and region), offers only the columns the caller may export (a Excel workbook column of another part needs that part's grant; a hidden site
    * custom field is left out), and skips voided records. Project-wide figures and the dismantle part are not in a site pack.
    */
   private async writePack(file: string, id: string, auth: AuthContext, scope: Scope): Promise<SheetCount[]> {
@@ -511,7 +511,7 @@ export class MasterExportService extends ExportJobService {
         const wb = workbookWriter(tmp);
         const view: View = { source: k, filters: { site_id: siteId }, columns };
         let c: SheetCount;
-        if (k === 'sites' || k === 'milestones') c = await this.masterViewSheet(wb, auth, view, regs, regionsOf, siteId);
+        if (k === 'sites' || k === 'milestones') c = await this.excelWorkbookViewSheet(wb, auth, view, regs, regionsOf, siteId);
         else if (k === 'tasks') c = await this.tasksViewSheet(wb, auth, view, regs);
         else c = await this.registerSheet(wb, auth, p, regs, regionNames, { filters: { site_id: siteId }, columns, skipVoided: true });
         await wb.commit();
@@ -551,18 +551,18 @@ export class MasterExportService extends ExportJobService {
       const v = scope.view;
       const p = info.get(v.source) as PartInfo;
       const regs = regionsOf.get(v.source) ?? null;
-      if (v.source === 'sites' || v.source === 'milestones') counts.push(await this.masterViewSheet(wb, auth, v, regs, regionsOf));
+      if (v.source === 'sites' || v.source === 'milestones') counts.push(await this.excelWorkbookViewSheet(wb, auth, v, regs, regionsOf));
       else if (v.source === 'tasks') counts.push(await this.tasksViewSheet(wb, auth, v, regs));
       else if (v.source === 'project_status') counts.push(await this.projectStatusSheet(wb, auth, regs, v.columns));
       else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns, includeTotals: v.include_totals === true }));
     } else {
       const parts = scope.parts.filter((k) => info.has(k));
-      const masterParts = parts.filter((k) => MASTER_SHEET_PARTS.includes(k));
-      const steps = (masterParts.length ? 1 : 0) + parts.filter((k) => !NON_REGISTER.includes(k) || k === 'project_status').length;
+      const registerParts = parts.filter((k) => EXCEL_WORKBOOK_SHEET_PARTS.includes(k));
+      const steps = (registerParts.length ? 1 : 0) + parts.filter((k) => !NON_REGISTER.includes(k) || k === 'project_status').length;
       let done = 0;
       const tick = async () => { done++; await this.progress(id, auth, done / Math.max(1, steps)); };
-      if (masterParts.length) {
-        counts.push(await this.masterSheet(wb, auth, masterParts, regionsOf));
+      if (registerParts.length) {
+        counts.push(await this.excelWorkbookSheet(wb, auth, registerParts, regionsOf));
         await tick();
       }
       if (parts.includes('project_status')) {
@@ -575,12 +575,12 @@ export class MasterExportService extends ExportJobService {
         await tick();
       }
     }
-    // the last sheet says what the file holds (it is not a Master sheet: the comparison reads the sheets above)
+    // the last sheet says what the file holds (it is not a Excel workbook sheet: the comparison reads the sheets above)
     const about = new SheetWriter(wb.addWorksheet('Export Info'));
     const me = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
     const lines: [string, unknown][] = [
       ['Export', scope.export_kind], ['Parts', scope.export_kind === 'view' ? scope.view?.source : scope.parts.join(', ')],
-      ['Filters', scope.view ? JSON.stringify(scope.view.filters) : ''], ['Columns', scope.view ? scope.view.columns.join(', ') : 'Master layout'],
+      ['Filters', scope.view ? JSON.stringify(scope.view.filters) : ''], ['Columns', scope.view ? scope.view.columns.join(', ') : 'Excel workbook layout'],
       ['Regions', scope.regions ? scope.regions.map((r) => regionNames.get(r) ?? r).join(', ') : 'All of your export regions'], ['As of', scope.as_of],
       ['Generated at', new Date().toISOString()], ['Generated by', `${me[0]?.display_name ?? ''} ${me[0]?.employee_id?.trim() ?? ''}`.trim()],
       ['Personal columns', 'Landlord and contact columns are left empty (decision Q469).'],
@@ -592,16 +592,16 @@ export class MasterExportService extends ExportJobService {
     return counts;
   }
 
-  // ------------------------------------------------------------------ the Master sheet
-  /** The values of the Master columns of some sites, from the read model of Site Master (site_master_values); register-owned values need the register's view grant in the site's region. */
-  private async masterValues(auth: AuthContext, ids: string[], ords: number[], siteRegion: Map<string, number>): Promise<Map<string, Map<number, string | null>>> {
+  // ------------------------------------------------------------------ the Excel workbook sheet
+  /** The values of the Excel workbook columns of some sites, from the read model of Excel workbook (excel_values); register-owned values need the register's view grant in the site's region. */
+  private async excelWorkbookValues(auth: AuthContext, ids: string[], ords: number[], siteRegion: Map<string, number>): Promise<Map<string, Map<number, string | null>>> {
     const vals = await this.db.tx.$queryRaw<{ site_id: string; ord: number; value: string | null; register_key: string | null; kind: string | null }[]>(Prisma.sql`
-      SELECT v.site_id::text AS site_id, v.ord, v.value, v.register_key, v.src_kind AS kind FROM site_master_values v
+      SELECT v.site_id::text AS site_id, v.ord, v.value, v.register_key, v.src_kind AS kind FROM excel_values v
       WHERE v.site_id = ANY(${ids}::uuid[]) AND v.ord = ANY(${ords}::int[])`);
     // a not-tracked column filled by a site custom field follows that field's rule for the caller (hidden = left empty)
     const hiddenOrds = vals.some((v) => v.kind === 'custom_field')
       ? new Set((await this.db.tx.$queryRaw<{ ord: number }[]>(Prisma.sql`
-          SELECT mc.ord FROM field_definitions fd JOIN master_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
+          SELECT mc.ord FROM field_definitions fd JOIN excel_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
           WHERE fd.entity_type::text = 'site' AND fd.is_active
             AND coalesce(app_resolve_field_access(${auth.user.id}::uuid, fd.id)::text, 'edit') = 'hidden'`)).map((r) => r.ord))
       : new Set<number>();
@@ -639,28 +639,28 @@ export class MasterExportService extends ExportJobService {
   }
 
   /**
-   * The Master sheet of a full or partial export: the 187 columns in the Master's order and header rows, plus the site custom fields with a Master export
-   * column. Every column is kept (the layout can be pasted into the Master); a part not chosen, or not exportable in the site's region, stays empty.
+   * The Excel workbook sheet of a full or partial export: the 187 columns in the Excel workbook order and header rows, plus the site custom fields with a Excel workbook export
+   * column. Every column is kept (the layout can be pasted into the Excel workbook sheet); a part not chosen, or not exportable in the site's region, stays empty.
    */
-  private async masterSheet(wb: ReturnType<typeof workbookWriter>, auth: AuthContext, parts: PartKey[], regionsOf: Map<PartKey, number[] | null>): Promise<SheetCount> {
-    const cols = padMasterColumns(await this.masterColumns());
+  private async excelWorkbookSheet(wb: ReturnType<typeof workbookWriter>, auth: AuthContext, parts: PartKey[], regionsOf: Map<PartKey, number[] | null>): Promise<SheetCount> {
+    const cols = padRegisterColumns(await this.registerCatalog());
     const ms = await this.milestoneLetters();
     const custom = parts.includes('sites') ? await this.siteCustomFields(auth) : [];
     const owner = cols.map((c) => columnPart(c, ms));
-    const sheet = new SheetWriter(wb.addWorksheet(MASTER_SHEET, { views: [{ state: 'frozen', xSplit: 2, ySplit: MASTER_FIRST_DATA_ROW - 1 }] }));
-    const head = masterHeaderRows([...cols, ...custom.map((f, i) => ({ group_top: i === 0 ? 'CUSTOM FIELDS' : null, group_mid: null, name: `${f.label_en} (${f.letter})` }))]);
+    const sheet = new SheetWriter(wb.addWorksheet(EXCEL_WORKBOOK_SHEET, { views: [{ state: 'frozen', xSplit: 2, ySplit: EXCEL_WORKBOOK_FIRST_DATA_ROW - 1 }] }));
+    const head = registerHeaderRows([...cols, ...custom.map((f, i) => ({ group_top: i === 0 ? 'CUSTOM FIELDS' : null, group_mid: null, name: `${f.label_en} (${f.letter})` }))]);
     head.forEach((r, i) => sheet.write(i + 1, r, false));
     const union = unionRegions(parts.map((k) => regionsOf.get(k) ?? null));
     const sites = await this.db.tx.$queryRaw<{ id: string; site_code: string; region_id: number; custom: Record<string, unknown> | null }[]>(Prisma.sql`
       SELECT s.id::text AS id, s.site_code, s.region_id, s.custom FROM sites s
       WHERE s.is_active ${union === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${union}::int[])`}
       ORDER BY s.site_code COLLATE "C"`);
-    const ords = cols.filter((c) => c.owner !== BLANK_MASTER_OWNER).map((c) => c.ord);
-    let rowNo = MASTER_FIRST_DATA_ROW;
-    for (let i = 0; i < sites.length; i += MASTER_ROW_BATCH) {
-      const batch = sites.slice(i, i + MASTER_ROW_BATCH);
+    const ords = cols.filter((c) => c.owner !== BLANK_REGISTER_OWNER).map((c) => c.ord);
+    let rowNo = EXCEL_WORKBOOK_FIRST_DATA_ROW;
+    for (let i = 0; i < sites.length; i += EXCEL_WORKBOOK_ROW_BATCH) {
+      const batch = sites.slice(i, i + EXCEL_WORKBOOK_ROW_BATCH);
       const region = new Map(batch.map((s) => [s.id, s.region_id]));
-      const values = await this.masterValues(auth, batch.map((s) => s.id), ords, region);
+      const values = await this.excelWorkbookValues(auth, batch.map((s) => s.id), ords, region);
       for (const [j, s] of batch.entries()) {
         const v = values.get(s.id) ?? new Map<number, string | null>();
         const inPart = (k: PartKey | 'all') => {
@@ -669,13 +669,13 @@ export class MasterExportService extends ExportJobService {
           const r = regionsOf.get(k) ?? null;
           return r === null || r.includes(s.region_id);
         };
-        const row: unknown[] = cols.map((c, ci) => (c.owner === BLANK_MASTER_OWNER ? null : c.ord === 1 ? i + j + 1 : inPart(owner[ci] as PartKey | 'all') ? (v.get(c.ord) ?? null) : null));
+        const row: unknown[] = cols.map((c, ci) => (c.owner === BLANK_REGISTER_OWNER ? null : c.ord === 1 ? i + j + 1 : inPart(owner[ci] as PartKey | 'all') ? (v.get(c.ord) ?? null) : null));
         for (const f of custom) row.push(inPart('sites') ? (s.custom ?? {})[f.code] : null);
         sheet.write(rowNo++, row);
       }
     }
     await sheet.commit();
-    return { sheet: MASTER_SHEET, part: parts.join(','), rows: sheet.rows };
+    return { sheet: EXCEL_WORKBOOK_SHEET, part: parts.join(','), rows: sheet.rows };
   }
 
   /** Paged read of a list endpoint through its own service (its filters, its F3 filter tree, its visibility and field rules). */
@@ -694,13 +694,13 @@ export class MasterExportService extends ExportJobService {
     }
   }
 
-  /** "Export current view" of the Sites list or Site Master: the rows of GET /sites with the same query, the chosen columns in screen order, Master header rows. */
-  private async masterViewSheet(
+  /** "Export current view" of the Sites list or Excel workbook: the rows of GET /sites with the same query, the chosen columns in screen order, Excel workbook header rows. */
+  private async excelWorkbookViewSheet(
     wb: ReturnType<typeof workbookWriter>, auth: AuthContext, v: View, regs: number[] | null, regionsOf: Map<PartKey, number[] | null>, onlySite?: string,
   ): Promise<SheetCount> {
-    const cols = await this.masterColumns();
+    const cols = await this.registerCatalog();
     const ms = await this.milestoneLetters();
-    // a Master column owned by another part (milestones, tasks, dismantle) is written only where the caller may export that part
+    // a Excel workbook column owned by another part (milestones, tasks, dismantle) is written only where the caller may export that part
     const canPart = (own: PartKey | 'all', region: number): boolean => {
       if (own === 'all') return true;
       if (!regionsOf.has(own)) return false;
@@ -717,16 +717,16 @@ export class MasterExportService extends ExportJobService {
       const cf = custom.get(code);
       return { code, ord: null, own: 'all', head: { group_top: null, group_mid: null, name: cf ? cf.label_en : (fixed?.en ?? code) } };
     });
-    const sheet = new SheetWriter(wb.addWorksheet(MASTER_SHEET, { views: [{ state: 'frozen', ySplit: MASTER_FIRST_DATA_ROW - 1 }] }));
-    masterHeaderRows(spec.map((s) => s.head)).forEach((r, i) => sheet.write(i + 1, r, false));
+    const sheet = new SheetWriter(wb.addWorksheet(EXCEL_WORKBOOK_SHEET, { views: [{ state: 'frozen', ySplit: EXCEL_WORKBOOK_FIRST_DATA_ROW - 1 }] }));
+    registerHeaderRows(spec.map((s) => s.head)).forEach((r, i) => sheet.write(i + 1, r, false));
     const ords = spec.map((s) => s.ord).filter((o): o is number => o !== null);
-    let rowNo = MASTER_FIRST_DATA_ROW;
+    let rowNo = EXCEL_WORKBOOK_FIRST_DATA_ROW;
     for await (const items of this.pages((q) => this.sites.list(auth, q) as Promise<{ items: unknown[]; page: { next_cursor: string | null } }>, { ...v.filters, ...(v.sort ? { sort: v.sort } : {}) })) {
       const page = items.filter((it) => (regs === null || regs.includes(Number(it.region_id))) && (!onlySite || String(it.id) === onlySite));
       if (!page.length) continue;
       const ids = page.map((it) => String(it.id));
       const region = new Map(page.map((it) => [String(it.id), Number(it.region_id)]));
-      const values = await this.masterValues(auth, ids, ords, region);
+      const values = await this.excelWorkbookValues(auth, ids, ords, region);
       const customs = custom.size
         ? new Map((await this.db.tx.$queryRaw<{ id: string; custom: Record<string, unknown> | null }[]>(Prisma.sql`SELECT id::text AS id, custom FROM sites WHERE id = ANY(${ids}::uuid[])`)).map((r) => [r.id, r.custom ?? {}]))
         : new Map<string, Record<string, unknown>>();
@@ -741,7 +741,7 @@ export class MasterExportService extends ExportJobService {
       }
     }
     await sheet.commit();
-    return { sheet: MASTER_SHEET, part: v.source, rows: sheet.rows };
+    return { sheet: EXCEL_WORKBOOK_SHEET, part: v.source, rows: sheet.rows };
   }
 
   /** "Export current view" of the task grid of a site: GET /sites/{id}/tasks with the same query (stage, stream, view, F3 filter), the chosen columns. */
@@ -798,13 +798,13 @@ export class MasterExportService extends ExportJobService {
   }
 
   /**
-   * A register sheet in its Master layout (register maps of the Master import read in reverse, or the template columns). The rows are the current
+   * A register sheet in its Excel workbook layout (register maps of the Excel workbook import read in reverse, or the template columns). The rows are the current
    * records the register list shows the caller (GET /registers/{key}/records: visibility, field rules, F3 filter), limited to the export regions; a
    * voided record is left out of a full or partial export. A view export keeps the list's own filters and the chosen columns in screen order.
    */
   /**
    * Contract 0.15.266 (migration 0371): the archive of a project data reset. One sheet per register on the CURRENT template (the sheet layout of the
-   * Master export, so the file can be uploaded again through the template), holding only the records the reset deletes, in every state. The caller
+   * Excel workbook export, so the file can be uploaded again through the template), holding only the records the reset deletes, in every state. The caller
    * runs it as the System Admin who makes the archive. Returns the rows per register.
    */
   async archiveRegisters(auth: AuthContext, filename: string, byRegister: Map<string, Set<string>>): Promise<SheetCount[]> {

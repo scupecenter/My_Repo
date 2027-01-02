@@ -1,4 +1,4 @@
--- Site Register stream templates and TPL-MASTER (migration 0051). The application role only reads the Master columns, the task fields of the stream
+-- Excel workbook stream templates and TPL-MASTER (migration 0051). The application role only reads the Master columns, the task fields of the stream
 -- templates, their rules and the TPL-MASTER sheet names; it reaches the batches only through the dispatchers imp_stage_batch, imp_stage_master,
 -- imp_submit_batch and imp_decide_batch. The register functions behind the dispatchers, the task staging and the task flow are not callable by it, so
 -- a stream batch cannot be staged, sent or decided around the checks. A stream batch is visible like any batch: to its uploader and to people who see
@@ -30,7 +30,7 @@ UPDATE import_batch_rows SET task_submitted_at = now() WHERE task_instance_id IS
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-INSERT INTO master_columns (ord, letter, header, owner) VALUES (500, 'ZZ', 'Forged', 'task');
+INSERT INTO excel_columns (ord, letter, header, owner) VALUES (500, 'ZZ', 'Forged', 'task');
 -- @end
 
 -- @case TS-04
@@ -179,7 +179,7 @@ SELECT imp_stage_batch('TPL-CIVIL',
 -- @end
 
 -- @case TS-20
--- @title Alice stages a stream file with the right header but no right to import tasks of the Site Register (the database refuses it, whatever the API did)
+-- @title Alice stages a stream file with the right header but no right to import tasks of the Excel workbook (the database refuses it, whatever the API did)
 -- @category templates-streams
 -- @actor ALICE
 -- @region 1
@@ -311,7 +311,7 @@ SELECT count(*) FROM import_batches WHERE file_name = 'sec-stream-tri.xlsx' AND 
 -- @actor BOB
 -- @region 1
 -- @expect output 187
-SELECT count(*) FROM master_columns;
+SELECT count(*) FROM excel_columns;
 -- @end
 
 -- @case TS-35

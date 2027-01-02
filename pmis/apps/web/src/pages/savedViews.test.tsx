@@ -33,7 +33,7 @@ describe('saved views as tabs', () => {
 });
 
 describe('saved views on the list screens', () => {
-  it('saves the filters and the columns of the Site Register, and applies both again', async () => {
+  it('saves the filters and the columns of the Excel workbook, and applies both again', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<Sites />, { route: '/sites?layout=list&region_id=1' });

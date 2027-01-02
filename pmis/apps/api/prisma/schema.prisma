@@ -1241,7 +1241,7 @@ model StageDefinition {
   counts_in_project_status Boolean @default(true)
   approval_levels          Int     @default(3)
   is_active                Boolean @default(true)
-  stream_code              String? // the stream (Site Register sub-section) this stage belongs to; migration 0015
+  stream_code              String? // the stream (Excel workbook sub-section) this stage belongs to; migration 0015
 
   workflow     WorkflowDefinition @relation(fields: [workflow_id], references: [id], onDelete: Cascade)
   stream       WorkflowStream?    @relation(fields: [workflow_id, stream_code], references: [workflow_id, code])
@@ -1257,7 +1257,7 @@ model StageDefinition {
   @@map("stage_definitions")
 }
 
-// A stream groups stages for the Site Register sub-sections (owner decision 2026-10-29). Versioned with the workflow definition.
+// A stream groups stages for the Excel workbook sub-sections (owner decision 2026-10-29). Versioned with the workflow definition.
 model WorkflowStream {
   workflow_id String  @db.Uuid
   code        String
@@ -1273,7 +1273,7 @@ model WorkflowStream {
   @@map("workflow_streams")
 }
 
-// A view groups tasks for the CW / TE / O&M tabs of the Site Register (owner decision 2026-10-31, Q98; migration 0023). Versioned with the workflow definition.
+// A view groups tasks for the CW / TE / O&M tabs of the Excel workbook (owner decision 2026-10-31, Q98; migration 0023). Versioned with the workflow definition.
 model WorkflowView {
   workflow_id String  @db.Uuid
   code        String
@@ -1996,7 +1996,7 @@ model MasterColumn {
 
   fields TemplateTaskField[]
 
-  @@map("master_columns")
+  @@map("excel_columns")
 }
 
 // The task fields a stream template (and the Master sheet) carries beyond the generic planned and actual date (0051). field_key: planned_date, planned_start,
@@ -2431,7 +2431,7 @@ model SlaMasterColumn {
   inherited      Boolean @default(false)
   note           String?
 
-  @@map("sla_master_columns")
+  @@map("sla_excel_columns")
 }
 
 model BaselineVersion {

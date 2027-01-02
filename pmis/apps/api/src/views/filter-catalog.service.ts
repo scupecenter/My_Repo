@@ -27,7 +27,7 @@ import {
  * Built-in fields are constants of this file with fixed SQL over the aliases of each list query:
  *   - sites, sites-stream: `s` = sites (GET /sites, GET /site-master/{menu}/rows);
  *   - dashboard (0.15.45): the same fields as `sites`; the dashboard endpoints narrow their site set with it;
- *   - site-master-<menu> (0.15.45): the `sites` fields plus the Master columns of the menu (`m:<ord>`, the value of site_master_values; one derived table per
+ *   - site-master-<menu> (0.15.45): the `sites` fields plus the Master columns of the menu (`m:<ord>`, the value of excel_values; one derived table per
  *     column used, joined by GET /site-master/{menu}/rows);
  *   - site-tasks, tasks-board: `t` = task_instances, `td` = task_definitions, `st` = stage_definitions, `s` = sites (GET /sites/{id}/tasks; F5 GET /boards/tasks);
  *   - register-<key>: `r` = register_records, `s` = sites (GET /registers/{key}/records).
@@ -135,7 +135,7 @@ type OptionWant =
 
 /** Master columns whose value is already a field of `sites` (same value, same label): the sites field is offered, not a second copy. */
 const MASTER_ORD_IS_SITE_FIELD = new Set([2, 4, 5, 6, 7, 10, 11, 13, 14, 15, 16, 17, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 180, 181, 182]);
-/** Master columns whose value is read from a register through a branch of site_master_values that has no row in task_field_sources (migration 0133). */
+/** Master columns whose value is read from a register through a branch of excel_values that has no row in task_field_sources (migration 0133). */
 const VIEW_REGISTER_ORDS: Record<number, string> = {
   18: 'as_built',
   104: 'as_built',
@@ -225,7 +225,7 @@ export class FilterCatalogService {
 
   /**
    * The modules whose view right the filter fields of the screens of 0.15.45 need (they have no saved views, so sv_screen_module does not know them), or
-   * null for the other screens. The dashboard shows site data, so it needs the Site Register as well.
+   * null for the other screens. The dashboard shows site data, so it needs the Excel workbook as well.
    */
   static modulesOf(screen: string): string[] | null {
     if (screen === 'dashboard') return ['dashboard', 'sites'];
@@ -390,7 +390,7 @@ export class FilterCatalogService {
     const fixed = new Map<number, string[]>();
     if (listOrds.length) {
       const o = await this.db.tx.$queryRaw<{ ord: number; options: unknown }[]>(Prisma.sql`
-        SELECT mc.ord, tf.options FROM master_columns mc JOIN template_task_fields tf ON tf.master_col = mc.letter AND tf.is_active
+        SELECT mc.ord, tf.options FROM excel_columns mc JOIN template_task_fields tf ON tf.master_col = mc.letter AND tf.is_active
         WHERE mc.ord = ANY(${listOrds}::int[]) AND tf.options IS NOT NULL`);
       for (const r of o) if (Array.isArray(r.options) && r.options.every((x) => typeof x === 'string')) fixed.set(r.ord, r.options as string[]);
     }
@@ -402,7 +402,7 @@ export class FilterCatalogService {
       if (type === 'list' && !c.list_catalogue && !fixed.get(c.ord)) type = 'text'; // a list column with no list defined yet has no values to offer
       const alias = Prisma.raw(`fmv${c.ord}`);
       const key = `m:${c.ord}`;
-      const join = Prisma.sql`LEFT JOIN LATERAL (SELECT min(v.value) AS value FROM site_master_values v
+      const join = Prisma.sql`LEFT JOIN LATERAL (SELECT min(v.value) AS value FROM excel_values v
         WHERE v.site_id = s.id AND v.ord = ${c.ord}::int
           AND (v.register_key IS NULL ${regConds.length ? Prisma.sql`OR ${Prisma.join(regConds, ' OR ')}` : Prisma.empty})) ${alias} ON true`;
       const raw = Prisma.sql`${alias}.value`;
@@ -444,10 +444,10 @@ export class FilterCatalogService {
     const visible = new Map<string, number[] | null>();
     for (const d of defs) if (d.regions === null || d.regions.length) visible.set(d.register_key, d.regions);
     const hidden = await this.db.tx.$queryRaw<{ ord: number }[]>(Prisma.sql`
-      SELECT mc.ord FROM field_definitions fd JOIN master_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
+      SELECT mc.ord FROM field_definitions fd JOIN excel_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
       WHERE fd.entity_type::text = 'site' AND fd.is_active AND coalesce(app_resolve_field_access(app_actor(), fd.id)::text, 'edit') = 'hidden'`);
     const regs = await this.db.tx.$queryRaw<{ ord: number; register_key: string }[]>(Prisma.sql`
-      SELECT mc.ord, x.register_key FROM task_field_sources x JOIN master_columns mc ON mc.letter = x.master_col WHERE x.is_active AND x.master_col IS NOT NULL`);
+      SELECT mc.ord, x.register_key FROM task_field_sources x JOIN excel_columns mc ON mc.letter = x.master_col WHERE x.is_active AND x.master_col IS NOT NULL`);
     const registerOf = new Map<number, string>(Object.entries(VIEW_REGISTER_ORDS).map(([o, k]) => [Number(o), k]));
     for (const r of regs) registerOf.set(r.ord, r.register_key);
     return {
@@ -1028,7 +1028,7 @@ export class FilterCatalogService {
   async siteSet(q: Record<string, unknown>): Promise<string[] | null> {
     const { where } = await this.compile('dashboard', q);
     if (!where) return null;
-    await this.access.requireRegions('sites', 'view'); // the filter reads site data: the Site Register right is needed, as for the catalogue
+    await this.access.requireRegions('sites', 'view'); // the filter reads site data: the Excel workbook right is needed, as for the catalogue
     const regs = await this.access.regions('sites', 'view');
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT s.id::text AS id FROM sites s WHERE s.is_active ${regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`} AND ${where}`);

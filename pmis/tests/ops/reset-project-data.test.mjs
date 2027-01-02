@@ -341,7 +341,7 @@ function main() {
   check(`keep: all ${keepTables.length + 1} KEEP and optional identity tables unchanged by everything row for row (user_sessions apart)`, keepChanged.length === 0, keepChanged.join(', '));
   check('keep: users, passwords, two-factor, recovery codes, groups, departments are present', ['users', 'local_credentials', 'user_totp', 'user_recovery_codes', 'group_members', 'departments'].every((t) => after.get(t).n > 0));
   check('keep: configuration present (workflow, SLA, lists, templates, matrix, settings, master columns, warehouse items)',
-    ['task_definitions', 'sla_rules', 'list_values', 'template_versions', 'matrix_cells', 'settings', 'master_columns', 'warehouse_items', 'holidays', 'doc_sequences', 'doc_number_issues', 'external_parties']
+    ['task_definitions', 'sla_rules', 'list_values', 'template_versions', 'matrix_cells', 'settings', 'excel_columns', 'warehouse_items', 'holidays', 'doc_sequences', 'doc_number_issues', 'external_parties']
       .every((t) => after.get(t).n > 0 && after.get(t).n === before.get(t).n));
 
   const sessionsAfter = q('SELECT count(*) FILTER (WHERE revoked_at IS NULL) || \'|\' || count(*) FILTER (WHERE revoke_reason = \'project_data_reset\') FROM user_sessions;');

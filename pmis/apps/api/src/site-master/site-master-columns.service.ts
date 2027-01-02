@@ -93,7 +93,7 @@ export class SiteMasterColumnsService {
       ]);
     await this.requireAdmin();
     const items = await this.door<(ColumnAdminRow & Json)[]>(
-      Prisma.sql`SELECT site_master_columns_list(${inc}::boolean) AS r`,
+      Prisma.sql`SELECT site_excel_columns_list(${inc}::boolean) AS r`,
     );
     const list = Array.isArray(items) ? items : [];
     return {

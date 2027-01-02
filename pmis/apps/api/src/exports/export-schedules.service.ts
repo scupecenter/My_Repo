@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { MasterExportService } from './master-export.service';
+import { ExcelWorkbookExportService } from './excel-workbook-export.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import {
@@ -21,12 +21,12 @@ import {
 
 const itemSchema = z.object({
   ...scheduleItemHead,
-  // 0659: `view` is one register or Master view, the same body as POST /exports/master (checked again when the schedule starts)
+  // 0659: `view` is one register or Excel workbook view, the same body as POST /exports/excel-workbook (checked again when the schedule starts)
   spec: z.object({
     parts: z.array(z.string().max(60)).max(40).optional(),
     regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
-    // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
+    // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/excel-workbook
     pack: z.literal('weekly').optional(),
     format: z.enum(['xlsx', 'pdf']).optional(),
   }).strict().default({}),
@@ -57,7 +57,7 @@ const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
 
 /**
- * Scheduled recurring Master export (contract 0.15.99, migration 0251). No job runs as a person: when the owner opens Exports, each due schedule of the
+ * Scheduled recurring Excel workbook export (contract 0.15.99, migration 0251). No job runs as a person: when the owner opens Exports, each due schedule of the
  * owner starts in that same request through the normal start path (the owner's own session, grants and region rules are checked again by it). A schedule
  * that cannot start records its error and moves to the next due day. The idempotency key is the schedule and its due instant, so a second open does not
  * start it twice.
@@ -67,7 +67,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private readonly log = new Logger('ExportSchedules');
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
+  constructor(private readonly db: DbService, private readonly exports: ExcelWorkbookExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;

@@ -317,7 +317,7 @@ describe('a stream-template batch marked "historical load: accept without docume
 describe('the historical load through the P3 Master import', () => {
   type Cell = string | number | Date | { formula: string; result: unknown };
   async function masterFile(rows: Record<string, Cell>[]): Promise<Buffer> {
-    const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
+    const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM excel_columns WHERE is_active ORDER BY ord');
     const wb = new Xlsx.Workbook();
     wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
     const ws = wb.addWorksheet('Master');

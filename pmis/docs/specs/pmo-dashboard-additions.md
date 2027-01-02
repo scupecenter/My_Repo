@@ -96,7 +96,7 @@ Steering Committee (above PMO) > PMO (central registers and operational hubs: Ca
 Assignment Hub; Custody and Invoices remain independent registers that the Financial Hub reads, never a third
 register) > Projects (Plan, Tasks, Site Hub; Dismantle is a Site Hub sub-menu inside the project, never PMO) >
 Connect > Notifications (one central unit, not part of Connect) > AI/Ask > Work/Data/Library/Logs > Settings.
-Group ids `home`, `registers`, `site_register` and `admin` are kept so saved layouts stay valid; their labels
+Group ids `home`, `registers`, `excel_workbook` and `admin` are kept so saved layouts stay valid; their labels
 read Dashboard, PMO, Projects and Settings. Keys and routes are unchanged, so no link breaks. Screens are pinned
 to their hierarchy heading in `navLayout` whatever group their own carrier declared (`steering_committee` to
 Steering, `assignment_hub` to PMO, `dismantle` to Projects), so the hierarchy holds in any merge order. A legacy

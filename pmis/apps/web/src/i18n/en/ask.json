@@ -84,7 +84,7 @@
   "ask.language_auto": "Automatic",
   "ask.language_en": "English",
   "ask.link_dashboard": "Open the Dashboard",
-  "ask.link_sites": "Open the Site Register",
+  "ask.link_sites": "Open the Excel workbook",
   "ask.max_question_chars": "Maximum question length (characters, up to 2000)",
   "ask.mode_ask": "Ask",
   "ask.mode_draft": "Draft",

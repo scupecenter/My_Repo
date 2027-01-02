@@ -10,7 +10,7 @@ import { NewSite } from './NewSite';
 import { RegisterBatch } from './RegisterBatch';
 import { Sites } from './Sites';
 
-/** Site creation (contract 0.14.0, Q460): the New site form, the template buttons of the Site Register, and the L2 review of a New sites batch. */
+/** Site creation (contract 0.14.0, Q460): the New site form, the template buttons of the Excel workbook, and the L2 review of a New sites batch. */
 const Routed = () => (
   <Routes>
     <Route path="/sites" element={<Sites />} />
@@ -27,7 +27,7 @@ const fill = async (u: ReturnType<typeof userEvent.setup>, o: Record<string, str
   }
 };
 
-describe('Site Register: New site, Download template, Upload', () => {
+describe('Excel workbook: New site, Download template, Upload', () => {
   it('offers all three to somebody who may create sites and use the Templates page', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/sites?layout=list' });
@@ -61,7 +61,7 @@ describe('Site Register: New site, Download template, Upload', () => {
     expect(screen.queryByTestId(`site-name-ar-${siteMeta(1).code}`)).not.toBeInTheDocument();
   });
 
-  it('downloads the New sites template from the Site Register', async () => {
+  it('downloads the New sites template from the Excel workbook', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/sites?layout=list' });
     const u = userEvent.setup();

@@ -74,7 +74,7 @@
     "tab_records": "Records",
     "records_title": "Register records",
     "pick_register": "Choose a register",
-    "records_pick_site": "Choose a site first: site registers show the records of that site.",
+    "records_pick_site": "Choose a site first: excel workbooks show the records of that site.",
     "records_none": "No records saved on this device for this register yet.",
     "new_record_title": "New {{register}} record",
     "edit_record_title": "Edit record",

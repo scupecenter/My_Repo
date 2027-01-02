@@ -379,7 +379,7 @@ export class SearchService {
         ORDER BY u.display_name LIMIT ${limit}`);
     }
     if (type === 'tasks') {
-      // Tasks of the sites the caller may view (the Site Register right and region, as the task grid); row-level security applies beneath.
+      // Tasks of the sites the caller may view (the Excel workbook right and region, as the task grid); row-level security applies beneath.
       const regions = await this.access.regions('sites', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
@@ -405,7 +405,7 @@ export class SearchService {
         ORDER BY i.item_code COLLATE "C" LIMIT ${limit}`);
     }
     if (type === 'snags') {
-      // QC snags: the Quality module in the snag's region and the Site Register right of the site's region (the same two checks as the snag list and photo download).
+      // QC snags: the Quality module in the snag's region and the Excel workbook right of the site's region (the same two checks as the snag list and photo download).
       // The hit opens the Snags section of the site page. Text: type code and names, description, severity, scope, status and the site.
       const sitesR = await this.access.regions('sites', 'view');
       const qualityR = await this.access.regions('quality', 'view');

@@ -9,12 +9,12 @@ import { ExportSchedulesService } from './export-schedules.service';
 import { DrillDownService } from './drill-down.service';
 import { ReportLayoutService } from './report-layout.service';
 import { ReportExternalSourceService } from './report-external-source.service';
-import { MasterExportService } from './master-export.service';
+import { ExcelWorkbookExportService } from './excel-workbook-export.service';
 
-/** Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
+/** Excel workbook format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
 @Controller('exports')
 export class ExportsController {
-  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly drillSvc: DrillDownService, private readonly layouts: ReportLayoutService, private readonly externalSources: ReportExternalSourceService) {}
+  constructor(private readonly exports: ExcelWorkbookExportService, private readonly schedules: ExportSchedulesService, private readonly drillSvc: DrillDownService, private readonly layouts: ReportLayoutService, private readonly externalSources: ReportExternalSourceService) {}
 
   @Get('parts')
   parts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -22,20 +22,20 @@ export class ExportsController {
   }
 
   @ExportAction()
-  @Post('master')
+  @Post(['excel-workbook', 'master'])
   @HttpCode(202)
   start(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
     return this.exports.start(auth, body, key, afterFinish(res));
   }
 
-  /** GET /exports/master: the caller's exports. Opening the first page also starts the caller's due scheduled exports (0.15.99, in the caller's own request). */
-  @Get('master')
+  /** GET /exports/excel-workbook (retired /exports/master alias): the caller's exports. Opening the first page also starts the caller's due scheduled exports (0.15.99, in the caller's own request). */
+  @Get(['excel-workbook', 'master'])
   async list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response) {
     if (typeof q.cursor !== 'string') await this.schedules.runDue(auth, afterFinish(res));
     return this.exports.list(auth, q);
   }
 
-  /** Scheduled Master exports of the caller (0.15.99): list, save (create or change), delete. Own items only. */
+  /** Scheduled Excel workbook exports of the caller (0.15.99): list, save (create or change), delete. Own items only. */
   @Get('schedules')
   listSchedules() {
     return this.schedules.list();
@@ -172,7 +172,7 @@ export class ExportsController {
   }
 
   @ExportAction()
-  @Get('master/:id/download')
+  @Get(['excel-workbook/:id/download', 'master/:id/download'])
   async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const r = await this.exports.download(auth, id);
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);

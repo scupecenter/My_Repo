@@ -6,7 +6,7 @@ import type { DbService } from '../db/db.service';
 
 /**
  * The one visible-task gate (jscpd wave 3): the task id, when the
- * caller may see the task in the Site Register (404 otherwise),
+ * caller may see the task in the Excel workbook (404 otherwise),
  * exactly as the GitHub links and the task checklist each did inline.
  */
 export async function visibleTaskId(db: DbService, access: AccessService, rawId: string): Promise<string> {

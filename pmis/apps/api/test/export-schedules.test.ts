@@ -3,10 +3,10 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { ExportSchedulesService } from '../src/exports/export-schedules.service';
-import { MasterExportService } from '../src/exports/master-export.service';
+import { ExcelWorkbookExportService } from '../src/exports/excel-workbook-export.service';
 import { plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.99 (migration 0251): scheduled Master exports start when the owner opens Exports, never as a background job. */
+/** Contract 0.15.99 (migration 0251): scheduled Excel workbook exports start when the owner opens Exports, never as a background job. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -21,7 +21,7 @@ afterAll(async () => {
 
 type Item = { id: string; name: string; due: boolean; next_due_at: string; last_job_id: string | null; last_error: string | null; retries?: number };
 
-describe('scheduled Master export', () => {
+describe('scheduled Excel workbook export', () => {
   it('saves, lists only the owner\'s own, refuses bad input and another person cannot change it', async () => {
     const a = await plainAdmin(app, db);
     const b = await plainAdmin(app, db);
@@ -62,25 +62,25 @@ describe('scheduled Master export', () => {
     // pretend the schedule was created three days ago, so a day has passed
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
     expect(((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id)?.due).toBe(true);
-    expect((await a.api.call('get', '/exports/master')).status).toBe(200);
+    expect((await a.api.call('get', '/exports/excel-workbook')).status).toBe(200);
     const after = ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id) as Item;
     expect(after.due).toBe(false);
     expect(after.last_error ?? null).toBeNull();
     expect(after.last_job_id).not.toBeNull();
     expect(after.retries ?? 0).toBe(0);
-    const list = await a.api.call('get', '/exports/master');
+    const list = await a.api.call('get', '/exports/excel-workbook');
     expect((list.body.items as { id: string }[]).filter((j) => j.id === after.last_job_id).length).toBe(1);
     // a part that does not exist: the start is refused; the first failure keeps the schedule due for one retry (0.15.9907),
     // the second failure records the error, moves the schedule on and notifies the owner
     const bad = await a.api.call('put', '/exports/schedules', { name: 'Bad part', cadence: 'daily', spec: { parts: ['no_such_part'] } });
     const bid = (bad.body.items as Item[]).find((i) => i.name === 'Bad part')?.id as string;
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [bid]);
-    expect((await a.api.call('get', '/exports/master')).status).toBe(200);
+    expect((await a.api.call('get', '/exports/excel-workbook')).status).toBe(200);
     const first = ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === bid) as Item;
     expect(first.last_error).toBeTruthy();
     expect(first.due).toBe(true);
     expect(first.retries).toBe(1);
-    expect((await a.api.call('get', '/exports/master')).status).toBe(200);
+    expect((await a.api.call('get', '/exports/excel-workbook')).status).toBe(200);
     const failed = ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === bid) as Item;
     expect(failed.last_error).toBeTruthy();
     expect(failed.due).toBe(false);
@@ -118,7 +118,7 @@ describe('scheduled Master export', () => {
     expect(((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id)?.last_job_id ?? null).toBeNull();   // switch OFF: nothing started
     await db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'export.unattended'`);
     expect(await svc.runUnattended()).toBeGreaterThanOrEqual(1);
-    await app.get(MasterExportService).idle();
+    await app.get(ExcelWorkbookExportService).idle();
     const after = ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id) as Item;
     expect(after.last_job_id).not.toBeNull();
     expect(after.due).toBe(false);

@@ -121,7 +121,7 @@ describe('manual entry: draft, L1 submit, L2 approve', () => {
     expect(created[0]!.after).toMatchObject({ draft_id: c.body.id, self_approval: false, cluster_created: true, created_by: l1.user.id });
     expect((await audit('site_draft_create', c.body.id)).length).toBe(1);
     expect((await audit('site_draft_submit', c.body.id)).length).toBe(1);
-    // the Site Register shows it with both names (G9)
+    // the Excel workbook shows it with both names (G9)
     const detail = await l2.api.call('get', `/sites/${site!.id}`);
     expect(detail.status).toBe(200);
     expect(detail.body).toMatchObject({ site_code: body.site_code, name: 'Synthetic Site', name_ar: 'موقع تجريبي', region_id: R, scope_flags: { tower_erection: 'yes', site_adaption: 'na' } });
@@ -612,7 +612,7 @@ describe('G8 (the Site Scenario list) and G9 (the Arabic name)', () => {
     expect(lists.body.items.find((x: { code: string }) => x.code === 'SiteScenario')).toBeDefined();
   });
 
-  it('the Site Register shows the Arabic name next to the English one', async () => {
+  it('the Excel workbook shows the Arabic name next to the English one', async () => {
     const { code: c } = await createSite({ name: 'English Name', name_ar: 'الاسم العربي' });
     const list = await l2.api.call('get', `/sites?q=${c}`);
     expect(list.body.items[0]).toMatchObject({ name: 'English Name', name_ar: 'الاسم العربي' });

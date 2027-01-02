@@ -11,7 +11,7 @@ import { G } from './reg-helpers';
 
 /**
  * Migration 0492 (owner decision D49 part 3, 2026-11-27): the upload policy of the imports. The setting imports.upload_policy is enforce (default, no behaviour
- * change) or accept_incomplete. With accept_incomplete the apply of a Master import run opens the sites of the file first through the door of the screens
+ * change) or accept_incomplete. With accept_incomplete the apply of a Excel workbook import run opens the sites of the file first through the door of the screens
  * (site_workflow_locks_set: unlock right, reason, step-up, audit per site). Synthetic data only. Region 6.
  */
 let app: NestExpressApplication;
@@ -70,10 +70,10 @@ describe('Settings, Imports: the upload policy setting', () => {
 
 type Cell = string | number | Date | null;
 async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
-  const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
+  const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM excel_columns WHERE is_active ORDER BY ord');
   const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
-  const ws = wb.addWorksheet('Master');
+  const ws = wb.addWorksheet('Excel workbook');
   for (const c of cols) {
     ws.getCell(`${c.letter}1`).value = c.group_top ?? null;
     ws.getCell(`${c.letter}2`).value = c.group_mid ?? null;
@@ -91,21 +91,21 @@ async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
   ['Name', 'Role', 'Region', 'Status'].forEach((h, i) => { st.getCell(2, 9 + i).value = h; });
   return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
 }
-const uploadMaster = (api: Api, buf: Buffer): request.Test => {
+const uploadExcelWorkbook = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
   return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const locks = async (siteId: string) => (await q<{ l: boolean }>(db, 'SELECT workflow_locks AS l FROM sites WHERE id = $1', [siteId]))[0]!.l;
 
-/** Another test file (custom-registers) adds a master column to the shared test DB, which bumps the TPL-MASTER version between building the file and the call.
+/** Another test file (custom-registers) adds a master column to the shared test DB, which bumps the TPL-EXCEL-WORKBOOK version between building the file and the call.
     The refusal is then outdated_version, not a defect: build the file again from the current columns and go once more (one retry only, so a real refusal still fails). */
 const outdated = (r: { status: number; body: any }) => r.status === 422 && r.body?.code === 'template_rejected' && r.body?.reason === 'outdated_version';
 async function uploadAndApply(admin: Actor, p: string, rows: Record<string, Cell>[]) {
   let up: request.Response | undefined;
   let res: { status: number; body: any } | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    up = await uploadMaster(admin.api, await masterFile(rows));
+    up = await uploadExcelWorkbook(admin.api, await masterFile(rows));
     if (attempt === 0 && outdated(up)) continue;
     expect(up.status, JSON.stringify(up.body)).toBe(201);
     res = await admin.api.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: `Apply under ${p}` }, { 'If-Match': `"${up.body.version}"` });
@@ -115,7 +115,7 @@ async function uploadAndApply(admin: Actor, p: string, rows: Record<string, Cell
   return res!;
 }
 
-describe('The Master import apply reads the upload policy', () => {
+describe('The Excel workbook import apply reads the upload policy', () => {
   const applyWith = async (admin: Actor, p: 'enforce' | 'accept_incomplete', code: string) => {
     await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'imports.upload_policy'`, [JSON.stringify(p)]);
     return uploadAndApply(admin, p, [{ A: 1, B: code, AO: day('2026-02-10') }]);

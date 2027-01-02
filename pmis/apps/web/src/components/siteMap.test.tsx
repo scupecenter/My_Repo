@@ -246,7 +246,7 @@ describe('SiteMap', () => {
     expect(screen.getByTestId('map-by-milestone')).toHaveTextContent('المرحلة');
   }, T);
 
-  it('the Site Register lists the sites without coordinates (the link of the map) and shows the same map (SC-10)', async () => {
+  it('the Excel workbook lists the sites without coordinates (the link of the map) and shows the same map (SC-10)', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/sites" element={<Sites />} /></Routes>, { route: '/sites?layout=list&coordinates=missing' });
     expect(await screen.findByTestId('filter-chip-x-coordinates')).toHaveTextContent('Coordinates: missing');

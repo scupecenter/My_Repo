@@ -1,45 +1,45 @@
 -- Site 360 column administration (migration 0133, Workflow Studio S2, CHANGELOG 177): the doors site_master_column_create, site_master_column_update,
--- site_master_column_delete, site_master_column_set_active, site_master_column_type_preview, site_master_columns_list, site_master_column_get and site_master_set_sections, and
+-- site_master_column_delete, site_master_column_set_active, site_master_column_type_preview, site_excel_columns_list, site_master_column_get and site_master_set_sections, and
 -- their helpers. Rights: the System Admin, or a delegate of `fields` edit for ALL regions; everyone else is refused; a reason; the ETag; audit with before
--- and after; protected columns; a column that held a value is never deleted; master_columns and template_task_fields are not writable by sham_app.
+-- and after; protected columns; a column that held a value is never deleted; excel_columns and template_task_fields are not writable by sham_app.
 -- ADMIN: the System Admin. ALICE: CW Team Lead in Tripoli, no `fields` right. DEL_TRI: a Tripoli-only delegate. DEL_ALL: an all-regions delegate whose fixture
 -- grants are users, assignments and groups (no `fields`). The cases that need a `fields` delegation make it in the transaction (the System Admin delegates, then
 -- the delegate acts). Every case is rolled back. site_master_set_sections uses the same right as the other doors (owner decision 2026-11-22, was admin.settings.edit).
 
 -- @case SCA-01
--- @title Even the System Admin cannot INSERT into master_columns directly
+-- @title Even the System Admin cannot INSERT into excel_columns directly
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
 -- @expect error 42501 permission denied
-INSERT INTO master_columns (ord, letter, header, owner) VALUES (900, 'ZY', 'Forged', 'task');
+INSERT INTO excel_columns (ord, letter, header, owner) VALUES (900, 'ZY', 'Forged', 'task');
 -- @end
 
 -- @case SCA-02
--- @title UPDATE master_columns directly (the type, the version) is refused
+-- @title UPDATE excel_columns directly (the type, the version) is refused
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
 -- @expect error 42501 permission denied
-UPDATE master_columns SET value_type = 'number', version = version + 1 WHERE ord = 1;
+UPDATE excel_columns SET value_type = 'number', version = version + 1 WHERE ord = 1;
 -- @end
 
 -- @case SCA-03
--- @title DELETE from master_columns directly is refused
+-- @title DELETE from excel_columns directly is refused
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
 -- @expect error 42501 permission denied
-DELETE FROM master_columns WHERE is_added;
+DELETE FROM excel_columns WHERE is_added;
 -- @end
 
 -- @case SCA-04
--- @title TRUNCATE master_columns is refused
+-- @title TRUNCATE excel_columns is refused
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
 -- @expect error 42501 permission denied
-TRUNCATE master_columns;
+TRUNCATE excel_columns;
 -- @end
 
 -- @case SCA-05
@@ -70,12 +70,12 @@ DELETE FROM template_task_fields WHERE field_key LIKE 'v:%';
 -- @end
 
 -- @case SCA-08
--- @title Alice cannot write master_columns directly
+-- @title Alice cannot write excel_columns directly
 -- @category site360-columns
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE master_columns SET is_active = false WHERE ord = 1;
+UPDATE excel_columns SET is_active = false WHERE ord = 1;
 -- @end
 
 -- @case SCA-10
@@ -84,7 +84,7 @@ UPDATE master_columns SET is_active = false WHERE ord = 1;
 -- @expect output ok
 WITH f AS (
   SELECT p.oid, p.proname, p.prosecdef, p.proconfig, p.proacl, pg_get_userbyid(p.proowner) AS owner
-  FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('site_master_col_can_admin','site_master_columns_list','site_master_column_get','site_master_column_type_preview','site_master_column_create','site_master_column_update','site_master_column_set_active','site_master_column_delete','site_master_set_sections')
+  FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('site_master_col_can_admin','site_excel_columns_list','site_master_column_get','site_master_column_type_preview','site_master_column_create','site_master_column_update','site_master_column_set_active','site_master_column_delete','site_master_set_sections')
 ), bad AS (
   SELECT proname || ':' || CASE
     WHEN NOT prosecdef THEN 'not definer'
@@ -210,7 +210,7 @@ SELECT site_master_column_type_preview(1, 'text', NULL);
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 admin path
-SELECT site_master_columns_list(true);
+SELECT site_excel_columns_list(true);
 -- @end
 
 -- @case SCA-26
@@ -291,7 +291,7 @@ SELECT site_master_column_type_preview(1, 'text', NULL);
 \ctx ADMIN stepup=300
 SELECT idm_delegate('user', '{{DEL_TRI}}', NULL, NULL, false, '[{"module":"fields","action":"edit"}]'::jsonb, false, ARRAY[1], NULL, NULL, false, NULL, 'Sec suite delegation') AS dlg \gset
 \ctx DEL_TRI
-SELECT site_master_columns_list(true);
+SELECT site_excel_columns_list(true);
 -- @end
 
 -- @case SCA-33
@@ -335,10 +335,10 @@ SELECT site_master_column_create('{"name_en":"Sec Col","name_ar":"Sec Ar","group
 -- @end
 
 -- @case SCA-37
--- @title A request with no signed-in context is refused by site_master_columns_list
+-- @title A request with no signed-in context is refused by site_excel_columns_list
 -- @category site360-columns
 -- @expect error 42501
-SELECT site_master_columns_list(true);
+SELECT site_excel_columns_list(true);
 -- @end
 
 -- @case SCA-38
@@ -374,11 +374,11 @@ SELECT site_master_column_set_active(:o, :v2, false, 'Sec suite deactivate')::js
 SELECT site_master_column_set_active(:o, :v3, true, 'Sec suite reactivate')::jsonb ->> 'version' AS v4 \gset
 SELECT site_master_set_sections(:o, ARRAY['te'], 'Sec suite menus') IS NOT NULL AS s \gset
 SELECT (site_master_column_get(:o) ->> 'version')::int AS v5 \gset
-SELECT jsonb_array_length(site_master_columns_list(true)) AS ln \gset
+SELECT jsonb_array_length(site_excel_columns_list(true)) AS ln \gset
 SELECT (site_master_column_type_preview(:o, 'number', NULL) ->> 'not_convertible')::int AS pv \gset
 SELECT site_master_column_delete(:o, :v5, 'Sec suite delete') ->> 'deleted' AS dl \gset
 SELECT CASE WHEN :v <> 1 THEN 'create version' WHEN :v2 <> 2 OR :v3 <> 3 OR :v4 <> 4 OR :v5 <> 5 THEN 'etag moves' WHEN :ln < 188 THEN 'list' WHEN :pv <> 0 THEN 'preview'
-       WHEN :'dl' <> 'true' THEN 'delete' WHEN EXISTS (SELECT 1 FROM master_columns WHERE ord = :o) THEN 'row left'
+       WHEN :'dl' <> 'true' THEN 'delete' WHEN EXISTS (SELECT 1 FROM excel_columns WHERE ord = :o) THEN 'row left'
        WHEN EXISTS (SELECT 1 FROM template_task_fields WHERE field_key = 'v:sec_col') THEN 'input left' ELSE 'ok' END;
 -- @end
 
@@ -416,7 +416,7 @@ SELECT idm_delegate('user', '{{DEL_ALL}}', NULL, NULL, false, '[{"module":"field
 SELECT site_master_column_create('{"name_en":"Sec Col","name_ar":"Sec Ar","group_top":"SEC BAND","after_ord":187,"value_type":"text","source":{"kind":"task_input","task_code":"A1"},"sections":["cw"]}'::jsonb, 'Sec suite create')::text AS cr \gset
 SELECT (:'cr'::jsonb ->> 'ord')::int AS o, (:'cr'::jsonb ->> 'version')::int AS v, :'cr'::jsonb ->> 'letter' AS lt \gset
 
-SELECT jsonb_array_length(site_master_columns_list(true)) AS ln \gset
+SELECT jsonb_array_length(site_excel_columns_list(true)) AS ln \gset
 SELECT site_master_column_get(:o) ->> 'letter' AS gl \gset
 SELECT (site_master_column_type_preview(:o, 'date', NULL) ->> 'not_convertible')::int AS pv \gset
 SELECT CASE WHEN :ln < 188 THEN 'list' WHEN :'gl' <> :'lt' THEN 'get' WHEN :pv <> 0 THEN 'preview' ELSE 'ok' END;
@@ -675,7 +675,7 @@ SELECT site_master_column_set_active(:o, :v, false, 'Sec suite stale');
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_update((SELECT ord FROM master_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"value_type":"number"}'::jsonb, true, 'Sec suite protected');
+SELECT site_master_column_update((SELECT ord FROM excel_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"value_type":"number"}'::jsonb, true, 'Sec suite protected');
 -- @end
 
 -- @case SCA-65
@@ -684,7 +684,7 @@ SELECT site_master_column_update((SELECT ord FROM master_columns WHERE is_protec
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_update((SELECT ord FROM master_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"value_type":"list","list_catalogue":"regions"}'::jsonb, true, 'Sec suite protected');
+SELECT site_master_column_update((SELECT ord FROM excel_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"value_type":"list","list_catalogue":"regions"}'::jsonb, true, 'Sec suite protected');
 -- @end
 
 -- @case SCA-66
@@ -693,7 +693,7 @@ SELECT site_master_column_update((SELECT ord FROM master_columns WHERE is_protec
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_update((SELECT ord FROM master_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"after_ord":187}'::jsonb, true, 'Sec suite protected');
+SELECT site_master_column_update((SELECT ord FROM excel_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"after_ord":187}'::jsonb, true, 'Sec suite protected');
 -- @end
 
 -- @case SCA-67
@@ -702,7 +702,7 @@ SELECT site_master_column_update((SELECT ord FROM master_columns WHERE is_protec
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_set_active((SELECT ord FROM master_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, false, 'Sec suite protected');
+SELECT site_master_column_set_active((SELECT ord FROM excel_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, false, 'Sec suite protected');
 -- @end
 
 -- @case SCA-68
@@ -711,7 +711,7 @@ SELECT site_master_column_set_active((SELECT ord FROM master_columns WHERE is_pr
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_delete((SELECT ord FROM master_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, 'Sec suite protected');
+SELECT site_master_column_delete((SELECT ord FROM excel_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), NULL, 'Sec suite protected');
 -- @end
 
 -- @case SCA-69
@@ -720,7 +720,7 @@ SELECT site_master_column_delete((SELECT ord FROM master_columns WHERE is_protec
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_type_preview((SELECT ord FROM master_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), 'number', NULL);
+SELECT site_master_column_type_preview((SELECT ord FROM excel_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1), 'number', NULL);
 -- @end
 
 -- @case SCA-70
@@ -729,7 +729,7 @@ SELECT site_master_column_type_preview((SELECT ord FROM master_columns WHERE is_
 -- @actor ADMIN
 -- @region *
 -- @expect output ok
-SELECT (SELECT ord FROM master_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1) AS po \gset
+SELECT (SELECT ord FROM excel_columns WHERE is_protected AND ord <= 187 ORDER BY ord LIMIT 1) AS po \gset
 SELECT site_master_column_update(:po, NULL, '{"name_ar":"Sec Ar"}'::jsonb, false, 'Sec suite rename') ->> 'name_ar' AS nm \gset
 SELECT CASE WHEN :'nm' = 'Sec Ar' THEN 'ok' ELSE 'rename' END;
 -- @end
@@ -740,7 +740,7 @@ SELECT CASE WHEN :'nm' = 'Sec Ar' THEN 'ok' ELSE 'rename' END;
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_update((SELECT ord FROM master_columns WHERE NOT is_protected AND NOT is_added AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"group_top":"SEC BAND"}'::jsonb, false, 'Sec suite original');
+SELECT site_master_column_update((SELECT ord FROM excel_columns WHERE NOT is_protected AND NOT is_added AND ord <= 187 ORDER BY ord LIMIT 1), NULL, '{"group_top":"SEC BAND"}'::jsonb, false, 'Sec suite original');
 -- @end
 
 -- @case SCA-72
@@ -749,7 +749,7 @@ SELECT site_master_column_update((SELECT ord FROM master_columns WHERE NOT is_pr
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 system_field
-SELECT site_master_column_delete((SELECT ord FROM master_columns WHERE NOT is_protected AND NOT is_added AND ord <= 187 ORDER BY ord LIMIT 1), NULL, 'Sec suite original');
+SELECT site_master_column_delete((SELECT ord FROM excel_columns WHERE NOT is_protected AND NOT is_added AND ord <= 187 ORDER BY ord LIMIT 1), NULL, 'Sec suite original');
 -- @end
 
 -- @case SCA-73
@@ -860,7 +860,7 @@ SELECT idm_delegate('user', '{{DEL_ALL}}', NULL, NULL, false, '[{"module":"field
 \ctx DEL_ALL
 SELECT site_master_set_sections(1, ARRAY['cw', 'te'], 'Sec suite sections')::text AS r \gset
 \ctx ADMIN
-SELECT CASE WHEN NOT (SELECT site_master_sections @> ARRAY['cw', 'te'] FROM master_columns WHERE ord = 1) THEN 'sections'
+SELECT CASE WHEN NOT (SELECT site_master_sections @> ARRAY['cw', 'te'] FROM excel_columns WHERE ord = 1) THEN 'sections'
   WHEN (SELECT count(*) FROM audit_log WHERE action = 'site_master.column_sections_changed' AND actor_id = '{{DEL_ALL}}') <> 1 THEN 'audit row of the delegate'
   ELSE 'ok' END;
 -- @end

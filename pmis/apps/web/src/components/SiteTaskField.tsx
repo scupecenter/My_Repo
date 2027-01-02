@@ -7,7 +7,7 @@ const CLOSED = new Set(['approved', 'na', 'skipped', 'retired']);
 
 /**
  * A picker over the tasks of the record's site (Issue log "Blocked Gate / Task", Change Control "Affected Task"). It reads the site's task grid, so the
- * caller sees only what the Site Register already shows them. The stored value stays the task code (text), so the dashboard, exports and old records do not change;
+ * caller sees only what the Excel workbook already shows them. The stored value stays the task code (text), so the dashboard, exports and old records do not change;
  * a value that is not in the list (typed before this picker existed) stays visible and selectable.
  */
 export function SiteTaskField({ id, siteId, value, onChange, disabled, invalid }: {

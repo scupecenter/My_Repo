@@ -218,7 +218,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   );
 }
 
-/** `registerFields` come from the Site Register grid (contract 0.4.9: only the grid carries them). `nav` = the ids of the list the drawer was opened from, for next/previous. */
+/** `registerFields` come from the Excel workbook grid (contract 0.4.9: only the grid carries them). `nav` = the ids of the list the drawer was opened from, for next/previous. */
 export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }: { taskId: string | null; onClose: () => void; registerFields?: TaskRegisterField[]; nav?: Pick<DrawerNav, 'ids' | 'onGo'>; intent?: DrawerIntent }) {
   const { t } = useTranslation();
   const q = useTask(taskId);

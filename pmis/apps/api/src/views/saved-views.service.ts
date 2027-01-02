@@ -270,7 +270,7 @@ export class SavedViewsService extends DoorService {
       await this.catalog.requireLogReader(screen); // the reader right of the log function itself
       return screen;
     }
-    const local = FilterCatalogService.modulesOf(screen); // dashboard and site-master-<menu>: two rights for the dashboard, the Site Register for the menus
+    const local = FilterCatalogService.modulesOf(screen); // dashboard and site-master-<menu>: two rights for the dashboard, the Excel workbook for the menus
     if (local) {
       for (const m of local) await this.access.requireRegions(m, 'view');
       return screen;

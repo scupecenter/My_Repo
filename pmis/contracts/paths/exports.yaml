@@ -171,7 +171,7 @@
     get:
       tags: [exports]
       operationId: listExportSchedules
-      summary: The caller's scheduled Master exports (0.15.151)
+      summary: The caller's scheduled Excel workbook exports (0.15.151)
       description: 0.15.151. Own schedules only, with the next due instant (project time zone) and whether one is due now.
       responses:
         '200':
@@ -183,8 +183,8 @@
     put:
       tags: [exports]
       operationId: saveExportSchedule
-      summary: Create or change a scheduled Master export (0.15.151)
-      description: 0.15.151. Without `id` a schedule is created (at most 5 each); with `id` one of the caller's own is replaced. `weekday` (0 Sunday to 6) for weekly, `day_of_month` (1 to 28) for monthly. `spec.parts` empty or absent means the whole Master. Whether the caller may export the parts is checked when the export starts, not when it is saved.
+      summary: Create or change a scheduled Excel workbook export (0.15.151)
+      description: 0.15.151. Without `id` a schedule is created (at most 5 each); with `id` one of the caller's own is replaced. `weekday` (0 Sunday to 6) for weekly, `day_of_month` (1 to 28) for monthly. `spec.parts` empty or absent means the whole Excel workbook. Whether the caller may export the parts is checked when the export starts, not when it is saved.
       requestBody:
         required: true
         content:
@@ -246,7 +246,7 @@
     delete:
       tags: [exports]
       operationId: deleteExportSchedule
-      summary: Delete a scheduled Master export (0.15.151)
+      summary: Delete a scheduled Excel workbook export (0.15.151)
       description: 0.15.151. One of the caller's own schedules; the exports it already made stay.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -259,19 +259,19 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
 # arc20-order: 762
-  /exports/master:
+  /exports/excel-workbook:
     post:
       tags: [exports]
-      operationId: startMasterExport
-      summary: Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
+      operationId: startExcelWorkbookExport
+      summary: Start a full, partial or current-view export in the Excel workbook layout (job; needs the `export` grant)
       description: |
-        All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
+        All sheets and the 187 columns of the Excel workbook layout (the system's own `excel_columns` are the reference, not a file), plus custom fields that carry a Excel workbook export column.
         Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
         the comparison. Starting the export is audited.
 
         **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
         from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
-        `view` together are 422 `validation_failed`. Each part keeps the Master sheet and column layout. The `export` grant is
+        `view` together are 422 `validation_failed`. Each part keeps the Excel workbook sheet and column layout. The `export` grant is
         needed for every requested part; otherwise 403 and `errors[]` lists the denied parts.
 
         **Field-level rules.** The export applies the same field-level rules as the read paths: custom fields and restricted
@@ -282,7 +282,7 @@
         required: false
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MasterExportRequest' }
+            schema: { $ref: '#/components/schemas/ExcelWorkbookExportRequest' }
       responses:
         '202':
           description: Job started (`kind` = `master_export`). On `done` the job `result` carries `export_id`.
@@ -294,9 +294,9 @@
         '422': { $ref: '#/components/responses/Unprocessable' }
     get:
       tags: [exports]
-      operationId: listMasterExports
-      summary: The caller's recent Master exports (within the retention window)
-      description: Only the caller's own exports (0.15.34), newest first; an expired file shows `status` = `expired` for one day after it expires.
+      operationId: listExcelWorkbookExports
+      summary: The caller's recent Excel workbook exports (within the retention window)
+      description: Only the caller's own exports (0.15.34), newest first. The retired `/exports/master` path is accepted as an alias of this path and of the download path; an expired file shows `status` = `expired` for one day after it expires.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -310,7 +310,7 @@
                   - $ref: '#/components/schemas/PageEnvelope'
                   - type: object
                     properties:
-                      items: { type: array, items: { $ref: '#/components/schemas/MasterExport' } }
+                      items: { type: array, items: { $ref: '#/components/schemas/ExcelWorkbookExport' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 # arc20-order: 763
@@ -335,10 +335,10 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 # arc20-order: 764
-  /exports/master/{export_id}/download:
+  /exports/excel-workbook/{export_id}/download:
     get:
       tags: [exports]
-      operationId: downloadMasterExport
+      operationId: downloadExcelWorkbookExport
       summary: Download a finished export (audited before streaming)
       description: Only the user who started the export downloads it; anyone else (a System Admin included) gets 404 (0.15.34). 409 while the job is not done, 410 `export_expired` after 7 days.
       parameters:
@@ -348,7 +348,7 @@
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
+          description: The workbook, `PMIS_Site_Register_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
           headers:
             Content-Disposition: { schema: { type: string }, description: 'attachment; filename="..."' }
             Cache-Control: { schema: { type: string, const: no-store } }

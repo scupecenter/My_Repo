@@ -13,7 +13,7 @@ import { SOUT, SR, SITE_ENTRY_GRANTS, filled, moreSite, streamTeam, taskRow } fr
 import { actor, addAssignment, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
 
 /**
- * Migration 0051: the Site Register stream templates (TPL-DESIGN-ACQ, -CW, -TE, -CL). The tasks A2, A5, B4 ... of workflow v1 in region 7, where no other suite sets
+ * Migration 0051: the Excel workbook stream templates (TPL-DESIGN-ACQ, -CW, -TE, -CL). The tasks A2, A5, B4 ... of workflow v1 in region 7, where no other suite sets
  * matrix cells. Dates are fixed past dates; nothing depends on the weekday or the collation. The suite has its own database (TEST_DATABASE_URL_TPLST): it changes
  * the tasks of workflow v1 and the template versions, which the other suites of the main database would otherwise see in the middle of a test.
  */
@@ -66,25 +66,25 @@ const decide = (api: Api, id: string, version: number | string, body: Record<str
   api.call('post', `/import-batches/${id}/decisions`, body, { 'If-Match': `"${version}"` });
 
 describe('catalogue and download', () => {
-  it('lists the four stream templates and TPL-MASTER for a Site Register user, and none for a register-only user', async () => {
+  it('lists the four stream templates and TPL-EXCEL-WORKBOOK for a Excel workbook user, and none for a register-only user', async () => {
     const t = await streamTeam(app, db, { B4: 'open' });
     const list = await t.entry.api.call('get', '/templates');
     expect(list.status).toBe(200);
     const ids: string[] = list.body.items.map((i: { template_id: string }) => i.template_id);
-    expect(ids).toEqual(expect.arrayContaining(['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE']));
+    expect(ids).toEqual(expect.arrayContaining(['TPL-EXCEL-WORKBOOK', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE']));
     const cw = list.body.items.find((i: { template_id: string }) => i.template_id === 'TPL-CIVIL');
     expect(cw).toMatchObject({ kind: 'data_import', template_kind: 'stream', stream: 'CW', register_key: null, module_key: 'sites', is_active: true });
     expect(cw.current_version).toBeGreaterThanOrEqual(1);
-    expect(list.body.items.find((i: { template_id: string }) => i.template_id === 'TPL-MASTER')).toMatchObject({ template_kind: 'master', stream: null });
-    expect(ids.indexOf('TPL-MASTER')).toBeLessThan(ids.indexOf('TPL-DESIGN-ACQ'));
+    expect(list.body.items.find((i: { template_id: string }) => i.template_id === 'TPL-EXCEL-WORKBOOK')).toMatchObject({ template_kind: 'excel_workbook', stream: null });
+    expect(ids.indexOf('TPL-EXCEL-WORKBOOK')).toBeLessThan(ids.indexOf('TPL-DESIGN-ACQ'));
 
     const regOnly = await actor(app, db, { grants: [...G('gecol', 'view'), ...G('templates', 'view')], regions: [SR], modules: null });
     const mine: string[] = (await regOnly.api.call('get', '/templates')).body.items.map((i: { template_id: string }) => i.template_id);
     expect(mine).toContain('TPL-GECOL');
-    expect(mine.filter((i) => i.startsWith('TPL-SITE') || i === 'TPL-MASTER')).toEqual([]);
+    expect(mine.filter((i) => i.startsWith('TPL-SITE') || i === 'TPL-EXCEL-WORKBOOK')).toEqual([]);
   });
 
-  it('issues a file with the _tpl sheet, the headers in Master order with the Master names, grey locked columns and a Columns sheet; every download is audited', async () => {
+  it('issues a file with the _tpl sheet, the headers in Excel workbook order with the Excel workbook names, grey locked columns and a Columns sheet; every download is audited', async () => {
     const t = await streamTeam(app, db, { B4: 'open' });
     const dl = await downloadTemplate(t.entry.api, 'TPL-CIVIL');
     expect(dl.status).toBe(200);
@@ -103,14 +103,14 @@ describe('catalogue and download', () => {
     const h = headersOf(ws);
     expect(sha(h.join('\u001f'))).toBe(kv.get('header_checksum'));
     expect(h.slice(0, 4)).toEqual(['Site ID', 'Site Name', 'Region', 'Delivery Scenario']);
-    // Master column order: B4 (AM, AN, AO) then B5 (AP, AQ), B7 (AT, AU), the PRE-CW milestone (AW), CW MOS (AY, AZ), the tower and adaption items, the CW PAC columns
+    // Excel workbook column order: B4 (AM, AN, AO) then B5 (AP, AQ), B7 (AT, AU), the PRE-CW milestone (AW), CW MOS (AY, AZ), the tower and adaption items, the CW PAC columns
     const order = ['B4 AAT SE Name', 'B4 CW Survey Planned', 'B4 CW Survey Actual', 'B5 Analysis Type', 'B5 Analysis Result', 'B7 CW DN Submitted', 'B7 CW DN Approved',
       'MS2 PRE-CW Completion (milestone)', 'B8 CW MOS Planned', 'B8 CW MOS Actual', 'B10 Tower Foundation', 'B11 Site GND', 'B11 CW Actual Start', 'B11 CW Actual End',
       'B13 CW PAC Planned', 'B13 CW Snags Found', 'B13 CW As-Built Submitted (As-Built register)', 'B13 CW PAC Actual', 'MS4 Site RFI (milestone)'];
     const at = order.map((x) => h.indexOf(x));
     expect(at.every((i) => i > 3)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    // a task without a Master column still has its two dates; Dismantle tasks are not on any stream template
+    // a task without a Excel workbook column still has its two dates; Dismantle tasks are not on any stream template
     expect(h).toEqual(expect.arrayContaining(['B6 Planned Date', 'B6 Actual Date', 'C1 Actual Date']));
     expect(h.some((x) => x.startsWith('E1 ') || x.startsWith('E2 '))).toBe(false);
     // the Columns sheet says which column is read and which never is (the dates the workflow sets and the register-owned fields are grey)
@@ -126,7 +126,7 @@ describe('catalogue and download', () => {
     expect(cols).toBeTruthy();
     expect((ws as unknown as { sheetProtection: unknown }).sheetProtection).toBeTruthy();
     expect(wb.getWorksheet('Instructions')!.state).toBe('visible');
-    // drop-downs for the lists of the Master Setting sheet
+    // drop-downs for the lists of the setting sheet
     const lists = wb.getWorksheet('_lists')!;
     const heads: string[] = [];
     lists.getRow(1).eachCell((c) => heads.push(String(c.value)));
@@ -217,11 +217,11 @@ describe('catalogue and download', () => {
     expect(await valueFor(t.entry.api)).toBe('Yes');                 // with the register's view in the region it is shown
   });
 
-  it('refuses a caller without the right to download, or without the Site Register, and an unknown template (permission denied)', async () => {
+  it('refuses a caller without the right to download, or without the Excel workbook, and an unknown template (permission denied)', async () => {
     const noRight = await actor(app, db, { grants: [...G('sites', 'view'), ...G('templates', 'view')], regions: [SR], modules: null });
     const denied = await downloadTemplate(noRight.api, 'TPL-CIVIL');
     expect(denied.status).toBe(403);
-    expect((await downloadTemplate(noRight.api, 'TPL-MASTER')).status).toBe(403);
+    expect((await downloadTemplate(noRight.api, 'TPL-EXCEL-WORKBOOK')).status).toBe(403);
     const noModule = await actor(app, db, { grants: G('templates', 'view', 'download_documents'), regions: [SR], modules: null });
     const nm = await downloadTemplate(noModule.api, 'TPL-INSTALL');
     expect(nm.status).toBe(403);
@@ -247,7 +247,7 @@ describe('upload: match and validate', () => {
     expect(batch).toMatchObject({ template_id: 'TPL-CIVIL', status: 'validated', stream: 'CW', register_key: null, current_level: 1, levels_required: 2 });
     expect(batch.counts).toMatchObject({ update: 2, unchanged: 1, error: 0, create: 0 });
     const rows = await rowsOf(t.entry.api, batch.id);
-    expect(rows.map((r) => r.task_code)).toEqual(['B4', 'B8', 'B13']);          // the column (Master) order of the file
+    expect(rows.map((r) => r.task_code)).toEqual(['B4', 'B8', 'B13']);          // the Excel workbook column order of the file
     const b4 = byTask(rows, 'B4');
     expect(b4).toMatchObject({ action: 'update', key: `${t.site.code} / B4`, task_id: t.tasks.B4, site_code: t.site.code, sheet: 'Data', decision: 'pending', source_ref: `Data!2` });
     expect(b4.diff).toEqual({ planned_date: { old: '2026-02-01', new: '2026-02-10' }, aat_se_name: { old: null, new: 'Eng Two' } });
@@ -416,7 +416,7 @@ describe('upload: match and validate', () => {
     expect((await uploadFile(t.entry.api, renamed)).body).toMatchObject({ reason: 'checksum_mismatch' });
     // an import right is needed first: 403 before anything is read (permission denied)
     expect((await uploadFile(t.approve.api, cw.buffer)).status).toBe(403);
-    // a user with import but no edit right on the Site Register gets 422 import_not_allowed
+    // a user with import but no edit right on the Excel workbook gets 422 import_not_allowed
     const viewer = await actor(app, db, { grants: [...G('sites', 'view'), ...G('templates', 'view', 'import')], regions: [SR], modules: null });
     const denied = await uploadFile(viewer.api, await fillTemplate(cw.buffer, [{ 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2026-01-10') }]));
     expect(denied.status).toBe(422);
@@ -609,14 +609,14 @@ describe('submit into the flow, and L2 decisions', () => {
     expect(sa[0]!.self_approval).toBe(true);
   });
 
-  it('keeps the batch away from people without the Site Register, and a row the task refuses at the send becomes an error and keeps nothing', async () => {
+  it('keeps the batch away from people without the Excel workbook, and a row the task refuses at the send becomes an error and keeps nothing', async () => {
     const t = await streamTeam(app, db, { B4: 'open' });
     const batch = await upload(t.entry.api, await filled(t.entry.api, 'TPL-CIVIL', [{ 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2026-01-10') }]));
     const stranger = await actor(app, db, { grants: G('templates', 'view'), regions: [SR], modules: null });
     expect((await stranger.api.call('get', `/import-batches/${batch.id}`)).status).toBe(404);
     expect((await stranger.api.call('get', `/import-batches/${batch.id}/rows`)).status).toBe(404);
     const viewer = await actor(app, db, { grants: [...G('sites', 'view'), ...G('templates', 'view')], regions: [SR], modules: null });
-    expect((await viewer.api.call('get', `/import-batches/${batch.id}`)).status).toBe(200);          // a Site Register reader sees the batches of the streams
+    expect((await viewer.api.call('get', `/import-batches/${batch.id}`)).status).toBe(200);          // a Excel workbook reader sees the batches of the streams
     const list = await viewer.api.call('get', '/import-batches?stream=CW');
     expect(list.body.items.map((i: { id: string }) => i.id)).toContain(batch.id);
     expect((await decide(viewer.api, batch.id, batch.version, { action: 'approve', scope: 'all' })).status).toBe(403);
@@ -642,9 +642,9 @@ describe('template versions', () => {
   it('issues the next version when a task field changes, refuses the old file with both versions in the message, and audits the new version', async () => {
     const t = await streamTeam(app, db, { B4: 'open' });
     const admin = await plainAdmin(app, db);
-    await db.query('SELECT tpl_sync_all()');   // settle the stored versions first: the first sync after the migrations re-issues TPL-MASTER (0095 changed tpl_columns)
+    await db.query('SELECT tpl_sync_all()');   // settle the stored versions first: the first sync after the migrations re-issues TPL-EXCEL-WORKBOOK (0095 changed tpl_columns)
     const v0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-CIVIL'`))[0]!.v;
-    const m0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v;
+    const m0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-EXCEL-WORKBOOK'`))[0]!.v;
     const te0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-INSTALL'`))[0]!.v;
     const old = await downloadTemplate(t.entry.api, 'TPL-CIVIL');
     const oldFile = await fillTemplate(old.buffer, [{ 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2026-01-10') }]);
@@ -654,7 +654,7 @@ describe('template versions', () => {
       const cw = list.find((i) => i.template_id === 'TPL-CIVIL')!;
       expect(cw.current_version).toBe(v0 + 1);
       expect(cw.versions.map((v) => v.version).slice(0, 2)).toEqual([v0 + 1, v0]);
-      expect(list.find((i) => i.template_id === 'TPL-MASTER')!.current_version).toBe(m0);   // the Master header text comes from the Master, not from the label: same columns
+      expect(list.find((i) => i.template_id === 'TPL-EXCEL-WORKBOOK')!.current_version).toBe(m0);   // the header text comes from the Excel workbook catalogue, not from the label: same columns
       expect(list.find((i) => i.template_id === 'TPL-INSTALL')!.current_version).toBe(te0);   // another stream is not touched
       const res = await uploadFile(t.entry.api, oldFile);
       expect(res.status).toBe(422);
@@ -682,17 +682,17 @@ describe('template versions', () => {
     expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-CIVIL'`))[0]!.v).toBe(v0 + 2);
   });
 
-  it('issues a new version of the stream template and of TPL-MASTER when a task is added to a stage of the stream', async () => {
+  it('issues a new version of the stream template and of TPL-EXCEL-WORKBOOK when a task is added to a stage of the stream', async () => {
     const t = await streamTeam(app, db, {});
     expect(t.region).toBe(SR);
     await db.query('SELECT tpl_sync_all()');   // settle the stored versions first (see the first test of this describe)
     const cw0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-CIVIL'`))[0]!.v;
-    const m0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v;
+    const m0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-EXCEL-WORKBOOK'`))[0]!.v;
     const stage = await q<{ id: string; workflow_id: string }>(db, `SELECT sd.id::text AS id, sd.workflow_id::text AS workflow_id FROM stage_definitions sd JOIN workflow_definitions w ON w.id = sd.workflow_id AND w.version = 1 WHERE sd.code = 'MS3'`);
     const ins = await db.query(`INSERT INTO task_definitions (workflow_id, code, stage_id, sort_order, name_en) VALUES ($1, 'ZX1', $2, 35, 'Extra CW check') RETURNING id`, [stage[0]!.workflow_id, stage[0]!.id]);
     try {
       expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-CIVIL'`))[0]!.v).toBe(cw0 + 1);
-      expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v).toBe(m0);   // the Master sheet is the Master: no new column
+      expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-EXCEL-WORKBOOK'`))[0]!.v).toBe(m0);   // the Excel workbook sheet: no new column
       const dl = await downloadTemplate(t.entry.api, 'TPL-CIVIL');
       expect(headersOf((await load(dl.buffer)).getWorksheet('Data')!)).toEqual(expect.arrayContaining(['ZX1 Planned Date', 'ZX1 Actual Date']));
     } finally {

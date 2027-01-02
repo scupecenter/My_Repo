@@ -322,7 +322,7 @@
       operationId: getSiteRelations
       summary: The relations map of a site, from the declared links (0.15.859)
       description: |
-        0.15.859 (L8, migration 0859). `nodes`: the enabled site registers with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
+        0.15.859 (L8, migration 0859). `nodes`: the enabled excel workbooks with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:

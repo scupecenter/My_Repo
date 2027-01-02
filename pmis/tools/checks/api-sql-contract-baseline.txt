@@ -25,7 +25,7 @@ silent:apps/api/src/documents/text-extract.ts:1
 silent:apps/api/src/documents/zip.service.ts:3
 silent:apps/api/src/erp-sync/erp-sync.service.ts:7
 silent:apps/api/src/exports/export-job.ts:1
-silent:apps/api/src/exports/master-export.service.ts:5
+silent:apps/api/src/exports/excel-workbook-export.service.ts:5
 silent:apps/api/src/exports/report-layout.service.ts:1
 silent:apps/api/src/integrations/external-integrations.service.ts:22
 silent:apps/api/src/integrations/framework/integration-framework.service.ts:11

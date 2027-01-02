@@ -92,7 +92,7 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('dash-delay-basis')).toBeInTheDocument();
   });
 
-  it('drills down to the Site Register with the filters of the view', async () => {
+  it('drills down to the Excel workbook with the filters of the view', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     page('/dashboard?region_id=1&scenario=new_build');
@@ -113,7 +113,7 @@ describe('Dashboard', () => {
     expect(link.getAttribute('href')).toBe('/sites?cluster_code=CL-TR-01&dashboard_status=on_hold&ref_date=2026-10-29');
     expect(screen.getByTestId('dash-kpi-onair').getAttribute('href')).toBe('/sites?cluster_code=CL-TR-01&milestone_reached=MS6&ref_date=2026-10-29');
     expect(screen.getByTestId('dash-kpi-closure').getAttribute('href')).toBe('/sites?cluster_code=CL-TR-01&milestone_reached=MS10&ref_date=2026-10-29');
-    // a list that is not a card's own set has no reference date (the Site Register is live)
+    // a list that is not a card's own set has no reference date (the Excel workbook is live)
     expect(screen.getByTestId('dash-sites-total').getAttribute('href')).toBe('/sites?cluster_code=CL-TR-01');
   });
 

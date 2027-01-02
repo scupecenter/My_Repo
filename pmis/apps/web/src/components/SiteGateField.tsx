@@ -3,7 +3,7 @@ import { useSite } from '@/api/sites';
 import { Select } from '@/components/ui/Select';
 
 /**
- * A picker over the gates of the record's site (Deliverables "Gate"). It reads the site page (the pipeline the Site Register already shows), so the caller sees
+ * A picker over the gates of the record's site (Deliverables "Gate"). It reads the site page (the pipeline the Excel workbook already shows), so the caller sees
  * only what that page shows them. The stored value stays the gate code (text); a value that is not in the list (typed before this picker) stays visible.
  */
 export function SiteGateField({ id, siteId, value, onChange, disabled, invalid }: {

@@ -99,7 +99,7 @@ beforeAll(async () => {
   );
 
   const d =
-    await db.query(`SELECT tf.task_code, mc.ord FROM template_task_fields tf JOIN master_columns mc ON mc.letter = tf.master_col AND mc.is_active
+    await db.query(`SELECT tf.task_code, mc.ord FROM template_task_fields tf JOIN excel_columns mc ON mc.letter = tf.master_col AND mc.is_active
     WHERE tf.field_key = 'actual_date' AND tf.is_active AND tf.scenarios IS NULL AND tf.projection IS NULL AND mc.ord > 33 AND mc.ord < 180
       AND (SELECT count(*) FROM template_task_fields x WHERE x.is_active AND x.master_col = tf.master_col) = 1
       AND EXISTS (SELECT 1 FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.code = tf.task_code)
@@ -107,7 +107,7 @@ beforeAll(async () => {
   dateCol = d.rows[0] as { task_code: string; ord: number };
 
   const e =
-    await db.query(`SELECT tf.task_code, tf.field_key, mc.ord FROM template_task_fields tf JOIN master_columns mc ON mc.letter = tf.master_col AND mc.is_active
+    await db.query(`SELECT tf.task_code, tf.field_key, mc.ord FROM template_task_fields tf JOIN excel_columns mc ON mc.letter = tf.master_col AND mc.is_active
     WHERE tf.is_active AND tf.field_type = 'list' AND tf.field_key LIKE 'v:%' AND tf.scenarios IS NULL AND tf.projection IS NULL AND mc.ord > 33 AND mc.ord < 180
       AND (SELECT count(*) FROM template_task_fields x WHERE x.is_active AND x.master_col = tf.master_col) = 1
       AND EXISTS (SELECT 1 FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.code = tf.task_code)
@@ -704,7 +704,7 @@ describe("GET /dashboard and the dashboard endpoints narrowed by filter", () => 
 });
 
 describe("permission denied", () => {
-  it("the catalogue of site360-<menu> needs the Site Register right and the dashboard one needs the dashboard right too", async () => {
+  it("the catalogue of site360-<menu> needs the Excel workbook right and the dashboard one needs the dashboard right too", async () => {
     const noSites = await actor(app, db, {
       regions: null,
       grants: [
@@ -742,7 +742,7 @@ describe("permission denied", () => {
     expect(anon.status).toBe(401);
   });
 
-  it("the rows of a menu refuse a caller without the Site Register right, with and without a filter", async () => {
+  it("the rows of a menu refuse a caller without the Excel workbook right, with and without a filter", async () => {
     const noSites = await actor(app, db, {
       regions: null,
       grants: [["issues", "view"]],
@@ -757,7 +757,7 @@ describe("permission denied", () => {
     expect(filtered.body.code).toBe("module_forbidden");
   });
 
-  it("the dashboard endpoints refuse a caller without the dashboard right, and a filter from a caller without the Site Register right", async () => {
+  it("the dashboard endpoints refuse a caller without the dashboard right, and a filter from a caller without the Excel workbook right", async () => {
     const noDash = await actor(app, db, { regions: null, grants: SITES_VIEW });
     const noSites = await actor(app, db, {
       regions: null,

@@ -14,7 +14,7 @@ import { MasterImportService } from '../master-import/master-import.service';
 import { MediaExportService } from '../media/media-export.service';
 import { doorKindOf, ExportKindRegistry, type ExportKind, type ExportJobKind } from './kinds';
 import { ProblemException } from '../common/problem';
-import { MasterExportService } from './master-export.service';
+import { ExcelWorkbookExportService } from './excel-workbook-export.service';
 import { redactString } from '../common/redact';
 
 /** The job row of `document_export_jobs` as the door lists it (the internal kind lives in `scope.kind`). */
@@ -62,7 +62,7 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 export class ExportDoorService {
   constructor(
     private readonly db: DbService,
-    private readonly master: MasterExportService,
+    private readonly excelWorkbook: ExcelWorkbookExportService,
     private readonly zip: ZipService,
     private readonly media: MediaExportService,
     private readonly logs: LogsService,
@@ -124,16 +124,17 @@ export class ExportDoorService {
       throw problems.validation([{ path: '/kind', code: 'kind_unavailable', message: `The ${kind} export is not available through the door yet; use its own screen.` }]);
     }
     switch (kind) {
-      case 'master':
-        return { mode: 'async', job: await this.master.start(auth, params, idemKey, onStarted) };
+      case 'excel_workbook':
+      case 'master': // retired alias of the Excel workbook export key
+        return { mode: 'async', job: await this.excelWorkbook.start(auth, params, idemKey, onStarted) };
       case 'weekly_pack':
-        return { mode: 'async', job: await this.master.start(auth, { ...params, pack: true, ...(format ? { format } : {}) }, idemKey, onStarted) };
+        return { mode: 'async', job: await this.excelWorkbook.start(auth, { ...params, pack: true, ...(format ? { format } : {}) }, idemKey, onStarted) };
       case 'site_pack': {
         const siteId = params.site_id;
         if (typeof siteId !== 'string' || !uuidSchema.safeParse(siteId).success) {
           throw problems.validation([{ path: '/params/site_id', code: 'required', message: 'The site pack needs the site id.' }]);
         }
-        return { mode: 'async', job: await this.master.start(auth, { site_pack: { site_id: siteId, ...(params.parts ? { parts: params.parts } : {}) } }, idemKey, onStarted) };
+        return { mode: 'async', job: await this.excelWorkbook.start(auth, { site_pack: { site_id: siteId, ...(params.parts ? { parts: params.parts } : {}) } }, idemKey, onStarted) };
       }
       case 'zip':
         return { mode: 'async', job: await this.zip.start(auth, params, idemKey, onStarted) };
@@ -193,7 +194,7 @@ export class ExportDoorService {
 
   /**
    * `GET /exports`: the caller's own jobs across every async kind (the owner read of
-   * `docs/spec/export-owner-checks.md`: own rows only), same purge, expiry and cursor paging as the Master list.
+   * `docs/spec/export-owner-checks.md`: own rows only), same purge, expiry and cursor paging as the Excel workbook list.
    */
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: DoorJobDto[]; page: { limit: number; next_cursor: string | null } }> {
     const { limit, cursor } = exportPageQuery(q);
@@ -212,7 +213,7 @@ export class ExportDoorService {
 
   /**
    * `GET /exports/{id}/download`: one download route for every async kind. The job's own service answers, so
-   * the per-kind owner rule and audit row stay exactly what they are today (Master, media and the log exports:
+   * the per-kind owner rule and audit row stay exactly what they are today (Excel workbook, media and the log exports:
    * the requester only; the documents zip: the requester or a System Admin).
    */
   async download(auth: AuthContext, rawId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
@@ -228,7 +229,7 @@ export class ExportDoorService {
     }
     switch (rows[0]?.kind) {
       case 'master_export':
-        return this.master.download(auth, rawId);
+        return this.excelWorkbook.download(auth, rawId);
       case 'zip_export':
         return this.zip.download(auth, rawId);
       case 'media_export':

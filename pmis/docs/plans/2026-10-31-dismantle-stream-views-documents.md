@@ -28,9 +28,9 @@ Rules:
 
 Missing today: Dismantle table in `schema.prisma`, RFD upload, reason, supervising engineer, close-by-RN link, screens.
 
-## 2. Site Register views
+## 2. Excel workbook views
 
-Site Register shows all work per site. Under it, three views. Each view shows only its own steps.
+Excel workbook shows all work per site. Under it, three views. Each view shows only its own steps.
 
 | View | Starts | Ends | Owner |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Check: the spec exists (`stories-document-library-and-uploads.md`, ADR 0008); th
 ## 4. Source of truth and editing
 
 - Each register (Procurement, Permits & HSE, Warehouse, Dismantle, Grid Power, Optical Fiber, ...) is the source of truth for its data.
-- Work views (Site Register, CW, TE, O&M) read from the registers and show progress per site.
+- Work views (Excel workbook, CW, TE, O&M) read from the registers and show progress per site.
 - **Owner decision (option 2):** a user may also edit from the work views. The change is saved to the source register, with the same permission checks, approvals and audit log as an edit made in the register. The view never keeps its own copy.
 - Fields that are still typed in tasks today (BU, EF, FO/FT) move to their source register under this rule.
 
@@ -95,7 +95,7 @@ A separate O&M module, built in a later phase.
 | 2e | Write-through edits from the work views to the source register | Done | migration 0029, contract 0.4.9, changelog 50; web: task drawer "register fields" (`TaskRegisterFields.tsx`, commit 0556b00015) |
 | 2f | Move BU, EF (As-Built) and FO/FT (Dismantle / Procurement) to their source register | Done (API; FO/FT in Dismantle) | migration 0029, Q113 |
 | 3a | Dismantle register screen | Done (no Excel template yet) | web, generic register page, changelog 45 |
-| 3b | CW / TE / O&M views as tabs in the Site Register (streams stay the filter) | Done | contract 0.4.7, migration 0023, web tabs, changelog 46 |
+| 3b | CW / TE / O&M views as tabs in the Excel workbook (streams stay the filter) | Done | contract 0.4.7, migration 0023, web tabs, changelog 46 |
 | 3c | Document type settings screen | Done (Settings → Document Library; draft, publish scope, versions, blank form) | contract 0.7.0, migration 0038, changelog 65 |
 | 9 | Remaining registers, Warehouse (DN/RN, stock), As-Built items, O&M view fix (Q102) | Done (API and web; movement creation screen pending) | migrations 0024-0028, contract 0.4.8, changelog 47-49 |
 | 4 | `HANDOVER.md` current | Ongoing | updated with every PR |
