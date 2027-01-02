@@ -365,3 +365,25 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 2699
+  /library/generated/{doc_id}/pdf:
+    parameters:
+    - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [library]
+      operationId: downloadLibraryDocumentPdf
+      summary: The generated copy as an A4 PDF (shared PDF engine)
+      description: '0.15.8906. Who: the same read right as the HTML download (`download_documents` on `sites.documents` in the region, the person who generated it, or anyone who may generate it). The stored HTML is rendered through the shared PDF engine (Chromium on the server, no new library); 503 `internal_error` when the engine is not installed on the host. The audited read (`library_document_download`) is written with the purpose `download`. Served as an attachment `application/pdf` with `X-Content-Type-Options: nosniff`.'
+      x-db-path: lib_generated_read
+      responses:
+        '200':
+          description: The PDF file.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {description: The PDF engine is not installed on the host.}

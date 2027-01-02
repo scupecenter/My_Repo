@@ -11317,7 +11317,7 @@
         are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `download_locks_update`.
         While a category is on, its route answers 403 `action_forbidden` with `errors[0].code` `download_locked`: `templates` (`GET /templates/{templateId}/download`),
         `uploaded_files` (`GET /files/{id}/download`, which also feeds the on-screen preview and finished export files, and `GET /master-import/runs/{id}/file`), `generated_documents` (`GET /library/generated/{id}/download`, except
-        `purpose=view`). Reading and changing the locks is never locked.
+        `purpose=view`; and `GET /library/generated/{id}/pdf`). Reading and changing the locks is never locked.
       x-step-up: true
       x-db-path: admin_set_download_locks
       parameters:

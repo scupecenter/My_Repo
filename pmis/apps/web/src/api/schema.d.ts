@@ -24326,7 +24326,7 @@ export interface paths {
          *     are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `download_locks_update`.
          *     While a category is on, its route answers 403 `action_forbidden` with `errors[0].code` `download_locked`: `templates` (`GET /templates/{templateId}/download`),
          *     `uploaded_files` (`GET /files/{id}/download`, which also feeds the on-screen preview and finished export files, and `GET /master-import/runs/{id}/file`), `generated_documents` (`GET /library/generated/{id}/download`, except
-         *     `purpose=view`). Reading and changing the locks is never locked.
+         *     `purpose=view`; and `GET /library/generated/{id}/pdf`). Reading and changing the locks is never locked.
          */
         put: operations["setDownloadLocks"];
         post?: never;
@@ -58422,6 +58422,28 @@ export interface paths {
          * @description 0.15.613. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
          */
         put: operations["setReportsCompanyContacts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/generated/{doc_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The generated copy as an A4 PDF (shared PDF engine)
+         * @description 0.15.8906. Who: the same read right as the HTML download (`download_documents` on `sites.documents` in the region, the person who generated it, or anyone who may generate it). The stored HTML is rendered through the shared PDF engine (Chromium on the server, no new library); 503 `internal_error` when the engine is not installed on the host. The audited read (`library_document_download`) is written with the purpose `download`. Served as an attachment `application/pdf` with `X-Content-Type-Options: nosniff`.
+         */
+        get: operations["downloadLibraryDocumentPdf"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -190897,6 +190919,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadLibraryDocumentPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF file. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The PDF engine is not installed on the host. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }
