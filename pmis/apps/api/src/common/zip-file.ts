@@ -1,4 +1,4 @@
-import { Zip, ZipPassThrough } from 'fflate';
+import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { createWriteStream } from 'node:fs';
 
 /**
@@ -52,6 +52,18 @@ export async function addZipStream(
   for await (const chunk of stream) {
     if (onChunk) onChunk(chunk as Buffer);
     entry.push(new Uint8Array(chunk as Buffer));
+  }
+  entry.push(new Uint8Array(0), true);
+}
+
+/** Add one in-memory entry (one rendered package) in chunks, compressed as it is pushed, so a bulk zip never holds every entry or the finished archive in memory. */
+export async function addZipBytes(zip: Zip, path: string, bytes: Uint8Array): Promise<void> {
+  const entry = new ZipDeflate(path, { level: 6 });
+  zip.add(entry);
+  const CHUNK = 256 * 1024;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    entry.push(bytes.subarray(i, Math.min(bytes.length, i + CHUNK)));
+    await new Promise((r) => setImmediate(r));
   }
   entry.push(new Uint8Array(0), true);
 }

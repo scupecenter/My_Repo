@@ -1,6 +1,6 @@
 import { writeExcelWorkbook, type ExcelCellInput, type ExcelRowInput, type ExcelSheet } from '../excel/excel-engine';
 import { escapeHtml } from '../pdf/pdf.service';
-import { safeCell, type PmoSitePackageData } from './pmo-export-formats';
+import { safeCell, sectionFullListPath, type PmoSitePackageData } from './pmo-export-formats';
 
 /** The cover lines of a site package: what the file is, for which site, when, by whom, and what it holds. */
 function packageCoverLines(data: PmoSitePackageData): [string, string][] {
@@ -12,7 +12,7 @@ function packageCoverLines(data: PmoSitePackageData): [string, string][] {
     ['Content', 'Only the parts you may export for this site, and only the columns you may read. Voided records are left out.'],
     ['Not included', 'Project-wide figures, milestones and the dismantle part: they stay in the Master export.'],
     ['Personal columns', 'Landlord and contact columns are left empty.'],
-    ...data.sections.map((s): [string, string] => [`Rows: ${s.label_en} (${s.key})`, s.capped ? `${s.rows.length} of ${s.total} (cut at the per-part cap)` : `${s.rows.length}`]),
+    ...data.sections.map((s): [string, string] => [`Rows: ${s.label_en} (${s.key})`, s.capped ? `${s.rows.length} of ${s.total} (cut at the per-part cap; full list: ${sectionFullListPath(s.key, data.site_id)})` : `${s.rows.length}`]),
   ];
 }
 
@@ -35,10 +35,10 @@ function sitePackageSheetName(label: string, key: string, used: Set<string>): st
   return name;
 }
 
-function sectionTable(s: PmoSitePackageData['sections'][number]): string {
+function sectionTable(s: PmoSitePackageData['sections'][number], siteId: string): string {
   const head = s.columns.map((c) => `<th>${escapeHtml(c.label_en)} / ${escapeHtml(c.label_ar)}</th>`).join('');
   const body = s.rows.map((r) => `<tr>${s.columns.map((c) => `<td>${escapeHtml(r[c.code])}</td>`).join('')}</tr>`).join('');
-  const note = s.capped ? `<p>Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).</p>` : '';
+  const note = s.capped ? `<p>Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap; full list: ${escapeHtml(sectionFullListPath(s.key, siteId))}).</p>` : '';
   // The requester's saved print widths (already resolved and clamped to
   // 40..600 by resolvePrintColumns) size the printed columns; with no saved
   // print layout there is no colgroup and the page is exactly as before.
@@ -54,7 +54,7 @@ export function sitePackageHtml(data: PmoSitePackageData, includeCover = true): 
   const contents = data.sections.map((s) => `<li>${escapeHtml(s.label_en)} / ${escapeHtml(s.label_ar)} — ${s.rows.length} rows${s.capped ? ` (of ${s.total})` : ''}</li>`).join('');
   return `<h1>Site package — ${escapeHtml(data.site_code)}</h1>`
     + (includeCover ? `<table><tbody>${cover}</tbody></table><h2>Contents</h2><ul>${contents}</ul>` : '')
-    + data.sections.map(sectionTable).join('');
+    + data.sections.map((s) => sectionTable(s, data.site_id)).join('');
 }
 
 /** The site package as a Word document: the same HTML as the PDF, with a Word header, saved as a .doc file. */
@@ -79,7 +79,7 @@ export async function sitePackageXlsx(data: PmoSitePackageData, includeCover = t
     }];
     for (const r of s.rows) rows.push(s.columns.map((c) => safeCell(r[c.code])));
     if (s.capped) {
-      rows.push({ cells: [{ value: `Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).`, style: { font: { bold: true } } }] });
+      rows.push({ cells: [{ value: `Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap; full list: ${sectionFullListPath(s.key, data.site_id)}).`, style: { font: { bold: true } } }] });
     }
     // The same resolved print widths as the PDF page, in spreadsheet units
     // (about 7 pixels per unit): the exported columns match the printed

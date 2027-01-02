@@ -305,8 +305,13 @@ export function exportAppendix(run: RunLike2, citations: Citation[], plan: Query
       `"${(c.formula ?? '').replace(/"/g, '""')}"`, c.definition_version ?? '', c.drill.group_key ?? ''].join(','))].join('\n') + '\n';
 }
 export function mobileMini(run: RunLike2, cfg: CustomSettings) {
+  // Top-N preview only: totals beside it and the full run in the same
+  // response (run.rows / run.columns) is the complete list.
   return { columns: run.columns.slice(0, cfg.mobile_mini_columns), rows: run.rows.slice(0, cfg.mobile_mini_rows),
     pinned_first_column: run.columns[0]?.code ?? null, total_rows: run.totals.count,
+    total_columns: run.columns.length,
+    columns_truncated: run.columns.length > cfg.mobile_mini_columns,
+    full_list: 'run',
     truncated: run.rows.length > cfg.mobile_mini_rows || run.truncated };
 }
 /** Rows composing one cited total/group, from the same run the caller read. */

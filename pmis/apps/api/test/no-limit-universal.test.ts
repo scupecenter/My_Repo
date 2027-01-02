@@ -4,7 +4,10 @@ import { parseSiteSearch } from '../src/common/site-search';
 import { seatState } from '../src/sales-readiness/license-entitlements.rules';
 import { exportPage } from '../src/exports/export-page';
 import { boardPackSections, boardPackSettings, BOARD_PACK_SECTIONS } from '../src/reports/board-pack.rules';
-import { applyDefinition, customDefinitionSchema, type RunLike2 } from '../src/reports/report-custom.rules';
+import { applyDefinition, customDefinitionSchema, mobileMini, CUSTOM_DEFAULTS, type RunLike2 } from '../src/reports/report-custom.rules';
+import { createRowAggregator, decodeReportCursor, encodeReportCursor, groupRows } from '../src/reports/report-join';
+import { summarizePackDiff } from '../src/reports/pmo-pack-versions.diff';
+import { sectionFullListPath } from '../src/pmo-exports/pmo-export-formats';
 
 /**
  * No limit on users, sites, companies, records, rows or list items
@@ -96,5 +99,56 @@ describe('no limit universal (202701021500)', () => {
     const all = applyDefinition(run, { ...def, limit: 0 });
     expect(all.rows).toHaveLength(3);
     expect(all.truncated).toBe(false);
+  });
+
+  it('report-run cursor resumes by offset with no count cap and rejects foreign cursors', () => {
+    expect(decodeReportCursor(encodeReportCursor(0))).toBe(0);
+    expect(decodeReportCursor(encodeReportCursor(1_000_000))).toBe(1_000_000);
+    expect(decodeReportCursor('not-a-cursor')).toBeNull();
+    expect(decodeReportCursor(Buffer.from(JSON.stringify({ v: 2, o: 5 })).toString('base64url'))).toBeNull();
+  });
+
+  it('streaming aggregation equals groupRows over the full set', () => {
+    const columns = [
+      { code: 'state', label_en: 'State', label_ar: 'State', kind: 'text' as const },
+      { code: 'done', label_en: 'Done', label_ar: 'Done', kind: 'number' as const },
+    ];
+    const rows = Array.from({ length: 5000 }, (_, i) => ({ state: i % 3 === 0 ? 'open' : 'closed', done: i % 7 }));
+    const agg = createRowAggregator(columns, 'state');
+    for (const r of rows) agg.add(r);
+    expect(agg.finish()).toEqual(groupRows(columns, rows, 'state'));
+  });
+
+  it('mobile mini top-N carries row/column totals and the full-list reference', () => {
+    const run: RunLike2 = {
+      key: 'issues_overview', as_of: new Date().toISOString(), params: {},
+      columns: Array.from({ length: 9 }, (_, i) => ({ code: `c${i}`, label_en: `C${i}`, label_ar: `C${i}`, kind: 'text' as const })),
+      rows: Array.from({ length: 50 }, () => ({ c0: 'x' })),
+      truncated: false, groups: [], totals: { count: 50, sums: {} },
+      chart: { type: 'bar', series: [] },
+    };
+    const mini = mobileMini(run, CUSTOM_DEFAULTS);
+    expect(mini.rows).toHaveLength(CUSTOM_DEFAULTS.mobile_mini_rows);
+    expect(mini.total_rows).toBe(50);
+    expect(mini.total_columns).toBe(9);
+    expect(mini.columns_truncated).toBe(true);
+    expect(mini.truncated).toBe(true);
+    expect(mini.full_list).toBe('run');
+  });
+
+  it('pack diff top-5 carries total, truncated flag and the full-list reference', () => {
+    const changes = Array.from({ length: 8 }, (_, i) => ({
+      path: `p${i}`, before: 1, after: 2, change: 1, pct_change: i + 1, major: i > 5,
+    }));
+    const s = summarizePackDiff({ pack_key: 'k', version_a: 1, version_b: 2, as_of_a: null, as_of_b: null, major_threshold_pct: 10, changes });
+    expect(s.top).toHaveLength(5);
+    expect(s.total).toBe(8);
+    expect(s.truncated).toBe(true);
+    expect(s.full_list).toBe('changes');
+  });
+
+  it('a capped site-package section names its full cursor-paged list', () => {
+    expect(sectionFullListPath('risks', 'site-1')).toBe('GET /registers/risks/records');
+    expect(sectionFullListPath('tasks', 'site-1')).toBe('GET /sites/site-1/tasks');
   });
 });

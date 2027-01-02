@@ -85,7 +85,7 @@ export class WeeklyPackService {
       note: p.curve.length ? undefined : 'No weekly snapshot exists yet.' });
     t.push({ name: 'Risks', head: ['code', 'statement', 'probability', 'impact', 'band', 'owner'],
       rows: p.risks.top.map((r) => [r.risk_code, r.statement, r.probability, r.impact, r.band, r.risk_owner ?? null].map((v) => (v === undefined ? null : v)) as Cell[]),
-      note: p.risks.available ? `${p.risks.open_total ?? 0} open risks; the ${TOP_RISKS} highest are listed.` : 'Not shown: you have no view right on the risks register.' });
+      note: p.risks.available ? `${p.risks.open_total ?? 0} open risks; the ${TOP_RISKS} highest are listed. Full list: GET /registers/risks/records (cursor-paged).` : 'Not shown: you have no view right on the risks register.' });
     t.push({ name: 'Stock summary', head: ['item group', 'items', 'received', 'issued', 'returned', 'on hand', 'reserved', 'remaining (available)', 'mixed units'],
       rows: (p.stock?.groups ?? []).map((g) => [g.group, g.items, g.received, g.issued, g.returned, g.on_hand, g.reserved, g.available, g.mixed_units ? 'yes' : 'no']),
       note: p.stock ? `Period ${p.stock.from} to ${p.stock.to}. Received, issued and returned are posted movements in the period; on hand, reserved and remaining are today's stock.` : 'Not shown: you have no view right on the warehouse.' });

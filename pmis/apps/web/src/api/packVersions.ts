@@ -34,7 +34,7 @@ interface PackDiff {
   as_of_b: string | null;
   major_threshold_pct: number;
   changes: PackChange[];
-  summary: { total: number; major: number; top: PackChange[] };
+  summary: { total: number; major: number; top: PackChange[]; truncated: boolean; full_list: 'changes' };
 }
 
 interface PackArchiveFilters {

@@ -27,6 +27,7 @@ interface ReportRunInput {
   group_by?: 'state' | 'region' | 'record_type' | 'site_code'; join?: ReportJoin;
   calculated_fields?: CalculatedField[]; layout?: ReportLayout;
   definition_version?: number; use_cache?: boolean;
+  page_size?: number; cursor?: string;
 }
 interface ReportColumn { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' }
 export interface ReportRun {
@@ -44,6 +45,7 @@ export interface ReportRun {
       required: boolean; present: boolean; narrative?: string; error?: string;
       run?: { key: string; as_of: string; totals: { count: number; sums: Record<string, number> }; truncated: boolean } }[] };
   cache?: { hit: boolean; key: string; expires_at: string | null; budget_exceeded: boolean };
+  page?: { total: number; returned: number; page_size: number; next_cursor: string | null };
   quality?: { score: number; alerts: string[]; row_count: number; baseline_rows: number | null; null_columns: { column: string; null_pct: number }[]; empty: boolean; stale: boolean };
 }
 
@@ -162,7 +164,7 @@ interface ReportCustomPreview {
   chart?: { type: string; series: { label: string; value: number; citation_id?: string }[] };
   run: ReportRun; narrative: string; citations: ReportCitation[];
   qc: { ok: boolean; issues: { code: string; severity: string; detail: string }[] };
-  mobile: { columns: ReportColumn[]; rows: Record<string, unknown>[]; pinned_first_column: string | null; total_rows: number; truncated: boolean };
+  mobile: { columns: ReportColumn[]; rows: Record<string, unknown>[]; pinned_first_column: string | null; total_rows: number; total_columns: number; columns_truncated: boolean; full_list: 'run'; truncated: boolean };
   export_appendix: string | null;
 }
 interface AskPresence {

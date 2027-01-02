@@ -127,6 +127,7 @@ export class DashboardExtrasService {
         cells: null,
         bands: null,
         top_open_risks: null,
+        full_list_path: '/registers/risks/records',
       },
       data_quality: dq ?? {
         available: false,
@@ -151,8 +152,8 @@ export class DashboardExtrasService {
         site360_menus: null,
       },
       decisions: risk
-        ? { available: true, items: risk.decisions }
-        : { available: false, items: null },
+        ? { available: true, items: risk.decisions, total: risk.matrix.open_total, full_list_path: '/registers/risks/records' }
+        : { available: false, items: null, total: null, full_list_path: '/registers/risks/records' },
     };
   }
 
@@ -221,6 +222,7 @@ export class DashboardExtrasService {
         cells: matrix.cells,
         bands: matrix.bands,
         top_open_risks: sorted.slice(0, 10),
+        full_list_path: '/registers/risks/records',
       },
       decisions,
     };

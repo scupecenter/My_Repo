@@ -10,7 +10,7 @@ import { DbDoorService } from '../platform/db-door';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
-import { groupRows, joinRuns, joinSchema, type ReportRun } from './report-join';
+import { createRowAggregator, decodeReportCursor, encodeReportCursor, groupRows, joinRuns, joinSchema, type ReportRun } from './report-join';
 import { assembleBoardPack, boardPackSections, boardPackSettings, type BoardPackSettings } from './board-pack.rules';
 import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIAL_TEMPLATES, type BusinessCaseEthicsSource, type LiveSectionRun, type PmiReportingSettings } from './pmi-reporting.rules';
 import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
@@ -52,6 +52,11 @@ const runBody = z.object({
   // Board pack only: the narrative slots (executive summary, exceptions and
   // decisions asked, outlook) the caller fills for this assembly.
   narratives: z.record(z.string().max(60), z.string().max(4000)).optional(),
+  // Cursor-paged run (resumable, no count cap): page_size rows per response,
+  // cursor from the previous page's next_cursor. Totals/groups always cover
+  // the full filtered set. Absent page_size/cursor = the full run, as before.
+  page_size: z.number().int().min(1).optional(),
+  cursor: z.string().trim().min(1).max(512).optional(),
 }).strict();
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
@@ -392,7 +397,8 @@ export class ReportsService {
       }
       // 8426 cache/materialization: off by default; the key holds the real
       // definition version, the parameters and the caller's own scope.
-      const keyHash = cfg.cache_enabled && p.use_cache !== false
+      const paged = p.page_size !== undefined || p.cursor !== undefined;
+      const keyHash = !paged && cfg.cache_enabled && p.use_cache !== false
         ? cacheKey({ reportKey: key, actorId: auth.user.id, definitionVersion: version, params: p as Record<string, unknown> })
         : null;
       if (keyHash) {
@@ -408,14 +414,14 @@ export class ReportsService {
       const budgetExceeded = ms > cfg.query_budget_ms;
       out.definition_version = version;
       out.cache = { hit: false, key: keyHash ?? '', expires_at: null, budget_exceeded: budgetExceeded };
-      if (cfg.quality_enabled) {
+      if (cfg.quality_enabled && !paged) {
         out.quality = runQuality(out, cfg, await this.qualityBaseline(key));
         await this.recordQuality(key, out.quality);
       }
       if (keyHash && out.rows.length <= cfg.cache_max_rows) {
         out.cache.expires_at = await this.cachePut(keyHash, key, version, out, cfg.cache_ttl_seconds);
       }
-      await this.recordTelemetry(key, ms, out.rows.length, out.truncated, 'ok', false, budgetExceeded);
+      await this.recordTelemetry(key, ms, out.page?.total ?? out.rows.length, out.truncated, 'ok', false, budgetExceeded);
       return out;
     } catch (e) {
       await this.recordTelemetry(key, Date.now() - started, 0, false, 'failed', false, false);
@@ -488,6 +494,13 @@ export class ReportsService {
 
   private async runInner(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>): Promise<ReportRun> {
     const by: ReportBy = p.group_by ?? def.group_by;
+    const paged = p.page_size !== undefined || p.cursor !== undefined;
+    if (paged && p.cursor !== undefined && decodeReportCursor(p.cursor) === null) {
+      throw problems.validation([{ path: '/cursor', code: 'invalid', message: 'That cursor is not a report-run cursor; start again without a cursor.' }]);
+    }
+    if (paged && (p.join || (p.calculated_fields?.length ?? 0) > 0)) {
+      throw problems.validation([{ path: '/page_size', code: 'invalid', message: 'A cursor-paged run cannot carry a join or calculated fields; run those whole, or page the plain report.' }]);
+    }
     let base: ReportRun;
     if (def.source) {
       if (p.join) throw problems.validation([{ path: '/join', code: 'invalid', message: 'This report cannot be joined.' }]);
@@ -496,6 +509,7 @@ export class ReportsService {
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
+      if (paged) base = this.pageWindow(base, p);
     } else {
       // The resolved definition travels into the read: an admin catalogue
       // entry runs exactly like a built-in, never through a second lookup
@@ -533,10 +547,21 @@ export class ReportsService {
     return out;
   }
 
+  /**
+   * One register report, read by cursor pages to completion with streaming
+   * aggregation: groups/totals/chart cover the full filtered set and no row
+   * cap exists. A paged run (page_size/cursor) retains only its window of
+   * rows and answers page.total + next_cursor to resume; a plain run keeps
+   * every row, as the screen/print/export doors expect.
+   */
   private async runBase(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
     const columns = await this.columnsOf(def.register);
+    const paged = p.page_size !== undefined || p.cursor !== undefined;
+    const pageSize = p.page_size ?? PAGE;
+    const offset = p.cursor !== undefined ? (decodeReportCursor(p.cursor) ?? 0) : 0;
+    const agg = createRowAggregator(columns, by);
     const rows: Item[] = [];
-    let truncated = false;
+    let seen = 0;
     let cursor: string | null = null;
     const q: Record<string, unknown> = { limit: String(PAGE) };
     if (p.region_id !== undefined) q.region_id = String(p.region_id);
@@ -548,13 +573,36 @@ export class ReportsService {
         if (p.from && day && day < p.from) continue;
         if (p.to && day && day > p.to) continue;
         if (it.state === 'voided') continue;
-        if (rows.length >= MAX_ROWS) { truncated = true; break; }
-        rows.push(this.flat(it, created, columns));
+        const row = this.flat(it, created, columns);
+        agg.add(row);
+        if (!paged || (seen >= offset && seen < offset + pageSize)) rows.push(row);
+        seen++;
       }
       cursor = page.page.next_cursor;
-      if (!cursor || truncated) break;
+      if (!cursor) break;
     }
-    return this.finish(def, p, by, columns, rows, truncated);
+    const out = this.finish(def, p, by, columns, rows, false, agg.finish());
+    if (paged) {
+      out.page = {
+        total: seen, returned: rows.length, page_size: pageSize,
+        next_cursor: offset + rows.length < seen ? encodeReportCursor(offset + rows.length) : null,
+      };
+    }
+    return out;
+  }
+
+  /** The same cursor window over a source report's rows; totals/groups stay the full set's. */
+  private pageWindow(base: ReportRun, p: z.infer<typeof runBody>): ReportRun {
+    const pageSize = p.page_size ?? PAGE;
+    const offset = p.cursor !== undefined ? (decodeReportCursor(p.cursor) ?? 0) : 0;
+    const rows = base.rows.slice(offset, offset + pageSize);
+    return {
+      ...base, rows, truncated: false,
+      page: {
+        total: base.totals.count, returned: rows.length, page_size: pageSize,
+        next_cursor: offset + rows.length < base.totals.count ? encodeReportCursor(offset + rows.length) : null,
+      },
+    };
   }
 
 
@@ -581,11 +629,12 @@ export class ReportsService {
     return { regions, effectiveRegion };
   }
 
-  private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
+  private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean,
+    agg?: ReturnType<typeof groupRows>): ReportRun {
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
-      columns, rows, truncated, ...groupRows(columns, rows, by),
+      columns, rows, truncated, ...(agg ?? groupRows(columns, rows, by)),
       layout: undefined as never, consistency: undefined as never,
     };
   }

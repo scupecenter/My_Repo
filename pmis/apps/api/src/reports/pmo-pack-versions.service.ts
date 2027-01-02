@@ -97,7 +97,7 @@ export class PackVersionsService {
   }
 
   /** GET /reports/packs/compare: the numeric differences between two versions, biggest change first. */
-  async compare(auth: AuthContext, query: Record<string, unknown>): Promise<PackDiff & { summary: { total: number; major: number; top: PackDiff['changes'] } }> {
+  async compare(auth: AuthContext, query: Record<string, unknown>): Promise<PackDiff & { summary: ReturnType<typeof summarizePackDiff> }> {
     await this.access.requireRegions('dashboard', 'view');
     const q = parse(compareQuerySchema, query);
     if (!(await this.settingBool('reports.pack_compare_enabled', false))) throw problems.forbidden('action_forbidden', 'Version comparison is switched off in the report settings.');

@@ -25,9 +25,11 @@ export function rankPackChanges(changes: PackChange[]): PackChange[] {
   return [...changes].sort((x, y) => size(y) - size(x));
 }
 
-export function summarizePackDiff(diff: PackDiff): { total: number; major: number; top: PackChange[] } {
+/** Top-5 preview beside its total; the full list is diff.changes in the same response. */
+export function summarizePackDiff(diff: PackDiff): { total: number; major: number; top: PackChange[]; truncated: boolean; full_list: 'changes' } {
   const ranked = rankPackChanges(diff.changes);
-  return { total: ranked.length, major: ranked.filter((c) => c.major).length, top: ranked.slice(0, 5) };
+  const top = ranked.slice(0, 5);
+  return { total: ranked.length, major: ranked.filter((c) => c.major).length, top, truncated: ranked.length > top.length, full_list: 'changes' };
 }
 
 /** One line per change, for the mailed / exported difference report. */

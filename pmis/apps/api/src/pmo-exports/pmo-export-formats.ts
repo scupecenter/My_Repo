@@ -44,6 +44,11 @@ export interface PmoPackageSection {
   /** True when rows were cut at the per-part cap: the package says so, it never silently drops rows. */
   capped: boolean;
 }
+/** Where the full list of a capped section lives (cursor-paged, no count cap); tasks are the site task door. */
+export function sectionFullListPath(key: string, siteId: string): string {
+  return key === 'tasks' ? `GET /sites/${siteId}/tasks` : `GET /registers/${key}/records`;
+}
+
 export interface PmoSitePackageData {
   site_id: string;
   site_code: string;
