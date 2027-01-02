@@ -20,12 +20,13 @@ export type ViewOption = { id: string; label: string; hint?: string; icon: React
  * with the column prefs per user and per screen (so saved views keep them) and unset options follow the defaults of Settings > Screens > Tables.
  *
  * New view modes and new per-view options plug in without touching the panel: a screen adds a ViewOption and passes the view's controls as
- * `options` when that view is on.
+ * `options` when that view is on. A screen without a table (Dashboard, Capacity) passes `display` instead of `table`: the same Display section
+ * and density radio, stored in the screen's own prefs key.
  *
  * The keyboard model is the one the view menu had: Enter or Space opens, the arrows, Home and End move over the view items, Enter picks, Escape
  * closes and the focus returns to the button. Every view item keeps the test id its layout button had.
  */
-export function LayoutPanel({ testid, views, options, table, grouped, cards, ranged, formatCols }: {
+export function LayoutPanel({ testid, views, options, table, display, grouped, cards, ranged, formatCols }: {
   testid: string;
   /** the layouts of the screen (list, wide table, grid, board, timeline, map) */
   views?: { value: string; options: ViewOption[]; onChange: (id: string) => void };
@@ -33,6 +34,13 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
   options?: ReactNode;
   /** the table's prefs api; the Display section shows only when it is passed (the current view is a table) */
   table?: TableApi;
+  /** the Display options of a screen whose view is not a table (Dashboard cards, the Capacity grid): the same Display section, the screen's own storage */
+  display?: {
+    density?: { value: string; options: readonly string[]; onChange: (v: string) => void };
+    /** extra controls or notes under the density (a hint, a where-it-is-saved note) */
+    extra?: ReactNode;
+    onReset?: () => void;
+  };
   /** the table has group header rows: the Display section then offers the group summary (count and status bar) */
   grouped?: boolean;
   /** the screen shows the Site Master grid: the Display section then offers range copy, paste and fill-down */
@@ -84,7 +92,7 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 w-72 space-y-3 p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
+        <Popover.Content align="end" sideOffset={6} collisionPadding={8} role="dialog" aria-label={t('layout.title')} className="card z-50 max-h-[min(34rem,var(--radix-popover-content-available-height))] w-72 space-y-3 overflow-y-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
           {views && current && (
             <div className="space-y-1" role="radiogroup" aria-label={t('view.title')} data-testid={`${testid}-views`}>
               <div className="text-xs font-semibold text-mute">{t('view.title')}</div>
@@ -112,6 +120,18 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
                         className={`btn px-2 py-1 text-xs ${cards.value === v ? 'bg-accentSoft text-accentText' : ''}`}>{t(`tstd.size_${v}`)}</button>
                     ))}
                   </div>
+                </div>
+              )}
+            </div>
+          )}
+          {display && !table && (
+            <div className="space-y-3 border-t border-line pt-2" data-testid={`${testid}-display`}>
+              <div className="text-xs font-semibold text-mute">{t('tstd.display')}</div>
+              {display.density && radio('density', display.density.options, display.density.value, display.density.onChange, (v) => t(`table.${v}`))}
+              {display.extra}
+              {display.onReset && (
+                <div className="flex items-center gap-2 border-t border-line pt-2">
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={display.onReset}>{t('tstd.display_reset')}</button>
                 </div>
               )}
             </div>

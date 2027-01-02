@@ -1,0 +1,2 @@
+## 2026-12-08 (L-4): Scanning library templates and the sanitiser in linear time
+**Security.** A template with unclosed `{{` braces (up to 3 MB, admin only) cost time proportional to the square of its size because the regular expressions in `render.ts` (`(.+?)` and `[^}]*`) were retried from every open brace, and likewise `new RegExp` for every unclosed tag in `sanitize.ts`. They were replaced with a linear `indexOf` scan giving the same results (a comparison test on 60 thousand random inputs with no difference). No new migration, contract, permission or table.

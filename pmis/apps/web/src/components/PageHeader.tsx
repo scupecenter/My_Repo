@@ -15,7 +15,7 @@ import { Tip } from './Tip';
  * things on it, and where its settings are (or the hover-hint tip when the page has no settings gear). A page may pass its own lines (`help`, up to
  * three) instead. Nothing is stored or sent.
  */
-export function PageHelp({ title, hasSettings, lines }: { title: string; hasSettings: boolean; lines?: string[] }) {
+function PageHelp({ title, hasSettings, lines }: { title: string; hasSettings: boolean; lines?: string[] }) {
   const { t } = useTranslation();
   const shown = lines?.length ? lines.slice(0, 3) : [t('pagehelp.what', { title }), t('pagehelp.find'), t(hasSettings ? 'pagehelp.settings' : 'pagehelp.hover')];
   return (
@@ -59,7 +59,7 @@ export function Toolbar({ filters, activeFilters = 0, count, primary, tools, act
   );
 }
 
-export type MoreItem = { id: string; label: string; icon?: ReactNode; onSelect: () => void; disabled?: boolean; testid: string };
+type MoreItem = { id: string; label: string; icon?: ReactNode; onSelect: () => void; disabled?: boolean; testid: string };
 /** "More" overflow (plan T3): secondary tools live here; the primary action never does. Items keep their own data-testid. */
 export function MoreMenu({ items, settings }: { items: MoreItem[]; settings?: ScreenKey }) {
   const { t } = useTranslation();

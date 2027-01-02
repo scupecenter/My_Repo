@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fieldAria } from '@/lib/fields';
 import { useTranslation } from "react-i18next";
 import { useFileLimits, useSetFileLimits, type FileLimitsInput } from "@/api/fileLimits";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -10,9 +11,9 @@ import { FieldErr } from "./Calendar";
 
 const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows"] as const;
 const ENV_LABEL: Record<string, string> = {
-  PMIS_IMPORT_MAX_BYTES: "env_import_bytes",
-  PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES: "env_import_unzipped",
-  PMIS_IMPORT_MAX_ROWS: "env_import_rows",
+  WORKSPACE_IMPORT_MAX_BYTES: "env_import_bytes",
+  WORKSPACE_IMPORT_MAX_UNCOMPRESSED_BYTES: "env_import_unzipped",
+  WORKSPACE_IMPORT_MAX_ROWS: "env_import_rows",
 };
 
 /**
@@ -41,8 +42,8 @@ export function FileLimitsSettings() {
           {KEYS.map((k) => (
             <label key={k} className="block text-sm">
               <span className="font-semibold">{t(`fileLimits.${k}`)}</span>
-              <input type="number" dir="ltr" className="input mt-1 w-32" min={s.ranges[k].min} max={s.ranges[k].max} step={1} aria-invalid={v[k] < s.ranges[k].min || v[k] > s.ranges[k].max || undefined} data-testid={`file-limits-${k}`}
-                value={Number.isFinite(v[k]) ? v[k] : ""} onChange={(e) => setDraft({ ...v, [k]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+              <input type="number" dir="ltr" className="input mt-1 w-32" min={s.ranges[k].min} max={s.ranges[k].max} step={1} data-testid={`file-limits-${k}`}
+                value={Number.isFinite(v[k]) ? v[k] : ""} onChange={(e) => setDraft({ ...v, [k]: e.target.value === "" ? Number.NaN : Number(e.target.value) })}  {...fieldAria(errs, `/${k}`)}/>
               <span className="block text-xs text-mute">{t(`fileLimits.${k}_hint`, { min: s.ranges[k].min, max: s.ranges[k].max, def: s.ranges[k].default })}</span>
               <FieldErr errs={errs} path={`/${k}`} />
             </label>

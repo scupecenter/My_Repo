@@ -18,7 +18,7 @@ import { Tip } from "./Tip";
 import { PrivateNotePanel } from "./PrivateNotePanel";
 import type { NoteEntity } from "@/api/privateNotes";
 
-export const DRAWER_MIN = 360;
+const DRAWER_MIN = 360;
 type Size = { w: number; full: boolean };
 const clampW = (w: number) =>
   Math.round(
@@ -76,7 +76,7 @@ export function DrawerFrame({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const key = `pmis.drawer.${name}`;
+  const key = `workspace.drawer.${name}`;
   const [size, setSize] = useState<Size>(() => {
     const s = loadPref<Partial<Size>>(key, {});
     return { w: clampW(s.w ?? wide), full: !!s.full };
@@ -185,7 +185,7 @@ export function DrawerFrame({
               },
             }}
           >
-            <div className="flex h-full flex-col">
+            <div className="flex h-full flex-col" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', paddingInlineEnd: 'env(safe-area-inset-right)' }}>
               <div
                 className="flex items-center gap-1 border-b border-line px-3 py-1 text-sm"
                 data-testid="drawer-bar"

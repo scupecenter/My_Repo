@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 39 files changed, 1058 insertions(+), 13 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1903_private_notes.sql
+- Migration: 202701021228_private_notes.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -64,7 +64,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1903_private_notes/migration.sql`
+- `apps/api/prisma/migrations/202701021228_private_notes/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/private-notes/private-notes.controller.ts`
 - `apps/api/src/private-notes/private-notes.service.ts`
@@ -88,7 +88,7 @@ Code:
 - `apps/web/src/mocks/realApi.ts`
 - `apps/web/src/pages/Register.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1903_private_notes.sql`
+- `db/sql/202701021228_private_notes.sql`
 Tests:
 - `apps/api/test/private-notes.test.ts`
 - `apps/web/e2e/column-totals.spec.ts`

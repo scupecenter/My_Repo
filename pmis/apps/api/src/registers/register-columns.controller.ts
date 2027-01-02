@@ -4,9 +4,9 @@ import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ExportAction } from '../security/export-lock';
-import { UploadInterceptor, type UploadedFile } from '../templates/upload.interceptor';
+import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
 import { RegisterColumnsService } from './register-columns.service';
 import { StructureProposalsService } from './structure-proposals.service';
@@ -60,6 +60,11 @@ export class RegisterColumnsController {
     return this.tag(res, await this.cols.setPrefill(key, code, ifMatch, body));
   }
 
+  @Put(':key/fields/:code/warn-duplicates')
+  async setWarnDuplicates(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.setWarnDuplicates(key, code, ifMatch, body));
+  }
+
   @Delete(':key/fields/:code')
   @HttpCode(200)
   remove(@Auth() auth: AuthContext, @Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown): Promise<Json> {
@@ -86,24 +91,6 @@ export class RegisterColumnsController {
   @Patch(':key')
   async rename(@Param('key') key: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     return this.tag(res, await this.cols.rename(key, ifMatch, body));
-  }
-}
-
-/** Migration 0381: switch a whole register on or off and lock it (Settings > Registers). Same gate as the register columns. */
-@Controller('settings/register-state')
-export class RegisterStateController {
-  constructor(private readonly cols: RegisterColumnsService) {}
-
-  @Get()
-  list(): Promise<Json> {
-    return this.cols.states();
-  }
-
-  @Put(':key')
-  async set(@Param('key') key: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
-    const r = await this.cols.setState(key, ifMatch, body);
-    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
-    return r;
   }
 }
 
@@ -157,22 +144,3 @@ export class StructureProposalsController {
   }
 }
 
-/** Migration 0562: the rules of structure-change proposals (contract tag `settings`). */
-@Controller('settings')
-export class StructurePolicyController {
-  constructor(private readonly proposals: StructureProposalsService) {}
-
-  @Get('structure-policy')
-  async get(@Res({ passthrough: true }) res: Response): Promise<Json> {
-    const r = await this.proposals.policy();
-    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('structure-policy')
-  async put(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
-    const r = await this.proposals.setPolicy(auth, ifMatch, body);
-    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-}

@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -867,8 +867,8 @@ describe('the Master-format export', () => {
         r.on('end', () => cb(null, Buffer.concat(chunks)));
       });
     expect(res.status).toBe(200);
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(res.body as unknown as ExcelJS.Buffer);
+    const book = new Xlsx.Workbook();
+    await book.xlsx.load(res.body as unknown as Xlsx.Buffer);
     const ws = book.getWorksheet('Master')!;
     const cell = (r: number, c: number): string | null => {
       const v = ws.getRow(r).getCell(c).value;
