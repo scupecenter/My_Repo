@@ -1,7 +1,7 @@
-## 2026-12-03 (تحسين): الهيكل الرمادي بدل نص "جارٍ التحميل" في بقية الأماكن
-**تحسين**
-- ١٣ شاشة ومكوّنًا كانت تعرض نص "جارٍ التحميل" صارت تعرض الهيكل الرمادي نفسه المستخدم في بقية النظام، فلا يقفز المحتوى عند وصول البيانات.
-- لا جدول جديد ولا صلاحية جديدة.
-- مخزون لوحة المؤشرات وعدّاد الدبابيس صارا يعرضان الهيكل الرمادي بدل نص "جارٍ التحميل".
+## 2026-12-03 (Improvement): The grey skeleton instead of "Loading" text in the remaining places
+**Improvement**
+- 13 screens and components that showed "Loading" text now show the same grey skeleton used in the rest of the system, so the content does not jump when the data arrives.
+- No new table and no new right.
+- The dashboard inventory and the pin counter now show the grey skeleton instead of "Loading" text.
 
-المتابعة: حالات التحميل الخمس الأخيرة (عارض الوسائط، عنوانا الدرجين، قيمة المهمة الحالية في خريطة المواقع، خلية جدول الأسبوع) أصبحت هياكل تحميل أيضاً، مع إبقاء النص لقارئ الشاشة حيث يلزم.
+Follow-up: the last five loading states (media viewer, the two drawer titles, the current task value on the site map, the week-table cell) also became loading skeletons, keeping the text for the screen reader where needed.

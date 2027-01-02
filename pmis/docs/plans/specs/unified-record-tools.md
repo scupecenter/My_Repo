@@ -1,6 +1,6 @@
 # FINAL-U3: one shared Export / History / Documents / Linked-records panel (batch 1)
 
-Status (checked against main 2026-12-04): appears built, 11 of 11 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Front end only: no migration, no contract change, no grant or permission change.
 

@@ -22,6 +22,7 @@ export function SequenceSettings() {
       <h2 className="flex items-center gap-2 font-bold"><Lock size={18} aria-hidden />{t('studio.seq_title')}</h2>
       <p className="text-sm text-mute">{t('studio.seq_note')}</p>
       <table className="w-full text-sm" data-testid="seq-versions">
+        <caption className="sr-only">{t('studio.seq_title')}</caption>
         <thead><tr className="text-start text-mute"><th className="text-start">{t('studio.seq_version')}</th><th className="text-start">{t('studio.seq_status')}</th><th className="text-start">{t('studio.lock_mode')}</th></tr></thead>
         <tbody>
           {items.map((v) => (

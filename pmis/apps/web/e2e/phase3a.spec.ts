@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { login, withStepUp, type DemoAccount, signOutViaMenu } from './helpers';
 
 async function signIn(page: Page, locale: 'en' | 'ar', account: DemoAccount) {
-  await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
+  await page.addInitScript((l) => { if (!localStorage.getItem('workspace.locale')) localStorage.setItem('workspace.locale', l); }, locale);
   await login(page, account);
 }
 
