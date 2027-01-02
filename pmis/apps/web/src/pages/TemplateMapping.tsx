@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Button } from '@/components/ui';
 
 const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user', 'review'] as const;
 type Tab = (typeof TABS)[number];
@@ -185,7 +186,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
           )}
           <label className="text-sm sm:col-span-2">{t('mi.reason')}<input className="input mt-1 w-full" data-testid="alias-reason" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} /></label>
           {errs.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk sm:col-span-2" data-testid="alias-errors">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
-          <div className="sm:col-span-2 flex justify-end"><button type="submit" className="btn btn-primary" data-testid="alias-save" disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</button></div>
+          <div className="sm:col-span-2 flex justify-end"><Button type="submit" priority="primary" data-testid="alias-save" disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</Button></div>
         </form>
       )}
     </section>

@@ -22,6 +22,7 @@ import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
 } from '@/lib/siteMap';
+import { Button } from '@/components/ui';
 
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
@@ -191,15 +192,15 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
                 className={`btn px-2 py-0.5 text-xs ${f.by === b ? 'border-accent bg-accentSoft text-accentText' : ''}`}>{t(`siteMap.by_${b}`)}</button>
             ))}
           </span>
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-layout" aria-pressed={layout === 'list'} onClick={() => setLayout(layout === 'map' ? 'list' : 'map')}>
+          <Button className="px-2 py-1 text-xs" data-testid="map-layout" aria-pressed={layout === 'list'} onClick={() => setLayout(layout === 'map' ? 'list' : 'map')}>
             {layout === 'map' ? <><List size={14} />{t('siteMap.as_list')}</> : <><MapIcon size={14} />{t('siteMap.as_map')}</>}
-          </button>
-          {layout === 'map' && tiles && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-base" aria-pressed={onTiles} onClick={() => setOutline(!outline)}><MapIcon size={14} />{onTiles ? t('tileMap.show_outline') : t('tileMap.show_tiles')}</button>}
-          {layout === 'map' && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-reset-view" onClick={() => setViewKey((k) => k + 1)}><RotateCcw size={14} />{t('siteMap.reset_view')}</button>}
+          </Button>
+          {layout === 'map' && tiles && <Button className="px-2 py-1 text-xs" data-testid="map-base" aria-pressed={onTiles} onClick={() => setOutline(!outline)}><MapIcon size={14} />{onTiles ? t('tileMap.show_outline') : t('tileMap.show_tiles')}</Button>}
+          {layout === 'map' && <Button className="px-2 py-1 text-xs" data-testid="map-reset-view" onClick={() => setViewKey((k) => k + 1)}><RotateCcw size={14} />{t('siteMap.reset_view')}</Button>}
           <ScreenSettingsLink screen="site_map" />
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-full" aria-pressed={full} onClick={() => setFull(!full)}>
+          <Button className="px-2 py-1 text-xs" data-testid="map-full" aria-pressed={full} onClick={() => setFull(!full)}>
             {full ? <><Minimize2 size={14} />{t('siteMap.exit_full')}</> : <><Maximize2 size={14} />{t('siteMap.full')}</>}
-          </button>
+          </Button>
         </span>
       </div>
 
@@ -207,14 +208,14 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
       <div role="toolbar" aria-label={t('siteMap.filters')} className="mb-2 flex flex-wrap items-center gap-2" data-testid="map-filters">
         <input className="input w-48 py-1 text-sm" data-testid="map-search" placeholder={t('siteMap.search')} aria-label={t('siteMap.search')} value={f.q} onChange={(e) => set({ q: e.target.value })} />
         {/* P2: the map card keeps the Site ID search and Late only; the other chips open with More filters (hidden, not removed; open while one is set) */}
-        <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="map-more-filters" aria-expanded={moreOpen || listActive} onClick={() => setMoreOpen(!moreOpen)}>
+        <Button className="px-2 py-0.5 text-xs" data-testid="map-more-filters" aria-expanded={moreOpen || listActive} onClick={() => setMoreOpen(!moreOpen)}>
           {t('siteMap.more_filters')}{listActive ? ` (${LIST_KEYS.filter((k) => f[k].length > 0).length})` : ''}
-        </button>
+        </Button>
         <span className={`${moreOpen || listActive ? 'contents' : 'hidden'}`} data-testid="map-more-panel">
           {LIST_KEYS.map((k) => <FilterChip key={k} id={k} label={t(`siteMap.f.${k}`)} options={opts(k)} value={f[k]} onChange={(v) => set({ [k]: v } as Partial<MapFilters>)} />)}
         </span>
         <QuickFilter testid="map-late" on={f.late} onClick={() => set({ late: !f.late })}>{t('siteMap.late_only')}</QuickFilter>
-        {nActive > 0 && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="map-clear" onClick={clear}>{t('states.clear_filters')}</button>}
+        {nActive > 0 && <Button className="px-2 py-0.5 text-xs" data-testid="map-clear" onClick={clear}>{t('states.clear_filters')}</Button>}
       </div>
       {(outer.region_id || outer.cluster_code || outer.scenario || outer.stream) && <p className="mb-2 text-xs text-mute" data-testid="map-outer">{t('siteMap.outer_note')}</p>}
 
@@ -266,7 +267,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
                     <td className="px-2"><span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: token(categoryToken(categoryOf(s, f.by), d?.streams ?? [], d?.milestones ?? [])), outline: s.late ? '2px solid var(--late)' : undefined }} aria-hidden />{t(`siteMap.light.${l}`)}</span></td>
                     <td className="px-2">{s.stream_code ? streamName(s.stream_code) : '—'}</td>
                     <td className="px-2">{s.milestone_code ? msName(s.milestone_code) : '—'}</td>
-                    <td className="px-2"><button type="button" className="btn px-1 py-0.5" data-testid={`map-route-add-${s.site_code}`} aria-label={t('route.add_site', { code: s.site_code })} disabled={!s.has_coordinates || route.some((x) => x.id === s.id)} title={s.has_coordinates ? t('route.add') : t('route.no_coords_site')} onClick={() => addStop(s)}><Plus size={12} /></button></td>
+                    <td className="px-2"><Button className="px-1 py-0.5" data-testid={`map-route-add-${s.site_code}`} aria-label={t('route.add_site', { code: s.site_code })} disabled={!s.has_coordinates || route.some((x) => x.id === s.id)} title={s.has_coordinates ? t('route.add') : t('route.no_coords_site')} onClick={() => addStop(s)}><Plus size={12} /></Button></td>
                   </tr>
                 );
               })}
@@ -338,7 +339,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
           {reached.map((n) => <li key={n.code} className="flex justify-between border-b border-line py-0.5"><span>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</span><span className="mono">{n.actual_date}</span></li>)}
         </ul>
       ) : <p className="text-sm text-mute">—</p>}
-      <button type="button" className="btn mt-4 me-2" data-testid="card-add-route" disabled={!item.has_coordinates || inRoute} title={item.has_coordinates ? undefined : t('route.no_coords_site')} onClick={() => onAddStop(item)}><Plus size={14} />{inRoute ? t('route.in_route') : t('route.add')}</button>
+      <Button className="mt-4 me-2" data-testid="card-add-route" disabled={!item.has_coordinates || inRoute} title={item.has_coordinates ? undefined : t('route.no_coords_site')} onClick={() => onAddStop(item)}><Plus size={14} />{inRoute ? t('route.in_route') : t('route.add')}</Button>
       <Link className="btn btn-primary mt-4" to={`/sites/${id}`} data-testid="card-open-site"><ExternalLink size={14} />{t('siteMap.open_site')}</Link>
     </div>
   );

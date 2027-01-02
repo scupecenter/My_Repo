@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { GO_KEYS, goTarget, isTyping } from '@/lib/shortcuts';
+import { Button } from '@/components/ui';
 
 /** "?" opens the shortcut list; "g" then d/s/w/a/i/m/l/r goes to a page. Ignored while typing or with Ctrl/Alt/Meta. Navigation only. */
 export function ShortcutsHelp() {
@@ -43,7 +44,7 @@ export function ShortcutsHelp() {
               <li key={k} data-testid={`shortcut-${k}`}><kbd className="chip">g {k}</kbd> {t(`shortcuts.go_${k}`)} <span className="text-mute" dir="ltr">{to}</span></li>
             ))}
           </ul>
-          <button className="btn mt-3" data-testid="shortcuts-tour" onClick={() => { setOpen(false); window.dispatchEvent(new Event('gsdn:tour')); }}>{t('tour.start')}</button>
+          <Button className="mt-3" data-testid="shortcuts-tour" onClick={() => { setOpen(false); window.dispatchEvent(new Event('gsdn:tour')); }}>{t('tour.start')}</Button>
           <p className="mt-2 text-xs text-mute">{t('shortcuts.note')}</p>
         </Dialog.Content>
       </Dialog.Portal>

@@ -54,7 +54,7 @@ export function HistoricalWaiver() {
       </div>
       {w.can_manage ? (
         w.open
-          ? <button className="btn btn-danger" data-testid="hw-close" onClick={() => { set.reset(); setDialog('close'); }}>{t('hw.close')}</button>
+          ? <Button priority="danger" data-testid="hw-close" onClick={() => { set.reset(); setDialog('close'); }}>{t('hw.close')}</Button>
           : <Button priority="accent" data-testid="hw-open" onClick={() => { set.reset(); setDialog('open'); }}>{t('hw.open')}</Button>
       ) : <p className="text-sm text-mute" data-testid="hw-admin-only">{t('hw.admin_only')}</p>}
       {dialog === 'open' && (

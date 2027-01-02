@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout } from '@/api/hooks';
 import type { CountedPage, Me, Region, SiteListItem } from '@/api/types';
+import { Button } from '@/components/ui';
 
 /** The one assignment of a guest account (migration 0872): the role GUEST at level view with an end date. Staff never hold it (database guards), so its presence marks a guest. */
 export function guestAssignment(me: Me | undefined) {
@@ -42,9 +43,9 @@ export function Portal({ me }: { me: Me }) {
     <div className="mx-auto max-w-2xl p-6" data-testid="portal">
       <header className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-lg font-semibold">{t('app.name')}</h1>
-        <button className="btn" data-testid="portal-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })}>
+        <Button data-testid="portal-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })}>
           <LogOut size={14} aria-hidden />{t('top.sign_out')}
-        </button>
+        </Button>
       </header>
       <p className="mb-1 text-base" data-testid="portal-welcome">{t('portal.welcome', { name: me.user.display_name })}</p>
       <p className="mb-2 text-sm text-mute">{t('portal.intro')}</p>

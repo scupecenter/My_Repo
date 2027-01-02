@@ -179,8 +179,8 @@ function RegisterColumnsOf() {
         <p className="text-sm text-mute">{t('regcols.note')}</p>
         <div className="flex flex-wrap items-center gap-2">
           <ColumnsPicker value={key} onChange={setKey} />
-          <button type="button" className="btn" data-testid="regcols-rename" onClick={() => { setName({ en: scr.data?.register.name_en ?? '', ar: scr.data?.register.name_ar ?? '' }); setDlg({ k: 'rename' }); }}><Pencil size={14} />{t('regcols.rename_register')}</button>
-          <button type="button" className="btn" data-testid="regcols-section-new" onClick={() => { setSec({ en: '', ar: '' }); setDlg({ k: 'section' }); }}><Plus size={14} />{t('regcols.add_section')}</button>
+          <Button data-testid="regcols-rename" onClick={() => { setName({ en: scr.data?.register.name_en ?? '', ar: scr.data?.register.name_ar ?? '' }); setDlg({ k: 'rename' }); }}><Pencil size={14} />{t('regcols.rename_register')}</Button>
+          <Button data-testid="regcols-section-new" onClick={() => { setSec({ en: '', ar: '' }); setDlg({ k: 'section' }); }}><Plus size={14} />{t('regcols.add_section')}</Button>
           <Button className="ms-auto" priority="accent" data-testid="regcols-add" onClick={() => setDlg({ k: 'add' })}><Plus size={14} />{t('regcols.add')}</Button>
         </div>
         {scr.isLoading && <p className="text-mute">{t('common.loading')}</p>}
@@ -190,8 +190,8 @@ function RegisterColumnsOf() {
           {sections.map((s) => (
             <li key={s.id} className="chip flex items-center gap-1" data-testid={`regcols-section-${s.id}`}>
               {(lang === 'ar' && s.name_ar) || s.name_en} <span className="text-mute">({s.field_count})</span>
-              <button type="button" className="btn btn-ghost p-1" aria-label={t('regcols.rename_section', { name: s.name_en })} onClick={() => { setSec({ en: s.name_en, ar: s.name_ar ?? '' }); setDlg({ k: 'section', s }); }}><Pencil size={12} /></button>
-              <button type="button" className="btn btn-ghost p-1" aria-label={t('regcols.delete_section', { name: s.name_en })} disabled={s.field_count > 0} title={s.field_count > 0 ? t('regcols.section_not_empty') : undefined} onClick={() => setDlg({ k: 'section-del', s })}><Trash2 size={12} /></button>
+              <Button className="p-1" priority="ghost" aria-label={t('regcols.rename_section', { name: s.name_en })} onClick={() => { setSec({ en: s.name_en, ar: s.name_ar ?? '' }); setDlg({ k: 'section', s }); }}><Pencil size={12} /></Button>
+              <Button className="p-1" priority="ghost" aria-label={t('regcols.delete_section', { name: s.name_en })} disabled={s.field_count> 0} title={s.field_count> 0 ? t('regcols.section_not_empty') : undefined} onClick={() => setDlg({ k: 'section-del', s })}><Trash2 size={12} /></Button>
             </li>
           ))}
         </ul>}
@@ -229,8 +229,8 @@ function RegisterColumnsOf() {
                         <span className="inline-flex items-center gap-1">
                           <span className={dv == null ? 'text-mute' : ''}>{dv == null || !rf ? '—' : showValue(rf, dv, lang, t)}</span>
                           {c.is_active && DEFAULTABLE.includes(c.type) && rf && !rf.read_only
-                            ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-default-edit-${c.code}`} aria-label={t('regcols.default_edit', { code: c.code })} title={t('regcols.default_edit', { code: c.code })}
-                                onClick={() => { setDval(dv ?? ''); setDlg({ k: 'default', c }); }}><TextCursorInput size={14} /></button>
+                            ? <Button className="p-1" priority="ghost" data-testid={`regcols-default-edit-${c.code}`} aria-label={t('regcols.default_edit', { code: c.code })} title={t('regcols.default_edit', { code: c.code })}
+                                onClick={() => { setDval(dv ?? ''); setDlg({ k: 'default', c }); }}><TextCursorInput size={14} /></Button>
                             : null}
                         </span>
                       ); })()}
@@ -239,23 +239,23 @@ function RegisterColumnsOf() {
                     <span className="inline-flex items-center gap-1">
                       <span className={(c as { prefill_from_last?: boolean }).prefill_from_last ? '' : 'text-mute'}>{(c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : '—'}</span>
                       {c.is_active
-                        ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })}
-                            onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></button>
+                        ? <Button className="p-1" priority="ghost" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })}
+                            onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></Button>
                         : null}
                     </span>
                   </td>
                   <td className="p-2">{c.usage?.records_with_value ?? 0}</td>
                   <td className="p-2">{c.is_active ? t('regcols.active') : t('regcols.inactive')}</td>
                   <td className="whitespace-nowrap p-2 text-end">
-                    <button type="button" className="btn btn-ghost p-1" aria-label={t('regcols.move_up', { code: c.code })} disabled={i === 0} onClick={() => move(c, -1)}><ArrowUp size={14} /></button>
-                    <button type="button" className="btn btn-ghost p-1" aria-label={t('regcols.move_down', { code: c.code })} disabled={i === fields.length - 1} onClick={() => move(c, 1)}><ArrowDown size={14} /></button>
-                    <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-before-${c.code}`} aria-label={t('regcols.add_before', { code: c.code })} title={t('regcols.add_before', { code: c.code })} onClick={() => setDlg({ k: 'add', place: { code: c.code, side: 'before' } })}><Plus size={14} /><ArrowUp size={10} /></button>
-                    <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-after-${c.code}`} aria-label={t('regcols.add_after', { code: c.code })} title={t('regcols.add_after', { code: c.code })} onClick={() => setDlg({ k: 'add', place: { code: c.code, side: 'after' } })}><Plus size={14} /><ArrowDown size={10} /></button>
-                    <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-edit-${c.code}`} aria-label={t('regcols.edit_title', { code: c.code })} onClick={() => setDlg({ k: 'edit', c })}><Pencil size={14} /></button>
-                    {c.is_active && <button type="button" className="btn me-1 px-2 py-0.5 text-xs" data-testid={`regcols-hide-${c.code}`} aria-pressed={isHidden(c)} aria-label={t(isHidden(c) ? 'regcols.show' : 'regcols.hide', { code: c.code })} title={t(isHidden(c) ? 'regcols.show' : 'regcols.hide', { code: c.code })} disabled={upd.isPending} onClick={() => void setHidden(c, !isHidden(c))}>{isHidden(c) ? <EyeOff size={14} /> : <Eye size={14} />}<span className="ms-1">{t(isHidden(c) ? 'regcols.show_btn' : 'regcols.hide_btn')}</span></button>}
+                    <Button className="p-1" priority="ghost" aria-label={t('regcols.move_up', { code: c.code })} disabled={i === 0} onClick={() => move(c, -1)}><ArrowUp size={14} /></Button>
+                    <Button className="p-1" priority="ghost" aria-label={t('regcols.move_down', { code: c.code })} disabled={i === fields.length - 1} onClick={() => move(c, 1)}><ArrowDown size={14} /></Button>
+                    <Button className="p-1" priority="ghost" data-testid={`regcols-before-${c.code}`} aria-label={t('regcols.add_before', { code: c.code })} title={t('regcols.add_before', { code: c.code })} onClick={() => setDlg({ k: 'add', place: { code: c.code, side: 'before' } })}><Plus size={14} /><ArrowUp size={10} /></Button>
+                    <Button className="p-1" priority="ghost" data-testid={`regcols-after-${c.code}`} aria-label={t('regcols.add_after', { code: c.code })} title={t('regcols.add_after', { code: c.code })} onClick={() => setDlg({ k: 'add', place: { code: c.code, side: 'after' } })}><Plus size={14} /><ArrowDown size={10} /></Button>
+                    <Button className="p-1" priority="ghost" data-testid={`regcols-edit-${c.code}`} aria-label={t('regcols.edit_title', { code: c.code })} onClick={() => setDlg({ k: 'edit', c })}><Pencil size={14} /></Button>
+                    {c.is_active && <Button className="me-1 px-2 py-0.5 text-xs" data-testid={`regcols-hide-${c.code}`} aria-pressed={isHidden(c)} aria-label={t(isHidden(c) ? 'regcols.show' : 'regcols.hide', { code: c.code })} title={t(isHidden(c) ? 'regcols.show' : 'regcols.hide', { code: c.code })} disabled={upd.isPending} onClick={() => void setHidden(c, !isHidden(c))}>{isHidden(c) ? <EyeOff size={14} /> : <Eye size={14} />}<span className="ms-1">{t(isHidden(c) ? 'regcols.show_btn' : 'regcols.hide_btn')}</span></Button>}
                     {c.is_active
-                      ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-delete-${c.code}`} aria-label={t('regcols.delete_title', { code: c.code })} disabled={c.is_system} title={c.is_system ? t('regcols.protected_note', { reason: c.system_reason ?? '' }) : undefined} onClick={() => setDlg({ k: 'delete', c })}><Trash2 size={14} /></button>
-                      : <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-reactivate-${c.code}`} aria-label={t('regcols.reactivate', { code: c.code })} onClick={() => setDlg({ k: 'react', c })}><Undo2 size={14} /></button>}
+                      ? <Button className="p-1" priority="ghost" data-testid={`regcols-delete-${c.code}`} aria-label={t('regcols.delete_title', { code: c.code })} disabled={c.is_system} title={c.is_system ? t('regcols.protected_note', { reason: c.system_reason ?? '' }) : undefined} onClick={() => setDlg({ k: 'delete', c })}><Trash2 size={14} /></Button>
+                      : <Button className="p-1" priority="ghost" data-testid={`regcols-reactivate-${c.code}`} aria-label={t('regcols.reactivate', { code: c.code })} onClick={() => setDlg({ k: 'react', c })}><Undo2 size={14} /></Button>}
                   </td>
                 </tr>
               ))}
@@ -281,7 +281,7 @@ function RegisterColumnsOf() {
             <div className="space-y-2">
               <p className="text-sm text-mute">{t('regcols.default_note')}</p>
               {rf ? <FieldInput field={{ ...rf, read_only: false }} value={dval} onChange={setDval} /> : null}
-              <button type="button" className="btn btn-ghost text-sm" data-testid="column-default-clear" onClick={() => setDval('')}>{t('regcols.default_clear')}</button>
+              <Button className="text-sm" priority="ghost" data-testid="column-default-clear" onClick={() => setDval('')}>{t('regcols.default_clear')}</Button>
             </div>
           );
         })()}

@@ -57,7 +57,7 @@ export function StaffVisibility() {
         <h2 className="font-bold">{t('sv.hide_one')}</h2>
         <label className="block max-w-48 text-sm font-semibold">{t('sv.employee_id')}<input className="input mono mt-1 font-normal" inputMode="numeric" maxLength={4} data-testid="sv-hide-emp" value={emp} onChange={(e) => setEmp(e.target.value)} /></label>
         <div className="flex gap-3 text-sm">{(['email', 'phone'] as const).map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`sv-hide-${f}`} checked={hidden.includes(f)} onChange={(e) => setHidden(e.target.checked ? [...hidden, f] : hidden.filter((x) => x !== f))} />{t(`card.${f}`)}</label>)}</div>
-        <button className="btn" data-testid="sv-hide-save" disabled={!/^\d{4}$/.test(emp)} onClick={() => setHOpen(true)}>{t('common.save')}</button>
+        <Button data-testid="sv-hide-save" disabled={!/^\d{4}$/.test(emp)} onClick={() => setHOpen(true)}>{t('common.save')}</Button>
       </section>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: q.data.version, fields: d, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

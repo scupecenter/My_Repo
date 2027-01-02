@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
+import { Button } from '@/components/ui';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
@@ -110,8 +111,8 @@ function ChecklistBuilder({ onBuild }: { onBuild: (file: File, name: string) => 
           <textarea className="input mt-1 w-full" rows={6} data-testid="ft-cl-items" value={text} onChange={(e) => setText(e.target.value)} />
           <span className="text-xs font-normal text-mute">{t('ft.cl_count', { count: items.length })}</span></label>
         <div className="sm:col-span-2">
-          <button type="button" className="btn" data-testid="ft-cl-build" disabled={!title.trim() || !items.length}
-            onClick={() => onBuild(new File([checklistHtml(title.trim(), items, { rtl })], 'checklist.html', { type: 'text/html' }), title.trim())}>{t('ft.cl_build')}</button>
+          <Button data-testid="ft-cl-build" disabled={!title.trim() || !items.length}
+            onClick={() => onBuild(new File([checklistHtml(title.trim(), items, { rtl })], 'checklist.html', { type: 'text/html' }), title.trim())}>{t('ft.cl_build')}</Button>
         </div>
       </div>
     </details>
@@ -165,10 +166,10 @@ export function FormTemplates() {
                   <td className="mono p-2 text-xs">{x.numbering_pattern}</td>
                   <td className="p-2 text-mute">{String(x.updated_at).slice(0, 10)}</td>
                   <td className="p-2"><span className="flex flex-wrap gap-1">
-                    {x.status !== 'retired' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-preview-${x.code}-v${x.version}`} onClick={() => setPreviewing(x)}><Eye size={14} />{t('ft.preview')}</button>}
-                    {x.status === 'draft' && <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`ft-approve-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'approve', tpl: x })}><CheckCircle2 size={14} />{t('ft.approve')}</button>}
-                    {x.status !== 'retired' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-retire-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'retire', tpl: x })}><XCircle size={14} />{t('ft.retire')}</button>}
-                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-newversion-${x.code}-v${x.version}`} onClick={() => startNew(x)}>{t('ft.new_version', { code: x.code })}</button>
+                    {x.status !== 'retired' && <Button className="px-2 py-1 text-xs" data-testid={`ft-preview-${x.code}-v${x.version}`} onClick={() => setPreviewing(x)}><Eye size={14} />{t('ft.preview')}</Button>}
+                    {x.status === 'draft' && <Button className="px-2 py-1 text-xs" priority="primary" data-testid={`ft-approve-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'approve', tpl: x })}><CheckCircle2 size={14} />{t('ft.approve')}</Button>}
+                    {x.status !== 'retired' && <Button className="px-2 py-1 text-xs" data-testid={`ft-retire-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'retire', tpl: x })}><XCircle size={14} />{t('ft.retire')}</Button>}
+                    <Button className="px-2 py-1 text-xs" data-testid={`ft-newversion-${x.code}-v${x.version}`} onClick={() => startNew(x)}>{t('ft.new_version', { code: x.code })}</Button>
                   </span></td>
                 </tr>
               ))}
@@ -200,7 +201,7 @@ export function FormTemplates() {
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.bindings')}
           <textarea className="input mono mt-1 w-full" rows={3} data-testid="ft-bindings" value={f.bindings} onChange={(e) => set('bindings', e.target.value)} />
           <span className="text-xs font-normal text-mute">{bind ? t('ft.bindings_hint') : t('ft.bindings_invalid')}</span></label>
-        <div className="sm:col-span-2"><button type="button" className="btn btn-primary" data-testid="ft-upload" disabled={!ready || uploading} onClick={() => setUploading(true)}><Upload size={14} />{t('ft.upload')}</button></div>
+        <div className="sm:col-span-2"><Button priority="primary" data-testid="ft-upload" disabled={!ready || uploading} onClick={() => setUploading(true)}><Upload size={14} />{t('ft.upload')}</Button></div>
       </form>
       {previewing && <PreviewDialog tpl={previewing} onClose={() => setPreviewing(null)} />}
       <FormDialog open={uploading} onClose={() => setUploading(false)} title={t('ft.upload')} testid="ft-upload-dialog" busy={ops.upload.isPending} error={ops.upload.isError ? errText(ops.upload.error) : null}

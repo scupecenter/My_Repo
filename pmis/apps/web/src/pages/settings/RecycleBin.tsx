@@ -5,6 +5,7 @@ import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBi
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Registers > Recycle bin (contract 0.15.98, System Admin only). The register records that were voided and can still be restored inside the
@@ -36,7 +37,7 @@ export function RecycleBinScreen() {
           <select className="input" value={reg} onChange={(e) => setReg(e.target.value)} data-testid="rb-register"><option value="">{t('recycleBin.all')}</option>{regs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
         </label>
         <input className="input" placeholder={t('recycleBin.search')} value={text} onChange={(e) => setText(e.target.value)} data-testid="rb-search" />
-        <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
+        <Button className="ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</Button>
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
         <table className="w-full text-sm" data-testid="rb-table">
@@ -50,7 +51,7 @@ export function RecycleBinScreen() {
                 <td>{new Date(i.restorable_until).toLocaleDateString()}</td>
                 <td className="text-end">
                   {i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
-                    : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>}
+                    : <Button onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</Button>}
                 </td>
               </tr>
             ))}

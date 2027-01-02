@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useFinanceReaders, useSetFinanceReaders } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 /**
  * Dashboard settings, item 9 (contract 0.15.206, migration 0307): who sees the restricted financial summary card. Off by
@@ -42,9 +42,9 @@ export function FinanceReadersPanel() {
           {t("dashSettings.fr_readonly")}
         </p>
       ) : (
-        <button className="btn" data-testid="dsettings-finance-save" disabled={same} onClick={() => setOpen(true)}>
+        <Button data-testid="dsettings-finance-save" disabled={same} onClick={() => setOpen(true)}>
           {t("dashSettings.fr_save")}
-        </button>
+        </Button>
       )}
       {open && (
         <FormDialog

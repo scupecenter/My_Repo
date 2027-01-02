@@ -62,9 +62,9 @@ export function ScopeFlags() {
             </label>
           ))}
         </div>
-        <button className="btn" data-testid="sf-add" disabled={!can || !addable}
+        <Button data-testid="sf-add" disabled={!can || !addable}
           onClick={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, is_system: false, expr_cols: n.cols, is_active: true }]); setN({ code: '', label_en: '', label_ar: '', cols: [] }); }}>
-          {t('scopeFlags.add')}</button>
+          {t('scopeFlags.add')}</Button>
       </fieldset>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="sf-version">{t('scopeMatch.version', { version: q.data.version })}</p>

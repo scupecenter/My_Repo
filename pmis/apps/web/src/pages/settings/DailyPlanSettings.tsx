@@ -38,8 +38,8 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
           <li key={c} className="flex items-center gap-2 text-sm" data-testid={`dps-col-${tab}-${c}`}>
             <input type="checkbox" checked disabled={c === 'site_code'} aria-label={t(`dailyPlan.col.${c}`)} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set(shown.filter((x) => x !== c))} />
             <span className="flex-1">{t(`dailyPlan.col.${c}`)}</span>
-            <button type="button" className="btn px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_up', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-up-${tab}-${c}`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} aria-hidden /></button>
-            <button type="button" className="btn px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_down', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-down-${tab}-${c}`} disabled={i === shown.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} aria-hidden /></button>
+            <Button className="px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_up', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-up-${tab}-${c}`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} aria-hidden /></Button>
+            <Button className="px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_down', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-down-${tab}-${c}`} disabled={i === shown.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} aria-hidden /></Button>
           </li>
         ))}
       </ol>
@@ -111,7 +111,7 @@ export function DailyPlanSettings() {
       </div>
       <div className="flex gap-2">
         <Button priority="accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</Button>
-        <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
+        <Button data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</Button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

@@ -33,8 +33,8 @@ export function LinkProposals() {
               <span className="ms-auto flex gap-2">
                 <Button className="px-2 py-1 text-xs" priority="accent" disabled={busy} data-testid={`lp-apply-${p.id}`}
                   onClick={() => ops.apply.mutate(p.id, { onError: (e) => toast(errText(e, t), 'err') })}>{t('linkProposals.apply')}</Button>
-                <button type="button" className="btn px-2 py-1 text-xs" disabled={busy} data-testid={`lp-dismiss-${p.id}`}
-                  onClick={() => ops.dismiss.mutate(p.id, { onError: (e) => toast(errText(e, t), 'err') })}>{t('linkProposals.dismiss')}</button>
+                <Button className="px-2 py-1 text-xs" disabled={busy} data-testid={`lp-dismiss-${p.id}`}
+                  onClick={() => ops.dismiss.mutate(p.id, { onError: (e) => toast(errText(e, t), 'err') })}>{t('linkProposals.dismiss')}</Button>
               </span>
             </li>
           ))}

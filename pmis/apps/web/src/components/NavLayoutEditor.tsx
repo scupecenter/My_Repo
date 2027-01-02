@@ -152,12 +152,12 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
         <p className="text-sm font-bold">{t('navEdit.title')}</p>
         <p id="nav-edit-help" className="text-xs text-mute" data-testid="nav-edit-help">{t('navEdit.help')}</p>
         <div className="flex flex-wrap gap-1">
-          <button type="button" className="btn btn-sm" data-testid="nav-edit-add-main" disabled={draft.headings.length >= MAX_MAIN || total >= MAX_HEADINGS} onClick={() => setForm({ mode: 'main' })}>
+          <Button className="btn-sm" data-testid="nav-edit-add-main" disabled={draft.headings.length>= MAX_MAIN || total>= MAX_HEADINGS} onClick={() => setForm({ mode: 'main' })}>
             <FolderPlus size={14} aria-hidden />{t('navEdit.add_main')}
-          </button>
-          <button type="button" className="btn btn-sm" data-testid="nav-edit-reset" disabled={!!setting?.is_default || !setting} onClick={() => setConfirm('reset')}>
+          </Button>
+          <Button className="btn-sm" data-testid="nav-edit-reset" disabled={!!setting?.is_default || !setting} onClick={() => setConfirm('reset')}>
             <RotateCcw size={14} aria-hidden />{t('navEdit.reset')}
-          </button>
+          </Button>
         </div>
         {(draft.headings.length >= MAX_MAIN || total >= MAX_HEADINGS) && <p className="text-xs text-mute">{t('navEdit.too_many')}</p>}
       </div>
@@ -175,7 +175,7 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
         {dirty && <span className="text-xs text-mute" data-testid="nav-edit-dirty">{t('navEdit.unsaved')}</span>}
         <span className="flex-1" />
-        <button type="button" className="btn btn-sm" data-testid="nav-edit-cancel" onClick={onDone}>{t('navEdit.cancel')}</button>
+        <Button className="btn-sm" data-testid="nav-edit-cancel" onClick={onDone}>{t('navEdit.cancel')}</Button>
         <Button className="btn-sm" priority="accent" data-testid="nav-edit-save" disabled={!dirty || !setting} onClick={() => setConfirm('save')}>{t('navEdit.save')}</Button>
       </div>
 

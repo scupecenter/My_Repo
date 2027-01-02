@@ -44,7 +44,7 @@ export function Dlp() {
           <tbody data-testid="dlp-versions">{(q.data?.history ?? []).map((h) => (
             <tr key={h.version} className="border-t border-line" data-testid={`dlp-version-${h.version}`}><td className="p-2">v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</td><td className="p-2">{h.cw_months}</td><td className="p-2">{h.te_months}</td><td className="mono p-2 text-xs">{h.effective_from}</td><td className="p-2 text-mute">{h.reason}</td></tr>))}</tbody></table>
         {!q.data && <QueryFallback queries={[q]} testid="dlp-loading" />}
-        {q.data && !q.data.history.length && <EmptyState testid="dlp-empty" title={t('rules.versions_empty')} hint={t('rules.versions_empty_hint')} action={<button type="button" className="btn" data-testid="dlp-empty-publish" onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>} />}
+        {q.data && !q.data.history.length && <EmptyState testid="dlp-empty" title={t('rules.versions_empty')} hint={t('rules.versions_empty_hint')} action={<Button data-testid="dlp-empty-publish" onClick={() => setOpen(true)}>{t('rules.publish_version')}</Button>} />}
       </section>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dlp-dialog" title={t('rules.publish_version')} busy={pub.isPending} error={pub.isError && !Object.keys(errs).length ? errText(pub.error, t) : null}

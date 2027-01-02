@@ -91,8 +91,8 @@ export function ExpiryRadar() {
                 </label>
                 <span className="flex-1" />
                 <Tip text={t('radar.remove_hint', { name: regName(r.register_key) })}>
-                  <button type="button" className="btn px-2" aria-label={t('radar.remove_hint', { name: regName(r.register_key) })} data-testid={`radar-remove-${id(r, i)}`}
-                    onClick={() => setF({ ...v, rows: v.rows.filter((_, j) => j !== i) })}><Trash2 size={16} /></button>
+                  <Button className="px-2" aria-label={t('radar.remove_hint', { name: regName(r.register_key) })} data-testid={`radar-remove-${id(r, i)}`}
+                    onClick={() => setF({ ...v, rows: v.rows.filter((_, j) => j !== i) })}><Trash2 size={16} /></Button>
                 </Tip>
               </div>
               <FieldErr errs={errs} path={`/registers/${i}/field`} />
@@ -111,7 +111,7 @@ export function ExpiryRadar() {
                     <input type="number" min={1} max={365} className="input w-20" aria-label={t('radar.lead_add_label')} data-testid={`radar-lead-input-${id(r, i)}`} value={draft[i] ?? ''}
                       onChange={(e) => setDraft({ ...draft, [i]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLead(i); } }} />
                     <Tip text={t('radar.lead_add_hint')}>
-                      <button type="button" className="btn px-2" aria-label={t('radar.lead_add_hint')} data-testid={`radar-lead-add-${id(r, i)}`} onClick={() => addLead(i)}><Plus size={14} /></button>
+                      <Button className="px-2" aria-label={t('radar.lead_add_hint')} data-testid={`radar-lead-add-${id(r, i)}`} onClick={() => addLead(i)}><Plus size={14} /></Button>
                     </Tip>
                   </span>
                 )}
@@ -135,7 +135,7 @@ export function ExpiryRadar() {
         <FieldErr errs={errs} path="/registers" />
         <div className="flex gap-2">
           <Button priority="accent" data-testid="radar-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</Button>
-          {dirty && <button className="btn" data-testid="radar-reset" onClick={() => { setF(null); setDraft({}); }}>{t('radar.undo')}</button>}
+          {dirty && <Button data-testid="radar-reset" onClick={() => { setF(null); setDraft({}); }}>{t('radar.undo')}</Button>}
         </div>
       </section>
       <OtherReminders />

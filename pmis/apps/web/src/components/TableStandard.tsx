@@ -6,6 +6,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { Me } from '@/api/types';
 import type { ColDef, Display } from '@/lib/tablePrefs';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 /**
  * W8 of plan 2026-11-23-next-ui-cleanup: the one table standard of every screen that shows site data. The same toolbar, in the same order, on
@@ -145,7 +146,7 @@ export function PastedChip({ search, testid = 'pasted-chip' }: { search: PastedS
           <Popover.Portal>
             <Popover.Content align="start" sideOffset={6} className="card z-50 max-h-72 w-64 overflow-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
               <div className="mb-2 flex items-center gap-2"><b className="flex-1">{t('tstd.not_found_title')}</b>
-                <button type="button" className="btn px-1.5 py-0.5" aria-label={t('table.copy_codes')} data-testid={`${testid}-copy`} onClick={() => void navigator.clipboard?.writeText(search.not_found.join('\n'))}><Copy size={12} /></button></div>
+                <Button className="px-1.5 py-0.5" aria-label={t('table.copy_codes')} data-testid={`${testid}-copy`} onClick={() => void navigator.clipboard?.writeText(search.not_found.join('\n'))}><Copy size={12} /></Button></div>
               <ul className="mono space-y-0.5" data-testid={`${testid}-list`}>{search.not_found.map((c) => <li key={c}>{c}</li>)}</ul>
             </Popover.Content>
           </Popover.Portal>

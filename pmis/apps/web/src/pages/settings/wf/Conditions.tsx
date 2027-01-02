@@ -3,6 +3,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
+import { Button } from '@/components/ui';
 
 const TYPES = ['task', 'milestone', 'permit', 'date_field', 'stop_work_blocks'] as const;
 
@@ -94,11 +95,11 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
       {quickAdd ? (
         <div className="flex flex-wrap gap-2">
           {([['task', 'quick_task'], ['milestone', 'quick_milestone'], ['permit', 'quick_permit'], ['date_field', 'quick_date']] as const).map(([type, k]) => (
-            <button key={type} type="button" className="btn min-h-11" data-testid={`${prefix}-add-${type}`} onClick={() => onChange([...value, newCondition(type, tasks, milestones)])}><Plus size={14} aria-hidden /> {t(`wfe.cond.${k}`)}</button>
+            <Button key={type} className="min-h-11" data-testid={`${prefix}-add-${type}`} onClick={() => onChange([...value, newCondition(type, tasks, milestones)])}><Plus size={14} aria-hidden /> {t(`wfe.cond.${k}`)}</Button>
           ))}
         </div>
       ) : (
-      <button type="button" className="btn" data-testid={`${prefix}-add-condition`} onClick={() => onChange([...value, { type: 'task', ref: tasks[0]?.task_code ?? '' }])}><Plus size={14} aria-hidden /> {t('wfe.add_condition')}</button>
+      <Button data-testid={`${prefix}-add-condition`} onClick={() => onChange([...value, { type: 'task', ref: tasks[0]?.task_code ?? '' }])}><Plus size={14} aria-hidden /> {t('wfe.add_condition')}</Button>
       )}
     </div>
   );

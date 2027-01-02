@@ -6,6 +6,7 @@ import { useProposeSiteChange } from '@/api/qc';
 import { useSite } from '@/api/sites';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /**
  * A1: the selected acquisition candidate carries latitude and longitude. When the site has none, the panel offers to propose them; when the site has other values, it
@@ -44,11 +45,11 @@ export function AcquisitionSiteLocation({ siteId, data }: { siteId: string; data
         <div className="space-y-2">
           {confirm && <p className="text-waitInk" data-testid="acq-location-confirm">{t('acqLocation.confirm')}</p>}
           <div className="flex gap-2">
-            {confirm && <button type="button" className="btn" data-testid="acq-location-cancel" onClick={() => setConfirm(false)}>{t('acqLocation.cancel')}</button>}
-            <button type="button" className="btn btn-primary" data-testid="acq-location-send" disabled={propose.isPending} onClick={send}>{empty ? t('acqLocation.fill') : t('acqLocation.replace')}</button>
+            {confirm && <Button data-testid="acq-location-cancel" onClick={() => setConfirm(false)}>{t('acqLocation.cancel')}</Button>}
+            <Button priority="primary" data-testid="acq-location-send" disabled={propose.isPending} onClick={send}>{empty ? t('acqLocation.fill') : t('acqLocation.replace')}</Button>
           </div>
         </div>
-      ) : <button type="button" className="btn" data-testid="acq-location-ask" onClick={() => setConfirm(true)}>{t('acqLocation.differs')}</button>}
+      ) : <Button data-testid="acq-location-ask" onClick={() => setConfirm(true)}>{t('acqLocation.differs')}</Button>}
       <p className="text-xs text-mute">{t('acqLocation.note')}</p>
     </section>
   );

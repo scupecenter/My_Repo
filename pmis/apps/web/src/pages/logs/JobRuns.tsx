@@ -5,6 +5,7 @@ import { useDeployments, useJobRuns } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { Button } from '@/components/ui';
 
 const TONE = { ok: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', running: 'bg-openBg text-openInk' } as const;
 const secs = (a: string, b: string | null) => (b ? `${Math.round((Date.parse(b) - Date.parse(a)) / 1000)} s` : '—');
@@ -32,9 +33,9 @@ function JobRegistryPanel() {
               <td className="mono p-1 text-xs text-mute" dir="ltr">{r.cadence}</td>
               <td className="p-1">
                 {q.data.can_edit ? (
-                  <button className="btn" data-testid={`job-registry-toggle-${r.code}`} onClick={() => setOff((m) => ({ ...m, [r.code]: !on }))}>
+                  <Button data-testid={`job-registry-toggle-${r.code}`} onClick={() => setOff((m) => ({ ...m, [r.code]: !on }))}>
                     {t(on ? 'logs.job_registry_on' : 'logs.job_registry_off')}
-                  </button>
+                  </Button>
                 ) : <span className="text-xs text-mute">{t(on ? 'logs.job_registry_on' : 'logs.job_registry_off')}</span>}
               </td>
             </tr>
@@ -44,10 +45,10 @@ function JobRegistryPanel() {
       {q.data.can_edit && (
         <div className="flex items-center gap-2">
           <input className="input flex-1" data-testid="job-registry-reason" placeholder={t('logs.job_registry_reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className="btn" data-testid="job-registry-save" disabled={!dirty.length || reason.trim().length < 3 || save.isPending}
+          <Button data-testid="job-registry-save" disabled={!dirty.length || reason.trim().length < 3 || save.isPending}
             onClick={() => void save.mutateAsync({ version: q.data.version, jobs: dirty.map(([code, is_active]) => ({ code, is_active })), reason: reason.trim() }).then(() => { setOff({}); setReason(''); })}>
             {t('logs.job_registry_save')}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -75,7 +76,7 @@ export function JobRuns() {
           </tbody>
         </table>{!q.items.length && <EmptyState title={t('logs.empty')} testid="jobs-empty" />}</div>
       )}
-      {q.hasNextPage && <div className="text-center"><button className="btn" data-testid="jobs-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      {q.hasNextPage && <div className="text-center"><Button data-testid="jobs-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</Button></div>}
     </div>
   );
 }
@@ -99,7 +100,7 @@ export function Deployments() {
           </tbody>
         </table>{!q.items.length && <EmptyState title={t('logs.empty')} testid="deployments-empty" />}</div>
       )}
-      {q.hasNextPage && <div className="text-center"><button className="btn" data-testid="deployments-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      {q.hasNextPage && <div className="text-center"><Button data-testid="deployments-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</Button></div>}
     </div>
   );
 }

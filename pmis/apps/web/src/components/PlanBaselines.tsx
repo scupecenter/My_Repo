@@ -5,6 +5,7 @@ import { useRegions } from '@/api/sites';
 import { useCreatePlanFreeze, useHidePlanFreeze, usePlanFreezeReport, usePlanFreezes } from '@/api/x';
 import { errText } from './FormDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { Button } from '@/components/ui';
 
 const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
 
@@ -46,9 +47,9 @@ export function PlanBaselines({ region }: { region: string }) {
             <label title={t('planfreeze.freeze_tip')}>{t('planfreeze.name')}
               <input className="input ms-1" data-testid="planfreeze-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
             </label>
-            <button type="button" className="btn btn-primary" data-testid="planfreeze-create" title={t('planfreeze.freeze_tip')} disabled={create.isPending || label.trim().length === 0}
-              onClick={() => create.mutate({ label: label.trim() }, { onSuccess: (x) => { setLabel(''); setPick(x.id); } })}><Snowflake size={14} />{t('planfreeze.freeze')}</button>
-            {id && <button type="button" className="btn btn-ghost" data-testid="planfreeze-hide" title={t('planfreeze.hide_tip')} disabled={hide.isPending} onClick={() => hide.mutate(id, { onSuccess: () => setPick('') })}><Trash2 size={14} />{t('planfreeze.hide')}</button>}
+            <Button priority="primary" data-testid="planfreeze-create" title={t('planfreeze.freeze_tip')} disabled={create.isPending || label.trim().length === 0}
+              onClick={() => create.mutate({ label: label.trim() }, { onSuccess: (x) => { setLabel(''); setPick(x.id); } })}><Snowflake size={14} />{t('planfreeze.freeze')}</Button>
+            {id && <Button priority="ghost" data-testid="planfreeze-hide" title={t('planfreeze.hide_tip')} disabled={hide.isPending} onClick={() => hide.mutate(id, { onSuccess: () => setPick('') })}><Trash2 size={14} />{t('planfreeze.hide')}</Button>}
           </>
         )}
       </div>

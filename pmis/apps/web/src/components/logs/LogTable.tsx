@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { HeaderRow, pin, rowPad, totalWidth, tracks, type TableApi } from '@/components/TableKit';
+import { Button } from '@/components/ui';
 
 /** Grid table with column control (order, width, hide, density). The first column is pinned. Rows open a drawer with Enter or click. */
 export function LogTable<T>({ tbl, label, rows, rowId, cell, onOpen, activeId, testid, loading, error, onRetry, hasMore, onMore, loadingMore, empty }: {
@@ -33,7 +34,7 @@ export function LogTable<T>({ tbl, label, rows, rowId, cell, onOpen, activeId, t
         </div>
       </div>
       {!rows.length && <EmptyState title={empty ?? t('logs.empty')} testid={`${testid}-empty`} />}
-      {hasMore && <div className="mt-3 text-center"><button className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
+      {hasMore && <div className="mt-3 text-center"><Button data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</Button></div>}
     </div>
   );
 }

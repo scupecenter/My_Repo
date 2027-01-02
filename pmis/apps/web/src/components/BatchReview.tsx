@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ImportBatch, ImportRow } from '@/api/types';
 import { Tip } from './Tip';
 import { batchTotals, pct } from './BatchProgress';
+import { Button } from '@/components/ui';
 
 /** P8 (data-entry review 2026-11-27): the building blocks of the redesigned upload review. Presentation only: every number is a server count of the batch, every row action is the existing decision door. */
 
@@ -128,7 +129,7 @@ export function BatchToolbar({ show, onShow, counts, query, onQuery, sort, onSor
         </select>
       </label>
       <Tip text={reportable ? t('batchReview.report_hint') : t('batchReview.report_none')}>
-        <button type="button" className="btn" data-testid="batch-error-report" disabled={!reportable || reportBusy} aria-label={t('batchReview.report')} onClick={onReport}><Download size={16} aria-hidden />{t('batchReview.report')}</button>
+        <Button data-testid="batch-error-report" disabled={!reportable || reportBusy} aria-label={t('batchReview.report')} onClick={onReport}><Download size={16} aria-hidden />{t('batchReview.report')}</Button>
       </Tip>
     </div>
   );
@@ -141,9 +142,9 @@ export function SelectionBar({ count, busy, onApprove, onReturn, onClear }: { co
   return (
     <div role="region" aria-label={t('batchReview.selection')} className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-accent bg-accentSoft p-2 text-sm" data-testid="batch-selection">
       <span className="flex-1 font-semibold text-accentText" data-testid="batch-selection-count" data-count={count}>{t('batchReview.selected', { count })}</span>
-      <button type="button" className="btn" data-testid="batch-selection-clear" onClick={onClear}><X size={14} aria-hidden />{t('batchReview.clear')}</button>
-      <button type="button" className="btn btn-danger" data-testid="batch-selection-return" disabled={busy} onClick={onReturn}><Undo2 size={14} aria-hidden />{t('batchReview.return_selected')}</button>
-      <button type="button" className="btn btn-primary" data-testid="batch-selection-approve" disabled={busy} onClick={onApprove}><Check size={14} aria-hidden />{t('batchReview.approve_selected', { count })}</button>
+      <Button data-testid="batch-selection-clear" onClick={onClear}><X size={14} aria-hidden />{t('batchReview.clear')}</Button>
+      <Button priority="danger" data-testid="batch-selection-return" disabled={busy} onClick={onReturn}><Undo2 size={14} aria-hidden />{t('batchReview.return_selected')}</Button>
+      <Button priority="primary" data-testid="batch-selection-approve" disabled={busy} onClick={onApprove}><Check size={14} aria-hidden />{t('batchReview.approve_selected', { count })}</Button>
     </div>
   );
 }
@@ -164,7 +165,7 @@ export function BatchEmpty({ show, query, onClear }: { show: BatchShow; query: s
   return (
     <div className="p-6 text-center" data-testid="batch-empty" data-kind={key}>
       <p className="font-semibold">{t(`batchReview.empty_${['search', 'invalid', 'duplicate', 'held', 'warnings'].includes(key) ? key : 'all'}`)}</p>
-      {(query || show !== 'all') && <button type="button" className="btn mt-2" data-testid="batch-empty-clear" onClick={onClear}>{t('batchReview.show_everything')}</button>}
+      {(query || show !== 'all') && <Button className="mt-2" data-testid="batch-empty-clear" onClick={onClear}>{t('batchReview.show_everything')}</Button>}
     </div>
   );
 }

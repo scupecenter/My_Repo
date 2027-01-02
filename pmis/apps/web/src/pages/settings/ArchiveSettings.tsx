@@ -8,6 +8,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { DocumentMarksSettings } from './DocumentMarksSettings';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 type Col = (typeof ARCHIVE_COLUMNS)[number];
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
@@ -43,8 +44,8 @@ export function ArchiveSettings() {
                 <input type="checkbox" aria-label={`${t('as.show')}: ${nameOf(code)}`} data-testid={`as-show-${code}`} checked={!d.hidden.includes(code)}
                   onChange={(e) => setDraft({ ...d, hidden: e.target.checked ? d.hidden.filter((x) => x !== code) : [...d.hidden, code] })} />
                 <span className="mono w-28">{code}</span><span className="flex-1">{nameOf(code)}</span>
-                <button type="button" className="btn px-1.5 py-0.5" aria-label={t('as.up')} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
-                <button type="button" className="btn px-1.5 py-0.5" aria-label={t('as.down')} disabled={i === d.order.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
+                <Button className="px-1.5 py-0.5" aria-label={t('as.up')} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></Button>
+                <Button className="px-1.5 py-0.5" aria-label={t('as.down')} disabled={i === d.order.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></Button>
               </li>
             ))}
           </ol>)}
@@ -60,7 +61,7 @@ export function ArchiveSettings() {
       <DocumentMarksSettings types={known.map((c) => ({ code: c.doc_code, name: nameOf(c.doc_code) }))} />
       <label className="block max-w-xs text-sm font-semibold">{t('as.zip_limit')}<input type="number" min={1} max={5000} className="input mt-1 w-full" data-testid="as-zip" value={d.zip} onChange={(e) => setDraft({ ...d, zip: e.target.value })} /></label>
       <UnsavedGuard scope="settings" dirty={!!draft && valid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ hidden: d.hidden, order: d.order, default_columns: d.cols, zip_limit: zip, reason, version: s.data!.version }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-      <button type="button" className="btn btn-primary" data-testid="as-save" disabled={!valid || !draft} onClick={() => setSaving(true)}>{t('as.save')}</button>
+      <Button priority="primary" data-testid="as-save" disabled={!valid || !draft} onClick={() => setSaving(true)}>{t('as.save')}</Button>
       <FormDialog open={saving} onClose={() => setSaving(false)} title={t('as.title')} testid="as-save-dialog" busy={save.isPending} error={save.isError ? errText(save.error) : null}
         onSubmit={(reason) => save.mutate({ hidden: d.hidden, order: d.order, default_columns: d.cols, zip_limit: zip, reason, version: s.data!.version },
           { onSuccess: () => { setSaving(false); setDraft(null); toast(t('as.saved')); } })} />

@@ -1,6 +1,7 @@
 import { Square, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui';
 
 /**
  * A short field video for a snag (item 14 of the 2026-11-27 batch): the camera records in the browser (MediaRecorder, webm; mp4 where the
@@ -69,7 +70,7 @@ export function RecordVideo({ formats, onFile, testid }: { formats: string[]; on
   const close = () => { stopAll(); if (done) URL.revokeObjectURL(done.url); setDone(null); setOpen(false); setErr(false); };
   return (
     <>
-      <button type="button" className="btn text-sm" data-testid={testid} onClick={begin}><Video size={14} />{t('capture.video')}</button>
+      <Button className="text-sm" data-testid={testid} onClick={begin}><Video size={14} />{t('capture.video')}</Button>
       {open && (
         <div className="motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[86vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-4" role="dialog" aria-modal="true" data-testid={`${testid}-dialog`}>
           <b>{t('capture.video_title', { seconds: CAP_SECONDS })}</b>
@@ -77,10 +78,10 @@ export function RecordVideo({ formats, onFile, testid }: { formats: string[]; on
           {!err && !done && <video ref={videoRef} className="w-full rounded border border-line" muted playsInline data-testid={`${testid}-live`} />}
           {done && <video src={done.url} className="w-full rounded border border-line" controls playsInline data-testid={`${testid}-preview`} />}
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn" data-testid={`${testid}-cancel`} onClick={close}>{t('common.cancel')}</button>
-            {!err && !done && !recording && <button type="button" className="btn btn-primary" data-testid={`${testid}-start`} onClick={startRec}><Video size={14} />{t('capture.record')}</button>}
-            {recording && <button type="button" className="btn btn-danger" data-testid={`${testid}-stop`} onClick={stopRec}><Square size={14} />{t('capture.stop')}</button>}
-            {done && <button type="button" className="btn btn-primary" data-testid={`${testid}-use`} onClick={() => { onFile(done.file); close(); }}>{t('capture.use_video')}</button>}
+            <Button data-testid={`${testid}-cancel`} onClick={close}>{t('common.cancel')}</Button>
+            {!err && !done && !recording && <Button priority="primary" data-testid={`${testid}-start`} onClick={startRec}><Video size={14} />{t('capture.record')}</Button>}
+            {recording && <Button priority="danger" data-testid={`${testid}-stop`} onClick={stopRec}><Square size={14} />{t('capture.stop')}</Button>}
+            {done && <Button priority="primary" data-testid={`${testid}-use`} onClick={() => { onFile(done.file); close(); }}>{t('capture.use_video')}</Button>}
           </div>
         </div>
       )}

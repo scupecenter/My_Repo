@@ -13,6 +13,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
+import { Button } from '@/components/ui';
 
 const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
 const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
@@ -137,7 +138,7 @@ export function StatusUpdates() {
             <option value="">{t('sites.all_regions')}</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
           </select>
         </>}
-        primary={lead ? <button className="btn btn-primary" data-testid="status-new" onClick={() => setDialog({ edit: null })}><Plus size={16} aria-hidden />{t('weekly.new')}</button> : undefined}
+        primary={lead ? <Button priority="primary" data-testid="status-new" onClick={() => setDialog({ edit: null })}><Plus size={16} aria-hidden />{t('weekly.new')}</Button> : undefined}
       />
       {q.isLoading ? <LoadingSkeleton testid="status-loading" />
         : q.isError ? <ErrorState onRetry={() => void q.refetch()} testid="status-error" />
@@ -152,7 +153,7 @@ export function StatusUpdates() {
                     <b>{u.scope === 'region' ? rname(u.region_id) : `${teamLabel(u.team ?? 'cw')} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
                     <span className={`chip ${TONE[u.health]}`} data-testid={`status-health-chip-${u.id}`}>{t(`weekly.health_${u.health}`)}</span>
                     <span className="ms-auto text-sm text-mute">{t('weekly.by')} <PersonTag name={u.author.display_name} employeeId={u.author.employee_id} /></span>
-                    {u.editable && <button className="btn px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</button>}
+                    {u.editable && <Button className="px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</Button>}
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm" data-testid={`status-summary-${u.id}`}>{u.summary}</p>
                   <div className="mt-2"><StatusUpdatePhotos updateId={u.id} region={u.region_id} /></div>
@@ -161,7 +162,7 @@ export function StatusUpdates() {
             </ul>
           </section>
         ))}
-      {q.hasNextPage && <div className="text-center"><button className="btn" data-testid="status-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('inbox.more')}</button></div>}
+      {q.hasNextPage && <div className="text-center"><Button data-testid="status-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('inbox.more')}</Button></div>}
       {dialog && <UpdateDialog edit={dialog.edit} onClose={() => setDialog(null)} />}
     </div>
   );

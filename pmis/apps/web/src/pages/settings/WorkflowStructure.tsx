@@ -5,6 +5,7 @@ import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrat
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { Button } from '@/components/ui';
 
 /** Decisions 2026-11-13 (maximum flexibility): the structure of a draft (milestones, gates, their conditions), the migration of open sites and its revert. */
 
@@ -44,7 +45,7 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
             <option value="">{t('wfe.any_version')}</option>
             {versions.filter((x) => x.version !== version && x.status === 'published').map((x) => <option key={x.version} value={x.version}>v{x.version}</option>)}
           </select></label>
-        <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
+        <Button data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</Button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
         <table className="w-full text-sm" data-testid="wfe-mig-table">
@@ -79,7 +80,7 @@ export function MigrationLog() {
         <tbody>{items.map((m) => (
           <tr key={m.id} data-testid={`wfe-migration-${m.id}`}>
             <td className="mono">{m.site_code}</td><td>v{m.from_version}</td><td>v{m.to_version}</td><td>{m.reason}</td>
-            <td>{m.reverted_at ? t('wfe.reverted') : m.revertible && <button className="btn" data-testid={`wfe-revert-${m.id}`} onClick={() => { revert.reset(); setTarget(m.id); }}>{t('wfe.revert')}</button>}</td>
+            <td>{m.reverted_at ? t('wfe.reverted') : m.revertible && <Button data-testid={`wfe-revert-${m.id}`} onClick={() => { revert.reset(); setTarget(m.id); }}>{t('wfe.revert')}</Button>}</td>
           </tr>))}</tbody>
       </table>
       {target && <FormDialog inline open onClose={() => setTarget(null)} testid="wfe-revert-dialog" title={t('wfe.revert')} busy={revert.isPending} error={revert.isError ? err(revert.error) : null}

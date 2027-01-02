@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos, whatIf } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
+import { Button } from '@/components/ui';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
@@ -36,7 +37,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
       </summary>
       <div className="my-2 flex gap-2" role="group" aria-label={t('gantt.view')}>
         {(['timeline', 'network'] as const).map((v) => (
-          <button key={v} type="button" className="btn" aria-pressed={view === v} data-testid={`gantt-view-${v}`} onClick={() => setView(v)}>{t(`gantt.view_${v}`)}</button>
+          <Button key={v}  aria-pressed={view === v} data-testid={`gantt-view-${v}`} onClick={() => setView(v)}>{t(`gantt.view_${v}`)}</Button>
         ))}
       </div>
       {view === 'network' && <SiteNetwork model={m} />}
@@ -62,7 +63,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
         <label>{t('gantt.whatif_days')}
           <input type="number" className="input ms-1 w-20" data-testid="gantt-whatif-days" min={-365} max={365} value={wiDays} onChange={(e) => setWiDays(Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))))} />
         </label>
-        <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-reset" disabled={!wiCode && wiDays === 0} onClick={() => { setWiCode(''); setWiDays(0); }}>{t('gantt.whatif_reset')}</button>
+        <Button priority="ghost" data-testid="gantt-whatif-reset" disabled={!wiCode && wiDays === 0} onClick={() => { setWiCode(''); setWiDays(0); }}>{t('gantt.whatif_reset')}</Button>
         {wi && (
           <span className="basis-full" data-testid="gantt-whatif-result" role="status">
             {t('gantt.whatif_result', { count: Object.keys(wi.moved).length, shift: wi.finishShift > 0 ? `+${wi.finishShift}` : String(wi.finishShift), date: wi.finish === null ? '' : iso(wi.finish) })}

@@ -7,6 +7,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * Contract 0.12.5 (work package P5): the inputs of the new register field types. Values are ids, as the API stores them; `refs` (RegisterRecord.refs)
@@ -173,13 +174,13 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
                     : <Cell col={c} value={r[c.code]} onChange={(v) => set(i, c.code, v)} id={`${id}-${i}-${c.code}`} ctx={ctx} lang={i18n.language} />}
                 </td>
               ))}
-              <td className="p-1">{!disabled && <button type="button" className="btn btn-ghost p-1" data-testid={`${id}-remove-${i}`} aria-label={t('fieldTypes.remove_row')} onClick={() => onChange(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></button>}</td>
+              <td className="p-1">{!disabled && <Button className="p-1" priority="ghost" data-testid={`${id}-remove-${i}`} aria-label={t('fieldTypes.remove_row')} onClick={() => onChange(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></Button>}</td>
             </tr>
           ))}
           {!rows.length && <tr><td colSpan={cols.length + 1} className="p-2 text-mute">{t('fieldTypes.no_rows')}</td></tr>}
         </tbody>
       </table>
-      {!disabled && <button type="button" className="btn mt-1" data-testid={`${id}-add`} onClick={() => onChange([...rows, {}])}><Plus size={14} />{t('fieldTypes.add_row')}</button>}
+      {!disabled && <Button className="mt-1" data-testid={`${id}-add`} onClick={() => onChange([...rows, {}])}><Plus size={14} />{t('fieldTypes.add_row')}</Button>}
     </div>
   );
 }

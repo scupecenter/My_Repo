@@ -64,11 +64,11 @@ export function DeriveRulesScreen() {
           {r.link_field && (
             <Switch label={t('deriveRules.site_fallback')} data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />
           )}
-          <button type="button" className="btn btn-ghost text-sm" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</button>
+          <Button className="text-sm" priority="ghost" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</Button>
         </fieldset>
       ))}
       <div className="flex gap-2">
-        <button type="button" className="btn" data-testid="derive-add" disabled={cur.length >= 60} onClick={() => setDraft([...cur, blank()])}><Plus size={14} />{t('deriveRules.add')}</button>
+        <Button data-testid="derive-add" disabled={cur.length>= 60} onClick={() => setDraft([...cur, blank()])}><Plus size={14} />{t('deriveRules.add')}</Button>
         <Button priority="accent" data-testid="derive-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</Button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { rules: cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />

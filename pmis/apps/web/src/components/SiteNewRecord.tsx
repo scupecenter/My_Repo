@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRegisterDefs } from '@/api/registers';
+import { Button } from '@/components/ui';
 
 /**
  * B3 (0.15.731): the New record menu of a site page. Each site-scoped register the caller may see opens a new record with the site carried in the URL
@@ -19,7 +20,7 @@ export function SiteNewRecord({ siteId, siteCode, testid = 'site-new-record' }: 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" className="btn" data-testid={testid}><FilePlus2 size={16} aria-hidden />{t('site.new_record')}<ChevronDown size={14} aria-hidden /></button>
+        <Button data-testid={testid}><FilePlus2 size={16} aria-hidden />{t('site.new_record')}<ChevronDown size={14} aria-hidden /></Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={4} className="card z-50 w-72 space-y-1 p-1" data-testid={`${testid}-menu`}>

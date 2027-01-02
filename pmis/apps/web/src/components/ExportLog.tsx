@@ -8,6 +8,7 @@ import type { MasterExport } from '@/api/types';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 import { useToast } from './Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Button } from '@/components/ui';
 
 const TONE: Record<string, string> = { queued: 'bg-lockBg text-lockInk', running: 'bg-openBg text-openInk', done: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', expired: 'bg-lockBg text-lockInk' };
 
@@ -52,7 +53,7 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
                 <td className="p-2 text-mute">{e.row_count ?? '—'}</td>
                 <td className="p-2 text-mute"><bdi>{e.status === 'done' ? when(e.expires_at) : '—'}</bdi></td>
                 <td className="p-2 text-end">
-                  {e.status === 'done' && <button className="btn" data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></button>}
+                  {e.status === 'done' && <Button data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></Button>}
                 </td>
               </tr>
             ))}

@@ -38,7 +38,7 @@ export function ActivityReport() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm font-semibold">{t('logs.r_month')}<input type="month" className="input mt-1 font-normal" data-testid="report-month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
         <Button className="ms-auto" priority="accent" data-testid="report-xlsx" disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void downloadActivityXlsx(month).catch(() => undefined)}><FileSpreadsheet size={14} />{t('logs.r_xlsx')}</Button>
-        <button className="btn" data-testid="report-csv" disabled={!r.data || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={download}><Download size={14} />{t('logs.r_csv')}</button>
+        <Button data-testid="report-csv" disabled={!r.data || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={download}><Download size={14} />{t('logs.r_csv')}</Button>
       </div>
       {r.isError ? <ErrorState onRetry={() => void r.refetch()} /> : r.isLoading ? <LoadingSkeleton /> : r.data && (
         <>

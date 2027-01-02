@@ -83,13 +83,13 @@ export function CapacitySettings() {
               <input className="input" dir="ltr" maxLength={30} placeholder={t('capset.skill_code')} aria-label={t('capset.skill_code')} data-testid={`capset-skill-${i}-code`} disabled={ro} value={s.code} onChange={(e) => setSkill(i, { code: e.target.value })} />
               <input className="input" dir="ltr" maxLength={60} placeholder={t('capset.name_en')} aria-label={t('capset.name_en')} data-testid={`capset-skill-${i}-en`} disabled={ro} value={s.name_en} onChange={(e) => setSkill(i, { name_en: e.target.value })} />
               <input className="input" dir="rtl" maxLength={60} placeholder={t('capset.name_ar')} aria-label={t('capset.name_ar')} data-testid={`capset-skill-${i}-ar`} disabled={ro} value={s.name_ar} onChange={(e) => setSkill(i, { name_ar: e.target.value })} />
-              <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-skill-${i}-remove`}
-                onClick={() => patch({ skills: v.skills.filter((_, j) => j !== i), crews: v.crews.map((c) => ({ ...c, skills: c.skills.filter((x) => x !== s.code) })), efforts: v.efforts.filter((e) => e.skill !== s.code) })}><Trash2 size={15} aria-hidden /></button>
+              <Button priority="danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-skill-${i}-remove`}
+                onClick={() => patch({ skills: v.skills.filter((_, j) => j !== i), crews: v.crews.map((c) => ({ ...c, skills: c.skills.filter((x) => x !== s.code) })), efforts: v.efforts.filter((e) => e.skill !== s.code) })}><Trash2 size={15} aria-hidden /></Button>
             </div>
           ))}
         </div>
         {dupSkill && <p className="mt-1 text-xs text-danger" role="alert">{t('capset.dup_skill')}</p>}
-        <button type="button" className="btn mt-2 gap-1" data-testid="capset-skill-add" disabled={ro || v.skills.length >= 30} onClick={() => patch({ skills: [...v.skills, { code: '', name_en: '', name_ar: '' }] })}><Plus size={15} aria-hidden />{t('capset.add_skill')}</button>
+        <Button className="mt-2 gap-1" data-testid="capset-skill-add" disabled={ro || v.skills.length>= 30} onClick={() => patch({ skills: [...v.skills, { code: '', name_en: '', name_ar: '' }] })}><Plus size={15} aria-hidden />{t('capset.add_skill')}</Button>
       </fieldset>
 
       <fieldset>
@@ -105,7 +105,7 @@ export function CapacitySettings() {
                   {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>)}
                 </select>
                 <input type="number" min={1} max={200} className="input" aria-label={t('capset.crew_size')} title={t('capset.size_tip')} data-testid={`capset-crew-${i}-size`} disabled={ro} value={c.size} onChange={(e) => setCrew(i, { size: num(e.target.value) })} />
-                <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-crew-${i}-remove`} onClick={() => patch({ crews: v.crews.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></button>
+                <Button priority="danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-crew-${i}-remove`} onClick={() => patch({ crews: v.crews.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></Button>
               </div>
               <div className="flex flex-wrap gap-2" role="group" aria-label={t('capset.crew_skills')}>
                 {v.skills.filter((s) => CODE.test(s.code.trim())).map((s) => (
@@ -119,8 +119,8 @@ export function CapacitySettings() {
             </div>
           ))}
         </div>
-        <button type="button" className="btn mt-2 gap-1" data-testid="capset-crew-add" disabled={ro || v.crews.length >= 200 || !regions.data?.length}
-          onClick={() => patch({ crews: [...v.crews, { id: `crew_${v.crews.length + 1}`, region_id: regions.data![0]!.id, name: '', size: 1, skills: [] }] })}><Plus size={15} aria-hidden />{t('capset.add_crew')}</button>
+        <Button className="mt-2 gap-1" data-testid="capset-crew-add" disabled={ro || v.crews.length>= 200 || !regions.data?.length}
+          onClick={() => patch({ crews: [...v.crews, { id: `crew_${v.crews.length + 1}`, region_id: regions.data![0]!.id, name: '', size: 1, skills: [] }] })}><Plus size={15} aria-hidden />{t('capset.add_crew')}</Button>
       </fieldset>
 
       <fieldset>
@@ -134,12 +134,12 @@ export function CapacitySettings() {
                 {v.skills.filter((s) => CODE.test(s.code.trim())).map((s) => <option key={s.code} value={s.code}>{(ar && s.name_ar) || s.name_en}</option>)}
               </select>
               <input type="number" min={0.1} max={365} step={0.1} className="input" aria-label={t('capset.person_days')} title={t('capset.pd_tip')} data-testid={`capset-effort-${i}-days`} disabled={ro} value={e.person_days} onChange={(x) => setEffort(i, { person_days: num(x.target.value) })} />
-              <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-effort-${i}-remove`} onClick={() => patch({ efforts: v.efforts.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></button>
+              <Button priority="danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-effort-${i}-remove`} onClick={() => patch({ efforts: v.efforts.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></Button>
             </div>
           ))}
         </div>
-        <button type="button" className="btn mt-2 gap-1" data-testid="capset-effort-add" disabled={ro || v.efforts.length >= 500 || !v.skills.some((s) => CODE.test(s.code.trim()))}
-          onClick={() => patch({ efforts: [...v.efforts, { task_code: '', skill: v.skills.find((s) => CODE.test(s.code.trim()))!.code, person_days: 1 }] })}><Plus size={15} aria-hidden />{t('capset.add_effort')}</button>
+        <Button className="mt-2 gap-1" data-testid="capset-effort-add" disabled={ro || v.efforts.length>= 500 || !v.skills.some((s) => CODE.test(s.code.trim()))}
+          onClick={() => patch({ efforts: [...v.efforts, { task_code: '', skill: v.skills.find((s) => CODE.test(s.code.trim()))!.code, person_days: 1 }] })}><Plus size={15} aria-hidden />{t('capset.add_effort')}</Button>
       </fieldset>
 
       <p className="text-xs text-mute" data-testid="capset-updated">

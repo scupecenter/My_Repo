@@ -8,6 +8,7 @@ import { SiteDocuments } from '@/components/SiteDocuments';
 import { SiteLinkedRecords } from '@/components/SiteLinkedRecords';
 import { ExportCsvButton } from '@/components/TableStandard';
 import type { RegisterRecord } from '@/api/types';
+import { Button } from '@/components/ui';
 
 /**
  * FINAL-U3: the one shared record tools set — one Export button and options, one History panel, one Documents panel and one
@@ -48,9 +49,9 @@ export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: str
   if (options.length === 1) return options[0];
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className="btn" data-testid={testid} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button data-testid={testid} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Download size={16} />{t('export.open')}
-      </button>
+      </Button>
       {open && (
         <div role="menu" data-testid={`${testid}-menu`} className="card absolute end-0 z-40 mt-1 flex min-w-56 flex-col gap-1 p-2" onClick={() => setOpen(false)}>
           {options}

@@ -6,6 +6,7 @@ import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: a System Admin sets any date of a task at once ("Edit date"), reason and step-up required, flagged "Admin override".
@@ -40,7 +41,7 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
     <section aria-label={t('adminOverride.title')} className="space-y-2 rounded-md border border-line p-3 text-sm" data-testid="admin-override">
       <div className="flex items-center gap-2">
         <h3 className="font-semibold">{t('adminOverride.title')}</h3>
-        {task.can_override && !open && <button className="btn ms-auto" data-testid="admin-override-open" onClick={() => { pick(field); setOpen(true); }}>{t('adminOverride.edit_date')}</button>}
+        {task.can_override && !open && <Button className="ms-auto" data-testid="admin-override-open" onClick={() => { pick(field); setOpen(true); }}>{t('adminOverride.edit_date')}</Button>}
       </div>
       {open && (
         <div className="space-y-2" data-testid="admin-override-form">
@@ -55,8 +56,8 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
           <input className="input w-full" aria-label={t('adminOverride.reason')} placeholder={t('adminOverride.reason')} data-testid="admin-override-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           <p className="text-xs text-mute">{t('adminOverride.note')}</p>
           <div className="flex gap-2">
-            <button className="btn btn-primary" data-testid="admin-override-apply" disabled={reason.trim().length < 3 || (date || null) === (current(field) || null) || create.isPending} onClick={apply}>{t('adminOverride.apply')}</button>
-            <button className="btn" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
+            <Button priority="primary" data-testid="admin-override-apply" disabled={reason.trim().length < 3 || (date || null) === (current(field) || null) || create.isPending} onClick={apply}>{t('adminOverride.apply')}</Button>
+            <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
           </div>
         </div>
       )}
@@ -67,15 +68,15 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
             <span>{show(o.before)} {'->'} {show(o.after)}</span>
             <span className="text-mute">{o.acted_by?.display_name ?? t('adminOverride.by_rule')} · {o.reason}</span>
             {o.reverted_at && <span className="chip bg-lockBg text-lockInk">{t('adminOverride.was_reverted')}</span>}
-            {o.revertible && task.can_override && <button className="btn px-2 py-0.5 text-xs" data-testid={`admin-override-revert-${o.id}`} onClick={() => setRev({ id: o.id, reason: '' })}><Undo2 size={12} />{t('adminOverride.revert')}</button>}
+            {o.revertible && task.can_override && <Button className="px-2 py-0.5 text-xs" data-testid={`admin-override-revert-${o.id}`} onClick={() => setRev({ id: o.id, reason: '' })}><Undo2 size={12} />{t('adminOverride.revert')}</Button>}
           </li>
         ))}
       </ul>
       {rev && (
         <div className="flex flex-wrap items-center gap-2" data-testid="admin-override-revert-form">
           <input className="input min-w-[16rem] flex-1" aria-label={t('adminOverride.reason')} placeholder={t('adminOverride.reason')} data-testid="admin-override-revert-reason" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
-          <button className="btn btn-primary" data-testid="admin-override-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
-          <button className="btn" onClick={() => setRev(null)}>{t('common.cancel')}</button>
+          <Button priority="primary" data-testid="admin-override-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</Button>
+          <Button onClick={() => setRev(null)}>{t('common.cancel')}</Button>
         </div>
       )}
     </section>

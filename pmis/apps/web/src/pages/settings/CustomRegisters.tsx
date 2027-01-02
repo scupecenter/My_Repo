@@ -72,11 +72,11 @@ export function CustomRegisters() {
                 <td className="p-1">{r.record_count}</td>
                 <td className="flex flex-wrap gap-1 p-1">
                   <Link className="btn px-2 py-1 text-xs" data-testid={`custreg-columns-${r.register_key}`} to={`/admin/settings/registers/columns?register=${r.register_key}`}>{t('custreg.columns')}</Link>
-                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-rename-${r.register_key}`} onClick={() => open({ k: 'rename', r })}><Pencil size={12} aria-hidden /> {t('custreg.rename')}</button>
-                  {!r.enabled && r.is_active && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-enable-${r.register_key}`} disabled={r.field_count === 0 || r.required_count === 0} title={r.field_count === 0 || r.required_count === 0 ? t('custreg.enable_needs') : undefined} onClick={() => open({ k: 'enable', r })}><Power size={12} aria-hidden /> {t('custreg.enable')}</button>}
-                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-hide-${r.register_key}`} onClick={() => open({ k: 'hide', r })}>
+                  <Button className="px-2 py-1 text-xs" data-testid={`custreg-rename-${r.register_key}`} onClick={() => open({ k: 'rename', r })}><Pencil size={12} aria-hidden /> {t('custreg.rename')}</Button>
+                  {!r.enabled && r.is_active && <Button className="px-2 py-1 text-xs" data-testid={`custreg-enable-${r.register_key}`} disabled={r.field_count === 0 || r.required_count === 0} title={r.field_count === 0 || r.required_count === 0 ? t('custreg.enable_needs') : undefined} onClick={() => open({ k: 'enable', r })}><Power size={12} aria-hidden /> {t('custreg.enable')}</Button>}
+                  <Button className="px-2 py-1 text-xs" data-testid={`custreg-hide-${r.register_key}`} onClick={() => open({ k: 'hide', r })}>
                     {r.is_active ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />} {r.is_active ? t('custreg.hide') : t('custreg.show')}
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}

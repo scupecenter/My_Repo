@@ -89,8 +89,8 @@ export function CompanyTemplatesBar({ parties, canEdit }: { parties?: string[]; 
         {COMPANY_TEMPLATES.map((x) => (
           <li key={x.id} className="flex flex-wrap items-center gap-2" data-testid={`company-tpl-${x.key}`}>
             <span className="min-w-56 text-sm font-semibold">{t(`companyOnb.tpl_${x.key}`)}</span>
-            <button type="button" className="btn px-2 py-1 text-xs" data-testid={`company-tpl-blank-${x.key}`} onClick={() => void get(x.id, false)}><Download size={14} />{t('companyOnb.blank')}</button>
-            <button type="button" className="btn px-2 py-1 text-xs" data-testid={`company-tpl-filled-${x.key}`} onClick={() => void get(x.id, true)}><Download size={14} />{parties?.length ? t('companyOnb.filled_picked', { count: parties.length }) : t('companyOnb.filled_all')}</button>
+            <Button className="px-2 py-1 text-xs" data-testid={`company-tpl-blank-${x.key}`} onClick={() => void get(x.id, false)}><Download size={14} />{t('companyOnb.blank')}</Button>
+            <Button className="px-2 py-1 text-xs" data-testid={`company-tpl-filled-${x.key}`} onClick={() => void get(x.id, true)}><Download size={14} />{parties?.length ? t('companyOnb.filled_picked', { count: parties.length }) : t('companyOnb.filled_all')}</Button>
           </li>
         ))}
       </ul>

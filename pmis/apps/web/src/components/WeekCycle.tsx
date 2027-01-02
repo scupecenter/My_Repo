@@ -8,6 +8,7 @@ import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
+import { Button } from '@/components/ui';
 
 const GLYPH: Record<CellState, string> = { none: '', planned: '●', below: '▲', done: '✓' };
 const TONE: Record<CellState, string> = { none: 'text-mute', planned: 'bg-accentSoft text-accentText', below: 'bg-lateBg text-lateInk', done: 'bg-doneBg text-doneInk' };
@@ -73,9 +74,9 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">{t('week.title')}</h2>
         <span className="inline-flex items-center gap-1">
-          <button type="button" className="btn px-2" aria-label={t('week.previous')} data-testid="week-prev" onClick={() => onDate(shiftWeek(date, -1))}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></button>
+          <Button className="px-2" aria-label={t('week.previous')} data-testid="week-prev" onClick={() => onDate(shiftWeek(date, -1))}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></Button>
           <span className="tnum text-sm" dir="ltr" data-testid="week-range">{dates[0]} → {dates[6]}</span>
-          <button type="button" className="btn px-2" aria-label={t('week.next')} data-testid="week-next" onClick={() => onDate(shiftWeek(date, 1))}><ChevronRight size={16} className="rtl:rotate-180" aria-hidden /></button>
+          <Button className="px-2" aria-label={t('week.next')} data-testid="week-next" onClick={() => onDate(shiftWeek(date, 1))}><ChevronRight size={16} className="rtl:rotate-180" aria-hidden /></Button>
         </span>
       </div>
       <p className="flex flex-wrap gap-3 text-xs text-mute" data-testid="week-legend">
@@ -93,7 +94,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
                   <th key={d} className={`p-1 text-center font-semibold ${days[d]?.is_workday === false ? 'opacity-60' : ''}`} data-testid={`week-day-${d}`}>
                     <div className="tnum" dir="ltr">{fmt(d)}</div>
                     <div className="text-xs font-normal tnum">{tot.rows}{tot.below > 0 && <span className="text-lateInk"> · ▲{tot.below}</span>}</div>
-                    {has && <button type="button" className="btn mt-1 px-1.5 py-0.5 text-xs" data-testid={`week-carry-${d}`} onClick={() => days[d] && setCarry(days[d]!)}><ArrowRightLeft size={12} className="rtl:rotate-180" aria-hidden />{t('week.carry')}</button>}
+                    {has && <Button className="mt-1 px-1.5 py-0.5 text-xs" data-testid={`week-carry-${d}`} onClick={() => days[d] && setCarry(days[d]!)}><ArrowRightLeft size={12} className="rtl:rotate-180" aria-hidden />{t('week.carry')}</Button>}
                   </th>
                 );
               })}

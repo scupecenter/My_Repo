@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useDeleteVersion, useRestoreVersion, useVersionArchive, useWorkflowVersion, useWorkflowVersions, type ArchivedVersion, type WorkflowVersionSummary } from "@/api/workflowEditor";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Button } from '@/components/ui';
 
 /**
  * Workflow Studio, old versions (contract 0.15.436): a small isolated card under the Studio. It lists the published versions that are not the one in force and lets a
@@ -28,18 +29,16 @@ export function OldVersions() {
           <li key={v.version} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`old-version-${v.version}`}>
             <span className="mono">v{v.version}</span>
             <span className="text-mute">{t("oldVersions.sites", { count: v.site_count ?? 0 })}</span>
-            <button
-              type="button"
-              className="btn ms-auto min-h-11"
+            <Button className="ms-auto min-h-11"
               data-testid={`old-version-delete-${v.version}`}
               aria-label={t("oldVersions.delete_aria", { version: v.version })}
-              disabled={(v.site_count ?? 0) > 0}
-              title={(v.site_count ?? 0) > 0 ? t("oldVersions.has_sites") : undefined}
+              disabled={(v.site_count ?? 0)> 0}
+              title={(v.site_count ?? 0)> 0 ? t("oldVersions.has_sites") : undefined}
               onClick={() => setTarget(v.version)}
-            >
+           >
               <Trash2 size={14} aria-hidden />
               {t("oldVersions.delete")}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -51,10 +50,10 @@ export function OldVersions() {
               <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`archived-version-${a.version}`}>
                 <span className="mono">v{a.version}</span>
                 <span className="text-mute">{new Date(a.archived_at).toLocaleDateString()}{a.reason ? ` · ${a.reason}` : ""}</span>
-                <button type="button" className="btn ms-auto min-h-11" data-testid={`archived-restore-${a.version}`} aria-label={t("oldVersions.restore_aria", { version: a.version })} onClick={() => setRestore(a)}>
+                <Button className="ms-auto min-h-11" data-testid={`archived-restore-${a.version}`} aria-label={t("oldVersions.restore_aria", { version: a.version })} onClick={() => setRestore(a)}>
                   <Undo2 size={14} aria-hidden />
                   {t("oldVersions.restore")}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

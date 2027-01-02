@@ -66,7 +66,7 @@ export function FinanceHubSettings() {
       {can ? (
         <div className="flex gap-2">
           <Button priority="accent" data-testid="fh-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
-          <button type="button" className="btn" data-testid="fh-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <Button data-testid="fh-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="fh-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (

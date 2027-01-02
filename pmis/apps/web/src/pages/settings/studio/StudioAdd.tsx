@@ -47,7 +47,7 @@ function Footer({ onClose, onAdd, disabled, why }: { onClose: () => void; onAdd:
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap justify-end gap-2">
-      <button type="button" className="btn min-h-11" data-testid="studio-add-cancel" onClick={onClose}>{t('common.cancel')}</button>
+      <Button className="min-h-11" data-testid="studio-add-cancel" onClick={onClose}>{t('common.cancel')}</Button>
       <Button className="min-h-11" priority="accent" data-testid="studio-add-submit" disabled={disabled} title={disabled && why ? why : undefined} onClick={onAdd}>{t('studio.add_to_draft')}</Button>
     </div>
   );

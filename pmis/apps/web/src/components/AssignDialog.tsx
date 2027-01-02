@@ -9,6 +9,7 @@ import { ScopePicker, useModuleOptions } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { AssignTemplates, dateAfter, daysFromToday } from './AssignTemplates';
+import { Button } from '@/components/ui';
 
 export const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
@@ -117,7 +118,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}
       {tooMany && <p className="text-sm text-lateInk" role="alert" data-testid="assign-too-many">{t('assign.too_many_people')}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn" data-testid="assign-preview" disabled={bad || assign.isPending} onClick={() => run('dry run', true)}>{t('assign.preview')}</button>
+        <Button data-testid="assign-preview" disabled={bad || assign.isPending} onClick={() => run('dry run', true)}>{t('assign.preview')}</Button>
         {people.length > 1 && <span className="text-sm text-mute" data-testid="assign-people-count">{t('assign.people_n', { count: people.length })}</span>}
         {!fresh && <span className="text-sm text-mute" data-testid="assign-preview-hint">{preview ? t('assign.preview_stale') : t('assign.preview_needed')}</span>}
       </div>

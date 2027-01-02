@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAX_RULES, needsValue, OPS_OF, RULE_TONES, TONE_CLASS, type FormatRule, type RuleKind, type RuleOp, type RuleTone } from '@/lib/condFormat';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 export type FormatCol = { id: string; label: string; kind: RuleKind; options?: { value: string; label: string }[] };
 
@@ -46,9 +47,9 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
           <li key={r.id} className="flex items-center gap-1 text-sm" data-testid={`${testid}-rule-${i}`}>
             <span className={`chip text-xs ${TONE_CLASS[r.tone]}`} data-tone={r.tone}>{t(`fmt.tone_${r.tone}`)}</span>
             <span className="min-w-0 flex-1 truncate" title={ruleText(r, cols, t)}>{ruleText(r, cols, t)}{r.scope === 'row' ? ` · ${t('fmt.scope_row')}` : ''}</span>
-            <button type="button" className="btn px-1 py-0.5" aria-label={t('fmt.up')} disabled={i === 0} onClick={() => move(i, -1)} data-testid={`${testid}-up-${i}`}><ArrowUp size={12} /></button>
-            <button type="button" className="btn px-1 py-0.5" aria-label={t('fmt.down')} disabled={i === rules.length - 1} onClick={() => move(i, 1)} data-testid={`${testid}-down-${i}`}><ArrowDown size={12} /></button>
-            <button type="button" className="btn px-1 py-0.5" aria-label={t('fmt.remove')} onClick={() => onChange(rules.filter((x) => x.id !== r.id))} data-testid={`${testid}-del-${i}`}><Trash2 size={12} /></button>
+            <Button className="px-1 py-0.5" aria-label={t('fmt.up')} disabled={i === 0} onClick={() => move(i, -1)} data-testid={`${testid}-up-${i}`}><ArrowUp size={12} /></Button>
+            <Button className="px-1 py-0.5" aria-label={t('fmt.down')} disabled={i === rules.length - 1} onClick={() => move(i, 1)} data-testid={`${testid}-down-${i}`}><ArrowDown size={12} /></Button>
+            <Button className="px-1 py-0.5" aria-label={t('fmt.remove')} onClick={() => onChange(rules.filter((x) => x.id !== r.id))} data-testid={`${testid}-del-${i}`}><Trash2 size={12} /></Button>
           </li>
         ))}
       </ul>
@@ -74,7 +75,7 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
             <select className="input ms-auto w-auto py-1 text-xs" aria-label={t('fmt.scope')} data-testid={`${testid}-scope`} value={scope} onChange={(e) => setScope(e.target.value as 'cell' | 'row')}>
               <option value="cell">{t('fmt.scope_cell')}</option><option value="row">{t('fmt.scope_row')}</option>
             </select>
-            <button type="button" className="btn btn-primary px-2 py-1 text-xs" disabled={!ok} onClick={add} data-testid={`${testid}-add`}><Plus size={12} />{t('fmt.add')}</button>
+            <Button className="px-2 py-1 text-xs" priority="primary" disabled={!ok} onClick={add} data-testid={`${testid}-add`}><Plus size={12} />{t('fmt.add')}</Button>
           </div>
         </div>
       ) : <p className="text-xs text-mute">{t('fmt.max', { count: MAX_RULES })}</p>}
