@@ -304,6 +304,46 @@ class EwsProvider implements MailProvider {
   }
 }
 
+/**
+ * Parse an IMAP FETCH response into provider messages. The message id is the
+ * server UID (`imap:<uid>`, stable across sessions); when a server omits UID
+ * the sequence number from the untagged `* <seq> FETCH` line is used. The
+ * sequence number must be captured from that line: splitting it away made
+ * every id fall back to the mailbox total (`imap:<total>` for all rows).
+ */
+export function parseImapFetch(raw: string): ProviderMessage[] {
+  const messages: ProviderMessage[] = [];
+  const chunks = raw.split(/(?:^|\r?\n)\* (\d+) FETCH /m);
+  // chunks: [prelude, seq1, part1, seq2, part2, ...]
+  for (let i = 1; i + 1 < chunks.length; i += 2) {
+    const seq = chunks[i]!;
+    const p = chunks[i + 1]!;
+    const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
+    const fields: string[] = [];
+    const re = /"((?:[^"\\]|\\.)*)"|NIL/g;
+    let mm: RegExpExecArray | null;
+    while ((mm = re.exec(env)) !== null) fields.push(mm[1] ?? '');
+    const body = /BODY\[TEXT\]<0>\s*\{?\d*\}?\r?\n([\s\S]*)/i.exec(p)?.[1] ?? '';
+    const flags = /FLAGS \(([^)]*)\)/i.exec(p)?.[1] ?? '';
+    const uid = /\bUID (\d+)\b/i.exec(p)?.[1];
+    messages.push({
+      id: `imap:${uid ?? seq}`,
+      folder: 'inbox',
+      subject: fields[1] ?? '',
+      from: fields[2] ?? '',
+      to: (fields[3] ?? '') === '' ? [] : [fields[3] ?? ''],
+      cc: (fields[4] ?? '') === '' ? [] : [fields[4] ?? ''],
+      snippet: body.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+      body_text: body.slice(0, 100000),
+      body_html: null,
+      received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
+      is_read: flags.includes('\\Seen'),
+      has_attachments: false,
+    });
+  }
+  return messages;
+}
+
 /** imap: a minimal IMAP4rev1 client over TLS (LOGIN, SELECT, FETCH, APPEND-less send is left to the relay). */
 class ImapProvider implements MailProvider {
   constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null) {}
@@ -386,32 +426,8 @@ class ImapProvider implements MailProvider {
       if (total === 0) return { messages, cursor: null };
       const n = Math.min(Math.max(limit, 1), 50);
       const from = Math.max(1, total - n + 1);
-      const raw = await talk(`FETCH ${from}:${total} (FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
-      const parts = raw.split(/\n\* \d+ FETCH /).filter((x) => x.trim() !== '');
-      for (const p of parts) {
-        const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
-        const fields: string[] = [];
-        const re = /"((?:[^"\\]|\\.)*)"|NIL/g;
-        let mm: RegExpExecArray | null;
-        while ((mm = re.exec(env)) !== null) fields.push(mm[1] ?? '');
-        const body = /BODY\[TEXT\]<0>\s*\{?\d*\}?\r?\n([\s\S]*)/i.exec(p)?.[1] ?? '';
-        const flags = /FLAGS \(([^)]*)\)/i.exec(p)?.[1] ?? '';
-        const seq = /^\s*\d+/.exec(p)?.[0] ?? `${total}`;
-        messages.push({
-          id: `imap:${seq}`,
-          folder: 'inbox',
-          subject: fields[1] ?? '',
-          from: fields[2] ?? '',
-          to: (fields[3] ?? '') === '' ? [] : [fields[3] ?? ''],
-          cc: (fields[4] ?? '') === '' ? [] : [fields[4] ?? ''],
-          snippet: body.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
-          body_text: body.slice(0, 100000),
-          body_html: null,
-          received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
-          is_read: flags.includes('\\Seen'),
-          has_attachments: false,
-        });
-      }
+      const raw = await talk(`FETCH ${from}:${total} (UID FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
+      messages.push(...parseImapFetch(raw));
       return { messages, cursor: null };
     });
   }
