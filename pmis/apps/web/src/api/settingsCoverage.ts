@@ -47,6 +47,44 @@ export function useSaveHealthCheckSettings() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['health-check-settings'] }); void qc.invalidateQueries({ queryKey: ['health'] }); },
   });
 }
+export interface ExternalMonitorSettings {
+  enabled: boolean; heartbeat_interval_minutes: number; failure_threshold: number;
+  alert_cooldown_minutes: number; escalation_after_minutes: number;
+  escalation_repeat_minutes: number; escalation_max_repeats: number;
+  retention_days: number; timeout_ms: number; alert_on_recovery: boolean;
+  include_health_words: boolean; has_heartbeat_url: boolean; has_alert_url: boolean;
+  can_edit: boolean;
+  providers?: { provider: string; enabled: boolean; base_url: string; routing_key: string; project_id: string; secret_configured: boolean }[];
+  state?: { consecutive_failures?: number; last_ok_at?: string | null; last_fail_at?: string | null };
+  dead_letter_count?: number;
+  recent?: { at: string; kind: string; ok: boolean; status_code: number | null; error_code?: string | null; latency_ms?: number | null; attempt?: number; delivery_state?: 'delivered' | 'retry_pending' | 'dead_letter' | 'not_configured' }[];
+}
+export const useExternalMonitorSettings = () =>
+  useQuery({ queryKey: ['external-monitor-settings'], retry: false, queryFn: () => api.get<ExternalMonitorSettings>('/settings/external-monitoring') });
+export function useSaveExternalMonitorSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown> & { reason: string }) =>
+      api.put<ExternalMonitorSettings>('/settings/external-monitoring', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
+  });
+}
+export function useTestExternalMonitor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ results: Record<string, { configured: boolean; ok?: boolean; attempts?: number; delivery_state?: string }> }>('/settings/external-monitoring/test', { body: {} }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
+  });
+}
+export function useDeleteExternalMonitorProvider() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { provider: string; reason: string }) =>
+      api.del<{ provider: string; deleted: boolean; links_deleted: number }>(
+        `/settings/external-monitoring/providers/${v.provider}`, { body: { reason: v.reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
+  });
+}
 export const useClientErrorSettings = () =>
   useQuery({ queryKey: ['client-error-settings'], retry: false, queryFn: () => api.get<ClientErrorSettings>('/settings/client-errors') });
 export function useSaveClientErrorSettings() {

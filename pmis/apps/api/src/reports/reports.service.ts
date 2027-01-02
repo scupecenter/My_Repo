@@ -86,7 +86,7 @@ export class ReportsService {
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
-      const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
+      const mod = r.source === 'company_score' ? 'contractors' : r.source === 'external_monitoring' ? 'admin.settings' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
@@ -339,6 +339,7 @@ export class ReportsService {
         detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
     const module = def.source === 'company_score' ? 'contractors'
+      : def.source === 'external_monitoring' ? 'admin.settings'
       : def.source ? 'dashboard'
       : (await this.moduleOf([def.register])).get(def.register);
     if (!module) throw problems.notFound();
@@ -495,6 +496,7 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'external_monitoring') base = await this.externalMonitoringRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -677,6 +679,34 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /**
+   * External monitoring deliveries (packages 40/55, point 9 Report Center):
+   * rows are the recent delivery log behind the admin-settings definer door,
+   * the same figures Settings > System health shows. No URL, no secret.
+   */
+  private async externalMonitoringRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const data = await this.door.queryRows<{ r: { recent?: Item[]; dead_letter_count?: number } }[]>(
+      Prisma.sql`SELECT external_monitor_settings_json() AS r`);
+    const recent = data[0]?.r.recent ?? [];
+    const columns: Col[] = [
+      { code: 'kind', label_en: 'Kind', label_ar: 'النوع', kind: 'text' },
+      { code: 'state', label_en: 'Delivery state', label_ar: 'حالة التسليم', kind: 'text' },
+      { code: 'ok', label_en: 'OK', label_ar: 'ناجح', kind: 'text' },
+      { code: 'status_code', label_en: 'HTTP status', label_ar: 'حالة HTTP', kind: 'number' },
+      { code: 'error_code', label_en: 'Error', label_ar: 'الخطأ', kind: 'text' },
+      { code: 'latency_ms', label_en: 'Latency ms', label_ar: 'الزمن مللي ثانية', kind: 'number' },
+      { code: 'attempt', label_en: 'Attempt', label_ar: 'المحاولة', kind: 'number' },
+      { code: 'created_at', label_en: 'At', label_ar: 'الوقت', kind: 'date' },
+    ];
+    const rows: Item[] = recent.map((r) => ({
+      kind: r.kind ?? '', state: r.delivery_state ?? '', ok: r.ok === true ? 'yes' : 'no',
+      status_code: r.status_code ?? null, error_code: r.error_code ?? '',
+      latency_ms: r.latency_ms ?? null, attempt: r.attempt ?? null,
+      created_at: r.at ?? '',
+    }));
+    return this.finish(def, p, by, columns, rows, false);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

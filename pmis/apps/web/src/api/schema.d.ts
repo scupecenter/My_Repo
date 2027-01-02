@@ -58056,6 +58056,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/external-monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
+         * @description Off by default. Returns settings, has_heartbeat_url/has_alert_url flags only (sealed URLs are never returned), state, recent deliveries with attempt and delivery_state (delivered, retry_pending, dead_letter, not_configured), and dead_letter_count. Heartbeat, alert and test deliveries retry transient failures (network, 408, 429, 5xx) up to 3 attempts honouring Retry-After, then dead-letter.
+         */
+        get: operations["getExternalMonitorSettings"];
+        /**
+         * Save external monitoring settings (admin, reason, audited; URLs sealed, omitted fields keep current values)
+         * @description The audit write shares the save transaction: if auditing fails the whole save rolls back. URL fields are write-only and sealed; the audit row carries has_* flags only.
+         */
+        put: operations["putExternalMonitorSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/external-monitoring/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** External monitoring delivery log, cursor-paginated (admin settings view). */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of deliveries with next_cursor. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/external-monitoring/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one test message to each configured external monitoring URL (admin)
+         * @description Transient failures retry up to 3 attempts, then dead-letter; every attempt is recorded. The payload carries status words only — zero secrets, no URL, no error text.
+         */
+        post: operations["testExternalMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/external-monitoring/providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Full delete of one monitoring provider (config, sealed secret and incident links; admin, reason, audited) */
+        delete: operations["deleteExternalMonitorProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/monitoring/{provider}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound provider incident webhook (machine auth by the sealed provider secret header)
+         * @description The caller proves the sealed provider secret in x-monitoring-secret; the incident is normalised and applied to the linked local ticket. Zero secrets in the stored payload.
+         */
+        post: operations["monitoringProviderWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -90017,6 +90139,91 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        ExternalMonitorDelivery: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            kind: "heartbeat" | "alert" | "escalate" | "recovery" | "test";
+            ok: boolean;
+            status_code?: number | null;
+            error_code?: string | null;
+            latency_ms?: number | null;
+            attempt?: number;
+            /** @enum {string} */
+            delivery_state?: "delivered" | "retry_pending" | "dead_letter" | "not_configured";
+        };
+        /** @description Sealed heartbeat/alert URLs are never returned; has_* flags only. */
+        ExternalMonitorSettings: {
+            enabled?: boolean;
+            heartbeat_interval_minutes?: number;
+            failure_threshold?: number;
+            alert_cooldown_minutes?: number;
+            escalation_after_minutes?: number;
+            escalation_repeat_minutes?: number;
+            escalation_max_repeats?: number;
+            retention_days?: number;
+            timeout_ms?: number;
+            alert_on_recovery?: boolean;
+            include_health_words?: boolean;
+            has_heartbeat_url?: boolean;
+            has_alert_url?: boolean;
+            can_edit?: boolean;
+            state?: {
+                [key: string]: unknown;
+            };
+            recent?: components["schemas"]["ExternalMonitorDelivery"][];
+            dead_letter_count?: number;
+            providers?: {
+                /** @enum {string} */
+                provider?: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+                enabled?: boolean;
+                base_url?: string;
+                routing_key?: string;
+                project_id?: string;
+                secret_configured?: boolean;
+            }[];
+        };
+        ExternalMonitorSettingsInput: {
+            enabled?: boolean;
+            heartbeat_interval_minutes?: number;
+            failure_threshold?: number;
+            alert_cooldown_minutes?: number;
+            escalation_after_minutes?: number;
+            escalation_repeat_minutes?: number;
+            escalation_max_repeats?: number;
+            retention_days?: number;
+            timeout_ms?: number;
+            alert_on_recovery?: boolean;
+            include_health_words?: boolean;
+            heartbeat_url?: string | null;
+            alert_url?: string | null;
+            /** @description Native monitoring providers (package 55). Enabling or changing a provider probes it in the same save (fingerprint-bound); a failed probe refuses the whole save. Secret is write-only and sealed; absent keeps the stored secret. */
+            providers?: {
+                /** @enum {string} */
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+                enabled?: boolean;
+                base_url?: string;
+                secret?: string;
+                clear_secret?: boolean;
+                routing_key?: string;
+                project_id?: string;
+            }[];
+            reason: string;
+        };
+        ExternalMonitorTestResult: {
+            results?: {
+                [key: string]: {
+                    configured?: boolean;
+                    ok?: boolean;
+                    status_code?: number | null;
+                    error_code?: string | null;
+                    latency_ms?: number;
+                    attempts?: number;
+                    /** @enum {string} */
+                    delivery_state?: "delivered" | "retry_pending" | "dead_letter" | "not_configured";
+                };
+            };
         };
     };
     responses: {
@@ -189617,6 +189824,142 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getExternalMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings with state and recent deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMonitorSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putExternalMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalMonitorSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMonitorSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testExternalMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per-URL delivery result with attempts and delivery_state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMonitorTestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteExternalMonitorProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The provider was deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        provider?: string;
+                        deleted?: boolean;
+                        links_deleted?: number;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    monitoringProviderWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-monitoring-secret": string;
+            };
+            path: {
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The incident was applied to the local ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

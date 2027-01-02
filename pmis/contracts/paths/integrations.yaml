@@ -647,3 +647,20 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /integrations/monitoring/{provider}/webhook:
+    post:
+      tags: [integrations]
+      operationId: monitoringProviderWebhook
+      summary: Inbound provider incident webhook (machine auth by the sealed provider secret header)
+      description: 'The caller proves the sealed provider secret in x-monitoring-secret; the incident is normalised and applied to the linked local ticket. Zero secrets in the stored payload.'
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string, enum: [prometheus, grafana, datadog, sentry, pagerduty, opsgenie, zabbix]}}
+        - {name: x-monitoring-secret, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: The incident was applied to the local ticket., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

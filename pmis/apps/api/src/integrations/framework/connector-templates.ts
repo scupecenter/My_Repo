@@ -267,6 +267,12 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    key: 'external_monitoring', provider: 'external-monitoring', display_name: 'External monitoring / alerting', auth_type: 'api_key',
+    config_defaults: { enabled: false, providers: ['prometheus', 'grafana', 'datadog', 'sentry', 'pagerduty', 'opsgenie', 'zabbix'], field_map: {}, conflict_policy: 'newest_wins' },
+    required_config: ['provider'],
+    secret_fields: ['secret'],
+    scopes: [],
+    webhook_events: ['monitoring_firing', 'monitoring_resolved'],
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},
