@@ -296,17 +296,10 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152, 0887/5067 pattern): the docs are Library content, so they go with the documents part.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''doc_pages''' IN def) = 0 THEN
-    IF position('(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found'; END IF;
-    def := replace(def, '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),',
-      '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''doc_pages'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''), (''doc_comments'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''), (''doc_editors'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021335_collab_docs).
+SELECT public.cat_reset_table_upsert('doc_pages', 'delete', 'documents', 'ARRAY[''documents'']', 0, NULL, 'ARC-03 catalogue row (202701021335_collab_docs)');
+SELECT public.cat_reset_table_upsert('doc_comments', 'delete', 'documents', 'ARRAY[''documents'']', 0, NULL, 'ARC-03 catalogue row (202701021335_collab_docs)');
+SELECT public.cat_reset_table_upsert('doc_editors', 'delete', 'documents', 'ARRAY[''documents'']', 0, NULL, 'ARC-03 catalogue row (202701021335_collab_docs)');
 
 DO $$
 DECLARE def text;
