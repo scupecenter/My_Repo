@@ -1,0 +1,30 @@
+{
+  "goals": {
+    "title": "Goals",
+    "manage": "Manage goals",
+    "none": "No goals yet.",
+    "open_sites": "Open sites",
+    "status_achieved": "Achieved",
+    "status_on_track": "On track",
+    "status_at_risk": "At risk",
+    "status_behind": "Behind",
+    "period_month": "This month",
+    "period_quarter": "This quarter",
+    "period_year": "This year",
+    "settings_title": "Goals",
+    "settings_note": "A goal counts the sites that reach a milestone task during the current month, quarter or year. The progress is counted from approved tasks, never typed. Each goal shows in the Goals card of the Dashboard.",
+    "link_dashboard_settings": "Dashboard cards and targets",
+    "link_dashboard": "Open the Dashboard",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "metric": "Milestone task",
+    "region": "Region",
+    "all_regions": "All regions",
+    "period": "Period",
+    "target": "Target (sites)",
+    "active": "Active",
+    "remove": "Remove goal",
+    "add": "Add goal",
+    "save_title": "Save the goals"
+  }
+}

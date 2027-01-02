@@ -1,0 +1,16 @@
+{
+  "asb": {
+    "title": "As-Built items",
+    "items_link": "As-Built items",
+    "section": "Section",
+    "all_sections": "All sections",
+    "cw": "CW",
+    "te": "TE",
+    "unit": "Unit",
+    "link": "Warehouse item code (optional)",
+    "new_title": "New As-Built item",
+    "edit_title": "Edit As-Built item",
+    "deactivate_title": "Deactivate this item?",
+    "back": "Back to the register"
+  }
+}

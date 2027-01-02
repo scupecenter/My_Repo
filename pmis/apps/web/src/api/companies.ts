@@ -4,7 +4,7 @@ import type { components } from './schema';
 
 /** Companies K3 (contract 0.15.625, migration 0745): company contacts, documents with expiry, compliance, and the document types of Settings. */
 export type CompanyContact = components['schemas']['CompanyContact'];
-export type CompanyContactInput = components['schemas']['CompanyContactInput'];
+type CompanyContactInput = components['schemas']['CompanyContactInput'];
 export type CompanyDocument = components['schemas']['CompanyDocument'];
 export type CompanyCompliance = components['schemas']['CompanyCompliance'];
 export type CompanyDocumentType = components['schemas']['CompanyDocumentType'];
@@ -68,8 +68,8 @@ export const useSaveCompanyDocumentTypes = () => {
 export type CompanyOnboardingStatus = components['schemas']['CompanyOnboardingStatus'];
 export type CompanyOnboardingItem = components['schemas']['CompanyOnboardingItem'];
 export type CompanyOnboardingItems = components['schemas']['CompanyOnboardingItems'];
-export type CompanyOnboardingProgress = components['schemas']['CompanyOnboardingProgress'];
-export type CompanyImportResult = components['schemas']['CompanyImportResult'];
+type CompanyOnboardingProgress = components['schemas']['CompanyOnboardingProgress'];
+type CompanyImportResult = components['schemas']['CompanyImportResult'];
 export type OnboardingState = CompanyOnboardingStatus['status'];
 export const COMPANY_TEMPLATES = [
   { id: 'TPL-COMPANY-CONTACTS', key: 'contacts' },

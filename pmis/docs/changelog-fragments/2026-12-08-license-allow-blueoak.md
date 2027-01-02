@@ -1,2 +1,2 @@
-## 2026-12-08: السماح برخصة BlueOak-1.0.0 في بوابة الرخص
-**إصلاح.** أضيفت BlueOak-1.0.0 (رخصة مفتوحة متساهلة بمرتبة MIT/ISC) إلى قائمة الرخص المسموحة في فحص الاعتماديات، بعد أن نقلت عائلة glob/minimatch إصداراتها إليها فأصبح فحص الرخص يفشل على أي شجرة تُدخلها كاعتمادية إنتاج (مثل فرع ترقية glob الأمني). موافقة المالك 2026-12-08.
+## 2026-12-08: Allowing the BlueOak-1.0.0 licence in the licence gate
+**Fixed.** BlueOak-1.0.0 (a permissive open licence of MIT/ISC rank) was added to the allowed-licence list in the dependency check, after the glob/minimatch family moved its releases to it so the licence check failed on any tree bringing it in as a production dependency (such as the glob security-upgrade branch). Owner approval 2026-12-08.

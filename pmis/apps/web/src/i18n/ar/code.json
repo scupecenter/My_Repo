@@ -1,0 +1,10 @@
+{
+  "code": {
+    "already_assigned": "يحمل هذا الدور مسبقًا",
+    "self_beneficiary": "لا يمكن الإسناد لنفسك",
+    "not_found": "غير موجود",
+    "validation_failed": "قيمة ناقصة أو غير صالحة",
+    "last_admin": "آخر مدير نشط",
+    "precondition_failed": "غيّره شخص آخر"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "pendingChanges": {
+    "title": "تغييرات بانتظار الاعتماد",
+    "draft": "مسودة",
+    "waiting": "بانتظار L2",
+    "returned": "مُرجَع",
+    "note": "ملاحظة: {{note}}",
+    "item": {
+      "name": "الاسم",
+      "name_ar": "الاسم بالعربية",
+      "coordinates": "الإحداثيات",
+      "region": "المنطقة",
+      "cluster": "المجموعة"
+    }
+  }
+}

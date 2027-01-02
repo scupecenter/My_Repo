@@ -1,0 +1,130 @@
+# arc20-order: 1656
+  /templates:
+    get:
+      tags: [templates]
+      operationId: listTemplates
+      summary: Approved templates the caller may download or use
+      description: Approved templates the caller may download or use
+      responses:
+        '200':
+          description: Templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Template'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 1657
+  /templates/{template_id}/changes:
+    parameters:
+    - {$ref: '#/components/parameters/TemplateId'}
+    get:
+      tags: [templates]
+      operationId: getTemplateChanges
+      summary: What changed between two versions of a template (columns added, removed, renamed)
+      description: |
+        P3 (0.15.203). Compares `template_versions.columns` by column code. `to` defaults to the current version, `from` to the version before it. Read only; a caller who may not see the template gets 404 as for `GET /templates`.
+        A version that was never issued (for example from > current) answers 404. The first version has nothing to compare: `from` is null and the lists are empty.
+      parameters:
+      - {name: from, in: query, schema: {type: integer, minimum: 1}}
+      - {name: to, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: The differences.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateChanges'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1658
+  /templates/{template_id}/download:
+    parameters:
+    - {$ref: '#/components/parameters/TemplateId'}
+    get:
+      tags: [templates]
+      operationId: downloadTemplate
+      summary: Download the current version (hidden `_tpl` sheet holds template_id and version)
+      description: |
+        Audited. Needs `download_documents` on `templates` and `view` on the register's module. Only the current version can be downloaded, and only the current version is accepted on upload.
+        The data sheet `Data` has the locked header row (Master order, then the custom fields that appear in templates, then `Record ID`), drop-downs for the list fields, and grey locked columns for calculated values (never read on upload).
+        The very-hidden `_tpl` sheet holds `template_id`, `version`, `kind`, `register_key`, `stream`, `header_checksum`, `field_set_hash`, `issued_by` and `issued_at`.
+        For a pre-filled copy pass `prefill=true`, `task_id` (the task's site; the task must use this template, else 422 `template_rejected` with `wrong_template`) or `site_ids`: the records in force inside the caller's regions, with their `Record ID`.
+        **Site Register stream templates and TPL-MASTER (0.11.5).** They need `view` on the Site Register (`sites`) and `download_documents` on `templates`. A stream template has the sheet `Data` (Site ID, Site Name, Region and Delivery Scenario in grey, then the task columns of the stream in Master order); TPL-MASTER has the sheet `Master` (the 187 Master columns) and one sheet per register the caller may view, under the Master sheet names. A visible `Columns` sheet lists every header with its Master column, task, field and whether it is typed or never read (grey). A pre-filled copy holds one row per site of the caller's regions that has a task of the stream (cancelled sites only when named in `site_ids`), sorted by Site ID, with the current values of the tasks, and, grey, the dates the workflow sets, the milestone dates and the register-owned fields. The `task_id` of a task of another stream is 422 `wrong_template`.
+      parameters:
+      - name: task_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: site_ids
+        in: query
+        description: Repeated, or a comma separated list. At most 500.
+        schema:
+          type: array
+          items: {type: string, format: uuid}
+      - name: list
+        in: query
+        description: '0.15.320. Only for `TPL-LISTVALUES`: the code of a dropdown list. The file holds the current active values of that list (at most 5000), ready to edit and upload again.'
+        schema: {type: string, pattern: '^[A-Za-z][A-Za-z0-9_]{0,63}$'}
+      - name: prefill
+        in: query
+        description: Pre-fill with the current records of the register (at most 5000 rows).
+        schema: {type: boolean, default: false}
+      - name: region_id
+        in: query
+        description: Limit a pre-filled copy to one region (inside the caller's regions).
+        schema: {type: integer}
+      responses:
+        '200':
+          description: The xlsx file.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /templates/{template_id}/wizard:
+    parameters:
+    - {$ref: '#/components/parameters/TemplateId'}
+    post:
+      tags: [templates]
+      operationId: runImportWizard
+      summary: The import wizard for a register template (FR-16)
+      description: |
+        Needs `import` on `templates` (403 otherwise, before the file is read). Register templates only (422 `register_only` for the other kinds, which keep the plain upload). The file is any .xlsx the person has
+        (the same size, row and safety checks as the upload); the first sheet with a header row is read. Nothing is stored and no batch is started: the cleaned file goes through the normal upload, so every rule runs again.
+        `mode=analyse` answers 200 with the proposal. `mode=file` answers 200 with the .xlsx in the layout and header of the current template version.
+        Each kind of proposal is a switch of the setting `ui.features`, section `import_wizard`, off by default. With `auto_map` off only a header equal to the template header is mapped; `cleanup` proposes fixes for spaces, dates and numbers; `match_lists` proposes list values and yes/no words.
+        Audited `import_wizard.analyse` and `import_wizard.file`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mode]
+              properties:
+                file: {type: string, format: binary}
+                mode: {type: string, enum: [analyse, file]}
+                mapping: {type: string, maxLength: 4000, description: 'JSON object, template column code to the column number of the file (0 based) or null. Replaces the proposal for the columns it names.'}
+                fix_kinds: {type: string, maxLength: 100, description: 'Comma separated: whitespace, date, number, yes_no, list. Only for `mode=file`; absent = every kind that is switched on.'}
+      responses:
+        '200':
+          description: The proposal (`analyse`) or the cleaned file (`file`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportWizardAnalysis'}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

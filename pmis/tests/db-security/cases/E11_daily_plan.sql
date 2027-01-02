@@ -1,4 +1,4 @@
--- My Work > Daily Plan (plan W7, migration 0149, contract 0.15.67): daily_plans and daily_plan_rows have row security by region and no right for pmis_app; every
+-- My Work > Daily Plan (plan W7, migration 0149, contract 0.15.67): daily_plans and daily_plan_rows have row security by region and no right for sham_app; every
 -- write goes through the doors dp_save_row, dp_add_site, dp_remove_site, dp_lock, dp_unlock (admin override: reason and step-up) and
 -- admin_set_daily_plan_settings; the setting daily_plan.settings is a guarded key. Alice: CW Team Lead in Tripoli with an entry assignment on the Site Register,
 -- not a holder of the Matrix row daily_plan (its seed names the roles Site Engineers CW/TE and CW/TE Team Lead, which Alice's fixture role is not). ADMIN: the
@@ -240,7 +240,7 @@ SELECT concat_ws('|', daily_plan_json(DATE '2026-03-03', ARRAY[1]) -> 'plans' ->
 -- @end
 
 -- @case DP-22
--- @title Control: the shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked), the doors of pmis_app, no table right
+-- @title Control: the shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked), the doors of sham_app, no table right
 -- @category daily-plan
 -- @actor ALICE
 -- @region 1
@@ -250,8 +250,8 @@ SELECT concat_ws('|',
        'dp_holders', 'dp_holds', 'dp_may_unlock', 'dp_count_lines', 'dp_site_auto', 'dp_auto_sites', 'dp_row_json', 'dp_live_rows', 'dp_rows', 'dp_plan_head', 'daily_plan_json',
        'dp_for_change', 'dp_require_entry', 'dp_stored', 'dp_touch', 'dp_audit_row', 'dp_save_row', 'dp_add_site', 'dp_remove_site', 'dp_freeze', 'dp_lock', 'dp_unlock',
        'dp_export_json', 'dp_local_now', 'dp_tick')
-     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer' AND p.proconfig::text LIKE '%pg_temp%' AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
+     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer' AND p.proconfig::text LIKE '%pg_temp%' AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('dp_settings_json', 'admin_set_daily_plan_settings', 'daily_plan_json', 'dp_save_row', 'dp_add_site', 'dp_remove_site',
-       'dp_lock', 'dp_unlock', 'dp_export_json', 'dp_tick') AND has_function_privilege('pmis_app', p.oid, 'EXECUTE')),
-  (SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'pmis_app' AND table_name IN ('daily_plans', 'daily_plan_rows')));
+       'dp_lock', 'dp_unlock', 'dp_export_json', 'dp_tick') AND has_function_privilege('sham_app', p.oid, 'EXECUTE')),
+  (SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'sham_app' AND table_name IN ('daily_plans', 'daily_plan_rows')));
 -- @end
