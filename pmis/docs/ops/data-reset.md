@@ -731,6 +731,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | outbound_channels | KEEP | Settings of the messenger channels (WhatsApp, SMS, Telegram, mock): on or off, sender, templates, retry, and the encrypted key. Configuration, like `outbound_destinations`. |
+| mail_attachments | KEEP | The file of a mail queued for a company contact (1114). A log with its mail (ON DELETE CASCADE from mail_outbox), so it stays with it. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |

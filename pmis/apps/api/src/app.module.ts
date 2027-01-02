@@ -507,6 +507,8 @@ import { MasterImportController, TemplateMappingController } from './master-impo
 import { MasterImportService } from './master-import/master-import.service';
 import { CompanyScoreController } from './contractors/company-score.controller';
 import { CompanyScoreService } from './contractors/company-score.service';
+import { ReportContactsController } from './contractors/report-contacts.controller';
+import { ReportContactsService } from './contractors/report-contacts.service';
 import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
 import { AdvancedOpsService } from './advanced-ops/advanced-ops.service';
 import { PmoStageGatesController } from './pmo/pmo-stage-gates.controller';
@@ -695,6 +697,7 @@ GuestAccessController,
       ...CONTRACTORS_CONTROLLERS,
       CompanyScoreController,
       ...REPORTS_CONTROLLERS, // Report Center area (reports.providers)
+      ReportContactsController,
       AdvancedOpsController, // 9120 GAP2-06..09
       PmoStageGatesController, // 0.15.9795 (PMO-03 stage gates)
       AutomationSuiteController, // 0.15.12701 AUTO-02/03/04
@@ -840,6 +843,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ContractorPerformanceService,
       CompanyScoreService,
       ...REPORTS_PROVIDERS, // Report Center area (reports.providers)
+      ReportContactsService,
       AdvancedOpsService, // 9120 GAP2-06..09
       PmoStageGatesService, // 0.15.9795 (PMO-03 stage gates)
       AutomationSuiteService, // 0.15.12701 AUTO-02/03/04
