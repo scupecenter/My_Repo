@@ -6,7 +6,7 @@ import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/ty
 import { api } from '@/api/client';
 import { siteIdOf } from '@/mocks/sites';
 import { layoutsOf } from '@/components/RegisterViews';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -48,7 +48,7 @@ describe('V2 register calendar', () => {
     expect(within(cell).getByTestId('register-calendar-item')).toHaveTextContent('TR101');
     // another date field through the panel, kept in the URL (the panel closed while the months were stepped: open it again)
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-calendar-field'), 'po_wo_date');
+    await pickSelect(u, await screen.findByTestId('register-calendar-field'), 'po_wo_date');
     expect(where()).toContain('calf=po_wo_date');
     expect(where()).toContain('layout=calendar');
   }, T);

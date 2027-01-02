@@ -1,7 +1,7 @@
 import { LoadingSkeleton } from '@/components/States';
 import { ArrowDown, ArrowUp, Star, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { usePinList } from "@/api/pins";
+import { usePinList } from "@/lib/pins";
 import { useDashboardSettings } from "@/api/dashboardSettings";
 import { cardPinKey } from "@/lib/pinKeys";
 import { Card } from "./dashboardBits";
@@ -13,7 +13,7 @@ import { Card } from "./dashboardBits";
  */
 
 /** The pin state of one card code. */
-export function useCardPin(code: string): { pinned: boolean; toggle: () => void } {
+function useCardPin(code: string): { pinned: boolean; toggle: () => void } {
   const key = cardPinKey(code);
   const { pins, setPins } = usePinList();
   const pinned = pins.includes(key);

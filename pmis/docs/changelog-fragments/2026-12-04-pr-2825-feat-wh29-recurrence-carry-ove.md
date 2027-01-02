@@ -1,4 +1,4 @@
-## 2026-12-04 (إضافة): ربط التكرار وترحيل إجراءات الاجتماع المفتوحة (البند 29)
-**إضافة**
-- ربط اجتماع بالاجتماع الذي يتكرر منه.
-- ترحيل إجراءات الاجتماع المفتوحة إلى الاجتماع التالي دون تعديل السجلات المعتمدة.
+## 2026-12-04 (added): Recurrence linking and carrying over open meeting actions (item 29)
+**Added**
+- Linking a meeting to the meeting it recurs from.
+- Carrying the open meeting actions over to the next meeting without modifying approved records.

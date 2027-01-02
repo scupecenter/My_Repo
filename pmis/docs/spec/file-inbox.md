@@ -4,7 +4,7 @@ A spreadsheet file whose layout is not ours is read, its tables are classified, 
 
 ## The setting
 
-`imports.inbox` = {`enabled`, `min_score`, `max_file_mb`, `max_tables`, `max_rows`, `rules`} (migration 10032, mirror `db/sql/10032_file_inbox.sql`).
+`imports.inbox` = {`enabled`, `min_score`, `max_file_mb`, `max_tables`, `max_rows`, `rules`} (migration 10032, mirror `db/sql/202701021437_file_inbox.sql`).
 
 | Field | Range | Default |
 | --- | --- | --- |

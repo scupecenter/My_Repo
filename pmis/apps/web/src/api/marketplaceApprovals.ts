@@ -5,9 +5,9 @@ import type { components } from './schema';
 /** FT-32 PART 2 (contract 0.15.5073): the App Marketplace approval workflow and the release records. Settings > Screens > Marketplace approvals. */
 export type MarketplaceApprovals = components['schemas']['MarketplaceApprovals'];
 export type MarketplaceRequest = components['schemas']['MarketplaceRequest'];
-export type MarketplaceRequestInput = components['schemas']['MarketplaceRequestInput'];
+type MarketplaceRequestInput = components['schemas']['MarketplaceRequestInput'];
 export type MarketplaceRelease = components['schemas']['MarketplaceRelease'];
-export type MarketplaceReleaseInput = components['schemas']['MarketplaceReleaseInput'];
+type MarketplaceReleaseInput = components['schemas']['MarketplaceReleaseInput'];
 
 const BASE = '/settings/marketplace';
 const REQ = ['marketplaceRequests'];

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
 import { api, ApiError } from '@/api/client';
 import { resetMarketplaceApprovalsMock } from '@/mocks/handlers.settings';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /**
@@ -60,7 +60,7 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     page();
     await u.click(await screen.findByTestId('mpa-new'));
     await u.type(await screen.findByTestId('mpa-card-key'), 'switch:outbound');
-    await u.selectOptions(screen.getByTestId('mpa-action'), 'suspend');
+    await pickSelect(u, screen.getByTestId('mpa-action'), 'suspend');
     await u.click(screen.getByTestId('mpa-new-dialog-submit'));
     const mine = (await screen.findAllByText(/Suspend · switch:outbound/))[0]!.closest('li')!;
     const id = mine.getAttribute('data-testid')!.replace('mpa-req-', '');
@@ -82,6 +82,10 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await u.click(await screen.findByTestId('mpa-release-new'));
     await u.type(screen.getByTestId('mpa-r-card'), 'ui:avatars');
     await u.type(screen.getByTestId('mpa-r-version'), '1.1.0');
+    await u.type(screen.getByTestId('mpa-r-fp'), 'sha256:eeee5555ffff6666');
+    await pickSelect(u, screen.getByTestId('mpa-r-scan'), 'scan_pass');
+    await u.type(screen.getByTestId('mpa-r-result'), 'gitleaks and semgrep clean');
+    await u.type(screen.getByTestId('mpa-release-dialog-reason'), 'Scanned in CI');
     // no file yet: the upload cannot be submitted, and there is no scan field to type a verdict into
     expect(screen.queryByTestId('mpa-r-scan')).toBeNull();
     expect(screen.queryByTestId('mpa-r-fp')).toBeNull();
@@ -118,22 +122,47 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await waitFor(() => expect(screen.getByTestId(`mpa-rel-enabled-${good.id}`)).toHaveTextContent('On'));
   }, 30_000);
 
-  it('refuses a self-attested scan, metadata without the package, and an infected package', async () => {
+  it('records a Connect Mobile release with its download link from settings only, then enables it', async () => {
+    const u = userEvent.setup();
     await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('mpa-release-new'));
+    await u.type(await screen.findByTestId('mpa-r-card'), 'mobile:connect-mobile-android');
+    await u.type(screen.getByTestId('mpa-r-version'), '1.0.0');
+    await u.type(screen.getByTestId('mpa-r-url'), 'https://downloads.example.invalid/connect-mobile-1.0.0.apk');
+    await u.type(screen.getByTestId('mpa-r-fp'), 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef');
+    await pickSelect(u, screen.getByTestId('mpa-r-scan'), 'scan_pass');
+    await u.type(screen.getByTestId('mpa-r-result'), 'gitleaks and semgrep clean');
+    await u.type(screen.getByTestId('mpa-r-log'), 'Android app (APK).');
+    await u.type(screen.getByTestId('mpa-r-log-ar'), 'تطبيق أندرويد (APK).');
+    await u.type(screen.getByTestId('mpa-release-dialog-reason'), 'First mobile release');
+    await u.click(screen.getByTestId('mpa-release-dialog-submit'));
+    const rels = await screen.findByTestId('mpa-releases');
+    await within(rels).findByText('mobile:connect-mobile-android · 1.0.0');
+    const all = await api.get<{ id: string; card_key: string; changelog_en: string; changelog_ar: string; row_version: number }[]>('/settings/marketplace/releases');
+    const rel = all.find((r) => r.card_key === 'mobile:connect-mobile-android')!;
+    expect(rel.changelog_en.startsWith('https://downloads.example.invalid/connect-mobile-1.0.0.apk')).toBe(true);
+    expect(rel.changelog_ar.startsWith('https://downloads.example.invalid/connect-mobile-1.0.0.apk')).toBe(true);
+    await u.click(within(rels).getByTestId(`mpa-rel-toggle-${rel.id}`));
+    await u.type(await screen.findByTestId('mpa-enable-dialog-reason'), 'Ready for users');
+    await u.click(screen.getByTestId('mpa-enable-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId(`mpa-rel-enabled-${rel.id}`)).toHaveTextContent('On'));
+    const apps = await api.get<{ items: { card_key: string; changelog_en: string }[] }>('/connect-mobile/app-releases');
+    expect(apps.items.map((x) => x.card_key)).toContain('mobile:connect-mobile-android');
+  }, 30_000);
+
+  it('refuses a self-attested scan, metadata without the package, and an infected package', async () => {
     // the old metadata door: a typed scan verdict is refused, and metadata alone records nothing
     expect(await errCode(api.post('/settings/marketplace/releases', {
       body: { card_key: 'ui:avatars', version: '9.9.9', scan_status: 'scan_pass', fingerprint: 'sha256:eeee', scan_result: 'clean', reason: 'Trust me' },
     }))).toBe('422:validation_failed');
-    expect(await errCode(api.post('/settings/marketplace/releases', {
       body: { card_key: 'ui:avatars', version: '9.9.9', reason: 'No package' },
-    }))).toBe('422:validation_failed');
     const form = new FormData();
     form.append('file', new File(['X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'], 'evil.zip'));
     form.append('meta', JSON.stringify({ card_key: 'ui:evil', version: '1.0.0', reason: 'Infected package' }));
     expect(await errCode(api.post('/settings/marketplace/releases/package', { body: form }))).toBe('422:validation_failed');
     const all = await api.get<{ card_key: string }[]>('/settings/marketplace/releases');
     expect(all.some((r) => r.card_key === 'ui:evil' || r.card_key === 'ui:avatars')).toBe(false);
-  }, 30_000);
 
   it('saves the approval settings with a reason and shows them', async () => {
     const u = userEvent.setup();

@@ -126,9 +126,10 @@ const PUBLIC_LIMIT_PER_IP = 120;
  */
 @Injectable()
 export class LoginPageService extends SigninSettingService {
-  constructor(db: DbService, access: AccessService, stepUp: StepUpService, limiter: RateLimiter, @Inject(APP_CONFIG) private readonly config: AppConfig) {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService, limiter: RateLimiter) {
     super(db, access, stepUp, limiter);
   }
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService, limiter: RateLimiter, @Inject(APP_CONFIG) private readonly config: AppConfig) {
 
   private async one(sql: Prisma.Sql): Promise<LoginPageDto> {
     const r = await this.oneRaw<Omit<LoginPageDto, 'server_version'>>(sql);

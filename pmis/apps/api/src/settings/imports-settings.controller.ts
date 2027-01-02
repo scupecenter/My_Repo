@@ -4,11 +4,12 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ImportsSettingsService } from './imports-settings.service';
+import { StepUpService } from '../auth/step-up.service';
 
 /** Settings, Imports: the background threshold of batches (contract tag `settings`, 0.14.6, migration 0075). */
 @Controller('settings')
 export class ImportsSettingsController {
-  constructor(private readonly svc: ImportsSettingsService) {}
+  constructor(private readonly svc: ImportsSettingsService, private readonly stepUp: StepUpService) {}
 
   @Get('imports')
   async get(@Res({ passthrough: true }) res: Response) {
@@ -50,6 +51,22 @@ export class ImportsSettingsController {
   @Put('imports/match')
   async putMatch(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.putMatch(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** Excel security (10910): signed identity, allowlist/limits, worker, scan, rate, retention, audit. */
+  @Get('imports/excel-security')
+  async getExcelSecurity(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getExcelSecurity();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('imports/excel-security')
+  async putExcelSecurity(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    await this.stepUp.require(auth); // ARC-17: excel security is a destructive-settings write
+    const r = await this.svc.putExcelSecurity(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
 
 const ACTIONS = ['install', 'remove', 'suspend', 'resume', 'rollback'] as const;
 type Dlg =
@@ -23,6 +24,8 @@ type Dlg =
 
 /**
  * Settings, Screens, Marketplace approvals (FT-32 PART 2, contract 0.15.5073): the approval workflow of the App Marketplace with role separation
+ * (requester, approver-applier; no separate installer role), request expiry and withdrawal, and the release records with the scan record (fingerprint, result, date), the
+ * compatibility check and the recorded rollback. The database enforces every rule; this screen shows who did what and offers only the steps the
  * (requester, approver, installer), request expiry and withdrawal, and the release records with the scan record (fingerprint, result, date), the
  * compatibility check and the recorded rollback. A release is recorded only by uploading its package: the server hashes and scans the
  * bytes and derives the verdict (item 7), and a held package can be re-scanned. The database enforces every rule; this screen shows who did what and offers only the steps the
@@ -58,6 +61,8 @@ export function MarketplaceApprovals() {
   const [rMax, setRMax] = useState('');
   const [rLog, setRLog] = useState('');
   const [rLogAr, setRLogAr] = useState('');
+  const [rUrl, setRUrl] = useState('');
+  const [rResult, setRResult] = useState('');
   const [rDepends, setRDepends] = useState('');
   const [rConflicts, setRConflicts] = useState('');
   const [rSnapshot, setRSnapshot] = useState('');
@@ -74,6 +79,7 @@ export function MarketplaceApprovals() {
 
   const openSettings = () => { setTtl(String(s.request_ttl_days)); setAlerts(s.alerts); setRetention(String(s.retention_days)); setDlg({ t: 'settings' }); };
   const openNew = () => { setCardKey(''); setAction('install'); setNote(''); setReleaseId(''); setDlg({ t: 'new' }); };
+  const openRelease = () => { setRCard(''); setRVersion(''); setRFp(''); setRScan('scan_pending'); setRMin(''); setRMax(''); setRLog(''); setRLogAr(''); setRUrl(''); setRResult(''); setDlg({ t: 'release' }); };
   const openRelease = () => { setRCard(''); setRVersion(''); setRFile(null); setRMin(''); setRMax(''); setRLog(''); setRLogAr(''); setRDepends(''); setRConflicts(''); setRSnapshot(''); setDlg({ t: 'release' }); };
   const listOf = (x: string) => { const v = x.split(',').map((y) => y.trim()).filter(Boolean); return v.length ? v : null; };
   const snapshot = (): Record<string, unknown> | null | undefined => {
@@ -185,16 +191,16 @@ export function MarketplaceApprovals() {
           onSubmit={() => create.mutate({ card_key: cardKey.trim(), action, note: note.trim() || null, release_id: action === 'rollback' ? releaseId : null }, { onSuccess: () => { toast(t('mpa.requested')); close(); } })}>
           <label className="block text-sm">{t('mpa.card_key')}<input className="input w-full" value={cardKey} placeholder="switch:weather" onChange={(e) => setCardKey(e.target.value)} data-testid="mpa-card-key" /></label>
           <label className="block text-sm">{t('mpa.action')}
-            <select className="input w-full" value={action} onChange={(e) => setAction(e.target.value as (typeof ACTIONS)[number])} data-testid="mpa-action">
+            <Select className="input w-full" value={action} onChange={(e) => setAction(e.target.value as (typeof ACTIONS)[number])} data-testid="mpa-action">
               {ACTIONS.map((a) => <option key={a} value={a}>{t(`mpa.action_${a}`)}</option>)}
-            </select>
+            </Select>
           </label>
           {action === 'rollback' && (
             <label className="block text-sm">{t('mpa.rollback_to')}
-              <select className="input w-full" value={releaseId} onChange={(e) => setReleaseId(e.target.value)} data-testid="mpa-release-pick">
+              <Select className="input w-full" value={releaseId} onChange={(e) => setReleaseId(e.target.value)} data-testid="mpa-release-pick">
                 <option value="">{t('mpa.pick_release')}</option>
                 {releases.filter((r) => !cardKey.trim() || r.card_key === cardKey.trim()).map((r) => <option key={r.id} value={r.id}>{r.card_key} · {r.version}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           <label className="block text-sm">{t('mpa.note_label')}<input className="input w-full" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} data-testid="mpa-note" /></label>
@@ -213,6 +219,11 @@ export function MarketplaceApprovals() {
 
       {dlg?.t === 'release' && (
         <FormDialog open onClose={close} testid="mpa-release-dialog" title={t('mpa.record_release')} busy={record.isPending} error={record.isError ? errText(record.error, t) : null}
+          disabled={!rCard.trim() || !rVersion.trim() || (rCard.trim().startsWith('mobile:') && !/^https:\/\/\S+$/.test(rUrl.trim())) || (rUrl.trim() !== '' && !/^https:\/\/\S+$/.test(rUrl.trim()))}
+          onSubmit={(reason) => record.mutate({ card_key: rCard.trim(), version: rVersion.trim(), fingerprint: rFp.trim() || null, compat_min: rMin.trim() || null, compat_max: rMax.trim() || null, changelog_en: [rUrl.trim(), rLog.trim()].filter(Boolean).join('\n') || null, changelog_ar: [rUrl.trim(), rLogAr.trim()].filter(Boolean).join('\n') || null, scan_status: rScan, scan_result: rResult.trim() || null, scanned_at: rScan === 'scan_pending' ? null : new Date().toISOString(), reason }, { onSuccess: done })}>
+          <label className="block text-sm">{t('mpa.card_key')}<input className="input w-full" value={rCard} list="mpa-card-keys" onChange={(e) => setRCard(e.target.value)} data-testid="mpa-r-card" /></label>
+          <datalist id="mpa-card-keys"><option value="mobile:connect-mobile-android" /><option value="mobile:connect-mobile-ios" /></datalist>
+          <label className="block text-sm">{t('mpa.download_url')}<input className="input w-full" value={rUrl} placeholder="https://…" onChange={(e) => setRUrl(e.target.value)} data-testid="mpa-r-url" /></label>
           disabled={releaseBad}
           onSubmit={(reason) => record.mutate({
             file: rFile!,
@@ -227,12 +238,20 @@ export function MarketplaceApprovals() {
           <p className="text-sm text-mute">{t('mpa.package_note')}</p>
           <label className="block text-sm">{t('mpa.card_key')}<input className="input w-full" value={rCard} placeholder="switch:weather" onChange={(e) => setRCard(e.target.value)} data-testid="mpa-r-card" /></label>
           <label className="block text-sm">{t('mpa.version')}<input className="input w-full" value={rVersion} onChange={(e) => setRVersion(e.target.value)} data-testid="mpa-r-version" /></label>
+          <label className="block text-sm">{t('mpa.fingerprint_label')}<input className="input w-full" value={rFp} placeholder="SHA-256" onChange={(e) => setRFp(e.target.value)} data-testid="mpa-r-fp" /></label>
+          <label className="block text-sm">{t('mpa.scan')}
+            <Select className="input w-full" value={rScan} onChange={(e) => setRScan(e.target.value as typeof rScan)} data-testid="mpa-r-scan">
+              {(['scan_pending', 'scan_pass', 'scan_fail'] as const).map((x) => <option key={x} value={x}>{t(`mpa.${x}`)}</option>)}
+            </Select>
           <label className="block text-sm">{t('mpa.package_file')}
             <input className="input w-full" type="file" onChange={(e) => setRFile(e.target.files?.[0] ?? null)} data-testid="mpa-r-file" />
           </label>
           {rFile && <p className="text-xs text-mute" data-testid="mpa-r-file-line">{t('mpa.package_line', { name: rFile.name, size: rFile.size })}</p>}
           <label className="block text-sm">{t('mpa.compat_min')}<input className="input w-full" value={rMin} placeholder="0.15.5000" onChange={(e) => setRMin(e.target.value)} data-testid="mpa-r-min" /></label>
           <label className="block text-sm">{t('mpa.compat_max')}<input className="input w-full" value={rMax} placeholder="0.15.5999" onChange={(e) => setRMax(e.target.value)} data-testid="mpa-r-max" /></label>
+          <label className="block text-sm">{t('mpa.scan_result_label')}<input className="input w-full" maxLength={1000} value={rResult} onChange={(e) => setRResult(e.target.value)} data-testid="mpa-r-result" /></label>
+          <label className="block text-sm">{t('mpa.changelog')}<input className="input w-full" maxLength={900} value={rLog} onChange={(e) => setRLog(e.target.value)} data-testid="mpa-r-log" /></label>
+          <label className="block text-sm">{t('mpa.changelog_ar')}<input className="input w-full" maxLength={900} value={rLogAr} onChange={(e) => setRLogAr(e.target.value)} data-testid="mpa-r-log-ar" /></label>
           <label className="block text-sm">{t('mpa.changelog')}<input className="input w-full" maxLength={1000} value={rLog} onChange={(e) => setRLog(e.target.value)} data-testid="mpa-r-log" /></label>
           <label className="block text-sm">{t('mpa.changelog_ar')}<input className="input w-full" maxLength={1000} value={rLogAr} onChange={(e) => setRLogAr(e.target.value)} data-testid="mpa-r-log-ar" /></label>
           <label className="block text-sm">{t('mpa.depends_on')}<input className="input w-full" value={rDepends} placeholder="switch:weather, ui:avatars" onChange={(e) => setRDepends(e.target.value)} data-testid="mpa-r-depends" /></label>
