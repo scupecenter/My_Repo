@@ -1,7 +1,7 @@
 /**
  * Field mode (contract 0.15.340): the queue of actions a site team did without a connection. Kept on the device in IndexedDB, one database per signed-in
  * user, and wiped on sign-out and on a change of user. Only what the user could already see and did on purpose is stored: a photo they took, a "submit
- * the fix" they pressed. Nothing here is a permission: the server checks the rights again when an action is sent.
+ * the fix" they pressed, a register record they entered, a task they completed. Nothing here is a permission: the server checks the rights again when an action is sent.
  *
  * At rest every queued action and every saved snapshot is encrypted with AES-256-GCM under a non-extractable per-user key that lives in the same
  * per-user database (never in localStorage, never extractable, wiped with the database on sign-out). Photos, GPS coordinates, signatures, answers,
@@ -12,11 +12,13 @@
  * (migration sweep on first use, and again for anything a read still finds in plaintext).
  */
 
-export type FieldActionKind = 'snag_photo' | 'snag_submit' | (string & {});
+export type FieldActionKind = 'snag_photo' | 'snag_submit' | 'record_create' | 'record_edit' | 'task_complete' | (string & {});
 /** The kinds of the original snag queue; every other kind is sent by a sender registered for it (lib/fieldSync registerFieldSender). */
 export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
+/** FT-01: offline register-record entry + task completion. The senders live in lib/fieldOffline.ts and register through registerFieldSender. */
+export const OFFLINE_KINDS: readonly string[] = ['record_create', 'record_edit', 'task_complete'];
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
-export type FieldActionState = 'waiting' | 'attention' | 'done';
+type FieldActionState = 'waiting' | 'attention' | 'done';
 
 export interface FieldAction {
   /** Client id; also the Idempotency-Key of the request, so a replay after a lost answer returns the first answer. */
@@ -29,7 +31,9 @@ export interface FieldAction {
   groupId?: string;
   /** WH-5: the text the person sees for a non-snag action. Defaults to snagLabel. */
   label?: string;
-  /** WH-5: the body of a non-snag action, plain JSON only (what the sender of the kind needs). */
+  /** WH-5: the body of a non-snag action, plain JSON only (what the sender of the kind needs).
+   * FT-01 payloads (see lib/fieldOffline.ts): record_create { registerKey, input: RegisterRecordInput }; record_edit { registerKey, recordId, version, patch: RegisterRecordPatch }
+   * (version = the version read on the device; the sender refuses to send when the server version moved); task_complete { taskId, version }. */
   payload?: Record<string, unknown>;  createdAt: string;
   state: FieldActionState;
   tries: number;
@@ -57,6 +61,12 @@ export interface FieldAction {
   recordId?: string;
   baseVersion?: number;
   recordData?: Record<string, unknown>;
+  /** Visit checklist photos (0.15.1507): check item key to a small JPEG data URL, taken on the device. */
+  photos?: Record<string, string>;
+  /** KCP/Smart QC links (1510): task / work order / acceptance / reworked submission. */
+  links?: { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
+  /** MB-02: the stamp of the camera (site, registered point, device point, time, engineer, task); the server stores it and draws it on the photo. */
+  stamp?: Record<string, string | number | null>;
 }
 
 /** The group an action is ordered and blocked by. */
@@ -64,11 +74,8 @@ export const groupOf = (a: Pick<FieldAction, 'groupId' | 'snagId' | 'id'>): stri
 /** The text shown for an action. */
 export const labelOf = (a: Pick<FieldAction, 'label' | 'snagLabel'>): string => a.label ?? a.snagLabel ?? '';
 
-/** Client side reasons of an action that needs attention. */
-export const CLIENT_REASONS = ['earlier_failed', 'already_changed', 'photos_missing', 'retries_exhausted', 'too_large'] as const;
-
 /** The last read of a list (my tasks, the snags of a site), kept so the screen still shows it without a connection. */
-export interface FieldSnapshot { at: string; data: unknown }
+interface FieldSnapshot { at: string; data: unknown }
 
 export interface FieldStore {
   getSnapshot(key: string): Promise<FieldSnapshot | null>;
@@ -522,9 +529,19 @@ export async function wipeFieldDatabases(): Promise<void> {
   })));
 }
 
-export const newActionId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `fa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+let actionIdCounter = 0;
+export const newActionId = (): string => {
+  const webCrypto: Crypto | undefined = globalThis.crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === 'function') return webCrypto.randomUUID();
+  if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
+    const bytes = webCrypto.getRandomValues(new Uint8Array(8));
+    return `fa-${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  }
+  actionIdCounter += 1;
+  return `fa-${Date.now().toString(36)}-${actionIdCounter.toString(36)}`;
+};
 
-export type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
+type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
 
 /** Queues an action when the limits of the setting allow it (the queue size counts what still waits or needs attention; the photo size is the device limit). */
 export async function enqueue(store: FieldStore, a: Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'>, limits: { max_queue: number; max_photo_mb: number }, now: () => Date = () => new Date()): Promise<EnqueueResult> {
@@ -539,8 +556,55 @@ export async function enqueue(store: FieldStore, a: Omit<FieldAction, 'id' | 'cr
 /** True while a snapshot is younger than the cache hours of the setting (an older one is not shown: stale data is worse than none for a site decision). */
 export const snapshotFresh = (s: FieldSnapshot | null, cacheHours: number, now: Date = new Date()): boolean => !!s && now.getTime() - new Date(s.at).getTime() <= cacheHours * 3_600_000;
 
-/** How many actions of this person still wait or need attention on this device (asked before sign-out, which wipes them). */
-export async function fieldPendingCount(userId: string | undefined): Promise<number> {
-  if (!userId || typeof indexedDB === 'undefined') return 0;
-  try { return (await indexedDbStore(userId).list()).filter((a) => a.state !== 'done').length; } catch { return 0; }
+/**
+ * The per-user device key for the native encrypted-SQLite store
+ * (lib/mobileSqliteStore.ts): the same non-extractable AES-256-GCM key, kept
+ * in the same per-user key database, wiped with it on sign-out. `create`
+ * mints it on first write; a read without a key fails closed instead of
+ * minting a replacement that could never open the sealed records.
+ */
+export async function deviceFieldKey(userId: string, create: boolean): Promise<CryptoKey> {
+  const name = `sham-field-${userId}`;
+  knownDbNames.add(name);
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open(name, DB_VERSION);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
+      if (!d.objectStoreNames.contains(SNAP)) d.createObjectStore(SNAP, { keyPath: 'key' });
+      if (!d.objectStoreNames.contains(KEYS)) d.createObjectStore(KEYS, { keyPath: 'id' });
+    };
+    r.onsuccess = () => { trackDb(name, r.result); resolve(r.result); };
+    r.onerror = () => reject(r.error ?? new Error('indexeddb'));
+    r.onblocked = () => reject(new Error('indexeddb_blocked'));
+  });
+  const read = (): Promise<CryptoKey | null> => new Promise((resolve, reject) => {
+    const tx = db.transaction(KEYS, 'readonly');
+    const req = tx.objectStore(KEYS).get(KEY_ID);
+    req.onsuccess = () => {
+      const rec = req.result as { id: string; key: unknown } | undefined;
+      try { resolve(rec === undefined ? null : checkedKey(rec.key)); } catch (e) { reject(e); }
+    };
+    req.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+  });
+  const existing = await read();
+  if (existing) return existing;
+  if (!create) throw new Error('field_key_missing');
+  const candidate = await generateFieldKey();
+  let chosen: CryptoKey = candidate;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(KEYS, 'readwrite');
+    const store = tx.objectStore(KEYS);
+    const get = store.get(KEY_ID);
+    get.onsuccess = () => {
+      if (get.result === undefined) store.put({ id: KEY_ID, key: candidate });
+      else {
+        try { chosen = checkedKey((get.result as { key: unknown }).key); } catch (e) { reject(e); tx.abort(); }
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+    tx.onabort = () => reject(tx.error ?? new Error('indexeddb'));
+  });
+  return chosen;
 }

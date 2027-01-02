@@ -4,9 +4,9 @@ import { toScreen, type Size, type View } from './tileMap';
 /** Below this zoom the pins are grouped; from it on every site is its own pin (about city scale). */
 export const CLUSTER_BELOW_ZOOM = 12;
 /** Side of a grouping cell on the screen, in pixels. */
-export const CLUSTER_CELL_PX = 44;
+const CLUSTER_CELL_PX = 44;
 
-export interface Cluster {
+interface Cluster {
   key: string;
   x: number;
   y: number;

@@ -3,8 +3,7 @@
 // pages are hidden and never deleted, and the section switches in Settings > Documents > Pages (reason, If-Match, step-up).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { WikiHistoryRow, WikiPage, WikiPagesSettings } from '@/api/wiki';
-import type { DocBlock } from '@/components/RichDocEditor';
+import type { WikiHistoryRow, WikiPage, WikiPagesSettings, DocBlock } from '@/api/wiki';
 import { db, stepUpValid, viewer, type Db } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { uid } from './ids';
@@ -21,7 +20,7 @@ type Row = {
   created_at: string; created_by: string | null; updated_at: string; updated_by: Ref | null;
   history: { version: number; title: string; body: DocBlock[]; body_text: string; changed_by: Ref | null; changed_at: string }[];
 };
-export const wikiCfg = { enabled: true, max_body: 20000, version: 1, updated_at: null as string | null, updated_by: null as Ref | null };
+const wikiCfg = { enabled: true, max_body: 20000, version: 1, updated_at: null as string | null, updated_by: null as Ref | null };
 const states = new WeakMap<Db, Row[]>();
 const S = (): Row[] => { const d = db(); let s = states.get(d); if (!s) { s = []; states.set(d, s); } return s; };
 let seq = 0;
@@ -31,7 +30,7 @@ const bad = (path: string, code = 'invalid') => problem(422, 'validation_failed'
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 const cfgView = (): WikiPagesSettings => ({ ...wikiCfg, can_edit: isAdmin(), can_write: isAdmin() });
 const siteRef = (id: string) => { const i = siteIndex(id); if (i < 0 || i >= SITE_COUNT) return null; const m = siteMeta(i); return { id, site_code: m.code, name: m.name } };
-const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'page';
+const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').split('-').filter(Boolean).join('-') || 'page';
 const textOf = (body: DocBlock[]): string => body.map((b) => ('items' in b ? (b.items as string[]).join('\n') : (b as { text: string }).text)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
 const stateOf = (r: Row): WikiPage['verification_state'] => {
@@ -65,7 +64,6 @@ function check(b: Record<string, unknown>, rows: Row[], selfId: string | null) {
   const text = textOf(blocks);
   if (text.length > wikiCfg.max_body) return { err: bad('/body', 'too_long') };
   const sites = Array.isArray(b.site_ids) ? [...new Set(b.site_ids as string[])] : [];
-  if (sites.length > 200) return { err: bad('/site_ids') };
   if (sites.some((s) => !siteRef(s))) return { err: problem(404, 'not_found', 'The site does not exist.') };
   const parent = typeof b.parent_id === 'string' ? b.parent_id : null;
   if (parent) {

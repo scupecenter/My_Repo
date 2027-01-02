@@ -1,0 +1,12 @@
+{
+  "holSum": {
+    "title": "Working calendar for the year",
+    "month": "Month",
+    "days": "Days",
+    "weekend": "Weekend days",
+    "holidays": "Holidays on working days",
+    "working": "Working days",
+    "total": "Total",
+    "note": "Read only. A holiday that falls on a weekend day is counted once, as a weekend day. SLA clocks count the working days shown here."
+  }
+}
