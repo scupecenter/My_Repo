@@ -96,6 +96,8 @@ import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
+import { WarehouseBinsController } from './warehouse/warehouse-bins.controller';
+import { WarehouseBinsService } from './warehouse/warehouse-bins.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
@@ -335,6 +337,8 @@ import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
+import { EntityLockSettingsController } from './settings/entity-lock-settings.controller';
+import { EntityLockSettingsService } from './settings/entity-lock-settings.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
 import { StartChecklistController } from './settings/start-checklist.controller';
 import { StartChecklistService } from './settings/start-checklist.service';
@@ -521,6 +525,8 @@ import { ContractorPerformanceService } from './contractors/contractor-performan
 import { ExportsController } from './exports/exports.controller';
 import { TrustConditionalController } from './trust/trust-conditional.controller';
 import { TrustConditionalService } from './trust/trust-conditional.service';
+import { QrLabelsController } from './trust/qr-labels.controller';
+import { QrLabelsService } from './trust/qr-labels.service';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
@@ -586,6 +592,7 @@ export function appModuleFor(config: AppConfig) {
       Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
       Design48DomainController, // ai-design48 domain wiring
+      QrLabelsController, // trust 19 signed QR labels
       ...BI_CONTROLLERS,
       ...AI_CONTROLLERS, ...DESIGN48_SURFACE_CONTROLLERS, ...AI_QAL22_CONTROLLERS, ...AI_GOVERNANCE52_CONTROLLERS, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
       ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
@@ -613,6 +620,8 @@ GuestAccessController,
       ApprovalLimitsController,
       PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController,
       PartialCreditController, // 0.15.269 progress standards
+      EntityLockSettingsController, // 0.15.1470 site and document locks
+      WarehouseBinsController, // 0.15.1491 bin per item per store
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       // 0.15.206 (own line: the restricted financial summary)
@@ -736,6 +745,7 @@ GuestAccessController,
       Design48DomainService, // ai-design48 domain wiring
       ...AI_PROVIDERS, ...DESIGN48_SURFACE_PROVIDERS, ...AI_QAL22_PROVIDERS, ...AI_GOVERNANCE52_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
+      QrLabelsService, // trust 19 signed QR labels
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
@@ -765,6 +775,8 @@ LinkTriggersService, AutomationTowerService,
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
+      EntityLockSettingsService, // 0.15.1470 site and document locks
+      WarehouseBinsService, // 0.15.1491 bin per item per store
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       CodeIntegrityService, // code integrity fingerprint + immediate alert (9656, own line)

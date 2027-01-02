@@ -1,7 +1,7 @@
 import { Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEntityLocks, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind } from '@/api/entityLocks';
+import { useEntityLockKindOn, useEntityLocks, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind } from '@/api/entityLocks';
 import { FormDialog, errText } from './FormDialog';
 import { Select } from '@/components/ui/Select';
 
@@ -12,7 +12,9 @@ export function EntityLockButton({ kind, id, testid }: { kind: EntityLockKind; i
   const set = useSetEntityLock(kind);
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const on = useEntityLockKindOn(kind);
   const locked = (locks.data?.records ?? []).some((l) => l.target_id === id);
+  if (!on) return null;
   return (
     <>
       {locked && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid={`${testid}-badge`}>{t('entity_locks.locked_badge')}</span>}

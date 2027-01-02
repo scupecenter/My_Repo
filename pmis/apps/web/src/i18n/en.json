@@ -7148,7 +7148,49 @@
     "column_select": "Choose a column to lock",
     "lock_column": "Lock column",
     "unlock_column": "Unlock column",
-    "none": "No column is locked."
+    "none": "No column is locked.",
+    "setting_site_label": "Lock sites",
+    "setting_site_hint": "Lets a site be locked read-only with a reason. Off by default.",
+    "setting_document_label": "Lock documents",
+    "setting_document_hint": "Lets a document be locked read-only with a reason. Off by default.",
+    "kind_site": "site",
+    "kind_document": "document",
+    "setting_note": "Locks of sites and documents are off by default. While a kind is off, nothing is enforced and nobody can take a new lock; locks already taken apply again when it is switched on.",
+    "setting_on": "Locks are ON.",
+    "setting_off": "Locks are OFF.",
+    "setting_turn_on": "Turn on",
+    "setting_turn_off": "Turn off",
+    "overview_title": "All open locks",
+    "overview_note": "Register locks, locks of the Warehouse, Daily Plan, sites and documents, and the sites whose workflow locks are switched off, in one list. Each lock is changed where it was set.",
+    "overview_source": "System",
+    "overview_all": "All systems",
+    "overview_register": "Register",
+    "overview_entity": "Record lock",
+    "overview_workflow": "Site workflow",
+    "overview_scope_record": "record",
+    "overview_scope_column": "column",
+    "overview_scope_site_open": "locks off",
+    "overview_what": "What",
+    "overview_reason": "Reason",
+    "overview_by": "By",
+    "overview_at": "When",
+    "overview_none": "No open locks.",
+    "locked_doc": "Locked"
+  },
+  "entity_qr": {
+    "due": "Due: {{date}}",
+    "title": "Label {{code}}",
+    "title_many": "{{count}} labels",
+    "note": "Print the label and stick it on the item. Scanning opens the normal page; anyone who is not signed in is asked to sign in first and sees only what their rights allow.",
+    "qr_label": "QR code that opens {{code}}",
+    "scan": "Scan to open",
+    "button_hint": "QR label (print or copy the link)",
+    "copy_hint": "Copy the address",
+    "bulk": "QR labels",
+    "column": "QR",
+    "serial_labels": "Serial labels",
+    "no_serials": "This item has no serial numbers yet.",
+    "serials_truncated": "Only the first 2000 serials are shown."
   },
   "errors": {
     "outside_radius": "Out of range: you are outside the allowed distance from the site.",
@@ -10778,7 +10820,9 @@
     "templates_sub": "Create, edit, preview and approve the document templates. A new version is a draft until it is approved.",
     "templates_denied": "You do not have the right to manage templates.",
     "tab_media": "Media",
-    "tab_knowledge": "Knowledge"
+    "tab_knowledge": "Knowledge",
+    "only_site": "Only site {{site}}",
+    "only_site_clear": "Show all sites"
   },
   "linkFills": {
     "pick": "Pick…",
@@ -16927,6 +16971,13 @@
       "thermal_80": "Thermal 80 mm"
     }
   },
+  "qrl": {
+    "set_title": "QR labels",
+    "set_note": "A label button on the record page, with a printable code that opens the record. Off by default. Saved with a reason and recorded in the settings history.",
+    "set_registers": "Registers that show the label button on a record",
+    "set_warehouse": "Warehouse items: label button on each item and a sheet of labels for the items shown",
+    "set_warehouse_hint": "Per-serial labels of serial-tracked items are part of this setting. Tool labels follow the register switch above."
+  },
   "radar": {
     "list_title": "Coming up and overdue",
     "list_hint": "The records behind these reminders, from the registers you can already open. Save a view for yourself, or export what is on screen to CSV.",
@@ -19667,7 +19718,9 @@
     "section_integration_identities": "Identities",
     "section_integration_ownership": "Ownership",
     "section_integration_mapping": "Mapping",
-    "section_screens_marketplace": "App Marketplace"
+    "section_screens_marketplace": "App Marketplace",
+    "section_registers_warehouse-bins": "Warehouse bins",
+    "section_documents_locks": "Locks"
   },
   "settings.section_pmo_cycle": "PMO cycle",
   "settings.section_pmo_methodology-agile": "Methodology and Agile",
@@ -24104,7 +24157,24 @@
     "demand_sites_zero": "No planned sites draw on this demand.",
     "demand_sites_two": "{{count}} planned sites draw on this demand.",
     "demand_sites_few": "{{count}} planned sites draw on this demand.",
-    "demand_sites_many": "{{count}} planned sites draw on this demand."
+    "demand_sites_many": "{{count}} planned sites draw on this demand.",
+    "rl_max": "Top level",
+    "rl_suggest": "Suggested order",
+    "rl_max_hint": "Optional. The suggested order quantity is the top level minus the available stock. A suggestion only.",
+    "bins_title": "Bin or shelf per store",
+    "bins_note": "When on, each item can have a bin or shelf text in every store, shown in the item table and on the QR label. Off by default.",
+    "bins_on": "Bins are ON.",
+    "bins_off": "Bins are OFF.",
+    "bins_turn_on": "Turn on",
+    "bins_turn_off": "Turn off",
+    "bins_button": "Bins",
+    "bins_for": "Bins of {{code}}",
+    "bins_none": "No bin set yet.",
+    "bins_find_site": "Find a store (site code or name)",
+    "bins_store": "Store",
+    "bins_bin": "Bin or shelf (up to 60 characters)",
+    "bins_clear_hint": "Leave the bin empty and save to clear it.",
+    "bins_column": "Bin"
   },
   "whatsNewItems": {
     "register_board_preview": {

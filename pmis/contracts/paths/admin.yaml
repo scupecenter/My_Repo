@@ -666,6 +666,7 @@
               schema: {$ref: '#/components/schemas/DocumentSearchIndex'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  # ------------------------------------------------------------------ auth
 # arc20-order: 330
   /admin/document-search-index/ocr-enabled:
     put:

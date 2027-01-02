@@ -273,6 +273,23 @@
     "demand_sites_zero": "No planned sites draw on this demand.",
     "demand_sites_two": "{{count}} planned sites draw on this demand.",
     "demand_sites_few": "{{count}} planned sites draw on this demand.",
-    "demand_sites_many": "{{count}} planned sites draw on this demand."
+    "demand_sites_many": "{{count}} planned sites draw on this demand.",
+    "rl_max": "Top level",
+    "rl_suggest": "Suggested order",
+    "rl_max_hint": "Optional. The suggested order quantity is the top level minus the available stock. A suggestion only.",
+    "bins_title": "Bin or shelf per store",
+    "bins_note": "When on, each item can have a bin or shelf text in every store, shown in the item table and on the QR label. Off by default.",
+    "bins_on": "Bins are ON.",
+    "bins_off": "Bins are OFF.",
+    "bins_turn_on": "Turn on",
+    "bins_turn_off": "Turn off",
+    "bins_button": "Bins",
+    "bins_for": "Bins of {{code}}",
+    "bins_none": "No bin set yet.",
+    "bins_find_site": "Find a store (site code or name)",
+    "bins_store": "Store",
+    "bins_bin": "Bin or shelf (up to 60 characters)",
+    "bins_clear_hint": "Leave the bin empty and save to clear it.",
+    "bins_column": "Bin"
   }
 }

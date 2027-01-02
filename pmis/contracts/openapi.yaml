@@ -9634,6 +9634,7 @@ paths:
               schema: {$ref: '#/components/schemas/DocumentSearchIndex'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  # ------------------------------------------------------------------ auth
   /admin/document-search-index/ocr-enabled:
     put:
       tags: [documents]
@@ -11157,7 +11158,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25620,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25631,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25648,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25665,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25682,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25719,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25736,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25755,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25772,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25791,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25810,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25827,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25846,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25865,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25882,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25899,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25916,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25929,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28958,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45723,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -50485,9 +50465,8 @@ paths:
       tags: [warehouse]
       operationId: listEntityLocks
       summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
-      description: Open locks of the Warehouse and the Daily Plan (0.15.408)
       parameters:
-      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, document]}}
       responses:
         '200':
           description: The open record locks and column locks.
@@ -50497,6 +50476,12 @@ paths:
                 type: object
                 required: [records, columns]
                 properties:
+                  enabled:
+                    type: object
+                    description: '0.15.1470: whether locks of sites and documents are switched on in Settings.'
+                    properties:
+                      site: {type: boolean}
+                      document: {type: boolean}
                   records:
                     type: array
                     items:
@@ -73649,7 +73634,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76637,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76699,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,6 +76709,320 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/entity-locks:
+    get:
+      tags: [settings]
+      operationId: getEntityLockSettings
+      summary: Whether sites and documents can be locked (0.15.1470)
+      description: '0.15.1470 (migration 1470): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.'
+      x-db-path: ent_lock_settings_json
+      responses:
+        '200':
+          description: The two settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityLockSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/entity-locks/{kind}:
+    parameters:
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [site, document] } }
+    put:
+      tags: [settings]
+      operationId: putEntityLockSetting
+      summary: Switch locks of sites or documents on or off (0.15.1470)
+      description: '0.15.1470 (migration 1470, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.'
+      x-db-path: admin_save_entity_lock_setting
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /warehouse/items/{item_id}/serials:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseItemSerials
+      summary: Serial numbers of one item (0.15.1492)
+      description: 'For per-serial QR labels. Needs the Warehouse view right; rows follow the region rules of the serials. At most 2000, ordered by serial; `truncated` says more exist.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The serials.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, truncated]
+                properties:
+                  truncated: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, serial_no]
+                      properties:
+                        id: {type: string, format: uuid}
+                        serial_no: {type: string}
+                        status: {type: [string, 'null']}
+                        site_code: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/bins:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseBins
+      summary: Bin or shelf per item per store (0.15.1491)
+      description: 'Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.'
+      parameters:
+      - {name: item_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The bins.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, items]
+                properties:
+                  enabled: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [item_id, site_id, site_code, bin_location, version]
+                      properties:
+                        item_id: {type: string, format: uuid}
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        bin_location: {type: string}
+                        version: {type: integer}
+                        updated_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/bins/{item_id}/{site_id}:
+    put:
+      tags: [warehouse]
+      operationId: saveWarehouseBin
+      summary: Set or clear the bin of an item in one store (0.15.1491)
+      description: 'Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bin_location, reason]
+              properties:
+                bin_location: {type: string, maxLength: 60}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved bin.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, format: uuid}
+                  site_id: {type: string, format: uuid}
+                  bin_location: {type: [string, 'null']}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/reorder-max/{item_id}:
+    put:
+      tags: [warehouse]
+      operationId: saveWarehouseReorderMax
+      summary: Optional top stock level of an item (0.15.1491)
+      description: 'Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [max_level, reason]
+              properties:
+                max_level: {type: [number, 'null'], minimum: 0}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved top level.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, format: uuid}
+                  max_level: {type: [number, 'null']}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/warehouse-bins:
+    get:
+      tags: [settings]
+      operationId: getWarehouseBinsSetting
+      summary: Whether bins per store are on (0.15.1491, System Admin)
+      responses:
+        '200':
+          description: The setting (off by default).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveWarehouseBinsSetting
+      summary: Switch bins per store on or off (0.15.1491, System Admin)
+      description: 'A reason and If-Match (the version) are required. Audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /entity-locks/overview:
+    get:
+      tags: [warehouse]
+      operationId: getLocksOverview
+      summary: Every open lock in one list (0.15.1490)
+      description: 'System Admin only. Register locks (0103), entity locks (0565, 1470) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.'
+      responses:
+        '200':
+          description: The open locks, newest first (at most 1500).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, scope, kind, reason, at]
+                      properties:
+                        source: {type: string, enum: [register, entity, workflow]}
+                        scope: {type: string, enum: [record, column, site_open]}
+                        kind: {type: string}
+                        target_id: {type: [string, 'null']}
+                        field: {type: [string, 'null']}
+                        label: {type: [string, 'null']}
+                        reason: {type: string}
+                        at: {type: string}
+                        by: {type: [string, 'null']}
+        '403': {description: Not a System Admin.}
+  /qr-labels/public-verify:
+    get:
+      tags: [qr-labels]
+      operationId: publicVerify
+      summary: Public Verify (QrLabelsController)
+      description: Served by QrLabelsController.publicVerify in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: token, in: query, required: false, schema: {type: string}}
+      - {name: token, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Public Verify result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /qr-labels/verify:
+    get:
+      tags: [qr-labels]
+      operationId: verify
+      summary: Verify (QrLabelsController)
+      description: Served by QrLabelsController.verify in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: token, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Verify result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /qr-labels/issue:
+    post:
+      tags: [qr-labels]
+      operationId: issue
+      summary: Issue (QrLabelsController)
+      description: Served by QrLabelsController.issue in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Issue result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /qr-labels/scan:
+    post:
+      tags: [qr-labels]
+      operationId: scan
+      summary: Scan (QrLabelsController)
+      description: Served by QrLabelsController.scan in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: token, in: query, required: false, schema: {type: string}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Scan result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 
 components:
   securitySchemes:
@@ -89950,7 +90246,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch, contract_lifecycle, pmo_wbs, view_pills]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -89963,32 +90259,24 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        qr_labels: { $ref: '#/components/schemas/UiQrLabels' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
-        comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
-        due_dates: { $ref: '#/components/schemas/UiDueDates' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
-        view_pills: { $ref: '#/components/schemas/UiViewPills' }
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
-        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
-        notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
-        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
-        quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
-        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-        pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -90004,32 +90292,24 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        qr_labels: { $ref: '#/components/schemas/UiQrLabels' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
-        comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
-        due_dates: { $ref: '#/components/schemas/UiDueDates' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
-        view_pills: { $ref: '#/components/schemas/UiViewPills' }
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
-        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
-        notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
-        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
-        quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
-        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-        pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
@@ -99844,6 +100124,7 @@ components:
         uom: {type: [string, 'null']}
         reorder_level: {type: number}
         reorder_qty: {type: [number, 'null']}
+        max_level: {type: [number, 'null'], description: '0.15.1493: optional top stock level (migration 1491); the suggested order quantity is max_level minus available. Saved with PUT /warehouse/reorder-max/{itemId}.'}
         available: {type: number}
         below_reorder: {type: boolean}
         version: {type: integer}
@@ -112352,3 +112633,24 @@ components:
         recipe:
           type: array
           items: {type: string}
+    WarehouseBinsSetting:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null']}
+        updated_by: {type: [string, 'null']}
+    UiQrLabels:
+      type: object
+      description: '0.15.1519: WH-4: QR label buttons (Settings > Screens > Records). Display only, off by default.'
+      additionalProperties: false
+      properties:
+        registers: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 80 } }
+        warehouse: { type: boolean }
+    EntityLockSettings:
+      type: object
+      required: [site, document]
+      properties:
+        site: { $ref: '#/components/schemas/PartialCreditSettings' }
+        document: { $ref: '#/components/schemas/PartialCreditSettings' }
