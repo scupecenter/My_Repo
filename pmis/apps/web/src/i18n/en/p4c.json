@@ -53,6 +53,10 @@
     "outcome_create": "a draft will be created",
     "outcome_duplicate": "already entered in Procurement (linked)",
     "outcome_already_migrated": "moved before",
-    "date_dropped": "date not copied"
+    "date_dropped": "date not copied",
+    "derived_preview_title": "From the linked order",
+    "derived_preview_note": "Read-only preview. The values the saved record shows come from the server.",
+    "derived_procurement_contractor": "Contractor",
+    "derived_procurement_pr_no": "PR No."
   }
 }

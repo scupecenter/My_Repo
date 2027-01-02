@@ -13870,7 +13870,11 @@
     "outcome_create": "a draft will be created",
     "outcome_duplicate": "already entered in Procurement (linked)",
     "outcome_already_migrated": "moved before",
-    "date_dropped": "date not copied"
+    "date_dropped": "date not copied",
+    "derived_preview_title": "From the linked order",
+    "derived_preview_note": "Read-only preview. The values the saved record shows come from the server.",
+    "derived_procurement_contractor": "Contractor",
+    "derived_procurement_pr_no": "PR No."
   },
   "pagehelp": {
     "label": "What is this page",
@@ -14137,6 +14141,19 @@
     "in_app": "Require the in-app camera",
     "in_app_note": "When on, a fix photo that is not marked as taken with the in-app camera is refused. Off by default, so the web upload stays allowed until the mobile app is live.",
     "confirm": "Save this photo rule?"
+  },
+  "pickFills": {
+    "title": "Fill on pick",
+    "note": "When a person picks a linked record in a register form, the empty fields listed here are filled from the chosen field of that record. Only empty fields are filled, the values stay editable and nothing is saved until the form is saved. Only the configured fields of the linked record are read, and only if the person may read it. Each fill is audited. Off by default: with no rows nothing is filled.",
+    "off": "Off. No field is filled when a link is picked.",
+    "enabled": "On",
+    "register": "In register",
+    "link": "When this link is picked",
+    "source_field": "Take this field of the linked record",
+    "field": "Fill this empty field",
+    "add": "Add a row",
+    "remove": "Remove",
+    "duplicate": "One row per link and field."
   },
   "picker": {
     "search": "Search by name or ID (2+ characters)",
@@ -17622,7 +17639,14 @@
     "contractor_company": "Contractor company",
     "contractor_hint": "Pick from the companies with an active contract. The contract is checked against the scope at submit.",
     "prefilled": "Prefilled",
-    "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply."
+    "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply.",
+    "derived_title": "Values from other registers",
+    "derived_note": "Computed by the server when the record is read; never typed here.",
+    "derived_procurement_contractor": "Contractor",
+    "derived_procurement_pr_no": "PR No.",
+    "pick_preview": "Shown after save (from the linked record):",
+    "pick_filled": "Filled from the linked record",
+    "pick_filled_hint": "Taken from the record you picked. You can change it. It is saved with the form."
   },
   "registryCards": {
     "readonly": "System administrators only.",
@@ -19667,7 +19691,8 @@
     "section_integration_identities": "Identities",
     "section_integration_ownership": "Ownership",
     "section_integration_mapping": "Mapping",
-    "section_screens_marketplace": "App Marketplace"
+    "section_screens_marketplace": "App Marketplace",
+    "section_registers_pick-fills": "Fill on pick"
   },
   "settings.section_pmo_cycle": "PMO cycle",
   "settings.section_pmo_methodology-agile": "Methodology and Agile",
