@@ -25,8 +25,37 @@ export class FleetController {
     return this.fleet.availability(auth, q);
   }
 
+  /** A vehicle and/or advance request from any plan step or visit (0.15.803, migration 0824). */
+  @Post('field-trips')
+  @HttpCode(201)
+  requestTrip(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.fleet.requestTrip(auth, body);
+  }
+
+  @Get('field-trips/open')
+  tripOpen(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.fleet.tripOpen(auth, q);
+  }
+
+  @Get('field-trips/status')
+  tripStatus(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.fleet.tripStatus(auth, q);
+  }
+
+  @Post('field-trips/escalate')
+  @HttpCode(200)
+  escalateTrip(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.fleet.escalateTrip(auth, body);
+  }
+
   @Get('registers/procurement/records/:id/readiness')
   readiness(@Auth() auth: AuthContext, @Param('id') id: string) {
-    return this.fleet.readiness(auth, id);
+    return this.fleet.readiness(auth, id, 'procurement');
+  }
+
+  /** 999641: field assignments are their own register; readiness reads from there (the procurement route stays for legacy assignments). */
+  @Get('registers/field_assignments/records/:id/readiness')
+  assignmentReadiness(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.readiness(auth, id, 'field_assignments');
   }
 }

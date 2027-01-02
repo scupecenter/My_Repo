@@ -4,19 +4,15 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type Dashboard = S['Dashboard'];
-export type DashboardMilestone = S['DashboardMilestone'];
-export type DashboardStream = S['DashboardStream'];
-export type DashboardRegion = S['DashboardRegion'];
-export type ManualItemList = S['ManualItemList'];
+type ManualItemList = S['ManualItemList'];
 export type ManualItem = S['ManualItem'];
-export type ManualItemValue = S['ManualItemValue'];
-export type DelayPeriodList = S['DelayPeriodList'];
+type ManualItemValue = S['ManualItemValue'];
+type DelayPeriodList = S['DelayPeriodList'];
 export type DelayPeriod = S['DelayPeriod'];
 export type DelayParty = S['DelayParty'];
-export type SnapshotKind = S['SnapshotKind'];
 export type PipelineVariant = S['PipelineVariant'];
 export type ManualPlanPoint = S['ManualPlanPoint'];
-export type ManualPlan = S['ManualPlan'];
+type ManualPlan = S['ManualPlan'];
 
 /** The query of `GET /dashboard` (contract 0.7.2; `view` 0.11.0). Empty values are not sent. */
 export interface DashboardQuery {
@@ -50,7 +46,6 @@ export const downloadDashboard = (q: DashboardQuery, format: ExportFormat = 'xls
 
 // ---------------------------------------------------------------- 0.15.16: the F13 sections (risk matrix, data quality, swap and relocation, decisions)
 export type DashboardExtras = S['DashboardExtras'];
-export type DashboardRiskItem = S['DashboardRiskItem'];
 /** Read only. The same region, cluster and scenario filters as the dashboard; the sections are not dated. */
 export const useDashboardExtras = (q: DashboardQuery, enabled = true) => {
   const query = clean({ region_id: q.region_id, cluster_code: q.cluster_code, scenario: q.scenario, project_phase: q.project_phase, filter: q.filter });
@@ -66,8 +61,9 @@ export const useDashboardExtras = (q: DashboardQuery, enabled = true) => {
 // ---------------------------------------------------------------- 0.15.98: the follow-up sections (procurement and materials)
 export type DashboardOps = S['DashboardOps'];
 /** Read only. The same region filter and unified filter tree as the dashboard extras. */
-export const useDashboardOps = (q: DashboardQuery, enabled = true) => {
-  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, filter: q.filter });
+export const useDashboardOps = (q: DashboardQuery, enabled = true, asOf = '') => {
+  // DB-P10b: `asOf` rebuilds the invoices, pending warehouse, stale, change request and finance sections for an earlier day (only read while a comparison is chosen)
+  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, filter: q.filter, ref_date: asOf });
   return useQuery({
     queryKey: ['dashboard-ops', query],
     staleTime: 30_000,
@@ -90,7 +86,7 @@ export const useProjectStatusSnapshots = (enabled = true) =>
   });
 
 // ---------------------------------------------------------------- 0.15.368: Project Status grouped by phase (the phase quick filter and tree still apply)
-export type ProjectStatus = S['ProjectStatus'];
+type ProjectStatus = S['ProjectStatus'];
 export const useProjectStatusByPhase = (q: DashboardQuery, enabled = true) => {
   const query = clean({ group_by: 'phase', region_id: q.region_id, project_phase: q.project_phase, filter: q.filter } as Record<string, string>);
   return useQuery({
@@ -104,20 +100,24 @@ export const useProjectStatusByPhase = (q: DashboardQuery, enabled = true) => {
 
 // ---------------------------------------------------------------- 0.14.5: the site map (OV-12, SC-10)
 export type SiteMap = S['SiteMap'];
-export type SiteMapItem = S['SiteMapItem'];
 /** The sites of the map: the caller's dashboard.view regions that are also sites.view regions. Filters are applied in the browser (lib/siteMap). */
 export const useSiteMap = (enabled = true, filter = '') =>
   useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
 
 // ---------------------------------------------------------------- 0.15.803: the activity heat calendar (item 9)
-export type ActivityCalendar = S['ActivityCalendar'];
+type ActivityCalendar = S['ActivityCalendar'];
 export const useActivityCalendar = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-activity-calendar'], staleTime: 60_000, enabled, queryFn: () => api.get<ActivityCalendar>('/dashboard/activity-calendar') });
 
 // ---------------------------------------------------------------- 0.15.804: the sparklines (item 10)
-export type Sparklines = S['Sparklines'];
+type Sparklines = S['Sparklines'];
 export const useSparklines = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
+
+// ---------------------------------------------------------------- 0.15.1070: the alerts strip (FINAL-D3)
+type AlertsStrip = S['AlertsStrip'];
+export const useAlertsStrip = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-alerts-strip'], staleTime: 60_000, enabled, queryFn: () => api.get<AlertsStrip>('/dashboard/alerts-strip') });
 
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = () =>
@@ -145,15 +145,6 @@ export function useSetManualPlan() {
       void qc.invalidateQueries({ queryKey: ['manual-items'] });
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
-  });
-}
-
-// ---------------------------------------------------------------- Q116: the pipeline style (A rings, B flat track)
-export function useSetPipelineVariant() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: { variant: PipelineVariant; reason: string }) => api.put<{ variant: PipelineVariant }>('/dashboard/pipeline-variant', { body }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['dashboard'] }),
   });
 }
 
@@ -185,6 +176,29 @@ export function useVoidDelayPeriod(taskId: string) {
 }
 
 /** Q182, Q184: approve or reject a proposed period (never one's own; a rejection needs a note; a contractor or external one needs its party). */
+
+// ---------------------------------------------------------------- 0.15.593: warehouse stock card
+type DashboardWarehouseStock = S['DashboardWarehouseStock'];
+/** Read only. Flows (received, issued, returned) are for the period; on hand and available are today's figures. */
+export const useDashboardWarehouseStock = (from: string, to: string, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-warehouse-stock', from, to],
+    staleTime: 60_000,
+    enabled,
+    retry: false,
+    queryFn: () => api.get<DashboardWarehouseStock>('/dashboard/warehouse-stock', { query: { from, to } }),
+  });
+// ---------------------------------------------------------------- 0.15.4136: EHS / Permit to Work live card and AI/Ask draft (ISDP-06)
+type DashboardEhsPtw = S['DashboardEhsPtw'];
+/** Read only. Live figures counted on the server inside the caller's scope; a register the caller cannot view answers null figures. */
+export const useDashboardEhsPtw = (enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-ehs-ptw'],
+    staleTime: 30_000,
+    enabled,
+    retry: false,
+    queryFn: () => api.get<DashboardEhsPtw>('/dashboard/ehs-ptw'),
+  });
 export function useDecideDelayPeriod(taskId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -198,7 +212,7 @@ export function useDecideDelayPeriod(taskId: string) {
 }
 
 // ---------------------------------------------------------------- 0.15.869: weekly trend of issues opened against closed
-export type IssuesTrend = S['IssuesTrend'];
+type IssuesTrend = S['IssuesTrend'];
 /** Read only; the caller's issues regions apply on the server. */
 export const useIssuesTrend = (weeks = 12, enabled = true) =>
   useQuery({
@@ -206,4 +220,15 @@ export const useIssuesTrend = (weeks = 12, enabled = true) =>
     staleTime: 60_000,
     enabled,
     queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
+  });
+
+// ---------------------------------------------------------------- 0.15.896: the On-Air board of the regions (N-115), read only
+type OnAirBoard = S['OnAirBoard'];
+/** The caller's sites regions apply on the server. */
+export const useOnAirBoard = (enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-on-air-board'],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<OnAirBoard>('/dashboard/on-air-board'),
   });

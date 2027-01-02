@@ -4,7 +4,7 @@ import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { MfaExemptionDto, TwoFactorChange, UserDetailDto, UsersService } from './users.service';
-import type { PurgedUserDto, UserDto } from './users.repo';
+import type { PurgedUserDto, UserDto } from '../me/users.repo';
 
 @Controller('users')
 export class UsersController {
@@ -53,6 +53,11 @@ export class UsersController {
   @HttpCode(201)
   create(@Body() body: unknown): Promise<{ user: UserDto; temporary_password: string }> {
     return this.users.create(body);
+  }
+
+  @Get(':id/effective-access')
+  effectiveAccess(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.users.effectiveAccess(auth, id);
   }
 
   @Get(':id')

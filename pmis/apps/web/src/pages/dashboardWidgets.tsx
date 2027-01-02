@@ -1,3 +1,4 @@
+import { CardRowControls } from "./dashboardCardRowControls";
 import { ArrowDown, ArrowUp, BookmarkPlus, LayoutGrid, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
@@ -92,6 +93,7 @@ export function DashboardWidgets({
                   <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.down_hint")} aria-label={t("dashWidgets.down", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-down-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
                     <ArrowDown size={14} />
                   </button>
+                  <CardRowControls row={r} rows={rows} index={i} label={labelOf[r.code] ?? r.code} testid={(kind) => `dw-${kind}-${r.code}`} set={set} />
                 </li>
               ))}
             </ol>

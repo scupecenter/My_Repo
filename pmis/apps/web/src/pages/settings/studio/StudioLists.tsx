@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
+import { useBulkTaskPatch, useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
 import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
+import { Select } from '@/components/ui/Select';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -51,6 +52,9 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
   const toast = useToast();
   const err = useErr();
   const batch = useStudioBatch(version, c.etag);
+  const bulk = useBulkTaskPatch(version, c.etag);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [bf, setBf] = useState<{ counts: '' | 'yes' | 'no'; active: '' | 'yes' | 'no'; stage: string }>({ counts: '', active: '', stage: '' });
   const [pend, setPend] = useState<Pending>(EMPTY);
   const [ms, setMs] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | 'all'>('active');
@@ -58,7 +62,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
   const [sort, setSort] = useState<Sort>({ key: 'order', dir: 1 });
   const [failed, setFailed] = useState<string | null>(null);
   const n = countOf(pend);
-  useEffect(() => { onPending(n); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onPending(n); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps -- report the pending count when it changes; onPending identity must not retrigger it
   useEffect(() => {
     if (n === 0) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -100,11 +104,11 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       switch (sort.key) { case 'code': return p.task_code; case 'name': return p.name_en ?? ''; case 'ms': return msIdx.get(p.stage_code) ?? 0; case 'sla_min': return it?.sla?.min_working_days ?? -1; case 'sla_max': return it?.sla?.max_working_days ?? -1; case 'weight': return it?.counts_in_weight ? Number(it.weight_value) : -1; default: return (msIdx.get(p.stage_code) ?? 0) * 100000 + pos(p); }
     };
     return [...rows].sort((a, b) => { const x = key(a), y = key(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sort.dir; });
-  }, [c.placements, c.sw, c.edited, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c.placements, c.sw, c.edited, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- placements memo keyed by the listed inputs; derived indexes are rebuilt from them
   const msRows = useMemo(() => c.milestones.filter((m) => stat(m.is_active) && match(m.code, m.name_en, m.name_ar) && (!onlyEdited || pend.milestones[m.code] || c.edited.has(m.code)))
-    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.code) ?? 0) - (msIdx.get(b.code) ?? 0)) * sort.dir)), [c.milestones, q, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
+    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.code) ?? 0) - (msIdx.get(b.code) ?? 0)) * sort.dir)), [c.milestones, q, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- milestone sort keyed by the listed inputs; msIdx is derived from ms
   const gateRows = useMemo(() => c.gates.filter((g) => stat(g.is_active) && (!ms || g.from_milestone === ms) && match(g.code, g.name_en, g.name_ar) && (!onlyEdited || pend.gates[g.code] || c.edited.has(g.code)))
-    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.from_milestone) ?? 0) - (msIdx.get(b.from_milestone) ?? 0)) * sort.dir)), [c.gates, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
+    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.from_milestone) ?? 0) - (msIdx.get(b.from_milestone) ?? 0)) * sort.dir)), [c.gates, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- gate sort keyed by the listed inputs; msIdx is derived from ms
 
   const num = (s: string): number | undefined => (s.trim() !== '' && Number.isFinite(Number(s)) && Number(s) >= 0 ? Number(s) : undefined);
   const build = (reason: string): StudioBatch => {
@@ -138,6 +142,19 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
     }),
   });
 
+  // C3-07: bulk edit of the selected tasks (the same change on every one, one reason, one write after the other with the ETag the previous answer returned; stops at the first refusal)
+  const chosen = taskRows.filter((p) => sel.has(p.task_code)).map((p) => p.task_code);
+  const bulkPatch = (): { counts_toward_milestone?: boolean; is_active?: boolean; stage_code?: string } => ({
+    ...(bf.counts ? { counts_toward_milestone: bf.counts === 'yes' } : {}), ...(bf.active ? { is_active: bf.active === 'yes' } : {}), ...(bf.stage ? { stage_code: bf.stage } : {}),
+  });
+  const bulkReady = chosen.length > 0 && Object.keys(bulkPatch()).length > 0 && n === 0;
+  const bulkApply = () => c.askReason({
+    title: t('studioLists.bulk_title', { count: chosen.length }), hint: t('studioLists.bulk_hint'),
+    run: (reason, cb) => bulk.mutate({ codes: chosen, patch: bulkPatch(), reason }, {
+      onSuccess: () => { setSel(new Set()); setBf({ counts: '', active: '', stage: '' }); setFailed(null); cb.onSuccess(); },
+      onError: (e) => { setFailed(t('studioLists.partial', { done: (e as { done?: number }).done ?? 0 })); cb.onError(e); },
+    }),
+  });
   const th = (key: string, label: string, cls = '') => (
     <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} className={`px-2 py-2 text-start font-semibold ${cls}`}>
       <button type="button" className="inline-flex items-center gap-1 hover:underline" data-testid={`studio-sort-${key}`} onClick={() => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }))}>
@@ -171,12 +188,12 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       <div className="flex flex-wrap items-center gap-2">
         {kind !== 'milestones' && (
           <label className="text-sm"><span className="sr-only">{t('studio.milestone')}</span>
-            <select className="input min-h-10 w-auto" data-testid="studio-filter-ms" value={ms} onChange={(e) => setMs(e.target.value)}>
-              <option value="">{t('studioLists.all_ms')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+            <Select className="input min-h-10 w-auto" data-testid="studio-filter-ms" value={ms} onChange={(e) => setMs(e.target.value)}>
+              <option value="">{t('studioLists.all_ms')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
         )}
         <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
-          <select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-            <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></select></label>
+          <Select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+            <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></Select></label>
         {c.isDraft && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" data-testid="studio-filter-edited" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />{t('studioLists.only_edited')}</label>}
       </div>
 
@@ -191,12 +208,32 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           </span>
         </div>
       )}
+      {kind === 'tasks' && chosen.length > 0 && (
+        <div role="group" aria-label={t('studioLists.bulk_title', { count: chosen.length })} className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-card2 p-2 text-sm" data-testid="studio-bulk">
+          <span className="font-semibold" data-testid="studio-bulk-count">{t('studioLists.bulk_selected', { count: chosen.length })}</span>
+          <label>{t('studioLists.bulk_counts')}
+            <Select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-counts" value={bf.counts} onChange={(e) => setBf({ ...bf, counts: e.target.value as typeof bf.counts })}>
+              <option value="">{t('studioLists.bulk_keep')}</option><option value="yes">{t('common.yes')}</option><option value="no">{t('common.no')}</option></Select></label>
+          <label>{t('studioLists.bulk_active')}
+            <Select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-active" value={bf.active} onChange={(e) => setBf({ ...bf, active: e.target.value as typeof bf.active })}>
+              <option value="">{t('studioLists.bulk_keep')}</option><option value="yes">{t('common.yes')}</option><option value="no">{t('common.no')}</option></Select></label>
+          <label>{t('studioLists.bulk_stage')}
+            <Select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={bf.stage} onChange={(e) => setBf({ ...bf, stage: e.target.value })}>
+              <option value="">{t('studioLists.bulk_keep')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
+          {n > 0 && <span className="text-xs text-waitInk" data-testid="studio-bulk-wait">{t('studioLists.bulk_pending')}</span>}
+          {failed && <span role="alert" className="text-lateInk" data-testid="studio-bulk-failed">{failed}</span>}
+          <span className="ms-auto flex gap-2">
+            <button type="button" className="btn min-h-9" data-testid="studio-bulk-clear" onClick={() => setSel(new Set())}>{t('studioLists.bulk_clear')}</button>
+            <button type="button" className="btn btn-accent min-h-9" data-testid="studio-bulk-apply" disabled={dis || bulk.isPending || !bulkReady} onClick={bulkApply}>{t('studioLists.bulk_apply')}</button>
+          </span>
+        </div>
+      )}
       {!c.can.edit && <p className="text-sm text-mute" data-testid="studio-lists-readonly">{why}</p>}
 
       <div className="overflow-x-auto">
         {kind === 'tasks' && (
-          <table className="w-full text-sm" data-testid="studio-table-tasks">
-            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', t('studioLists.order'), 'w-24')}{th('code', t('studioLists.code'))}{th('ms', t('studio.milestone'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th>{th('sla_min', t('wfe.sla_min'))}{th('sla_max', t('wfe.sla_max'))}{th('weight', t('studioLists.weight'))}<th className="w-12" /></tr></thead>
+          <table className="w-full text-sm" data-testid="studio-table-tasks"><caption className="sr-only">{t('studioLists.tab_tasks')}</caption>
+            <thead><tr className="border-b border-line bg-card2 text-mute"><th scope="col" className="w-8 px-2 py-2"><input type="checkbox" className="h-4 w-4" aria-label={t('studioLists.bulk_all')} data-testid="studio-select-all" disabled={dis || !taskRows.length} checked={taskRows.length > 0 && taskRows.every((p) => sel.has(p.task_code))} onChange={(e) => setSel(e.target.checked ? new Set(taskRows.map((p) => p.task_code)) : new Set())} /></th>{th('order', t('studioLists.order'), 'w-24')}{th('code', t('studioLists.code'))}{th('ms', t('studio.milestone'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th>{th('sla_min', t('wfe.sla_min'))}{th('sla_max', t('wfe.sla_max'))}{th('weight', t('studioLists.weight'))}<th className="w-12" /></tr></thead>
             <tbody>
               {taskRows.map((p) => {
                 const it = c.sw.get(p.task_code);
@@ -204,6 +241,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
                 const byOrder = sort.key === 'order' && sort.dir === 1 && !ms && !q;
                 return (
                   <tr key={p.task_code} data-testid={`studio-trow-${p.task_code}`} className={`border-b border-line ${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}>
+                    <td className="px-2 py-1"><input type="checkbox" className="h-4 w-4" aria-label={t('studioLists.bulk_row', { code: p.task_code })} data-testid={`studio-select-${p.task_code}`} disabled={dis} checked={sel.has(p.task_code)} onChange={(e) => setSel((o) => { const nx = new Set(o); if (e.target.checked) nx.add(p.task_code); else nx.delete(p.task_code); return nx; })} /></td>
                     <td className="px-1 py-1">
                       <span className="flex items-center gap-1">
                         <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.up', { code: p.task_code })} data-testid={`studio-up-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i <= 0} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, -1)}><ArrowUp size={14} aria-hidden /></button>
@@ -224,14 +262,15 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           </table>
         )}
         {kind === 'milestones' && (
-          <table className="w-full text-sm" data-testid="studio-table-milestones">
-            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', '#', 'w-12')}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.tasks_n')}</th><th className="w-12" /></tr></thead>
+          <table className="w-full text-sm" data-testid="studio-table-milestones"><caption className="sr-only">{t('studioLists.tab_milestones')}</caption>
+            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', '#', 'w-12')}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.tasks_n')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.ms_weight')}</th><th className="w-12" /></tr></thead>
             <tbody>
               {msRows.map((m: M) => (
                 <tr key={m.code} data-testid={`studio-mrow-${m.code}`} className={`border-b border-line ${m.is_active === false ? 'opacity-60' : ''} ${c.edited.has(m.code) ? 'bg-waitBg/30' : ''}`}>
                   <td className="px-2 py-1 text-xs text-mute" dir="ltr">{(msIdx.get(m.code) ?? 0) + 1}</td><td className="mono px-2 py-1 text-xs" dir="ltr">{m.code}</td>
                   {names('milestones', m.code, m.name_en, m.name_ar)}
                   <td className="px-2 py-1 text-xs text-mute" dir="ltr">{c.placements.filter((p) => p.stage_code === m.code && p.is_active !== false).length}</td>
+                  <td className="px-2 py-1 text-xs text-mute" dir="ltr">{m.counts_in_weight ? `${Number(m.weight_value ?? 0)}%${m.weight_group ? ` ${m.weight_group}` : ''}` : '\u2014'}</td>
                   <td className="px-1 py-1 text-end">{pen('milestone', m.code)}</td>
                 </tr>
               ))}
@@ -239,7 +278,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           </table>
         )}
         {kind === 'gates' && (
-          <table className="w-full text-sm" data-testid="studio-table-gates">
+          <table className="w-full text-sm" data-testid="studio-table-gates"><caption className="sr-only">{t('studioLists.tab_gates')}</caption>
             <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', t('studioLists.after_ms'))}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_min')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_max')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.conditions')}</th><th className="w-12" /></tr></thead>
             <tbody>
               {gateRows.map((g: G) => (

@@ -1,12 +1,12 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { BlockedBy, Comment, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
+import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
 
 /** Hooks of the phase 4b features X1 to X7 (contract 0.4.10 and 0.7.1). The server decides what a caller may see; nothing here widens it. */
 
 // ---------------------------------------------------------------------------------------------------------------- X1 inbox
 export type InboxFilter = { unread: boolean; snoozed: 'hide' | 'only' | 'include'; kind: string };
-export type InboxPage = Page<Notification> & { unread_count: number };
+type InboxPage = Page<Notification> & { unread_count: number };
 
 export const useInbox = (f: InboxFilter) =>
   useInfiniteQuery({
@@ -43,7 +43,7 @@ export const useRegisterComments = (key: string, id: string, enabled = true) =>
   useQuery({ queryKey: ['register-comments', key, id], enabled, queryFn: () => api.get<Page<Comment>>(`/registers/${key}/records/${id}/comments`) });
 export function useAddRegisterComment(key: string, id: string) {
   const qc = useQueryClient();
-  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[] }>({
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string }>({
     mutationFn: (b) => api.post<Comment>(`/registers/${key}/records/${id}/comments`, { body: b }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['register-comments', key, id] }),
   });
@@ -60,6 +60,15 @@ export function useCommentReaction(queryKey: unknown[]) {
     onSuccess: () => void qc.invalidateQueries({ queryKey }),
   });
 }
+/** 0.15.833 (migration 0833, N-062): the switch of replies and field comments (Settings > Notifications > Comment threads). On by default. */
+export const useCommentThreadSettings = () => useQuery({ queryKey: ['comment-thread-settings'], queryFn: () => api.get<CommentThreadSettings>('/settings/comment-threads'), staleTime: 60_000 });
+export function useSetCommentThreadSettings() {
+  const qc = useQueryClient();
+  return useMutation<CommentThreadSettings, ApiError, { version: number; enabled: boolean; notify_parent_author: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/comment-threads', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['comment-thread-settings'] }),
+  });
+}
 export function useCommentResolved(queryKey: unknown[]) {
   const qc = useQueryClient();
   return useMutation<void, ApiError, { commentId: string; resolved: boolean }>({
@@ -71,7 +80,7 @@ export function useCommentResolved(queryKey: unknown[]) {
 // ---------------------------------------------------------------------------------------------------------------- X4 to X6 insights
 export const useTimeInState = (taskId: string, enabled = true) => useQuery({ queryKey: ['time-in-state', taskId], enabled, queryFn: () => api.get<TaskTimeInState>(`/tasks/${taskId}/time-in-state`) });
 export const useBlockedBy = (taskId: string, enabled = true) => useQuery({ queryKey: ['blocked-by', taskId], enabled, queryFn: () => api.get<BlockedBy>(`/tasks/${taskId}/blocked-by`) });
-export type InsightFilter = { region_id: string; stage_code: string };
+type InsightFilter = { region_id: string; stage_code: string };
 export const useWorkload = (f: InsightFilter) => useQuery({ queryKey: ['workload', f], queryFn: () => api.get<Workload>('/reports/workload', { query: { region_id: f.region_id || undefined, stage_code: f.stage_code || undefined } }) });
 /** F1 (0.15.17): median and P85 working days per state, per stage (tasks) or register (records), per region. Completed stays only. */
 export const useStateDurations = (entity_type: 'task' | 'register_record', region_id: string) =>
@@ -99,6 +108,31 @@ export function useStatusOps() {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------- frozen plans (0.15.480)
+type PlanFreezeList = import('./schema').components['schemas']['PlanFreezeList'];
+type PlanFreezeReport = import('./schema').components['schemas']['PlanFreezeReport'];
+export const usePlanFreezes = () => useQuery({ queryKey: ['plan-freezes'], queryFn: () => api.get<PlanFreezeList>('/plan-freezes') });
+export const usePlanFreezeReport = (id: string, region: string) =>
+  useQuery({ queryKey: ['plan-freeze-report', id, region], enabled: !!id, queryFn: () => api.get<PlanFreezeReport>(`/plan-freezes/${id}/report`, { query: { region_id: region || undefined } }) });
+export function useCreatePlanFreeze() {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; sites: number; rows: number }, ApiError, { label: string; note?: string | null }>({
+    mutationFn: (body) => api.post('/plan-freezes', { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['plan-freezes'] }),
+  });
+}
+export function useHidePlanFreeze() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/plan-freezes/${id}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['plan-freezes'] }),
+  });
+}
 // ---------------------------------------------------------------------------------------------------------------- time in stage (0.15.482)
 export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
 export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });
+
+interface TeamCalendarItem { task_id: string; site_id: string; site_code: string; name_en: string; date: string; late: boolean; holder: { id: string; display_name: string; employee_id: string | null } | null }
+/** N-087: open tasks with a planned date and the person each is pinned to, for the caller's own regions (read only). */
+export const useTeamCalendar = (enabled: boolean) => useQuery({ queryKey: ['team-calendar'], enabled, queryFn: () => api.get<{ items: TeamCalendarItem[] }>('/reports/team-calendar').then((r) => r.items) });
+export const useSiteCompare = (a: string, b: string) => useQuery({ queryKey: ['stage-times', 'compare', a, b], enabled: !!a && !!b && a !== b, queryFn: () => api.get<import('./types').SiteCompare>('/reports/site-compare', { query: { a, b } }) });

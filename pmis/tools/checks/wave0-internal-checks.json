@@ -1,0 +1,346 @@
+{
+  "wave": "0B",
+  "migration": "202612311242_wave0_grants_rls",
+  "rule": "No broad direct grants, no generic actor policies, no USING(true). EXECUTE only on exact signatures with a recorded internal check; originals without one stay ungranted and run only inside their checked wrapper.",
+  "functions": [
+    {
+      "item": "CORE-05",
+      "signature": "notif_escalation_tick(timestamptz)",
+      "caller": "jobs/jobs.service.ts via notif_escalation_tick_checked",
+      "internal_check": "wrapper: exact signed job notification_policy or System Admin",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "automation_flow_conditions_match(uuid,uuid)",
+      "caller": "jobs/automation-flows.service.ts via _checked",
+      "internal_check": "wrapper: System Admin or exact signed job automation_flows",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "link_column_gaps()",
+      "caller": "engines/engines.service.ts via engines_entity_reports_json",
+      "internal_check": "wrapper: admin.settings view",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "check_constraint_gaps()",
+      "caller": "engines/engines.service.ts via engines_entity_reports_json",
+      "internal_check": "wrapper: admin.settings view",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "delete_retention_matrix()",
+      "caller": "engines/engines.service.ts via engines_entity_reports_json",
+      "internal_check": "wrapper: admin.settings view",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "attachment_owner_report()",
+      "caller": "engines/engines.service.ts via engines_entity_reports_json",
+      "internal_check": "wrapper: admin.settings view",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "record_lineage(text,text)",
+      "caller": "engines/engines.service.ts via record_lineage_checked",
+      "internal_check": "wrapper: admin.settings view",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "delete_impact_dry_run(text)",
+      "caller": "engines/engines.service.ts via _checked",
+      "internal_check": "wrapper: admin.settings view",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "mail_send_guard(text)",
+      "caller": "mailbox/mailbox.service.ts",
+      "internal_check": "inside original: mail module enabled + app_can(mail.self,view) + policy",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "payment_milestone_validate(uuid)",
+      "caller": "SQL inside pmo_payment_milestones_json",
+      "internal_check": "door: dashboard view + pmo tab + project membership",
+      "decision": "original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "pmo_benefit_reviews_due(date)",
+      "caller": "SQL inside pmo_my_day_json",
+      "internal_check": "door: actor; rows filtered to actor reviewer or System Admin",
+      "decision": "original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "pmo_in_scope_site(uuid,integer)",
+      "caller": "SQL inside pmo_integration_flow_counts_json",
+      "internal_check": "inside original: wf_actor_regions(dashboard,view) scope; door admin.settings view",
+      "decision": "original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "fin_balance(uuid)",
+      "caller": "contract-lifecycle via fin_balance_checked",
+      "internal_check": "wrapper: financial_advances view",
+      "decision": "wrapper door; original ungranted"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "meeting_carry_actions(uuid)",
+      "caller": "meeting-carry/meeting-carry.service.ts",
+      "internal_check": "inside original: app_actor() not null + reg_require_grant(meetings,region,edit); hold resolved by this evidence",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "dashboard_target_policy_state()",
+      "caller": "dashboard + alert_rules job",
+      "internal_check": "actor or exact signed job alert_rules",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "pmo_plc_governance_settings_state()",
+      "caller": "pmo-baseline + plc_governance tick",
+      "internal_check": "admin.settings view or exact signed job plc_governance",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "log_audit_write(...)",
+      "caller": "many API user callers, action/entity fixed by production callers",
+      "internal_check": "inside original: actor not null, region visibility, admin-override authority",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "log_audit_write_job(...)",
+      "caller": "notifications_retention_tick",
+      "internal_check": "exact signed job in (notification_policy,alert_rules,notifications_retention,plc_governance)",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "notifications_retention_tick()",
+      "caller": "jobs scheduler",
+      "internal_check": "exact signed job notifications_retention or System Admin; actorless refused",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "activation_setting_json(text)",
+      "caller": "settings/vendor-key.ts",
+      "internal_check": "signed context + exact key license.vendor_key only",
+      "decision": "grant exact signature"
+    },
+    {
+      "item": "CORE-05",
+      "signature": "message_task_proposal_create/decision_register_create",
+      "caller": "ask/ask.service.ts convert",
+      "internal_check": "AI can_execute=false HITL: proposal_only, absent door never called",
+      "decision": "caller removed"
+    }
+  ],
+  "tables": [
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_wbs_nodes",
+      "door": "pmo_payment_milestones_json / wbs_template_apply_json / pmo_integration_flow_counts_json",
+      "internal_check": "dashboard+pmo+membership / settings edit / admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "vendor_sla_rules",
+      "door": "vendor_sla_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "vendor_scorecards",
+      "door": "vendor_sla_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_risk_responses",
+      "door": "pmo_my_day_json",
+      "internal_check": "actor, owner_id = actor",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_demands",
+      "door": "pmo_integration_flow_counts_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_stage_gate_decisions",
+      "door": "pmo_integration_flow_counts_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_allocations",
+      "door": "pmo_integration_flow_counts_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_budget_cost_class",
+      "door": "pmo_integration_flow_counts_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_funding_sources",
+      "door": "pmo_integration_flow_counts_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_risk_exposure_snapshots",
+      "door": "pmo_integration_flow_counts_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "settings_scoped",
+      "door": "settings_scoped_summary_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "support_cases",
+      "door": "support_cases_report_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "slack_workspaces",
+      "door": "slack_workspace_team_json",
+      "internal_check": "admin.settings edit, team_id only",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "activation_packs",
+      "door": "activation_packs_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "activation_pack_runs",
+      "door": "activation_packs_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "automation_flows",
+      "door": "automation_flow_exists_json / automation_impact_json",
+      "internal_check": "System Admin or job automation_flows / register module view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "wbs_template_nodes",
+      "door": "wbs_template_apply_json",
+      "internal_check": "settings edit",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_gate_presets",
+      "door": "pmo_gate_presets_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "automation_flow_skips",
+      "door": "automation_flow_skips_json",
+      "internal_check": "System Admin",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "link_triggers",
+      "door": "automation_impact_json",
+      "internal_check": "register module view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "intake_staged",
+      "door": "intake_staged_report_json",
+      "internal_check": "sites view regions non-empty",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_demand_project_queue",
+      "door": "pmo_demand_project_queue_json",
+      "internal_check": "admin.settings view",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_milestone_ledger_links",
+      "door": "pmo_payment_milestones_json",
+      "internal_check": "dashboard+pmo+membership",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "automation_event_outbox",
+      "door": "automation_outbox_queue_json / trust_outbox_emit_json / gateway_outbox_summary_json",
+      "internal_check": "System Admin / signed context + event whitelist / actor counts only",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "pmo_content_library",
+      "door": "pmo_content_library_checked_json / pmo_content_library_save_json",
+      "internal_check": "admin.settings view / settings edit",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "intfw_connections",
+      "door": "intfw_connections_json (existing) / intfw_connections_job_json",
+      "internal_check": "admin.settings view-edit / exact jobs connector_self_healing, ext_verify",
+      "direct_grant": "none"
+    },
+    {
+      "item": "CORE-04/05",
+      "table": "report_subscriptions",
+      "door": "report_subscription_count_json",
+      "internal_check": "dashboard or admin.settings view; absent table counts 0, no schema invented",
+      "direct_grant": "none"
+    }
+  ],
+  "unnamed_core04_tables": "step-0 scan (check-api-sql-contract.mjs) names every direct FROM/JOIN/INSERT/UPDATE target in apps/api/src against this table; a target not listed here fails the gate, so no unnamed table can stay open silently"
+}

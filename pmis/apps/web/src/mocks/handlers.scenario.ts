@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { GateEvent, ScenarioRule, SiteApplicability, SlaMasterColumn } from '@/api/scenario';
+import type { GateEvent, ScenarioRule, SiteApplicability, SlaE2eBound, SlaMasterColumn } from '@/api/scenario';
 import { db, stepUpValid } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { gridOf, siteIndex, siteMeta, SITE_COUNT, TODAY } from './sites';
@@ -11,6 +11,17 @@ import { gridOf, siteIndex, siteMeta, SITE_COUNT, TODAY } from './sites';
  * has GECOL = Yes in the mock, so it shows the Q3 conflict until a scope exception is approved.
  */
 const B = API_BASE;
+// LS-6 (0.15.1093): the Settings-managed scope flag list
+const SCOPE_COLS = ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber', 'scope_te_full', 'scope_te_ip_router_only'];
+const SYS_DEF: Record<string, string[]> = { cw: ['scope_tower_erection', 'scope_site_adaption'], tower: ['scope_tower_erection'], adaption_only: ['scope_site_adaption'], gecol: ['scope_gecol_power'], hlc: ['scope_hlc_fiber'], rfi: ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber'], te: ['scope_te_full', 'scope_te_ip_router_only'], hub_terminal: [] };
+type ScopeFlagRow = { code: string; label_en: string; label_ar: string | null; is_system: boolean; expr_cols: string[]; is_active: boolean };
+const scopeFlags: ScopeFlagRow[] = [
+  ['cw', 'CW works', 'الأعمال المدنية'], ['tower', 'Tower erection', 'نصب البرج'], ['adaption_only', 'Site adaption only', 'تأهيل الموقع فقط'], ['gecol', 'GECOL power', 'كهرباء الشركة العامة'],
+  ['hlc', 'HLC fiber', 'ألياف HLC'], ['rfi', 'Any site work (RFI)', 'أي عمل بالموقع (RFI)'], ['te', 'TE works', 'أعمال الاتصالات'], ['hub_terminal', 'HUB or Terminal site', 'موقع HUB أو Terminal'],
+].map(([code, label_en, label_ar]) => ({ code, label_en, label_ar, is_system: true, expr_cols: SYS_DEF[code], is_active: true }));
+let scopeFlagsVersion = 1;
+const sfJson = () => ({ flags: scopeFlags, site_columns: SCOPE_COLS, version: scopeFlagsVersion, can_edit: true });
+
 const SWAP = new Set(['hot_swap', 'cold_swap']);
 const RULES: ScenarioRule[] = [
   ...(['hot_swap', 'cold_swap'] as const).flatMap((sc) => [
@@ -22,6 +33,15 @@ const RULES: ScenarioRule[] = [
   { task_code: 'MS4', scenario: null, rule: 'flag', flag_expr: 'rfi', reason: 'Site RFI applies when any of AA:AD is Yes (Master BQ)' },
 ];
 let rulesVersion = 1;
+// D40 (migration 5080): the three fixed end-to-end CW bounds
+const E2E_SEED: SlaE2eBound[] = [
+  { sla_code: 'E2E-B1', name_en: 'End to end CW, site adaption only', from_to: 'PR / PO-WO date to CW PAC', applies_when: 'Site adaption only', min_working_days: 11, max_working_days: 23 },
+  { sla_code: 'E2E-B2', name_en: 'End to end CW, tower on a rooftop', from_to: 'PR / PO-WO date to CW PAC', applies_when: 'Tower, RT', min_working_days: 22, max_working_days: 38 },
+  { sla_code: 'E2E-B3', name_en: 'End to end CW, tower on the ground', from_to: 'PR / PO-WO date to CW PAC', applies_when: 'Tower, GF', min_working_days: 38, max_working_days: 62 },
+];
+let e2e: SlaE2eBound[] = E2E_SEED.map((x) => ({ ...x }));
+let e2eVersion = 1;
+export const resetSlaE2eBounds = () => { e2e = E2E_SEED.map((x) => ({ ...x })); e2eVersion = 1; };
 let excSeq = 0;
 const excId = () => `5c000000-0000-4000-8000-${String(++excSeq).padStart(12, '0')}`;
 type Exc = SiteApplicability['exceptions'][number];
@@ -124,6 +144,32 @@ export const scenarioHandlers = [
       : [];
     return HttpResponse.json({ items });
   }),
+  http.get(`${B}/settings/scope-flags`, () => { const g = guard(); if (g) return g; return HttpResponse.json(sfJson(), { headers: { ETag: `W/"${scopeFlagsVersion}"` } }); }),
+  http.put(`${B}/settings/scope-flags`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const im = request.headers.get('If-Match');
+    if (!im) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    if (Number(im.replace(/\D/g, '')) !== scopeFlagsVersion) return problem(412, 'precondition_failed', 'The list changed since you read it.');
+    const b = (await request.json()) as { reason?: string; flags?: ScopeFlagRow[] };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters.', { errors: [{ path: '/reason', code: 'required', message: 'Required.' }] });
+    if (!Array.isArray(b.flags)) return problem(422, 'validation_failed', 'A list of flags.', { errors: [{ path: '/flags', code: 'invalid', message: 'A list.' }] });
+    const seen = new Set<string>();
+    for (const [i, f] of b.flags.entries()) {
+      if (!/^[a-z][a-z0-9_]{1,40}$/.test(f?.code ?? '')) return problem(422, 'validation_failed', 'A code of lower-case letters, digits and underscores.', { errors: [{ path: `/flags/${i + 1}/code`, code: 'invalid', message: 'A code.' }] });
+      if (seen.has(f.code)) return problem(422, 'validation_failed', 'One entry per code.', { errors: [{ path: `/flags/${i + 1}`, code: 'duplicate', message: 'Duplicate.' }] });
+      seen.add(f.code);
+      const sys = scopeFlags.find((x) => x.code === f.code && x.is_system);
+      if (sys && (f.expr_cols !== undefined || f.is_active !== undefined)) return problem(422, 'validation_failed', 'The code and the definition of an engine flag are fixed.', { errors: [{ path: `/flags/${i + 1}/code`, code: 'system_flag', message: 'Engine flag.' }] });
+      if (!sys && (!Array.isArray(f.expr_cols) || f.expr_cols.length === 0 || f.expr_cols.some((c) => !SCOPE_COLS.includes(c)))) return problem(422, 'validation_failed', 'One to six site scope columns.', { errors: [{ path: `/flags/${i + 1}/expr_cols`, code: 'invalid', message: 'The columns.' }] });
+    }
+    for (const f of b.flags) {
+      const row = scopeFlags.find((x) => x.code === f.code);
+      if (row) { row.label_en = f.label_en.trim(); if (f.label_ar !== undefined) row.label_ar = f.label_ar?.trim() || null; if (!row.is_system) { if (f.expr_cols) row.expr_cols = [...new Set(f.expr_cols)]; if (f.is_active !== undefined) row.is_active = f.is_active; } }
+      else scopeFlags.push({ code: f.code, label_en: f.label_en.trim(), label_ar: f.label_ar?.trim() || null, is_system: false, expr_cols: [...new Set(f.expr_cols)], is_active: f.is_active ?? true });
+    }
+    scopeFlagsVersion += 1;
+    return HttpResponse.json(sfJson(), { headers: { ETag: `W/"${scopeFlagsVersion}"` } });
+  }),
   http.get(`${B}/settings/scenario-rules`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ version: rulesVersion, items: RULES }, { headers: { ETag: `"${rulesVersion}"` } });
@@ -139,6 +185,27 @@ export const scenarioHandlers = [
     RULES.splice(0, RULES.length, ...(b.rules ?? []));
     rulesVersion += 1;
     return HttpResponse.json({ version: rulesVersion, items: RULES }, { headers: { ETag: `"${rulesVersion}"` } });
+  }),
+  http.get(`${B}/settings/sla-e2e-bounds`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ version: e2eVersion, items: e2e }, { headers: { ETag: `"${e2eVersion}"` } });
+  }),
+  http.put(`${B}/settings/sla-e2e-bounds`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (h.replace(/"/g, '') !== String(e2eVersion)) return problem(412, 'precondition_failed', 'Changed since you read it');
+    const b = (await request.json()) as { reason?: string; items?: { sla_code: string; min_working_days: number; max_working_days: number }[] };
+    if (!reasonOk(b)) return noReason();
+    if (!stepUpValid()) return stepUp();
+    for (const i of b.items ?? []) if (i.min_working_days > i.max_working_days) return problem(422, 'min_exceeds_max', 'The minimum is above the maximum');
+    e2e = e2e.map((x) => { const n = (b.items ?? []).find((i) => i.sla_code === x.sla_code); return n ? { ...x, min_working_days: n.min_working_days, max_working_days: n.max_working_days } : x; });
+    e2eVersion += 1;
+    return HttpResponse.json({ version: e2eVersion, items: e2e }, { headers: { ETag: `"${e2eVersion}"` } });
+  }),
+  http.get(`${B}/sites/:id/sla-e2e`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ site_id: String(params.id), code: null, applies: false, start_date: null, start_source: null, end_date: null, complete: false, elapsed_wd: null, min_working_days: null, max_working_days: null, colour: 'none', b5_bound_added: false });
   }),
   http.get(`${B}/settings/sla-master-columns`, () => {
     const g = guard(); if (g) return g;

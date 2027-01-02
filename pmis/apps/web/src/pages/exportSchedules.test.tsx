@@ -24,6 +24,10 @@ describe('Settings, Scheduled export', () => {
     fireEvent.click(screen.getByTestId('es-save'));
     expect(await screen.findByText('Monthly full')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId(`es-delete-${id}`));
+    // soft delete (m-17): the row stays, marked deleted, with restore and delete-forever
+    expect(await screen.findByTestId(`es-restore-${id}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`es-row-${id}`)).toHaveTextContent('deleted');
+    fireEvent.click(screen.getByTestId(`es-delete-forever-${id}`));
     await waitFor(() => expect(screen.queryByTestId(`es-row-${id}`)).toBeNull());
   });
 
@@ -47,6 +51,19 @@ describe('Settings, Scheduled export', () => {
     const row = screen.getByText('Nightly full').closest('tr') as HTMLElement;
     expect(row).toHaveTextContent('unattended');
     expect(row).toHaveTextContent('mail');
+  });
+
+  it('offers the executive weekly pack with a format, hides the parts, and lists it by name', async () => {
+    await signIn('pm');
+    page();
+    fireEvent.click(await screen.findByTestId('es-new'));
+    fireEvent.change(screen.getByTestId('es-name'), { target: { value: 'Monday pack' } });
+    fireEvent.click(screen.getByTestId('es-pack'));
+    expect(screen.getByTestId('es-pack').closest('label')).toHaveAttribute('title', expect.stringContaining('stock summary'));
+    fireEvent.change(screen.getByTestId('es-pack-format'), { target: { value: 'pdf' } });
+    expect(screen.queryByTestId('es-part-tasks')).toBeNull();
+    fireEvent.click(screen.getByTestId('es-save'));
+    expect(await screen.findByText('Weekly pack (PDF)')).toBeInTheDocument();
   });
 
   it('is in Arabic too', async () => {

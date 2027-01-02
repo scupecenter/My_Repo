@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
+import type { OpsCompare } from "./dashboardL4";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Changes = NonNullable<Ops>["changes_meetings"];
@@ -11,13 +14,11 @@ type Changes = NonNullable<Ops>["changes_meetings"];
  * Item 8 (contract 0.15.205; owner approval 2026-11-26, dashboard proposals): the change requests still pending and the
  * meeting actions past their due date. Read only. Each part answers unavailable without its own module view right.
  */
-export function OpsChangesCard({ ops }: { ops: Ops }) {
+export function OpsChangesCard({ ops, compare }: { ops: Ops; compare?: OpsCompare }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-changes-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-changes-loading" height={276} />
     );
   const c: Changes = ops.changes_meetings;
   return (
@@ -45,18 +46,18 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
         <section aria-label={t("dash.ops.changes_part")} data-testid="dash-changes-part">
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.changes_part")}</h4>
           {!c.changes.available ? (
-            <p className="text-mute" data-testid="dash-changes-unavailable">
-              {t("dash.ops.unavailable_changes")}
-            </p>
+            <NoAccess testid="dash-changes-unavailable" reason={t("dash.ops.unavailable_changes")} />
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
                 <span className="chip border border-line" data-testid="dash-changes-pending">
                   {t("dash.ops.changes_pending")}{" "}
                   <b className={`ms-1 tnum ${(c.changes.pending ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.changes.pending ?? 0}</b>
+                  {compare?.chip("dash-cmp-changes-pending", c.changes.pending, compare.prev?.changes_meetings.changes.pending, false)}
                 </span>
                 <span className="chip border border-line" data-testid="dash-changes-approved">
                   {t("dash.ops.changes_approved")} <b className="ms-1 tnum">{c.changes.approved_not_applied ?? 0}</b>
+                  {compare?.chip("dash-cmp-changes-approved", c.changes.approved_not_applied, compare.prev?.changes_meetings.changes.approved_not_applied)}
                 </span>
               </div>
               {c.changes.pending_aging && (
@@ -77,9 +78,7 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
         <section aria-label={t("dash.ops.actions_part")} data-testid="dash-actions-part">
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.actions_part")}</h4>
           {!c.actions.available ? (
-            <p className="text-mute" data-testid="dash-actions-unavailable">
-              {t("dash.ops.unavailable_actions")}
-            </p>
+            <NoAccess testid="dash-actions-unavailable" reason={t("dash.ops.unavailable_actions")} />
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
