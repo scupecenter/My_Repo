@@ -1,5 +1,5 @@
--- 0882_quality_snag_site: a Quality inspection can only point at a snag of its own site (F5, relations map).
--- Mirror: db/sql/882_quality_snag_site.sql (kept identical to prisma/migrations/0882_quality_snag_site/migration.sql).
+-- 202701021610_quality_snag_site: a Quality inspection can only point at a snag of its own site (F5, relations map).
+-- Mirror: db/sql/882_quality_snag_site.sql (kept identical to prisma/migrations/202701021610_quality_snag_site/migration.sql).
 --
 --   quality_inspections.snag_id has a foreign key (0182, NOT VALID: every new or changed row is checked for existence) but nothing checked the SITE: an inspection of
 --   site A could name a snag of site B. This adds one row trigger that refuses that, on an INSERT or when snag_id or site_id changes, so old rows are never touched

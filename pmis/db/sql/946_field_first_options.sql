@@ -1,9 +1,9 @@
--- 0946_field_first_options (work item UX-5): the phone layout (bottom tab bar, pull to refresh, one-hand shortcuts) is set in Settings > Screens > Interface.
+-- 202701021611_field_first_options (work item UX-5): the phone layout (bottom tab bar, pull to refresh, one-hand shortcuts) is set in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
 --   field_first {tab_bar, pull_refresh, one_hand} - three booleans, all off by default (the phone layout stays as it was until an administrator turns each on).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
--- Mirror: apps/api/prisma/migrations/0946_field_first_options/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021611_field_first_options/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

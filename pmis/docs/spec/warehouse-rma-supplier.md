@@ -1,6 +1,6 @@
 # RMA supplier link and movement prefill (WH-11)
 
-Migration 1517 (mirror `db/sql/1517_wh_rma_supplier_party.sql`), API 0.15.1517. Additive.
+Migration 1517 (mirror `db/sql/202701021618_wh_rma_supplier_party.sql`), API 0.15.1517. Additive.
 
 ## What
 - A supplier return (RMA) can name a supplier party: optional `wh_rma.supplier_party_id` (external party of type supplier, active). The supplier text stays the field people read. It is filled from the party name when the form leaves it empty, and stays editable. A party or a text is required.

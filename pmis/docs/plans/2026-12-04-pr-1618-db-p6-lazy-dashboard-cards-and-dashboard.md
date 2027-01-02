@@ -9,7 +9,7 @@ Extracted from the diff against `dbp4-saved-view-look`. It adds no scope. Spec n
 4. Land through the final review only, in stacked order where the base is another branch (`dbp4-saved-view-look`).
 
 ## Rollback
-Revert the PR. The migration 1020_finance_aging_bands.sql, 1081_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 1379_dashboard_flow.sql, 1462_dash_pinned_cards_card.sql, 1494_site_compare.sql, 1501_status_update_teams_list.sql, 1517_wh_rma_supplier_party.sql, 1621_header_aliases.sql, 2771_file_limits.sql, 2772_job_hours.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 946_field_first_options.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021612_finance_aging_bands.sql, 202701021613_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 202701021614_dashboard_flow.sql, 202701021615_dash_pinned_cards_card.sql, 202701021616_site_compare.sql, 202701021617_status_update_teams_list.sql, 202701021618_wh_rma_supplier_party.sql, 202701021619_header_aliases.sql, 202701021620_file_limits.sql, 202701021621_job_hours.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 946_field_first_options.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

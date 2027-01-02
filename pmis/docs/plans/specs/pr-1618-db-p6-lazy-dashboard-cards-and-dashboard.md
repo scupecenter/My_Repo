@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `dbp4-saved-view-look`
 - Size: 344 files changed, 10274 insertions(+), 342 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1020_finance_aging_bands.sql, 1081_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 1379_dashboard_flow.sql, 1462_dash_pinned_cards_card.sql, 1494_site_compare.sql, 1501_status_update_teams_list.sql, 1517_wh_rma_supplier_party.sql, 1621_header_aliases.sql, 2771_file_limits.sql, 2772_job_hours.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 946_field_first_options.sql
+- Migration: 202701021612_finance_aging_bands.sql, 202701021613_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 202701021614_dashboard_flow.sql, 202701021615_dash_pinned_cards_card.sql, 202701021616_site_compare.sql, 202701021617_status_update_teams_list.sql, 202701021618_wh_rma_supplier_party.sql, 202701021619_header_aliases.sql, 202701021620_file_limits.sql, 202701021621_job_hours.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 946_field_first_options.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -132,21 +132,21 @@ Code:
 - `CLAUDE.md`
 - `HANDOVER.md`
 - `README_AR.md`
-- `apps/api/prisma/migrations/0840_regions_in_lists/migration.sql`
-- `apps/api/prisma/migrations/0882_quality_snag_site/migration.sql`
-- `apps/api/prisma/migrations/0946_field_first_options/migration.sql`
-- `apps/api/prisma/migrations/1020_finance_aging_bands/migration.sql`
-- `apps/api/prisma/migrations/1081_site_chain_links/migration.sql`
+- `apps/api/prisma/migrations/202701021609_regions_in_lists/migration.sql`
+- `apps/api/prisma/migrations/202701021610_quality_snag_site/migration.sql`
+- `apps/api/prisma/migrations/202701021611_field_first_options/migration.sql`
+- `apps/api/prisma/migrations/202701021612_finance_aging_bands/migration.sql`
+- `apps/api/prisma/migrations/202701021613_site_chain_links/migration.sql`
 - `apps/api/prisma/migrations/1155_dependent_register_links/migration.sql`
 - `apps/api/prisma/migrations/1167_level_engine_overview/migration.sql`
-- `apps/api/prisma/migrations/1379_dashboard_flow/migration.sql`
-- `apps/api/prisma/migrations/1462_dash_pinned_cards_card/migration.sql`
-- `apps/api/prisma/migrations/1494_site_compare/migration.sql`
-- `apps/api/prisma/migrations/1501_status_update_teams_list/migration.sql`
-- `apps/api/prisma/migrations/1517_wh_rma_supplier_party/migration.sql`
-- `apps/api/prisma/migrations/1621_header_aliases/migration.sql`
-- `apps/api/prisma/migrations/2771_file_limits/migration.sql`
-- `apps/api/prisma/migrations/2772_job_hours/migration.sql`
+- `apps/api/prisma/migrations/202701021614_dashboard_flow/migration.sql`
+- `apps/api/prisma/migrations/202701021615_dash_pinned_cards_card/migration.sql`
+- `apps/api/prisma/migrations/202701021616_site_compare/migration.sql`
+- `apps/api/prisma/migrations/202701021617_status_update_teams_list/migration.sql`
+- `apps/api/prisma/migrations/202701021618_wh_rma_supplier_party/migration.sql`
+- `apps/api/prisma/migrations/202701021619_header_aliases/migration.sql`
+- `apps/api/prisma/migrations/202701021620_file_limits/migration.sql`
+- `apps/api/prisma/migrations/202701021621_job_hours/migration.sql`
 - `apps/api/prisma/schema.prisma`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/assignments/assignments.service.ts`

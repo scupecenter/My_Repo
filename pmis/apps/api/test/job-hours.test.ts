@@ -5,7 +5,7 @@ import { applyJobHours, JOB_HOUR_DEFAULTS, jobHour, onJobHoursChange, resetJobHo
 import { jobHoursPutSchema, runNowSchema } from '../src/schedules/schedules.schema';
 
 /** Settings review item 3 (migration 2772): the job hours and run-now. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2772_job_hours', 'migration.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021621_job_hours', 'migration.sql'), 'utf8');
 
 describe('job hours', () => {
   afterEach(() => resetJobHours());

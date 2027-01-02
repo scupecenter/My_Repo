@@ -40,7 +40,7 @@ INSERT INTO stage_definitions VALUES('00000000-0000-0000-0000-000000000020','MS6
 INSERT INTO task_definitions VALUES('00000000-0000-0000-0000-000000000030','00000000-0000-0000-0000-000000000020',true);
 INSERT INTO task_instances VALUES('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000030',false,false,'approved','2026-11-20'),('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000030',false,false,'approved','2026-11-27');
 `);
-await db.exec(fs.readFileSync(new URL('../../../db/sql/1379_dashboard_flow.sql', import.meta.url),'utf8'));
+await db.exec(fs.readFileSync(new URL('../../../db/sql/202701021614_dashboard_flow.sql', import.meta.url),'utf8'));
 // Test harness executes as its original owner, not as the restricted app role. Real access guards are covered separately.
 await db.exec('ALTER FUNCTION dash_flow(date,integer,text,text,text,boolean,text,integer) OWNER TO postgres');
 const {rows} = await db.query(`SELECT dash_flow(NULL,NULL,NULL,NULL,NULL,true,NULL,2) AS j`);

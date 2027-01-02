@@ -262,7 +262,7 @@ describe('save warnings (migration 1626, L7)', () => {
 
 describe('site chain links (migration 1081)', () => {
   it('declares the five links, same site, no check yet, and runs again without error', async () => {
-    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1081_site_chain_links.sql'), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '202701021613_site_chain_links.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
     await db.query(sql);
