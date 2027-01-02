@@ -93781,7 +93781,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [media_export] }
-        status: { type: string, enum: [queued, running, done, failed] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled] }
         progress: { type: number }
         result:
           type: object

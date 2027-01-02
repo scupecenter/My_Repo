@@ -75148,7 +75148,7 @@ export interface components {
             /** @enum {string} */
             kind: "media_export";
             /** @enum {string} */
-            status: "queued" | "running" | "done" | "failed";
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
             progress: number;
             result?: {
                 /** Format: uuid */
