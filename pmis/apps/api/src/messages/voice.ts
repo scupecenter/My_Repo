@@ -7,8 +7,6 @@
  */
 export interface VoiceSniff { ext: string; mime: string }
 
-export const VOICE_EXTS = ['webm', 'ogg', 'm4a', 'mp3', 'wav'] as const;
-
 const ascii = (b: Buffer, from: number, to: number): string => b.subarray(from, to).toString('latin1');
 
 export function sniffVoice(data: Buffer): VoiceSniff | null {

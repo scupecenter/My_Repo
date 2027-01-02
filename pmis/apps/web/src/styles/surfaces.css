@@ -1,0 +1,47 @@
+/* The two surfaces of the owned design system (lib/surface.ts picks by route; the shell stamps
+   data-surface on <main>). One semantic token set (styles/tokens.css) for both: only geometry and
+   elevation change here, never colours, so every brand design, the client white-label primary/font,
+   the light/dark theme and the status colours ride both surfaces unchanged. Screens with no
+   data-surface keep the base tokens exactly as before. */
+
+/* Executive (Dashboard, Reports): soft corners, light shadows, roomy rows. */
+[data-surface='executive'] {
+  --radius-1: 6px;
+  --radius-2: 8px;
+  --radius-3: 10px;
+  --radius-4: 12px;
+  --radius-5: 14px;
+  --radius-6: 18px;
+  --radius-7: 22px;
+  --radius-8: 26px;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 14px -6px rgb(0 0 0 / 0.10);
+  --shadow-md: 0 2px 6px rgb(0 0 0 / 0.06), 0 12px 28px -12px rgb(0 0 0 / 0.16);
+  --ui-row-h: 48px;
+  --ui-cell-pad-block: 14px;
+}
+[data-surface='executive'] .card {
+  box-shadow: var(--shadow-sm);
+}
+
+/* Operational (Registers, Settings): high density, fine borders, tight corners, flat cards. */
+[data-surface='operational'] {
+  --radius-1: 3px;
+  --radius-2: 4px;
+  --radius-3: 5px;
+  --radius-4: 6px;
+  --radius-5: 7px;
+  --radius-6: 8px;
+  --radius-7: 10px;
+  --radius-8: 12px;
+  --shadow-sm: none;
+  --shadow-md: 0 1px 3px rgb(0 0 0 / 0.10);
+  --ui-row-h: 36px;
+  --ui-cell-pad-block: 7px;
+  --ui-cell-pad-inline: 12px;
+  --ui-menu-item-pad-block: 7px;
+  --ui-tab-h: 36px;
+  --line: var(--line-strong);
+}
+[data-surface='operational'] .card {
+  box-shadow: none;
+}

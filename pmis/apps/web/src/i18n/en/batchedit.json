@@ -1,0 +1,22 @@
+{
+  "batchedit": {
+    "title": "Batch edit",
+    "pending": "{{count}} changes waiting in {{records}} records",
+    "note": "Nothing is saved until you press Save all. The draft is kept for 7 days.",
+    "review": "Review",
+    "save_all": "Save all",
+    "discard_all": "Discard all",
+    "exit": "Leave batch mode",
+    "confirm_many": "Save {{count}} changes? Each record is saved on its own, with the same rules as a single edit.",
+    "conflict": "changed by someone else since you started; reload and edit again",
+    "record": "Record",
+    "field": "Field",
+    "was": "Was",
+    "now": "Now",
+    "start": "Batch edit",
+    "leave": "You have unsaved batch changes.",
+    "resumed": "Your unsaved batch changes were restored.",
+    "saved_n": "{{count}} records saved",
+    "pending_chip": "Pending"
+  }
+}
