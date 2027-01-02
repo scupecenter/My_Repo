@@ -50,7 +50,7 @@ export function findCycle(all: P[]): string[] | null {
   return null;
 }
 
-export type DropAction =
+type DropAction =
   | { kind: 'reorder_milestones'; codes: string[] }
   | { kind: 'reorder_tasks'; stage: string; codes: string[] }
   | { kind: 'move_task'; task: string; stage: string };
@@ -115,7 +115,7 @@ export const diffCount = (d: Diff): number => Object.values(d.milestones).reduce
 /** A condition of type date_field is `ref` = a task date, a site date or a date custom field of the site. */
 export const TASK_DATES = ['actual_start', 'actual_date', 'planned_date', 'baseline_date'] as const;
 export const SITE_DATES = ['rf_survey_date', 'acquisition_date'] as const;
-export type DateRef = { kind: 'task'; task: string; field: string } | { kind: 'site'; field: string } | { kind: 'custom'; code: string };
+type DateRef = { kind: 'task'; task: string; field: string } | { kind: 'site'; field: string } | { kind: 'custom'; code: string };
 export function parseDateRef(ref: string | undefined): DateRef {
   const r = ref ?? '';
   if (r.startsWith('task:')) { const [task, field] = r.slice(5).split('.'); return { kind: 'task', task: task ?? '', field: field ?? 'actual_date' }; }

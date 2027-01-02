@@ -1,5 +1,5 @@
-## 2026-12-04 (N-079): العروض المحفوظة أقراص قابلة لإعادة الترتيب
+## 2026-12-04 (N-079): Saved views are reorderable pills
 
-**إضافة**
-- العروض المحفوظة للسجلات تظهر أقراصاً أعلى القائمة، ويُعاد ترتيبها بأزرار التقديم والتأخير.
-- الهجرة 0845. لا تغيير في الصلاحيات.
+**Added**
+- Saved views for registers appear as pills above the list, and are reordered with move-forward and move-back buttons.
+- Migration 0845. No change to permissions.

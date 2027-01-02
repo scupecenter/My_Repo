@@ -12,13 +12,13 @@ export type TemplateTaskField = S['TemplateTaskField'];
 export type TemplateMappingChange = S['TemplateMappingChange'];
 export type TemplateMappingResult = S['TemplateMappingResult'];
 export type ImportAlias = S['ImportAlias'];
-export type ImportAliasInput = S['ImportAliasInput'];
+type ImportAliasInput = S['ImportAliasInput'];
 export type IntakeRow = S['IntakeRow'];
-export type IntakeQueue = S['IntakeQueue'];
-export type IntakeStageInput = S['IntakeStageInput'];
-export type IntakeStageResult = S['IntakeStageResult'];
-export type IntakeDecideInput = S['IntakeDecideInput'];
-export type IntakeDecideResult = S['IntakeDecideResult'];
+type IntakeQueue = S['IntakeQueue'];
+type IntakeStageInput = S['IntakeStageInput'];
+type IntakeStageResult = S['IntakeStageResult'];
+type IntakeDecideInput = S['IntakeDecideInput'];
+type IntakeDecideResult = S['IntakeDecideResult'];
 type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null } };
 
 export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string };
@@ -78,7 +78,7 @@ export function useUploadLegacyMaster() {
 /** Apply a previewed run (reason; the step-up dialog opens when the server asks). */
 export function useApplyRun() {
   const qc = useQueryClient();
-  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in Sham EPM first
+  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in Workspace first
   return useMutation<MasterImportRun & { outcome?: MasterImportOutcome }, ApiError, { run: MasterImportRun; mode: 'submit' | 'draft'; reason: string; historical_load?: { reason: string; approve_directly?: boolean; registers?: boolean; reapply?: boolean }; create_sites?: boolean }>({
     mutationFn: ({ run, mode, reason, historical_load, create_sites }) => api.post(`/master-import/runs/${run.id}/apply`,
       { version: run.version, body: { mode, reason, ...(historical_load ? { historical_load } : {}), ...(create_sites ? { create_sites: true } : {}) } }),

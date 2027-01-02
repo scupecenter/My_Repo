@@ -1,6 +1,6 @@
 # Register menu counters, new since your last visit (ENG-17, migration 1459, contract 0.15.1459)
 
-Status: built (migration 1459 `register_seen`, mirror `db/sql/1459_register_seen.sql`).
+Status: built (migration 1459 `register_seen`, mirror `db/sql/202701021405_register_seen.sql`).
 
 Each register in the side menu shows how many of its records changed since the person last opened it; a folded group shows the sum of its registers. Opening a register resets its counter.
 

@@ -1,4 +1,4 @@
-## 2026-12-02 (إضافة): أيقونة الإعدادات في صفحات المستخدمين والتكليفات والسجلات
+## 2026-12-02 (added): Settings icon on the users, assignments and registers pages
 
-**إضافة**
-- أيقونة إعدادات في ترويسة صفحات المستخدمين والتكليفات والسجلات (سجل النظام، تغييرات الحقول، مهام الخلفية، تسليم البريد، فحوص السلامة) تفتح قسم الإعدادات المرتبط بها.
+**Added**
+- A settings icon in the header of the users, assignments and registers pages (system log, field changes, background jobs, mail delivery, integrity checks) opens the settings section linked to it.

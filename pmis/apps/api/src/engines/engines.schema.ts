@@ -215,3 +215,14 @@ export const attachmentStatusSchema = z
 export const labelDraftSaveSchema = z.object({ key: keySchema, draft_ar: z.string().trim().min(1).max(2000), source: z.string().trim().min(1).max(60).optional(), reason: reasonSchema }).strict();
 export const labelDraftReviewSchema = z.object({ approve: z.boolean(), reason: reasonSchema }).strict();
 export const scoreSchemaProposeSchema = z.object({ profile_key: keySchema, subject_type: keySchema.optional() }).strict();
+
+/** POST /engines/platform/test-matrix/evaluate: executed case ids of one run and its exact head. */
+export const testMatrixEvaluateSchema = z
+  .object({
+    executed_case_ids: z.array(z.string().trim().min(3).max(120)).max(5000),
+    exact_head: z.string().trim().regex(/^[0-9a-f]{7,64}$/).nullable().optional(),
+  })
+  .strict();
+
+/** POST /engines/search/expand: one query term expanded by the stored synonym groups. */
+export const searchExpandSchema = z.object({ term: z.string().trim().min(1).max(200) }).strict();

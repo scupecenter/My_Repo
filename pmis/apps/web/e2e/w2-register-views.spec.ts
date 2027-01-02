@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // W2 of plan 2026-11-23-next-ui-cleanup: the view switcher of Site Master on a register (Procurement): list, wide table, board and map, in en
 // (light) and ar (dark, RTL: the wide table and its scroller stay LTR). A saved view keeps the layout. Synthetic data of the mocks only.
@@ -10,7 +11,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`W2 register views: Procurement list, wide, board, map (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await expect(page.locator('html')).toHaveAttribute('dir', c.locale === 'ar' ? 'rtl' : 'ltr');
     await page.getByTestId('nav-procurement').click();
@@ -48,7 +49,7 @@ for (const c of CASES) {
     await expect(page.getByTestId('register-board')).toHaveAttribute('data-by', 'order_status');
     await expect(page.getByTestId('board-col-Open')).toBeVisible();
     await page.getByTestId('register-view').click(); // the board's grouping lives in the Layout panel (V1)
-    await page.getByTestId('register-board-by').selectOption('state');
+    await pickSelect(page, page.getByTestId('register-board-by'), 'state');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('board-col-approved')).toBeVisible();
     // a card opens the record drawer

@@ -1,0 +1,339 @@
+# arc20-order: 2005
+  /contract-lifecycle:
+    get:
+      tags: [contract-lifecycle]
+      operationId: listContracts
+      summary: List contracts (0.15.9636)
+      description: |
+        0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
+      parameters:
+      - {name: state, in: query, required: false, schema: {$ref: '#/components/schemas/ContractState'}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: contractor_record_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: search, in: query, required: false, schema: {type: string, maxLength: 200}}
+      - {name: expiring, in: query, required: false, schema: {type: boolean}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: The contracts page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ContractListItem'}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [contract-lifecycle]
+      operationId: createContract
+      summary: Create a contract in draft (0.15.9636)
+      description: |
+        0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractCreateInput'}
+      responses:
+        '201':
+          description: The created contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2006
+  /contract-lifecycle/expiry:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContractLifecycleExpiry
+      summary: Contract expiry and renewal alerts (0.15.9636)
+      description: |
+        0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+      parameters:
+      - {name: level, in: query, required: false, schema: {type: string, enum: [all, expired, critical, warning, ok]}}
+      responses:
+        '200':
+          description: The expiry alerts with the windows used.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractExpiryAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2007
+  /contract-lifecycle/summary:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContractLifecycleSummary
+      summary: Contract lifecycle summary by state (0.15.9636)
+      description: |
+        0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractLifecycleSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2008
+  /contract-lifecycle/{id}:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContract
+      summary: One contract with amendments and history (0.15.9636)
+      description: |
+        0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [contract-lifecycle]
+      operationId: updateContract
+      summary: Update a contract (If-Match) (0.15.9636)
+      description: |
+        0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractUpdateInput'}
+      responses:
+        '200':
+          description: The updated contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2009
+  /contract-lifecycle/{id}/amendments:
+    post:
+      tags: [contract-lifecycle]
+      operationId: addContractAmendment
+      summary: Add a contract amendment (0.15.9636)
+      description: |
+        0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractAmendmentInput'}
+      responses:
+        '201':
+          description: The amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2010
+  /contract-lifecycle/{id}/amendments/{amendmentId}:
+    put:
+      tags: [contract-lifecycle]
+      operationId: updateContractAmendment
+      summary: Update a draft amendment (0.15.9636)
+      description: |
+        0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractAmendmentUpdateInput'}
+      responses:
+        '200':
+          description: The amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2011
+  /contract-lifecycle/{id}/amendments/{amendmentId}/apply:
+    post:
+      tags: [contract-lifecycle]
+      operationId: applyContractAmendment
+      summary: Apply an approved amendment (0.15.9636)
+      description: |
+        0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The contract detail after applying.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2012
+  /contract-lifecycle/{id}/amendments/{amendmentId}/approve:
+    post:
+      tags: [contract-lifecycle]
+      operationId: approveContractAmendment
+      summary: Approve an amendment (0.15.9636)
+      description: |
+        0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The approved amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2013
+  /contract-lifecycle/{id}/amendments/{amendmentId}/reject:
+    post:
+      tags: [contract-lifecycle]
+      operationId: rejectContractAmendment
+      summary: Reject an amendment (0.15.9636)
+      description: |
+        0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractReasonInput'}
+      responses:
+        '200':
+          description: The rejected amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2014
+  /contract-lifecycle/{id}/renewal/complete:
+    post:
+      tags: [contract-lifecycle]
+      operationId: completeContractRenewal
+      summary: Complete a contract renewal (0.15.9636)
+      description: |
+        0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_end_date]
+              additionalProperties: false
+              properties:
+                new_end_date: {type: string, format: date}
+                value_delta: {type: number}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: The contract detail after renewal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2015
+  /contract-lifecycle/{id}/renewal/start:
+    post:
+      tags: [contract-lifecycle]
+      operationId: startContractRenewal
+      summary: Start a contract renewal (0.15.9636)
+      description: |
+        0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractReasonInput'}
+      responses:
+        '200':
+          description: The contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2016
+  /contract-lifecycle/{id}/transition:
+    post:
+      tags: [contract-lifecycle]
+      operationId: transitionContract
+      summary: Move a contract through its lifecycle (0.15.9636)
+      description: |
+        0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_state]
+              additionalProperties: false
+              properties:
+                to_state: {$ref: '#/components/schemas/ContractState'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                closure_reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The contract detail after the move.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

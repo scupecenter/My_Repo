@@ -119,6 +119,7 @@ describe('live generation through the one AiInterface', () => {
   });
   it('parses a cited JSON proposal and drops uncited sources', async () => {
     const ai: AiInterface = {
+      assertCostHeadroom: async () => undefined,
       askSettings: async () => ({
         max_records: 20, max_answer_chars: 8000, allow_unanchored: true,
         scope_kinds: [], temperature: 0, system_prompt_extra: '',

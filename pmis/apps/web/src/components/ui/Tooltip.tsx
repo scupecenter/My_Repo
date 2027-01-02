@@ -1,6 +1,6 @@
 import { cloneElement, isValidElement, useId, useState, type ReactElement, type ReactNode } from 'react';
 
-/** Adapted Primer foundation: a tooltip. Shows on hover and on keyboard focus of the
+/** Adapted Carbon foundation: a tooltip. Shows on hover and on keyboard focus of the
  *  wrapped control, and names it through aria-describedby while it exists. The text is
  *  the caller's (i18n); nothing is announced that the caller did not write. */
 interface TooltipProps { text: ReactNode; children: ReactNode; className?: string }

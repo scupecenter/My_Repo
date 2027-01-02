@@ -53,8 +53,26 @@ else
   ok "$CONF_DIR/install.conf holds no secret lines"
 fi
 
+# Protection item 3: installed code and config dirs (checked when present, so this also
+# works before the first install completes). Code is root-owned, read+execute only for
+# the account that runs it; other local users get nothing.
+if [[ -e $CONF_DIR ]]; then check_file "$CONF_DIR" 750 root "$SERVICE_USER"; fi
+if [[ -e $SYSTEM_OPT_DIR ]]; then check_file "$SYSTEM_OPT_DIR" 750 root "$SERVICE_USER"; fi
+if [[ -e $SYSTEM_OPT_DIR/api ]]; then check_file "$SYSTEM_OPT_DIR/api" 750 root "$SERVICE_USER"; fi
+if [[ -e $SYSTEM_WEB_DIR ]]; then check_file "$SYSTEM_WEB_DIR" 750 root www-data; fi
+if [[ -e $SYSTEM_TLS_DIR/privkey.pem ]]; then check_file "$SYSTEM_TLS_DIR/privkey.pem" 600 root root; fi
+# systemd hardening of the API unit (the installer rewrites it on every update).
+if [[ -e /etc/systemd/system/$SYSTEM_API_UNIT.service ]]; then
+  for directive in 'UMask=0027' 'NoNewPrivileges=true' 'ProtectSystem=strict' 'ProtectHome=true' 'PrivateTmp=true' 'CapabilityBoundingSet=' "ReadOnlyPaths=$SYSTEM_OPT_DIR/api $CONF_DIR"; do
+    if grep -qxF "$directive" "/etc/systemd/system/$SYSTEM_API_UNIT.service"; then ok "$SYSTEM_API_UNIT.service has $directive"
+    else bad "$SYSTEM_API_UNIT.service is missing $directive (run update.sh)"; fi
+  done
+fi
+
 # Optional files, checked only when the feature was installed.
 if [[ -e $CONF_DIR/minio.env ]]; then check_file "$CONF_DIR/minio.env" 640 root $SYSTEM_MINIO_USER; fi
+if [[ -e $CONF_DIR/backup.env ]]; then check_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"; fi
+if [[ -e $CONF_DIR/restic.password ]]; then check_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"; fi
 if [[ -e $PG_SECRET ]]; then
   actual=$(stat -c '%a' "$PG_SECRET")
   if [[ $actual == 640 || $actual == 600 ]]; then ok "$PG_SECRET (mode $actual)"

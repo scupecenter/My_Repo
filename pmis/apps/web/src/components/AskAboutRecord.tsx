@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { openAsk, useAskGate } from './AskPanel';
 import { useAiAsk, useAiAskConvert, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, useAiTrainingGrade, useAiTrainingModules, type AiAskAnswer, type AiAskContext, type AiRecordKind, type AiTrainingGrade, type AiTrainingModule } from '@/api/ai';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * "Ask about this record" (contract 0.15.9588): one button on every record page (register record, task, document,
@@ -187,10 +188,10 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
             <div className="flex flex-wrap items-center gap-2" data-testid={`${tid}-sessions`}>
               <button className="btn" data-testid={`${tid}-session-new`} disabled={createSession.isPending} onClick={startSession}>{t('ai.ask.session_new')}</button>
               {(sessions.data ?? []).length > 0 && (
-                <select className="input min-w-0 max-w-full flex-1" data-testid={`${tid}-session-pick`} value="" onChange={(e) => { if (e.target.value) { setSessionId(e.target.value); setTurns(0); } }}>
+                <Select className="input min-w-0 max-w-full flex-1" data-testid={`${tid}-session-pick`} value="" onChange={(e) => { if (e.target.value) { setSessionId(e.target.value); setTurns(0); } }}>
                   <option value="">{t('ai.ask.session_pick')}</option>
                   {(sessions.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.title || t('ai.ask.session_untitled')}</option>)}
-                </select>
+                </Select>
               )}
             </div>
           )}

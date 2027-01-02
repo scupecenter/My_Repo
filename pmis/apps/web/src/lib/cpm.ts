@@ -20,8 +20,8 @@ export interface CpmTask {
   notBefore?: number;
 }
 interface CpmRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
-export interface CpmResult { ok: true; rows: Record<string, CpmRow>; order: string[]; finish: number; deadline: number; path: string[] }
-export interface CpmCycle { ok: false; cycle: string[] }
+interface CpmResult { ok: true; rows: Record<string, CpmRow>; order: string[]; finish: number; deadline: number; path: string[] }
+interface CpmCycle { ok: false; cycle: string[] }
 
 /** Map tasks to the one graph engine: unknown predecessors are ignored, a repeated predecessor keeps its largest lag. */
 function toGraph(tasks: CpmTask[]): { nodes: GraphNode[]; edges: GraphEdge[] } {

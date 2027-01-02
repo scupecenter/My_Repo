@@ -9,7 +9,7 @@ import { DbService } from '../db/db.service';
 import { StorageJobsService } from '../documents/storage-jobs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { IntegrityService } from '../logs/integrity.service';
-import { applyJobHours, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from '../common/job-hours';
+import { applyJobHours, JOB_HOUR_DEFAULTS, resetJobHours, RUN_NOW_CODES, type RunNowCode } from '../common/job-hours';
 import { jobHoursPutSchema, runNowSchema } from './schedules.schema';
 
 interface HoursJson {
@@ -44,6 +44,7 @@ export class SchedulesService extends RefreshingSettingService {
     try {
       const rows = await this.db.client.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
       if (rows[0]) applyJobHours(rows[0].j as unknown as Record<string, unknown>);
+      else resetJobHours(); // setting row gone: back to defaults, timers re-set via listeners
     } catch (e) {
       this.warnKeep(e, 'the job hours');
     }

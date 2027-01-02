@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRegisterLinkHealth, type RegisterLinkHealth } from '@/api/p4c';
 import { useRegisterDefs } from '@/api/registers';
-import { useRegisterLinkCatalogue } from '@/api/registerLinks';
+import { applyLinkMapping, fetchLinkMappingQueue, reenforceRegisterLinks, useRegisterLinkCatalogue } from '@/api/registerLinks';
+import { Select } from '@/components/ui/Select';
 
 type Show = 'all' | 'broken' | 'empty' | 'healthy';
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -31,7 +32,7 @@ export function LinkHealthPanel() {
     const keep = (l: RegisterLinkHealth) => (show === 'all' || (show === 'broken' && l.orphan_rows > 0) || (show === 'empty' && l.empty_rows > 0) || (show === 'healthy' && l.orphan_rows === 0))
       && (!s || `${l.register_key} ${l.field_code} ${l.target_register} ${nameOf(l.register_key)} ${nameOf(l.target_register)}`.toLowerCase().includes(s));
     return items.filter(keep).sort((a, b) => b.orphan_rows - a.orphan_rows || b.empty_rows - a.empty_rows || a.register_key.localeCompare(b.register_key));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- check run keyed by items/show/search/defs/language; the runner identity must not retrigger it
   }, [items, show, search, defs.data, i18n.language]);
   if (q.isLoading || q.isError || !q.data) return null;
   const total = items.reduce((n, l) => ({ rows: n.rows + l.rows, val: n.val + l.with_value, bad: n.bad + l.orphan_rows, empty: n.empty + l.empty_rows }), { rows: 0, val: 0, bad: 0, empty: 0 });
@@ -53,9 +54,9 @@ export function LinkHealthPanel() {
       <p className="text-sm text-mute">{t('links.health_hint')}</p>
       <div className="flex flex-wrap items-center gap-2">
         <input className="input w-56" data-testid="link-health-search" aria-label={t('links.health_search')} placeholder={t('links.health_search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="input w-44" data-testid="link-health-show" aria-label={t('links.health_show')} value={show} onChange={(e) => setShow(e.target.value as Show)}>
+        <Select className="input w-44" data-testid="link-health-show" aria-label={t('links.health_show')} value={show} onChange={(e) => setShow(e.target.value as Show)}>
           {(['all', 'broken', 'empty', 'healthy'] as const).map((s) => <option key={s} value={s}>{t(`links.health_show_${s}`)}</option>)}
-        </select>
+        </Select>
       </div>
       <ul className="space-y-2 text-sm">
         {rows.map((l) => {
@@ -87,6 +88,51 @@ export function LinkHealthPanel() {
         })}
         {rows.length === 0 && <li className="text-mute" data-testid="link-health-none">{t('links.health_none')}</li>}
       </ul>
+      <LinkMappingQueue />
     </div>
+  );
+}
+
+/** REL-18 (999629/999630): unresolved reference values with exact-code
+ *  candidates. Applying one is an explicit admin action with a reason;
+ *  reenforce re-runs the orphan-free enforce switch. */
+function LinkMappingQueue() {
+  const { t } = useTranslation();
+  const [queue, setQueue] = useState<Awaited<ReturnType<typeof fetchLinkMappingQueue>> | null>(null);
+  const [reason, setReason] = useState('');
+  const [out, setOut] = useState('');
+  return (
+    <section className="space-y-2 border-t border-line pt-3" data-testid="link-mapping-queue">
+      <h3 className="font-semibold">{t('links.mapping_queue', { defaultValue: 'Unresolved reference mapping' })}</h3>
+      <div className="flex flex-wrap items-end gap-2">
+        <button type="button" className="btn" data-testid="link-mapping-load"
+          onClick={() => void fetchLinkMappingQueue().then(setQueue)}>
+          {t('links.mapping_load', { defaultValue: 'Load queue' })}</button>
+        <label className="text-sm">{t('links.mapping_reason', { defaultValue: 'Reason' })}
+          <input className="input ms-1" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <button type="button" className="btn" data-testid="link-reenforce"
+          onClick={() => void reenforceRegisterLinks().then((r) => setOut(JSON.stringify(r)))}>
+          {t('links.reenforce', { defaultValue: 'Re-enforce links' })}</button>
+      </div>
+      {queue && (
+        <ul className="space-y-1 text-sm">
+          {queue.map((item, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-2">
+              <span className="mono">{item.register_key}.{item.field_code} = {item.value} ({item.rows})</span>
+              {item.candidates.map((c) => (
+                <button key={c.entity_id} type="button" className="btn" disabled={reason.trim().length < 3}
+                  data-testid={`link-mapping-apply-${c.code}`}
+                  onClick={() => void applyLinkMapping({ register: item.register_key, field: item.field_code,
+                    value: item.value, target: c.entity_id, reason: reason.trim() })
+                    .then((r) => setOut(JSON.stringify(r)))}>
+                  {c.code}</button>
+              ))}
+            </li>
+          ))}
+          {queue.length === 0 && <li className="text-mute">{t('links.mapping_empty', { defaultValue: 'No unresolved values.' })}</li>}
+        </ul>
+      )}
+      {out && <p className="mono text-xs" data-testid="link-mapping-out">{out}</p>}
+    </section>
   );
 }

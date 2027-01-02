@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { progressRagPutSchema } from "./progress-rag.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -19,13 +19,13 @@ interface RagJson {
  */
 @Injectable()
 export class ProgressRagService extends VersionedSettingService<RagJson, typeof progressRagPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: progressRagPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: RagJson }[]>`SELECT progress_rag_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: RagJson }[]>(Prisma.sql`
-        SELECT admin_save_progress_rag(${JSON.stringify(b.items)}::jsonb, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<RagJson>(Prisma.sql`SELECT progress_rag_json() AS j`),
+      save: async (db, b, version) => await db.json<RagJson>(Prisma.sql`
+        SELECT admin_save_progress_rag(${JSON.stringify(b.items)}::jsonb, ${b.reason}::text, ${version}::int) AS j`),
       pick: j => ({ items: j.items }),
     });
   }

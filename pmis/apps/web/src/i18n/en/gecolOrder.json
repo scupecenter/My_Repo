@@ -1,0 +1,13 @@
+{
+  "gecolOrder": {
+    "title": "GECOL order warnings",
+    "note": "Each chain lists GECOL dates in their expected order. A step without a date is skipped; a later step dated before an earlier one warns the reviewer and never blocks. The order and the billing event are to be confirmed by the GECOL team (Q151), so the warnings are off by default.",
+    "enabled": "Warn the reviewer when the GECOL dates are out of order",
+    "chain": "Chain {{n}}",
+    "add_step": "Add a step…",
+    "remove_chain": "Remove this chain",
+    "add_chain": "Add a chain",
+    "billing_after": "The billing conversion follows (contract event)",
+    "billing_none": "No check (not set in the contract yet)"
+  }
+}
