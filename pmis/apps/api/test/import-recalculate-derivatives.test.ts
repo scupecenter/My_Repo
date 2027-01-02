@@ -33,10 +33,10 @@ const record = async (siteId: string, data: Record<string, unknown>) => (await d
    VALUES (gen_random_uuid(), 'risks', $1, $2, false, true, 'entry', 1, 3, 0, $3, $4::jsonb) RETURNING id, data`,
   [siteId, REGION, adminId, JSON.stringify(data)])).rows[0] as { id: string; data: Record<string, unknown> };
 
-const batch = async (source: string) => (await db.query(
+const batch = async (source: string, status = 'applied') => (await db.query(
   `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, rows_total, rows_error, register_key)
-   SELECT (SELECT id FROM template_versions LIMIT 1), $1, $2, $3, 'applied', $4, 1, 0, 'risks' RETURNING id`,
-  [source, `${PREFIX}.xlsx`, randomBytes(16).toString('hex'), adminId])).rows[0].id as string;
+   SELECT (SELECT id FROM template_versions LIMIT 1), $1, $2, $3, $5, $4, 1, 0, 'risks' RETURNING id`,
+  [source, `${PREFIX}.xlsx`, randomBytes(16).toString('hex'), adminId, status])).rows[0].id as string;
 
 const row = (batchId: string, recordId: string) => db.query(
   `INSERT INTO import_batch_rows (batch_id, row_no, sheet, target_entity, target_id, action, payload, diff, errors, decision, register_record_id)
@@ -106,6 +106,32 @@ describe('import recalculates derivatives (9563)', () => {
     await db.query(`SELECT admin_set_imp_recalculate_derivatives(true, false, '{"risks": false}'::jsonb, 'pause recalculation for risks', $1)`, [cur.version]);
     const skippedReg = (await db.query(`SELECT imp_recalculate_batch_derivatives($1) AS r`, [b])).rows[0].r;
     expect(skippedReg).toMatchObject({ recalculated: 0, skipped: true });
+    await db.query('ROLLBACK');
+  });
+
+  it('becoming applied recalculates by itself (AUTO-G13 caller): no manual call, audited once, idempotent', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}C`.toUpperCase() });
+    await field(`${PREFIX}_a`, false, null);
+    await field(`${PREFIX}_b`, false, null);
+    const made = await record(site.id, { risk_id: `${PREFIX}-3`, [`${PREFIX}_a`]: 7, [`${PREFIX}_b`]: 8 });
+    await field(`${PREFIX}_total`, true, { formula: { op: 'sum', a: `${PREFIX}_a`, b: `${PREFIX}_b` } });
+    const b = await batch('template', 'validated');
+    await row(b, made.id);
+    const before = await db.query(`SELECT data -> $2 AS total FROM register_records WHERE id = $1`, [made.id, `${PREFIX}_total`]);
+    expect(before.rows[0].total ?? null).toBeNull();
+    await db.query(`UPDATE import_batches SET status = 'applied' WHERE id = $1`, [b]);
+    const after = await db.query(`SELECT data -> $2 AS total FROM register_records WHERE id = $1`, [made.id, `${PREFIX}_total`]);
+    expect(after.rows[0].total).toBe(15);
+    const audits = await db.query(
+      `SELECT count(*)::int AS n FROM audit_log WHERE entity_type = 'import_batch' AND entity_id = $1 AND action::text = 'import_recalculate_derivatives'`, [b]);
+    expect(audits.rows[0].n).toBe(1);
+    // a later update that does not cross into applied does not re-fire
+    await db.query(`UPDATE import_batches SET rows_total = rows_total WHERE id = $1`, [b]);
+    const again = await db.query(
+      `SELECT count(*)::int AS n FROM audit_log WHERE entity_type = 'import_batch' AND entity_id = $1 AND action::text = 'import_recalculate_derivatives'`, [b]);
+    expect(again.rows[0].n).toBe(1);
     await db.query('ROLLBACK');
   });
 });

@@ -14,8 +14,11 @@
 -- imports.duplicate_rows (0432). The guarded-key triggers keep the setting unwritable by any other door.
 -- RECALCULATION. imp_recalculate_batch_derivatives(batch) re-saves the data of the batch's applied register records, which fires the computed
 -- trigger and refills every derived column from the imported inputs; it returns how many records were recalculated, or why it was skipped, and
--- audits `import_recalculate_derivatives`. A voided record is never touched. Additive: one setting, four functions; no table, column or
--- permission change.
+-- audits `import_recalculate_derivatives`. A voided or superseded record is never touched. CALLER (AUTO-G13 completion): the
+-- z_imp_recalculate_on_applied trigger below fires it in the same transaction whenever a batch becomes applied (synchronous submit/decide
+-- and the background async runner both end in that status transition), so no applied batch waits for a manual call; the transition-only
+-- WHEN makes it idempotent, and a recalculation failure is audited (import_recalculate_skipped) without failing the apply itself.
+-- Additive: one setting, five functions, one trigger on import_batches; no table, column or permission change.
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('imports.recalculate_derivatives', '{"default": true, "external": false, "registers": {}}'::jsonb,
@@ -110,7 +113,7 @@ BEGIN
     RETURN jsonb_build_object('batch_id', b.id, 'register_key', b.register_key, 'external', ext, 'recalculated', 0, 'skipped', true);
   END IF;
   UPDATE public.register_records rr SET data = rr.data
-   WHERE rr.state <> 'voided'
+   WHERE rr.state <> 'voided' AND rr.is_current
      AND rr.id IN (SELECT r.register_record_id FROM public.import_batch_rows r
                     WHERE r.batch_id = b.id AND r.register_record_id IS NOT NULL);
   GET DIAGNOSTICS n = ROW_COUNT;
@@ -118,6 +121,32 @@ BEGIN
     jsonb_build_object('register_key', b.register_key, 'source', b.source, 'external', ext, 'recalculated', n), NULL);
   RETURN jsonb_build_object('batch_id', b.id, 'register_key', b.register_key, 'external', ext, 'recalculated', n, 'skipped', false);
 END $$;
+
+-- AUTO-G13 caller: recalculate automatically when a batch becomes applied. Best effort per batch: a failure never
+-- rolls back the apply; it is audited so the stale batch is visible and the function can be re-run by hand (idempotent).
+CREATE OR REPLACE FUNCTION imp_recalculate_on_applied() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  BEGIN
+    PERFORM public.imp_recalculate_batch_derivatives(NEW.id);
+  EXCEPTION WHEN OTHERS THEN
+    BEGIN
+      IF public.app_actor() IS NOT NULL THEN
+        PERFORM public.log_audit_write('import_recalculate_skipped', 'import_batch', NEW.id::text, NULL,
+          jsonb_build_object('register_key', NEW.register_key, 'source', NEW.source,
+                             'error', left(coalesce(SQLERRM, ''), 200)), NULL);
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
+  END;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS z_imp_recalculate_on_applied ON import_batches;
+CREATE TRIGGER z_imp_recalculate_on_applied AFTER UPDATE OF status ON import_batches FOR EACH ROW
+  WHEN (NEW.status = 'applied' AND OLD.status IS DISTINCT FROM 'applied')
+  EXECUTE FUNCTION imp_recalculate_on_applied();
 
 DROP TRIGGER IF EXISTS b_settings_imp_recalc ON settings;
 DROP TRIGGER IF EXISTS b_settings_imp_recalc_update ON settings;
@@ -135,7 +164,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['imp_recalculate_derivatives_enabled(text, boolean)', 'imp_recalculate_derivatives_json()',
                            'admin_set_imp_recalculate_derivatives(boolean, boolean, jsonb, text, integer)',
-                           'imp_recalculate_batch_derivatives(uuid)'] LOOP
+                           'imp_recalculate_batch_derivatives(uuid)', 'imp_recalculate_on_applied()'] LOOP
     EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
     EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';
