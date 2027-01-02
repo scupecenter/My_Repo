@@ -19,6 +19,8 @@
 import { request as httpsRequest } from 'node:https';
 import { createHash, randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
+import { isBlockedAddress } from '../integrations/pinned-https';
+import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
 import { hostAllowlisted, isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { gmailAttachmentRefs, gmailRawMessage, parseGmailMessage, scrubMailSecrets } from './mail-connector';
 
@@ -258,6 +260,8 @@ const UA = 'pmis-mailbox/1.0';
 const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
+/** Exact hosts the operator allowlisted for legitimate on-prem mail servers (MAIL_HOST_ALLOWLIST via APP_CONFIG). */
+function mailHostAllowlisted(host: string): boolean { return mailHostAllowlistedShared(host); }
 /**
  * Exact hosts a System Admin allowlisted in Settings (security.mail_host_allowlist,
  * default empty/OFF; carrier #4511) for legitimate on-prem mail servers. The list is
@@ -276,12 +280,10 @@ function checkedAttachment(filename: string, contentType: string, bytes: Buffer)
   if (bytes.length > MAIL_ATTACHMENT_MAX_BYTES) throw new Error(`mail attachment ${filename} is over 10 MB; sync stopped, nothing was dropped silently`);
   return { filename: filename.slice(0, 255), content_type: contentType, size: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'), content_b64: bytes.toString('base64') };
-}
 function checkedAttachmentCount(count: number): void {
   if (count > MAIL_ATTACHMENT_MAX_COUNT) {
     throw new Error(`mail message carries ${count} attachments (limit ${MAIL_ATTACHMENT_MAX_COUNT}); sync stopped, nothing was dropped silently`);
   }
-}
 
 /** One address rule for every outbound connection: the BlockList-style parser of the webhook guard judges v4-mapped (::ffff:7f00:1 too), NAT64 and 6to4 forms by their embedded IPv4. */
 export function isPrivateAddress(address: string): boolean {

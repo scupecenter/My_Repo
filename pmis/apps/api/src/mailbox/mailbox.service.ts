@@ -1,4 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { TickingJobService } from '../platform/ticking-job.service';
+import { DbDoorService } from '../platform/db-door';
+import { gated } from '../jobs/job-gate';
+import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
 import { parseEncKey, encryptSecret, decryptSecret } from '../common/totp';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -38,8 +42,50 @@ type J = Record<string, unknown>;
  * log, a delivery row or an error answer.
  */
 @Injectable()
-export class MailboxService {
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+export class MailboxService extends TickingJobService {
+  constructor(db: DbService, @Inject(APP_CONFIG) config: AppConfig, dbDoor: DbDoorService) { super(db, dbDoor, 'Mailbox', config, 60_000, 'mailbox_sync'); }
+
+  /** INT-07: automatic sync for due accounts (job mailbox_sync, seeded OFF until enabled in Settings). */
+  protected tick(): void {
+    void gated(this.db, 'mailbox_sync', () => this.syncDue())
+      .catch((e: unknown) => this.log.warn(`mailbox_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+  }
+
+  /** Claim due accounts (SKIP LOCKED in the door), sync each as the signed job, record outcome/backoff. */
+  async syncDue(): Promise<{ claimed: number; ok: number; failed: number }> {
+    const out = { claimed: 0, ok: 0, failed: 0 };
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('mailbox_sync'));
+      const r = await tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT mailbox_sync_claim(${20}::int) AS j`);
+      return (r[0]?.j ?? []) as Record<string, unknown>[];
+    }).catch(() => [] as Record<string, unknown>[]);
+    for (const row of rows) {
+      out.claimed += 1;
+      try {
+        const acc = row.account as unknown as MailboxAccountShape;
+        const plain = decryptSecret(this.encKey(), acc.id, String(row.secret_enc)).toString('utf8');
+        const parsed = JSON.parse(plain) as { main?: unknown; smtp?: unknown };
+        if (typeof parsed.main !== 'string') throw new Error('bad secret shape');
+        const provider = mailProviderFor(acc, parsed.main, typeof parsed.smtp === 'string' && parsed.smtp !== '' ? parsed.smtp : null);
+        await provider.check();
+        const f = await provider.fetch(null, 50);
+        const messages = f.messages.map((m) => this.sanitizeMessage(m));
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('mailbox_sync'));
+          await tx.$queryRaw(Prisma.sql`SELECT mailbox_sync_record(${acc.id}::uuid, ${'ok'}::text, ${`stored ${messages.length}`}::text, ${JSON.stringify(messages)}::jsonb, ${f.cursor}::text, ${null}::text) AS j`);
+        });
+        out.ok += 1;
+      } catch (e) {
+        out.failed += 1;
+        const detail = e instanceof Error ? e.message.slice(0, 500) : 'sync failed';
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('mailbox_sync'));
+          await tx.$queryRaw(Prisma.sql`SELECT mailbox_sync_record(${String((row.account as Record<string, unknown>).id)}::uuid, ${'error'}::text, ${detail}::text, ${null}::jsonb, ${null}::text, ${detail}::text) AS j`);
+        }).catch((e: unknown) => { this.log.error(`mailbox_sync error record write failed: ${e instanceof Error ? e.message : 'error'}`); });
+      }
+    }
+    return out;
+  }
 
   private async call<T>(sql: Prisma.Sql): Promise<T> {
     try {

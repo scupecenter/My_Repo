@@ -7,9 +7,9 @@ describe('Mail emit + Report reader wiring (17+49)', () => {
     expect(svc).toContain('mail_watch_emit');
     expect(svc).toContain("acc.provider === 'gmail'");
     expect(svc).toContain('gmail-history:');
-    const mig = read('../prisma/migrations/12763_mail_rls_watch/migration.sql');
+    const mig = read('../prisma/migrations/202701021501_mail_rls_watch/migration.sql');
     expect(mig).toContain("automation_emit_event('mail', 'mail.gmail.watch'");
-    expect(read('../../../db/sql/12763_mail_rls_watch.sql')).toBe(mig);
+    expect(read('../../../db/sql/202701021501_mail_rls_watch.sql')).toBe(mig);
   });
   it('Report Center reader reads mail_provider_report_json', () => {
     const reports = read('../src/reports/reports.service.ts');

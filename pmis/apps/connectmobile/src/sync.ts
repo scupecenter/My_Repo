@@ -5,6 +5,8 @@
  * ordered groups, idempotency key = client action id, attention instead of
  * silent drops, approvals never queued offline.
  */
+import { maySync } from './device-revocation.js';
+
 export type ConnectMobileActionState = 'waiting' | 'attention' | 'done';
 
 export interface ConnectMobileAction {
@@ -51,7 +53,7 @@ export interface SyncStore {
 export interface SyncResult {
   sent: number;
   attention: number;
-  stopped: 'offline' | 'auth' | null;
+  stopped: 'offline' | 'auth' | 'revoked' | null;
 }
 
 /** Same ordering/blocking rules as fieldSync.syncOutbox, storage-agnostic for SQLite on device. */
@@ -65,7 +67,12 @@ const syncInFlight = new WeakMap<SyncStore, Promise<SyncResult>>();
 export function syncActions(
   store: SyncStore,
   send: (action: ConnectMobileAction) => Promise<SendOutcome>,
+  revocation?: { deviceId: string; revokedDeviceIds: readonly string[] },
 ): Promise<SyncResult> {
+  // A revoked device never syncs again: no queued action runs.
+  if (revocation && !maySync(revocation.revokedDeviceIds, revocation.deviceId)) {
+    return Promise.resolve({ sent: 0, attention: 0, stopped: 'revoked' as const });
+  }
   const existing = syncInFlight.get(store);
   if (existing) return existing;
   const pass = syncActionsOnce(store, send);

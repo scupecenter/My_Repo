@@ -7,7 +7,7 @@ import { mobileMailRows, type MobileMailProvider, type MobileMailRow } from '../
 export type MailModuleState = components['schemas']['MailModule'];
 export type MailAccount = components['schemas']['MailAccount'];
 export type MailMessageRow = components['schemas']['MailMessageRow'];
-export type MailMessage = components['schemas']['MailMessage'];
+type MailMessage = components['schemas']['MailMessage'];
 export type MailSyncLogRow = components['schemas']['MailSyncLogRow'];
 export type MailSharedInbox = components['schemas']['MailSharedInbox'];
 export type MailSharedItem = components['schemas']['MailSharedItem'];

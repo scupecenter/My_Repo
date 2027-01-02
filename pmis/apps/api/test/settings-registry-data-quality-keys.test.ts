@@ -26,7 +26,7 @@ const LIVE: Record<string, Record<string, unknown>> = {
       snapshot_retention_days: 365, pmo_register_keys: [], maintenance_mute_until: null,
     },
     owner_door: 'admin_set_data_quality_trends',
-    screen: '/settings/data-quality', scopes: ['global'],
+    screen: '/admin/settings/data-quality', scopes: ['global'],
   },
   'data_quality.anomaly': {
     group: 'data_quality', kind: 'object',
@@ -35,7 +35,7 @@ const LIVE: Record<string, Record<string, unknown>> = {
       maintenance_until: null, min_history_days: 14, baseline_days: 30,
     },
     owner_door: 'admin_set_data_quality_anomaly',
-    screen: '/settings/data-quality', scopes: ['global'],
+    screen: '/admin/settings/data-quality', scopes: ['global'],
   },
 };
 

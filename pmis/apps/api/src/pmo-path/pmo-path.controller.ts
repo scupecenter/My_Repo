@@ -55,7 +55,7 @@ export class PmoPathController {
     @Query("title") title: string | undefined,
     @Query("requested_by") requestedBy: string | undefined,
   ) {
-    return this.svc.dedupeCheck(auth, siteId, title, requestedBy);
+    return this.svc.dedupeCheck(auth, siteId, title, requestedBy ?? auth.user.id);
   }
 
   @Get("demands/:id/funding-quorum")
@@ -82,6 +82,11 @@ export class PmoPathController {
   @Get("gate-decisions/:id/deliveries")
   async gateDeliveries(@Auth() auth: AuthContext, @Param("id") id: string) {
     return this.svc.gateDeliveries(auth, id);
+  }
+
+  @Get("gate-executions")
+  async gateExecutions(@Auth() auth: AuthContext, @Query("state") state?: string) {
+    return this.svc.gateExecutions(auth, state);
   }
 
   @Post("gate-decisions/:id/execution-complete")

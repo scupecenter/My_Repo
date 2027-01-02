@@ -237,6 +237,7 @@ export function smtpFromTransport(rt: TransportRuntime | null): MailConfig | nul
     fromHeader: from,
     rejectUnauthorized: c.verify_certificate !== false,
     timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
+    heloName: str(c.helo_name) || 'workspace.localdomain',
     heloName: str(c.helo_name) || 'mail.localdomain',
   };
 }

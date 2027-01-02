@@ -20,7 +20,7 @@ export interface AskPresencePrefs {
 export const ASK_SURFACES = ['connect', 'reports', 'records', 'tables', 'centres'] as const;
 const ASK_PANEL_MIN = 360;
 const ASK_PANEL_MAX = 560;
-const KEY = 'sham.askPresence';
+const KEY = 'workspace.askPresence';
 const DEFAULT_ASK_PRESENCE: AskPresencePrefs = {
   show: 'full', panelSide: 'end', panelWidth: 460, mobileEntry: 'fab', excludedSurfaces: [],
 };

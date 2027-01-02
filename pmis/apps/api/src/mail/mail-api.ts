@@ -230,6 +230,7 @@ export function mailApiSendCall(cfg: MailApiConfig,
       body: form.toString() };
   }
   // Mailgun takes file parts: one multipart/form-data body, attachment bytes raw.
+  const boundary = `workspace-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}-${attachments.length}`;
   const boundary = `mail-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}-${attachments.length}`;
   const chunks: Buffer[] = [];
   for (const [k, v] of [['from', from], ['to', m.to], ['subject', m.subject], ['text', m.text]] as const) {
@@ -384,7 +385,6 @@ export async function mailApiTest(cfg: MailApiConfig): Promise<{ ok: boolean; de
       return r.status >= 200 && r.status < 300
         ? { ok: true, detail: 'gmail profile answered; the client, refresh token and secret work.' }
         : { ok: false, detail: `gmail profile answered ${r.status}; check the connected account.` };
-    }
     const r = await call(cfg, mailApiProbeCall(cfg), 'GET');
     return r.status >= 200 && r.status < 300
       ? { ok: true, detail: `${cfg.provider} answered ${r.status}; the key works.` }

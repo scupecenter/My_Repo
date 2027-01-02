@@ -17,7 +17,7 @@ import type { NavItem } from './navItems';
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 400;
 export const SIDEBAR_DEFAULT = 240;
-const K = { collapsed: 'sham.nav.collapsed', sites: 'sham.nav.sites_open', favs: 'sham.nav.favs', recent: 'sham.nav.recent' };
+const K = { collapsed: 'workspace.nav.collapsed', sites: 'workspace.nav.sites_open', favs: 'workspace.nav.favs', recent: 'workspace.nav.recent' };
 const RECENT_MAX = 5;
 
 /** Stored list of strings, tolerant of anything else that may sit in localStorage. */

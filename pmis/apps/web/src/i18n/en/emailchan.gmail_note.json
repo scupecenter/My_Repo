@@ -1,0 +1,3 @@
+{
+  "emailchan.gmail_note": "Enter the Gmail refresh token and OAuth client secret below; both are sealed write-only and never shown. Save as a draft, run Test Connection, then enable."
+}

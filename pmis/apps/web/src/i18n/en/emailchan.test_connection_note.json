@@ -1,0 +1,3 @@
+{
+  "emailchan.test_connection_note": "Save as a draft (channel off), run Test Connection, then enable. Any later edit voids the test and blocks enabling until a fresh test passes."
+}

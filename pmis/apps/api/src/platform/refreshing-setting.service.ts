@@ -1,4 +1,5 @@
 import { Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import type { DbService } from '../db/db.service';
 
 export interface UpdatedBy {
@@ -16,23 +17,23 @@ export interface UpdatedBy {
  */
 export abstract class RefreshingSettingService implements OnModuleInit, OnModuleDestroy {
   protected readonly log: Logger;
-  private timer: NodeJS.Timeout | undefined;
+  private readonly code: string;
 
   protected constructor(
     protected readonly db: DbService,
     loggerName: string,
   ) {
     this.log = new Logger(loggerName);
+    this.code = 'refresh_' + loggerName.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('_');
   }
 
   onModuleInit(): void {
     void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), 30_000);
-    this.timer.unref();
+    unifiedScheduler.register(this.code, 30_000, () => this.refresh());
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    unifiedScheduler.unregister(this.code);
   }
 
   /** Reads the effective values outside any request. A failure keeps the previous values. */

@@ -13,7 +13,7 @@ import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
 import { limit } from '../common/ops-limits';
 import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
-import { signTemplateIdentity } from '../imports/excel-identity';
+import { signTemplateIdentityRouted } from '../imports/excel-identity';
 import { enforceExcelDownloadRateLimit } from '../imports/excel-upload-gate';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
@@ -503,7 +503,7 @@ export class TemplatesService {
           if (c.type === 'multi_site' && Array.isArray(v)) v = v.map((id) => sitesById.find((x) => x.id === id)?.site_code ?? String(id)).join('; ');
           if (c.type === 'multi_list' && Array.isArray(v)) v = v.join('; ');
           if (c.type === 'warehouse_item' && typeof v === 'string') v = itemsById.find((x) => x.id === v)?.item_code ?? v;
-          // a child list is shown, one row per line, and never read back (the rows are entered in Sham EPM, so an action is never entered twice)
+          // a child list is shown, one row per line, and never read back (the rows are entered in Workspace, so an action is never entered twice)
           if (c.code === 'members' && Array.isArray(v)) {
             // Q519: the members are typed back as "employee ID:role[:lead]" (read on upload)
             v = (v as Record<string, unknown>[]).map((m) => `${person(m.user_id)}:${String(m.member_role ?? '')}${m.is_lead === true ? ':lead' : ''}`).join('; ');
@@ -764,7 +764,7 @@ export class TemplatesService {
     t: TemplateRow, parts: BookPart[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelWorkbook) => void; structure?: StructureField[] }, extraKv: [string, string | number][],
   ): Promise<Buffer> {
     const wb = createExcelWorkbook('templates');
-    wb.creator = 'Sham EPM';
+    wb.creator = 'Workspace';
     wb.created = meta.issuedAt;
     wb.title = `${t.template_id} v${t.current_version}`;
     const isSite = t.kind === 'stream' || t.kind === 'master';
@@ -802,6 +802,20 @@ export class TemplatesService {
     // BEFORE the identity is signed, so the signed sheet set is the issued sheet set and the
     // re-uploadable error report verifies instead of being refused for an unsigned extra sheet.
     meta.extra?.(wb);
+    const identityRows = await signTemplateIdentityRouted({
+      template_id: t.template_id,
+      version: t.current_version,
+      kind: t.kind,
+      project_scope: t.register_key ?? t.stream_code ?? t.module_key ?? '',
+      source: 'template_engine',
+      header_checksum: t.header_checksum,
+      field_set_hash: t.field_set_hash ?? '',
+      sheets: wb.worksheets.map((w) => w.name),
+      parts: extraKv.filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`),
+      issued_by: meta.employeeId ?? '',
+      issued_at: meta.issuedAt.toISOString(),
+      prefilled: meta.prefill,
+    });
     // the hidden sheet that makes the file an approved template
     const kv: [string, string | number][] = [
       ['template_id', t.template_id],
@@ -819,20 +833,8 @@ export class TemplatesService {
       ...extraKv,
       // Item 4: the cryptographic identity — an HMAC over template/project scope/source/version,
       // checksums and the exact sheet set, verified by the import engine before any row is read.
-      ...signTemplateIdentity({
-        template_id: t.template_id,
-        version: t.current_version,
-        kind: t.kind,
-        project_scope: t.register_key ?? t.stream_code ?? t.module_key ?? '',
-        source: 'template_engine',
-        header_checksum: t.header_checksum,
-        field_set_hash: t.field_set_hash ?? '',
-        sheets: wb.worksheets.map((w) => w.name),
-        parts: extraKv.filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`),
-        issued_by: meta.employeeId ?? '',
-        issued_at: meta.issuedAt.toISOString(),
-        prefilled: meta.prefill,
-      }),
+      // Item 11: routed through the imposed HSM/KMS provider when one is imposed (fail-closed).
+      ...identityRows,
     ];
     kv.forEach(([k, v], i) => { tpl.getCell(i + 1, 1).value = k; tpl.getCell(i + 1, 2).value = v; });
     tpl.state = 'veryHidden';
@@ -841,49 +843,49 @@ export class TemplatesService {
     ins.getColumn(1).width = 110;
     const lines = isSite
       ? [
-        `Sham EPM approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
+        `Workspace approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
         t.kind === 'master'
-          ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Sham EPM. Do not rename, move or delete the columns you use, and do not change the header row.'
-          : 'Fill the sheet "Data" (one row per site) and upload the same file in Sham EPM. Do not rename, move, add or delete columns, and do not change the header row: Sham EPM refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham EPM issues a new version.',
+          ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Workspace. Do not rename, move or delete the columns you use, and do not change the header row.'
+          : 'Fill the sheet "Data" (one row per site) and upload the same file in Workspace. Do not rename, move, add or delete columns, and do not change the header row: Workspace refuses a changed file.',
+        'Files from an older version of the template are refused: download the template again when Workspace issues a new version.',
         'Grey columns are calculated, set by the workflow (submitted and approved dates), or owned by a register (for example As-Built): they are shown for information and are never read. Enter register data in its register.',
         'Leave a cell empty to keep the current value. An empty cell never clears a value.',
         'Submit for Review (the default): each task you fill is entered as the Data Entry holder (L1) and submitted; it needs its actual date and its mandatory documents (upload them on the task first), exactly as on the task screen. Save Draft / Planning (chosen at upload) saves the planned dates and values without submitting (Q206).',
         'A pending task is started with its Actual Start (or, for a task without an Actual Start column, its actual date); today is never used (Q209).',
         'A task that is locked by a closed gate, waits for a predecessor, or is already in review is held, never refused; send the batch again once it opens (Q208). Nothing is approved until L2 (Data Reviewer & Approver) decides each task.',
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas. The sheet "Columns" lists every header with its Master column and task.',
-        ...(t.kind === 'master' ? ['Columns that Sham EPM does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
+        ...(t.kind === 'master' ? ['Columns that Workspace does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
         '',
-        'قالب معتمد من نظام Sham EPM. املأ الورقة وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
+        'قالب معتمد من نظام Workspace. املأ الورقة وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'الأعمدة الرمادية محسوبة أو يحددها سير العمل أو يملكها سجل آخر: تظهر للعلم ولا تُقرأ. أدخل بيانات السجلات في سجلها. الخلية الفارغة لا تمسح قيمة موجودة.',
         'تُدخل كل مهمة تملؤها بصفة مُدخل البيانات (L1) وتُرسل، وتحتاج تاريخها الفعلي ومستنداتها الإلزامية كما في شاشة المهمة. المهمة المقفلة ببوابة مغلقة تُرفض، وتُعلَّق التي تنتظر سابقتها أو قيد المراجعة. لا يُعتمد شيء قبل قرار L2.',
       ]
       : t.kind === 'sites'
       ? [
-        `Sham EPM approved template ${t.template_id}, version ${t.current_version} (New sites).`,
-        'Fill the sheet "Data" (one row per new site) and upload the same file in Sham EPM. Do not rename, move, add or delete columns, and do not change the header row: Sham EPM refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham EPM issues a new version.',
+        `Workspace approved template ${t.template_id}, version ${t.current_version} (New sites).`,
+        'Fill the sheet "Data" (one row per new site) and upload the same file in Workspace. Do not rename, move, add or delete columns, and do not change the header row: Workspace refuses a changed file.',
+        'Files from an older version of the template are refused: download the template again when Workspace issues a new version.',
         'Required: Site ID, Region, Site Name (EN) and Delivery Scenario. The Site ID is unique for ever: a Site ID that exists, also one of a cancelled site, is refused. The region may be a region name, its code or a known alias (for example "Tripoli Area").',
         'Scope columns take Yes, No or blank. A cluster that does not exist yet is created in the region of the site when L2 approves. Overall Status is Not Started (or blank) or Cancelled: a Cancelled row creates the site and then cancels it, so its history exists.',
         'Landlord and contact details (names, phones, e-mails) are not loaded: the template has no such columns.',
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas.',
         'The upload becomes a batch. No site exists until the rows have gone through L1 (you send the batch) and L2 (Data Reviewer & Approver approves each row or all at once, with step-up).',
         '',
-        'قالب معتمد من نظام Sham EPM لإنشاء مواقع جديدة. املأ الورقة Data (صف لكل موقع) وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
+        'قالب معتمد من نظام Workspace لإنشاء مواقع جديدة. املأ الورقة Data (صف لكل موقع) وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'المطلوب: رقم الموقع والمنطقة والاسم بالإنجليزية وسيناريو التسليم. رقم الموقع لا يتكرر أبدا حتى لموقع ملغى. لا تُحمَّل بيانات المالك وجهات الاتصال.',
         'لا يُنشأ أي موقع قبل أن يعتمده مراجع البيانات (L2) بعد إرسال الدفعة منك (L1).',
       ]
       : [
-        `Sham EPM approved template ${t.template_id}, version ${t.current_version}.`,
-        'Fill the sheet "Data" and upload the same file in Sham EPM. Do not rename, move, add or delete columns, and do not change the header row: Sham EPM refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham EPM issues a new version.',
-        'Grey columns are calculated or fixed by Sham EPM. They are shown for information and are never read.',
+        `Workspace approved template ${t.template_id}, version ${t.current_version}.`,
+        'Fill the sheet "Data" and upload the same file in Workspace. Do not rename, move, add or delete columns, and do not change the header row: Workspace refuses a changed file.',
+        'Files from an older version of the template are refused: download the template again when Workspace issues a new version.',
+        'Grey columns are calculated or fixed by Workspace. They are shown for information and are never read.',
         'Leave a cell empty to keep the current value. An empty cell never clears a value.',
         'The Record ID column is filled in a pre-filled copy. A row with a Record ID updates that record; a row without one is matched by its key (see the register), or creates a new record.',
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas.',
         'The upload becomes a batch. Nothing reaches the register until each row has gone through the normal Entry then Review / Approve levels of its register.',
         '',
-        'قالب معتمد من نظام Sham EPM. املأ الورقة Data وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
+        'قالب معتمد من نظام Workspace. املأ الورقة Data وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'تبقى الخلية الفارغة بلا تغيير ولا تمسح قيمة موجودة. تمرّ كل صفوف الرفع على مستويات الإدخال والمراجعة والاعتماد المعتادة.',
       ];
     lines.forEach((l, i) => { const cell = ins.getCell(i + 1, 1); cell.value = l; cell.alignment = { wrapText: true, vertical: 'top' }; });
