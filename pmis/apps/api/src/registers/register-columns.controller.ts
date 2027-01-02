@@ -4,9 +4,9 @@ import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ExportAction } from '../security/export-lock';
-import { UploadInterceptor, type UploadedFile } from '../templates/upload.interceptor';
+import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
 import { RegisterColumnsService } from './register-columns.service';
 import { StructureProposalsService } from './structure-proposals.service';
@@ -58,6 +58,11 @@ export class RegisterColumnsController {
   @Put(':key/fields/:code/prefill-from-last')
   async setPrefill(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     return this.tag(res, await this.cols.setPrefill(key, code, ifMatch, body));
+  }
+
+  @Put(':key/fields/:code/warn-duplicates')
+  async setWarnDuplicates(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.setWarnDuplicates(key, code, ifMatch, body));
   }
 
   @Delete(':key/fields/:code')

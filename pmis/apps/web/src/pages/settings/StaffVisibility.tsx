@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 
 type F = 'email' | 'phone';
 
@@ -47,7 +48,7 @@ export function StaffVisibility() {
       {(['email', 'phone'] as const).map((f) => (
         <section key={f} className="card space-y-2 p-4" data-testid={`sv-${f}`}>
           <h2 className="font-bold">{t(`card.${f}`)}</h2>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`sv-${f}-default`} checked={d[f].default_visible} onChange={(e) => patch(f, { default_visible: e.target.checked })} />{t('sv.default_visible')}</label>
+          <Switch label={t('sv.default_visible')} data-testid={`sv-${f}-default`} checked={d[f].default_visible} onChange={(e) => patch(f, { default_visible: e.target.checked })} />
           {!d[f].default_visible && <div><b className="text-sm">{t('sv.allow')}</b><Assignees id={`sv-${f}-allow`} list={d[f].allow} onChange={(allow) => patch(f, { allow })} /></div>}
           <div><b className="text-sm">{t('sv.deny')}</b><Assignees id={`sv-${f}-deny`} list={d[f].deny} onChange={(deny) => patch(f, { deny })} /><p className="text-xs text-mute">{t('sv.deny_wins')}</p></div>
         </section>))}

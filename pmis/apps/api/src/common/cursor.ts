@@ -17,7 +17,7 @@ export function decodeCursor(cursor: string | undefined, arity: number): string[
 
 export function parseLimit(raw: unknown): number {
   if (raw === undefined || raw === '') return 50;
-  const n = typeof raw === 'string' && /^[0-9]+$/.test(raw) ? Number(raw) : NaN;
+  const n = typeof raw === 'string' && /^[0-9]+$/.test(raw) ? Number(raw) : Number.NaN;
   if (!Number.isInteger(n) || n < 1 || n > 200) {
     throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is an integer from 1 to 200.' }]);
   }

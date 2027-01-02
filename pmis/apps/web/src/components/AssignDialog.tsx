@@ -4,6 +4,7 @@ import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
 import { regionChoice, useRegions } from '@/api/sites';
 import type { BulkAssignRequest, BulkResult, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
+import { RequiredMark } from './RequiredMark';
 import { PeoplePicker } from './PeoplePicker';
 import { ScopePicker, useModuleOptions } from './ScopePicker';
 import { useToast } from './Toast';
@@ -84,7 +85,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <b className="text-sm">{mode === 'role' ? t('assign.pick_role') : t('assign.pick_roles')}</b>
+          <b className="text-sm">{mode === 'role' ? t('assign.pick_role') : t('assign.pick_roles')}<RequiredMark /></b>
           {mode === 'role' ? (
             <select className="input mt-1" data-testid="assign-role-select" aria-label={t('assign.pick_role')} value={roleIds[0] ?? ''} onChange={(e) => { setRoleIds(e.target.value ? [e.target.value] : []); }}>
               <option value="">—</option>{activeRoles.map((r) => <option key={r.id} value={r.id}>{rname(r)}</option>)}
@@ -98,7 +99,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
           )}
         </div>
         <div>
-          <b className="text-sm">{mode === 'role' ? t('assign.pick_people') : t('assign.pick_person')}</b>
+          <b className="text-sm">{mode === 'role' ? t('assign.pick_people') : t('assign.pick_person')}<RequiredMark /></b>
           <div className="mt-1"><PeoplePicker id="assign-people" value={people} single={mode === 'person'} onChange={(v) => setPeople(v)} /></div>
         </div>
       </div>

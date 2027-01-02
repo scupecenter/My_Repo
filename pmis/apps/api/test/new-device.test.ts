@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import type { Client as Pg } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { MailService } from '../src/mail/mail.service';
 import { API, Api, beginAs, makeUser, setCookies, startApp, superDb } from './helpers';
@@ -29,6 +29,11 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
 });
 beforeEach(() => app.get(RateLimiter).reset());
+afterEach(async () => {
+  // Per test, not only in afterAll: the parallel files share this database, so the switch must stay on for the
+  // shortest time possible; a setup sign-in in another suite meets it otherwise (user-purge caught a 403 that way).
+  await db.query(`UPDATE settings SET value = '${CFG_OFF}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.new_device_code'`);
+});
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '${CFG_OFF}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.new_device_code'`);
   await db.end();
@@ -44,11 +49,11 @@ const off = async () => { const r = await putCfg({ enabled: false }); expect([20
 const cookieOf = (res: request.Response, name: string): string | undefined => setCookies(res).find((c) => c.startsWith(`${name}=`))?.split(';')[0]!.slice(name.length + 1);
 const signIn = (email: string, password: string, device?: string, ip = newIp()) => {
   const t = request(app.getHttpServer()).post(`${API}/auth/local/login`).set('X-Forwarded-For', ip);
-  if (device) t.set('Cookie', `pmis_dev=${device}`);
+  if (device) t.set('Cookie', `sham_dev=${device}`);
   return t.send({ identifier: email, password });
 };
 const sendCode = (pending: string, code: string, ip = newIp()) =>
-  request(app.getHttpServer()).post(`${API}/auth/local/2fa/device-code`).set('X-Forwarded-For', ip).set('Cookie', `pmis_2fa=${pending}`).send({ code });
+  request(app.getHttpServer()).post(`${API}/auth/local/2fa/device-code`).set('X-Forwarded-For', ip).set('Cookie', `sham_2fa=${pending}`).send({ code });
 const mailedCode = async (userId: string): Promise<string> => {
   const r = await db.query(`SELECT body_text, sensitive FROM mail_outbox WHERE to_user_id = $1 AND kind = 'identity.new_device_code' ORDER BY created_at DESC LIMIT 1`, [userId]);
   expect(r.rows[0].sensitive).toBe(true);
@@ -65,7 +70,7 @@ describe('off by default', () => {
     const res = await signIn(u.email, u.password);
     expect(res.status).toBe(200);
     expect(res.body.authenticated).toBe(true);
-    expect(cookieOf(res, 'pmis_dev')).toBeUndefined();
+    expect(cookieOf(res, 'sham_dev')).toBeUndefined();
     expect(await mailCount(u.id)).toBe(0);
     const plain = new Api(app);
     const pl = await plain.login(u.email, u.password);
@@ -84,17 +89,17 @@ describe('turned on', () => {
       const first = await signIn(u.email, u.password);
       expect(first.status).toBe(200);
       expect(first.body).toMatchObject({ authenticated: false, next: 'device_code' });
-      const device = cookieOf(first, 'pmis_dev')!;
-      const pending = cookieOf(first, 'pmis_2fa')!;
+      const device = cookieOf(first, 'sham_dev')!;
+      const pending = cookieOf(first, 'sham_2fa')!;
       expect(device).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(first.headers['set-cookie']).toBeDefined();
-      expect(cookieOf(first, 'pmis_session')).toBeUndefined();
+      expect(cookieOf(first, 'sham_session')).toBeUndefined();
       const code = await mailedCode(u.id);
       const wrong = await sendCode(pending, code === '000000' ? '111111' : '000000');
       expect(wrong.status).toBe(422);
       const ok = await sendCode(pending, code);
       expect(ok.status).toBe(200);
-      expect(cookieOf(ok, 'pmis_session')).toBeDefined();
+      expect(cookieOf(ok, 'sham_session')).toBeDefined();
       // only hashes are stored
       const stored = await q<{ device_hash: string }>(db, `SELECT device_hash FROM auth_known_device WHERE user_id = $1`, [u.id]);
       expect(stored).toHaveLength(1);
@@ -119,14 +124,14 @@ describe('turned on', () => {
     try {
       const u = await makeUser(db, { assigned: true });
       const first = await signIn(u.email, u.password);
-      const pending = cookieOf(first, 'pmis_2fa')!;
+      const pending = cookieOf(first, 'sham_2fa')!;
       const code = await mailedCode(u.id);
       const bad = code === '000000' ? '111111' : '000000';
       for (let i = 0; i < 5; i++) expect((await sendCode(pending, bad)).status).toBe(i < 4 ? 422 : 401); // the fifth ends the challenge
       expect((await sendCode(pending, code)).status).toBe(401); // the challenge is over, even for the right code
       const second = await signIn(u.email, u.password);
       expect(second.body).toMatchObject({ next: 'device_code' });
-      expect((await sendCode(cookieOf(second, 'pmis_2fa')!, await mailedCode(u.id))).status).toBe(200);
+      expect((await sendCode(cookieOf(second, 'sham_2fa')!, await mailedCode(u.id))).status).toBe(200);
       const lim = app.get(RateLimiter);
       for (let i = 0; i < 8; i++) { await lim.reset(); expect((await signIn(u.email, u.password)).status).toBe(200); }
       await lim.reset();
@@ -143,7 +148,7 @@ describe('turned on', () => {
       const u = await makeUser(db, { assigned: true });
       const first = await signIn(u.email, u.password);
       await db.query(`UPDATE auth_device_challenge SET expires_at = now() - interval '1 second' WHERE user_id = $1`, [u.id]);
-      expect((await sendCode(cookieOf(first, 'pmis_2fa')!, await mailedCode(u.id))).status).toBe(401);
+      expect((await sendCode(cookieOf(first, 'sham_2fa')!, await mailedCode(u.id))).status).toBe(401);
     } finally {
       await off();
     }
@@ -270,7 +275,7 @@ describe('the database enforces it', () => {
     }
   });
 
-  it('the tables are closed to pmis_app and every function has a fixed search_path', async () => {
+  it('the tables are closed to sham_app and every function has a fixed search_path', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL });
     await c.connect();
     try {

@@ -1,3 +1,4 @@
+import { afterFinish } from '../common/after-finish';
 import { ExportAction } from '../security/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
@@ -21,16 +22,13 @@ export class ExportsController {
   @Post('master')
   @HttpCode(202)
   start(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
-    return this.exports.start(auth, body, key, (go) => {
-      // after the response is sent the request transaction has committed: the worker can see the job
-      res.once('finish', go);
-    });
+    return this.exports.start(auth, body, key, afterFinish(res));
   }
 
   /** GET /exports/master: the caller's exports. Opening the first page also starts the caller's due scheduled exports (0.15.99, in the caller's own request). */
   @Get('master')
   async list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response) {
-    if (typeof q.cursor !== 'string') await this.schedules.runDue(auth, (go) => { res.once('finish', go); });
+    if (typeof q.cursor !== 'string') await this.schedules.runDue(auth, afterFinish(res));
     return this.exports.list(auth, q);
   }
 
@@ -60,9 +58,55 @@ export class ExportsController {
     return r;
   }
 
+  /** R1-3: test-send a schedule draft before saving it (m-18) — starts the export now, saves and marks nothing. */
+  @ExportAction()
+  @Post('schedules/test-send')
+  @HttpCode(202)
+  testSend(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.schedules.testSend(auth, body, (go) => {
+      // after the response is sent the request transaction has committed: the worker can see the job
+      res.once('finish', go);
+    });
+  }
+
+  /** R1-3: transfer a schedule to a new owner (m-24). */
+  @Post('schedules/:id/transfer')
+  @HttpCode(200)
+  transferSchedule(@Param('id') id: string, @Body() body: unknown) {
+    return this.schedules.transfer(id, body);
+  }
+
   @Delete('schedules/:id')
   removeSchedule(@Param('id') id: string) {
     return this.schedules.remove(id);
+  }
+
+  /** Scheduling calendar (11712): occurrences, load, weekend flags and conflicts over a window. */
+  @Get('schedules/calendar')
+  calendar(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.schedules.calendar(from, to);
+  }
+
+  /** Calendar and subscription settings (11712). */
+  @Get('calendar/settings')
+  calendarSettings() { return this.schedules.calendarSettings(); }
+
+  @Put('calendar/settings')
+  saveCalendarSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.schedules.saveCalendarSettings(ifMatch, body);
+  }
+
+  /** Delivery subscriptions (11712): own cadence, format, channel, digest and saved layout. */
+  @Get('subscriptions')
+  listSubscriptions() { return this.schedules.listSubscriptions(); }
+
+  @Put('subscriptions')
+  saveSubscription(@Body() body: unknown) { return this.schedules.saveSubscription(body); }
+
+  @Delete('subscriptions/:id')
+  @HttpCode(204)
+  async removeSubscription(@Param('id') id: string): Promise<void> {
+    await this.schedules.removeSubscription(id);
   }
 
   @ExportAction()

@@ -1,6 +1,8 @@
 # Report builder
 
-Status: built (PR #574, web only: no migration, no contract change). Ops page: `docs/ops/scheduled-exports.md` (section Report builder).
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 ## Agreed details
 Build, save, run and schedule a report from any register, on the page `/reports` (a plain link in the Data hub).

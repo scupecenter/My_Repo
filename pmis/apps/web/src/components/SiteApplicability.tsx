@@ -7,6 +7,7 @@ import type { SiteApplicability as Applicability } from '@/api/scenario';
 import { errText, FormDialog } from './FormDialog';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from '@/components/States';
 
 type Dlg = null | { kind: 'apply' } | { kind: 'exception'; task_code: string } | { kind: 'revoke'; id: string; task_code: string };
 const SRC_TONE: Record<string, string> = { exception: 'bg-openBg text-openInk', scenario: 'bg-waitBg text-waitInk', flag: 'bg-card2', none: 'bg-lockBg text-lockInk' };
@@ -31,7 +32,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
     setErr(errText(e, t));
   };
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="scope-error">{errText(q.error, t)}</p>;
-  if (!a) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!a) return <LoadingSkeleton rows={3} />;
   type TaskRow = (typeof a.tasks)[number];
   const appliesText = (x: TaskRow) => (x.applies === null ? '–' : x.applies ? t('scope.applies') : t('scope.na'));
   const taskCols: StdCol<TaskRow>[] = [
@@ -53,7 +54,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
       <section className="card p-4" data-testid="scope-rfi">
         <h3 className="mb-2 font-semibold">{t('scope.rfi_title')}</h3>
         <div className="flex flex-wrap gap-3 text-sm">
-          <span>{t('scope.rfi_pmis')}: <b data-testid="scope-rfi-applies">{a.rfi.applies ? t('scope.applies') : t('scope.na')}</b></span>
+          <span>{t('scope.rfi_sham')}: <b data-testid="scope-rfi-applies">{a.rfi.applies ? t('scope.applies') : t('scope.na')}</b></span>
           <span className="text-mute">{t('scope.rfi_master')}: <span data-testid="scope-rfi-master">{a.rfi.master_rfi ? t('scope.applies') : t('scope.na')}</span></span>
           {a.rfi.differs && <span className="chip bg-waitBg text-waitInk" data-testid="scope-rfi-differs">{t('scope.rfi_differs')}</span>}
         </div>

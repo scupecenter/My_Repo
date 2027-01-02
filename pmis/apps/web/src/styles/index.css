@@ -1,11 +1,156 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './appearance.css';
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Connect/mobile presentation: global, so the Ask panel and presence menu in the shell top bar are styled before the Connect page is ever visited. */
+@import './connect.css';
+@import './settingsUi.css';
+@import './carbonShell.css';
+@import './carbon.css';
+@import "tailwindcss" source(none);
+@source "../../index.html";
+@source "../**/*.{ts,tsx}";
+
+/* Tailwind 4, CSS-first theme (was tailwind.config.js, deleted in this PR).
+   Every colour, the font, the IBM Plex weights and the radius/shadow scales come from
+   the design tokens in tokens.css, so light and dark keep following [data-theme]
+   and the appearance profiles keep scaling the radius tokens. `inline` inlines the
+   var() references at the use site, so the utilities resolve against the live tokens
+   (and the shadow names do not collide with the token names of the same spelling).
+   The v3 utility scales are preserved exactly where v4 renamed or revalued them:
+   bare shadow/rounded keep their v3 values, shadow-sm/rounded-sm keep the token /
+   0.125rem values they had under v3, and the text/ease scales are inlined at their
+   v3 values because tokens.css and motion.css reuse those variable names
+   (--text-*, --ease-out) with design-system values that the v3 utilities never read. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-side: var(--side);
+  --color-sideOn: var(--sideOn);
+  --color-sideMark: var(--sideMark);
+  --color-sideActive: var(--sideActive);
+  --color-accent: var(--accent);
+  --color-accentHover: var(--accentHover);
+  --color-accentInk: var(--accentInk);
+  --color-accentSoft: var(--accentSoft);
+  --color-accentText: var(--accentText);
+  --color-link: var(--link);
+  --color-done: var(--done);
+  --color-doneBg: var(--doneBg);
+  --color-doneInk: var(--doneInk);
+  --color-open: var(--open);
+  --color-openBg: var(--openBg);
+  --color-openInk: var(--openInk);
+  --color-info: var(--info);
+  --color-infoBg: var(--infoBg);
+  --color-infoInk: var(--infoInk);
+  --color-lineStrong: var(--line-strong);
+  --color-wait: var(--wait);
+  --color-waitBg: var(--waitBg);
+  --color-waitInk: var(--waitInk);
+  --color-late: var(--late);
+  --color-lateBg: var(--lateBg);
+  --color-lateInk: var(--lateInk);
+  --color-lateOn: var(--lateOn);
+  --color-state-done-fg: var(--state-done-fg);
+  --color-state-done-bg: var(--state-done-bg);
+  --color-state-done-border: var(--state-done-border);
+  --color-state-progress-fg: var(--state-progress-fg);
+  --color-state-progress-bg: var(--state-progress-bg);
+  --color-state-progress-border: var(--state-progress-border);
+  --color-state-late-fg: var(--state-late-fg);
+  --color-state-late-bg: var(--state-late-bg);
+  --color-state-late-border: var(--state-late-border);
+  --color-state-locked-fg: var(--state-locked-fg);
+  --color-state-locked-bg: var(--state-locked-bg);
+  --color-state-locked-border: var(--state-locked-border);
+  --color-state-na-fg: var(--state-na-fg);
+  --color-state-na-bg: var(--state-na-bg);
+  --color-state-na-border: var(--state-na-border);
+  --color-state-planned-fg: var(--state-planned-fg);
+  --color-state-planned-bg: var(--state-planned-bg);
+  --color-state-planned-border: var(--state-planned-border);
+  --color-lock: var(--lock);
+  --color-lockBg: var(--lockBg);
+  --color-lockInk: var(--lockInk);
+  --color-scrim: var(--scrim);
+  --color-bad: var(--lateInk);
+  --color-warn: var(--waitInk);
+
+  --font-sans: var(--font);
+  /* N-015: IBM Plex Sans Arabic ships 400 and 700 only. font-medium and font-semibold therefore
+     name the weights the browser really draws (the nearest face), so no weight is
+     faked and no 500/600 file is loaded. */
+  --font-weight-medium: 400;
+  --font-weight-semibold: 600;
+
+  /* v3 radius scale preserved: bare rounded was the config DEFAULT and sm 0.125rem;
+     the old config overrode DEFAULT/md/lg only. */
+  --radius: var(--radius-3);
+  --radius-sm: 0.125rem;
+  --radius-md: var(--radius-4);
+  --radius-lg: var(--radius-6);
+
+  /* v4 renamed the shadow scale (shadow-sm -> shadow-xs, bare shadow -> shadow-sm);
+     the token values stay the same, shadow-xs is the v4 name for the old shadow-sm
+     token, and xl/2xl keep their v3 defaults (tokens.css reuses --shadow-xl). */
+  --shadow-xs: var(--shadow-sm);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --blur-sm: 4px;
+  --drop-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+
+  /* v3 text scale inlined: tokens.css --text-* are the fixed-pixel design scale
+     (scaled by the appearance profiles), which the rem utilities never read. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: calc(2.25 / 1.875);
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: calc(2.5 / 2.25);
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1;
+  --text-7xl: 4.5rem;
+  --text-7xl--line-height: 1;
+  --text-8xl: 6rem;
+  --text-8xl--line-height: 1;
+  --text-9xl: 8rem;
+  --text-9xl--line-height: 1;
+
+  /* v3 ease scale inlined: motion.css --ease-out is the design-system curve. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
 
 @layer base {
+  /* Tailwind 4 changed the default border colour to currentColor and the default
+     placeholder colour to the text colour at 50%; both keep their v3 values here
+     (gray-200 / gray-400) so no screen changes colour with the upgrade. */
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
+  input::placeholder, textarea::placeholder { color: var(--color-gray-400); opacity: 1; }
   html { font-family: var(--font); font-size: var(--text-base); }
   html[lang='ar'] body { line-height: var(--lh-ar); }
   body { margin: 0; background: var(--bg); color: var(--ink); line-height: var(--lh-text); }
@@ -16,15 +161,18 @@
   .tnum, .mono, [role='row'], table { font-variant-numeric: tabular-nums; }
 }
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink hover:bg-hover disabled:opacity-50 disabled:pointer-events-none; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-none border border-line bg-card px-4 py-2 text-sm font-normal tracking-[0.16px] text-ink hover:bg-hover disabled:opacity-50 disabled:pointer-events-none; }
   /* primary = petrol accent; green --done is only for completed (plan 2.11) */
-  .btn-primary { @apply border-transparent bg-accent text-accentInk hover:opacity-90 hover:bg-accentHover; }
+  .btn-primary { @apply border-transparent hover:opacity-90; background: var(--primary); color: var(--primaryInk); }
+  .btn-primary:hover { background: var(--primaryHover); }
   .btn-done { @apply border-transparent bg-done text-accentInk hover:opacity-90 hover:bg-done; }
   .btn-accent { @apply border-transparent bg-accent text-accentInk hover:opacity-90 hover:bg-accentHover; }
   .btn-danger { @apply border-late text-late; }
   .card { @apply rounded-lg border border-line bg-card; }
+  /* DS-11: every floating panel (menus, pickers, the command bar): a stronger edge and a deeper shadow, most visible in the dark theme */
+  .pop { @apply border-lineStrong shadow-pop; }
   .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
-  .input { @apply w-full rounded-md border border-line bg-card px-3 py-2 text-sm; }
+  .input { @apply min-h-10 w-full rounded-none border-0 border-b border-lineStrong bg-card2 px-4 py-2 text-sm; }
 }
 
 /* Switchable designs (0130): the sidebar re-scopes the layer-2 tokens it uses to the --side* hooks of tokens.css. Their defaults are those same tokens,
@@ -233,3 +381,155 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* Adapted Carbon foundation (lane 1): simple clear search, tabs, menus, dialog and table.
+   Colours are the existing layer-2 tokens only (brand designs and status colours keep
+   working unchanged), spacing reads the --ui-* density lengths, and every side is logical
+   (inline-start/end) so Arabic RTL mirrors with no second rule set. IBM Plex Sans Arabic via --font. */
+.ui-search{position:relative;display:inline-flex;align-items:center;min-inline-size:0}
+.ui-search-icon{position:absolute;inset-inline-start:10px;color:var(--mute);pointer-events:none}
+.ui-search-input{min-height:var(--ui-control-h);padding-inline-start:34px;padding-inline-end:34px}
+.ui-search-clear{position:absolute;inset-inline-end:6px;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:0;background:transparent;color:var(--mute);cursor:pointer}
+.ui-search-clear:hover{background:var(--hover);color:var(--ink)}
+.ui-tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
+.ui-tab{display:inline-flex;align-items:center;gap:6px;min-height:var(--ui-tab-h);padding-inline:12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mute);font:inherit;font-size:var(--text-sm);font-weight:700;cursor:pointer}
+.ui-tab:hover{color:var(--ink);background:var(--hover)}
+.ui-tab[aria-selected=true]{color:var(--accentText);border-bottom-color:var(--accent)}
+.ui-tab:disabled{opacity:.5;cursor:not-allowed}
+.ui-menu-root{position:relative;display:inline-flex}
+.ui-menu{position:absolute;inset-block-start:100%;inset-inline-start:0;z-index:var(--ui-z-dropdown);display:flex;flex-direction:column;min-inline-size:var(--ui-menu-min-w);padding:0;border:1px solid var(--line);border-radius:0;background:var(--card);color:var(--ink);box-shadow:0 2px 6px rgb(0 0 0 / 0.2)}
+.ui-menu[data-align=end]{inset-inline-start:auto;inset-inline-end:0}
+.ui-menu-item{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding-block:var(--ui-menu-item-pad-block);padding-inline:16px;min-height:var(--ui-control-h);border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:var(--text-sm);text-align:start;cursor:pointer}
+.ui-menu-item:hover:not(:disabled),.ui-menu-item:focus-visible{background:var(--hover)}
+.ui-menu-item:disabled{opacity:.5;cursor:not-allowed}
+.ui-menu-item-danger{color:var(--lateInk)}
+.ui-menu-item-hint{color:var(--mute);font-size:var(--text-xs)}
+.ui-dialog-overlay{position:fixed;inset:0;z-index:var(--ui-z-dialog);display:grid;place-items:center;padding:16px;background:color-mix(in oklab,var(--scrim) 55%,transparent)}
+.ui-dialog{width:min(var(--ui-dialog-w),100%);max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line);border-radius:0;background:var(--card);color:var(--ink);outline:none}
+.ui-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;padding-inline:16px;border-bottom:1px solid var(--line)}
+.ui-dialog-title{margin:0;font-size:var(--text-lg);font-weight:700}
+.ui-dialog-body{padding:16px}
+.ui-dialog-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-block:12px;padding-inline:16px;border-top:1px solid var(--line)}
+.ui-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:0;background:var(--card)}
+.ui-table{width:100%;border-collapse:collapse;font-size:var(--text-sm);color:var(--ink)}
+.ui-table-head th{position:sticky;inset-block-start:0;z-index:1;background:var(--card2);color:var(--ink);font-weight:600;text-align:start}
+.ui-table-th,.ui-table-td{padding-block:var(--ui-cell-pad-block);padding-inline:var(--ui-cell-pad-inline);border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+.ui-table-zebra tbody tr:nth-child(even){background:color-mix(in oklab,var(--ink) 3.5%,var(--card))}
+.ui-table tbody tr:hover{background:var(--hover)}
+@media (prefers-reduced-motion:reduce){.ui-tab,.ui-menu-item,.ui-search-clear{transition:none}}
+
+/* Adapted Carbon foundation, core primitives: select, checkbox, radio, breadcrumb, pagination,
+   progress, tooltip, popover, banner/flash, blankslate and label. Layer-2 tokens only (every
+   brand design, including carbon, and the status colours keep working), density lengths for
+   control height, and logical sides only so Arabic RTL mirrors with no second rule set. */
+.ui-select{min-height:var(--ui-control-h)}
+.ui-check{display:flex;align-items:flex-start;gap:10px;font-size:var(--text-sm)}
+.ui-check-box{width:16px;height:16px;margin-block-start:2px;flex-shrink:0;accent-color:var(--accent);cursor:pointer}
+.ui-check-box:disabled{cursor:not-allowed}
+.ui-radio-group{display:flex;flex-direction:column;gap:8px;border:0;margin:0;padding:0;min-inline-size:0}
+.ui-breadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0;font-size:var(--text-sm)}
+.ui-breadcrumb-item{display:inline-flex;align-items:center;gap:6px}
+.ui-breadcrumb-sep{color:var(--mute)}
+.ui-breadcrumb-link{border:0;background:transparent;padding:0;font:inherit;color:var(--link);cursor:pointer;text-decoration:none}
+.ui-breadcrumb-link:hover{text-decoration:underline}
+.ui-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ui-progress-wrap{display:flex;align-items:center;gap:10px}
+.ui-progress{flex:1;min-inline-size:0;height:8px;border-radius:var(--radius-full);background:var(--hover);overflow:hidden}
+.ui-progress-fill{display:block;height:100%;border-radius:var(--radius-full);transition:inline-size .2s ease}
+.ui-tooltip-root{position:relative;display:inline-flex}
+.ui-tooltip{position:absolute;inset-block-end:calc(100% + 6px);inset-inline-start:50%;translate:-50% 0;z-index:var(--ui-z-tooltip);max-inline-size:260px;padding-block:4px;padding-inline:8px;border-radius:var(--radius-3);background:var(--ink);color:var(--card);font-size:var(--text-xs);font-weight:700;white-space:nowrap;pointer-events:none}
+[dir=rtl] .ui-tooltip{translate:50% 0}
+.ui-popover{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-start:0;z-index:var(--ui-z-dropdown);min-inline-size:var(--ui-menu-min-w);max-inline-size:min(360px,90vw);padding:14px;border:1px solid var(--line);border-radius:var(--radius-5);background:var(--card);color:var(--ink);font-size:var(--text-sm)}
+.ui-popover[data-align=end]{inset-inline-start:auto;inset-inline-end:0}
+.ui-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-block:10px;padding-inline:14px;border:1px solid;border-radius:var(--radius-5);font-size:var(--text-sm)}
+.ui-banner-dismiss{flex-shrink:0;border:0;background:transparent;color:inherit;font-size:var(--text-lg);line-height:1;cursor:pointer;padding:2px 6px;border-radius:var(--radius-3)}
+.ui-banner-dismiss:hover{background:var(--hover)}
+.ui-blankslate{display:flex;flex-direction:column;align-items:center;gap:10px;padding-block:36px;padding-inline:20px;border:1px dashed var(--line);border-radius:var(--radius-6);background:var(--card);text-align:center}
+.ui-blankslate-icon{color:var(--mute)}
+.ui-label{display:inline-flex;align-items:center;gap:6px;padding-block:1px;padding-inline:8px;border:1px solid;border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:700;line-height:1.6}
+@media (prefers-reduced-motion:reduce){.ui-progress-fill{transition:none}}
+
+/* Adapted Carbon foundation, completion primitives: form control, checkbox group, action list,
+   segmented control, icon button, button group, link, heading/text, counter label, spinner,
+   skeleton, details, token and visually-hidden. Layer-2 tokens and the --ui-* lengths only
+   (every brand design, including carbon, and the status colours keep working), logical sides
+   only so Arabic RTL mirrors with no second rule set, IBM Plex Sans Arabic via --font. */
+.ui-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.ui-form-control{display:flex;flex-direction:column;gap:6px;min-inline-size:0}
+.ui-form-label{font-size:var(--text-sm);font-weight:var(--ui-font-weight-semibold);color:var(--ink)}
+.ui-form-required{color:var(--lateInk)}
+.ui-form-caption{font-size:var(--text-xs);color:var(--mute)}
+.ui-form-validation{font-size:var(--text-xs);font-weight:var(--ui-font-weight-semibold)}
+.ui-form-validation-error{color:var(--lateInk)}
+.ui-form-validation-success{color:var(--doneInk)}
+.input[aria-invalid=true],.input[data-validation=error]{border-color:var(--late)}
+.input[data-validation=success]{border-color:var(--done)}
+.ui-checkbox-group{display:flex;flex-direction:column;gap:6px;border:0;margin:0;padding:0;min-inline-size:0}
+.ui-checkbox-group-items{display:flex;flex-direction:column;gap:8px}
+.ui-action-list{display:flex;flex-direction:column;min-inline-size:0}
+.ui-action-list-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ui-action-list-heading{padding-block:8px 4px;padding-inline:10px;font-size:var(--text-xs);font-weight:var(--ui-font-weight-bold);color:var(--mute)}
+.ui-action-list-divider{border:0;border-top:var(--ui-border-width) solid var(--line);margin-block:6px}
+.ui-action-list-item{display:flex;align-items:center;gap:10px;width:100%;padding-block:var(--ui-action-list-pad-block);padding-inline:16px;min-height:var(--ui-control-h);border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:var(--text-sm);text-align:start;text-decoration:none;cursor:pointer}
+.ui-action-list-item:hover:not(:disabled),.ui-action-list-item:focus-visible{background:var(--hover)}
+.ui-action-list-item:disabled{opacity:.5;cursor:not-allowed}
+.ui-action-list-item[aria-current]{background:var(--accentSoft);color:var(--accentText);font-weight:var(--ui-font-weight-semibold)}
+.ui-action-list-item-danger{color:var(--lateInk)}
+.ui-action-list-visual{display:inline-flex;flex-shrink:0;color:var(--mute)}
+.ui-action-list-trailing{margin-inline-start:auto}
+.ui-action-list-text{display:flex;flex-direction:column;min-inline-size:0}
+.ui-action-list-description{font-size:var(--text-xs);color:var(--mute)}
+.ui-segmented{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:var(--ui-border-width) solid var(--line);border-radius:var(--radius-4);background:var(--card2)}
+.ui-segment{display:inline-flex;align-items:center;gap:6px;padding-block:var(--ui-segment-pad-block);padding-inline:12px;border:0;border-radius:var(--radius-3);background:transparent;color:var(--mute);font:inherit;font-size:var(--text-sm);font-weight:var(--ui-font-weight-semibold);cursor:pointer;transition:background var(--ui-motion-fast) var(--ui-motion-ease),color var(--ui-motion-fast) var(--ui-motion-ease)}
+.ui-segment:hover:not(:disabled){color:var(--ink)}
+.ui-segment[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shadow-sm,0 1px 2px rgb(0 0 0/.08))}
+.ui-segment:disabled{opacity:.5;cursor:not-allowed}
+.ui-segmented[data-size=sm] .ui-segment{padding-inline:8px;font-size:var(--text-xs)}
+.ui-icon-button{padding-inline:8px;min-height:var(--ui-control-h-sm)}
+.ui-icon-button[data-size=md]{min-height:var(--ui-control-h);min-inline-size:var(--ui-control-h)}
+.ui-icon-button[data-priority=ghost]{border-color:transparent;background:transparent}
+.ui-icon-button[data-priority=ghost]:hover{background:var(--hover)}
+.ui-icon-button-icon{display:inline-flex}
+.ui-button-group{display:inline-flex;flex-wrap:wrap}
+.ui-button-group>*{border-radius:0}
+.ui-button-group>*:first-child{border-start-start-radius:var(--radius-3);border-end-start-radius:var(--radius-3)}
+.ui-button-group>*:last-child{border-start-end-radius:var(--radius-3);border-end-end-radius:var(--radius-3)}
+.ui-button-group>*+*{margin-inline-start:-1px}
+.ui-link{color:var(--link);text-decoration:none;font-weight:var(--ui-font-weight-semibold)}
+.ui-link:hover{text-decoration:underline}
+.ui-link-muted{color:var(--mute)}
+.ui-link-muted:hover{color:var(--ink)}
+.ui-heading{margin:0;color:var(--ink);font-weight:var(--ui-font-weight-bold);line-height:1.3}
+.ui-heading[data-size=xl]{font-size:var(--text-4xl)}
+.ui-heading[data-size=lg]{font-size:var(--text-2xl)}
+.ui-heading[data-size=md]{font-size:var(--text-lg)}
+.ui-heading[data-size=sm]{font-size:var(--text-base)}
+.ui-text{color:var(--ink)}
+.ui-text[data-size=lg]{font-size:var(--text-md)}
+.ui-text[data-size=md]{font-size:var(--text-base)}
+.ui-text[data-size=sm]{font-size:var(--text-sm)}
+.ui-text[data-size=xs]{font-size:var(--text-xs)}
+.ui-text[data-tone=muted]{color:var(--mute)}
+.ui-text[data-tone=danger]{color:var(--lateInk)}
+.ui-text[data-tone=success]{color:var(--doneInk)}
+.ui-text[data-weight=semibold]{font-weight:var(--ui-font-weight-semibold)}
+.ui-text[data-weight=bold]{font-weight:var(--ui-font-weight-bold)}
+.ui-counter-label{display:inline-flex;min-inline-size:20px;align-items:center;justify-content:center;padding-inline:6px;border-radius:var(--radius-full);background:var(--hover);color:var(--mute);font-size:var(--text-xs);font-weight:var(--ui-font-weight-semibold);font-variant-numeric:tabular-nums;line-height:1.7}
+.ui-counter-label[data-scheme=primary]{background:var(--accentSoft);color:var(--accentText)}
+.ui-spinner{display:inline-block;border-radius:var(--radius-full);border:2px solid var(--line);border-top-color:var(--accent);animation:ui-spin .8s linear infinite;flex-shrink:0}
+.ui-spinner[data-size=sm]{width:var(--ui-icon-sm);height:var(--ui-icon-sm)}
+.ui-spinner[data-size=md]{width:var(--ui-icon-md);height:var(--ui-icon-md)}
+.ui-spinner[data-size=lg]{width:var(--ui-icon-lg);height:var(--ui-icon-lg)}
+@keyframes ui-spin{to{transform:rotate(360deg)}}
+.ui-skeleton{display:block;border-radius:var(--radius-3);background:linear-gradient(90deg,var(--hover),var(--card2),var(--hover));background-size:200% 100%;animation:ui-skeleton 1.4s ease infinite}
+.ui-skeleton[data-circle]{border-radius:var(--radius-full)}
+@keyframes ui-skeleton{from{background-position:200% 0}to{background-position:-200% 0}}
+[dir=rtl] .ui-skeleton{animation-direction:reverse}
+.ui-details{border:var(--ui-border-width) solid var(--line);border-radius:var(--radius-5);background:var(--card)}
+.ui-details-summary{padding-block:10px;padding-inline:14px;font-size:var(--text-sm);font-weight:var(--ui-font-weight-semibold);color:var(--ink);cursor:pointer}
+.ui-details-body{padding-block:0 14px;padding-inline:14px;font-size:var(--text-sm)}
+.ui-token{display:inline-flex;align-items:center;gap:6px;padding-block:2px;padding-inline:10px 4px;border:var(--ui-border-width) solid var(--line);border-radius:var(--radius-full);background:var(--accentSoft);color:var(--accentText);font-size:var(--text-xs);font-weight:var(--ui-font-weight-semibold)}
+.ui-token-remove{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:inherit;cursor:pointer}
+.ui-token-remove:hover{background:var(--hover)}
+@media (prefers-reduced-motion:reduce){.ui-segment{transition:none}.ui-spinner{animation:ui-skeleton 1.6s ease infinite}.ui-skeleton{animation:none}}
+@media (forced-colors:active){.ui-segment[aria-pressed=true],.ui-action-list-item[aria-current]{outline:2px solid Highlight}.ui-skeleton{background:CanvasText;opacity:.25}}

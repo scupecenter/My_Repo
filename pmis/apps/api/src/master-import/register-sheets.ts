@@ -5,7 +5,7 @@ import { OoxmlWorkbook, SheetCell } from './ooxml-reader';
 /**
  * Migration 0093 (owner decision 2026-11-12, "Everything from the one file"; CHANGELOG 135): the register sheets of the owner's Site Master (RF & Design,
  * Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register), read from the file stored with the import run and mapped onto the columns of the
- * register templates GSDN Workspace issues (TPL-RF ... TPL-RISKS).
+ * register templates Sham EPM issues (TPL-RF ... TPL-RISKS).
  *
  * The mapping is data, one source of truth: `register-maps/` beside this file (index.csv and one CSV per register), the same files the offline helper
  * `tools/master-import/fill-templates.py` reads. The normalisation is the helper's, mechanical only: spaces, Site IDs trimmed and upper-cased, dates typed
@@ -25,18 +25,18 @@ export interface RegisterMap {
 export interface TemplateColumn { code: string; kind: string; type: string; header: string; derived?: boolean; options?: string[] }
 export interface RegisterTemplate { template_id: string; register_key: string; version: number; columns: TemplateColumn[] }
 
-export interface RegisterRow {
+interface RegisterRow {
   row_no: number; sheet: string; site_code?: string; record_type?: string; data: Record<string, unknown>; custom: Record<string, unknown>;
   pre_errors: { column: string; field: string; code: string; message: string }[];
 }
-export interface RegisterPart { register: string; template_id: string; sheet: string; rows: RegisterRow[] }
-export interface RegisterSkip { sheet: string; kind: 'register'; ref: string; reason: string; detail: string }
+interface RegisterPart { register: string; template_id: string; sheet: string; rows: RegisterRow[] }
+interface RegisterSkip { sheet: string; kind: 'register'; ref: string; reason: string; detail: string }
 /** A note about the mapping of a sheet (never blocking): counts and cell addresses only, never a value. */
-export interface RegisterNote { sheet: string; ref: string; code: string; count: number; cells?: string[]; headers?: string[] }
+interface RegisterNote { sheet: string; ref: string; code: string; count: number; cells?: string[]; headers?: string[] }
 export interface RegisterSheets { parts: RegisterPart[]; skipped: RegisterSkip[]; notes: RegisterNote[] }
 
 /** Default row cap of a register sheet; the service passes the register_import.max_rows limit (Settings > Security > Limits). */
-export const REGISTER_MAX_ROWS = 5000;
+const REGISTER_MAX_ROWS = 5000;
 const BLANK_TOKENS = new Set(['n/a', 'na', 'pending', 'cancelled', 'canceled']);
 const PERSONAL_HEADER = /landlord|contact|phone|e-?mail/i;
 const OPEN_ENDED = new Set(['open-ended', 'open ended', 'openended']);
@@ -47,7 +47,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const NOTE_CELLS = 25;
 
 /** The folder of the maps: beside the compiled file (the build copies it) or in the sources. */
-export function registerMapsDir(): string {
+function registerMapsDir(): string {
   const here = join(__dirname, 'register-maps');
   if (existsSync(join(here, 'index.csv'))) return here;
   return resolve(__dirname, '..', '..', 'src', 'master-import', 'register-maps');
