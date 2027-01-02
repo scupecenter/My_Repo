@@ -20408,3 +20408,61 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2699
+  /settings/report-contacts:
+    get:
+      tags: [settings]
+      operationId: getReportContactsSetting
+      summary: The setting for reports to company contacts (m166)
+      description: '0.15.4121. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReportContactsSetting
+      summary: Save the setting (System Admin, step-up, reason, If-Match, audited)
+      description: '0.15.4121. Field errors (422 `validation_failed`): `/enabled`, `/reports[/i]` (`unknown_report`, `duplicate`), `unknown_key`. Audited as `report_contacts_update`.'
+      x-step-up: true
+      x-db-path: admin_save_report_contacts
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, reports]
+                properties:
+                  enabled: {type: boolean}
+                  reports: {type: array, maxItems: 20, items: {type: string}}
+                  text_enabled: {type: boolean}
+                  attachments_enabled: {type: boolean}
+                  allowed_types: {type: array, maxItems: 30, items: {type: string}}
+                  allow_upload: {type: boolean}
+                  allow_executables: {type: boolean}
+                  max_attachment_kb: {type: integer, minimum: 100, maximum: 10240}
+                  figures_in_body: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

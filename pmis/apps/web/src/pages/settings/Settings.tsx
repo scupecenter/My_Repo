@@ -223,6 +223,7 @@ import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { settingsTabPages, useSecurityVisible, useSettingsMode, visibleSettingsTabs } from './settingsVisibility';
+import { ReportContactsSettings } from './ReportContactsSettings';
 
 export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
@@ -732,6 +733,7 @@ export function SettingsRoutes() {
           <Route path="policy" element={<><RowWhereUsed row="notifications-policy" /><Notifications /><NotifyAdminsCooldownCard /></>} />
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /></><ReportContactsSettings />} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-suite" element={<AutomationSuite />} />

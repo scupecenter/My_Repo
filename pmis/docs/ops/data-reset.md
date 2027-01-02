@@ -619,6 +619,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | kb_articles | KEEP | Knowledge base articles (N-135, migration 2730): curated SOP/wiki content, kept by a reset. |
 | kb_article_revisions | KEEP | Knowledge base article revisions (N-135, migration 2730): the version history of every article, kept by a reset. |
 | kb_article_files | KEEP | Knowledge base article file links (N-135, migration 2730): the files attached to articles, kept by a reset. |
+| report_deliveries | KEEP | The delivery log of sent reports. A record of what was sent, not project data. |
+| report_delivery_recipients | KEEP | The recipients of each delivery. Kept with the delivery log. |
+| report_schedules | KEEP | The report schedules: configuration, kept. |
+| report_designs | KEEP | The saved report designs: configuration, kept. |
+| report_delivery_contacts | KEEP | The company contacts a notice went to, with the address as it was when sent. Kept with the delivery log. |
+| report_shares | KEEP | The public report links and their life. Configuration of access, kept. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -737,6 +743,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | outbound_channels | KEEP | Settings of the messenger channels (WhatsApp, SMS, Telegram, mock): on or off, sender, templates, retry, and the encrypted key. Configuration, like `outbound_destinations`. |
+| mail_attachments | KEEP | The stored file of a queued report mail; goes with its mail_outbox row (a log). |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |

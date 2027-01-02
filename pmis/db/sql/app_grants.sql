@@ -670,3 +670,4 @@ DO $$ DECLARE t text; f text; BEGIN
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
 REVOKE ALL ON report_deliveries, report_delivery_recipients, report_schedules FROM sham_app, pmis_app;  -- 1839 / 1847: the delivery log, its recipients and the report schedules only through report_delivery_send / report_delivery_mark / report_delivery_list and report_schedule_save / report_schedule_list / report_schedule_remove / report_schedule_mark (owner pmis_definer, forced row security, audited); RLS policies are TO pmis_definer only and 0 direct reads in apps/api/src
 REVOKE ALL ON report_designs, report_delivery_contacts, report_shares FROM sham_app, pmis_app;  -- 1870 / 1873: the notice contacts and the public report links only through the report doors (owner pmis_definer, forced row security, audited)
+REVOKE ALL ON mail_attachments FROM sham_app, pmis_app;  -- 4121

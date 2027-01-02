@@ -779,6 +779,25 @@ Calculating weekly productivity of sites and tasks, stage cycle time, and the du
 - Settings in one place: Settings > Screens > Data hub (show/hide each tool, the badge, the default display for each page) inside `ui.features`, the `data_hub` section, and the gear button at the top of the hub opens it. Pure addition, no change to security settings.
 - A shared `Combobox` component (type to filter, arrows, Enter, Escape, ARIA).
 ## 2026-11-27 (ExportAllRegisters): Downloading all site data registers (decision 48, no migration)
+## 2026-11-29 (P8): محرّك PDF يطبع العربية بخط عربي فعلي
+
+**إضافة**
+- `tools/install/install-chromium.sh` يثبّت `fontconfig` وخطوط Noto دون تجاهل الفشل، ويتوقف بخطأ واضح إن لم يوجد خط عربي (`fc-list :lang=ar`).
+- اختبار `apps/api/test/pdf-arabic.test.ts` بلا قاعدة بيانات (`vitest.pdf.mts`): يطبع صفحة عربية عبر `PdfService` ويتحقق من بداية `%PDF` ومن خط عربي مضمَّن ومن النص العربي المستخرج. يُتخطّى محلياً إن لم يوجد المحرّك.
+- مهمة CI جديدة `pdf-engine`: تثبّت المحرّك بالسكربت نفسه وتشغّل الاختبار مع `REQUIRE_PDF_ENGINE=1` فيفشل إن غاب المحرّك أو الأداة.
+
+## 2026-11-29 (DeployReady-P3): المثبّت يبني الواجهة على الـ API الحقيقي فقط (بلا هجرة، بلا تغيير في العقد)
+**تعديل**
+- `install-ubuntu.sh` كان يبني الواجهة بـ `VITE_USE_MOCKS=true` في وضع هجين فتبقى شاشات ببيانات تجريبية. صار يبني `VITE_USE_MOCKS=false`: كل الشاشات على `/api/v1`، ويُحذف `mockServiceWorker.js` من المبنى، ويتوقف التثبيت إن وُجد كود المحاكاة في المبنى.
+- الوضع التجريبي صار صريحا فقط: `GSDN_DEMO=1`، مع تحذير، ولا يُستعمل في الإنتاج.
+## 2026-11-27 (DataHub-1): مركز البيانات، الهيكل والصفحة الرئيسية (الهجرة 0400، العقد 0.15.311)
+- موافقة المالك 2026-11-27 على مقترح «مركز البيانات» (الاسم، صفحة رئيسية بخمس أدوات، الصفحات الفرعية، الإعدادات في مكان واحد). هذه أول دفعة من ثلاث: الهيكل والصفحة الرئيسية وقسم الإعدادات؛ ثم صفحة القوالب؛ ثم الرفع والدفعات والتصدير.
+- مجموعة «إدخال البيانات» في القائمة صارت «مركز البيانات»: المركز، القوالب، استيراد الماستر والمقارنة، ربط الأعمدة، وتحت «للمسؤولين» إعادة ضبط البيانات وسلة المحذوفات (روابط إلى شاشات الإعدادات الحالية بلا تكرار وبلا تغيير في الصلاحيات).
+- الصفحة الرئيسية `/data-hub`: شريط تنزيل سريع بقائمتين متتاليتين (القالب ثم الإجراء)، دفعات تحتاج إجراء بشارة عدد، تغييرات القوالب، آخر الرفع والتصدير، سلامة البيانات، وقسم الإدارة. بلا رسوم تحليلية (مكانها لوحة المعلومات).
+- `GET /data-hub/summary` جديد. «آخر تنزيلاتك» تقرأ سجل التدقيق الموجود (`template_download`) عبر الباب `data_hub_my_downloads`؛ لا تسجيل جديد.
+- الإعدادات في مكان واحد: الإعدادات > الشاشات > مركز البيانات (إظهار/إخفاء كل أداة، الشارة، العرض الافتراضي لكل صفحة) داخل `ui.features` قسم `data_hub`، وزر الترس في أعلى المركز يفتحها. إضافة بحتة، لا تغيير في إعدادات الأمان.
+- مكوّن `Combobox` مشترك (كتابة للتصفية، أسهم، Enter، Escape، ARIA).
+## 2026-11-27 (ExportAllRegisters): تنزيل كل سجلات بيانات المواقع (قرار 48، بلا هجرة)
 
 **Added.** The five registers that were outside export (Car Dispatcher, Financial Advances, Incidents, Lessons Learned and Invoices) became parts in the master format export, each register in a sheet with its name, whether in full or partial export or "Export current view". Each sheet takes the register template columns and the first row for the header.
 
