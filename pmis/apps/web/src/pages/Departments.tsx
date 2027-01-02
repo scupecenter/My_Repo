@@ -7,6 +7,7 @@ import type { Department } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
+import { Button } from '@/components/ui';
 
 type Act = { kind: 'create' } | { kind: 'edit'; dept: Department } | { kind: 'toggle'; dept: Department };
 const CODE = /^[A-Za-z0-9_]{2,20}$/;
@@ -56,7 +57,7 @@ export function Departments() {
     <div data-testid="page-departments" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="me-auto text-mute">{t('dept.subtitle')}</p>
-        {canEdit && <button className="btn btn-accent" data-testid="dept-new" onClick={() => setAct({ kind: 'create' })}><Building2 size={16} />{t('dept.new')}</button>}
+        {canEdit && <Button priority="accent" data-testid="dept-new" onClick={() => setAct({ kind: 'create' })}><Building2 size={16} />{t('dept.new')}</Button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

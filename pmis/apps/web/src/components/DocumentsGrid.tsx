@@ -90,8 +90,8 @@ export function DocumentsGrid() {
         </div>
         <div className="mt-2 flex gap-2">
           <UnsavedGuard scope="inline" dirty={draft !== null} label={t('docsGrid.save_columns')} onSave={() => new Promise<boolean>((res) => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); res(true); }, onError: () => res(false) }))} />
-          <button type="button" className="btn btn-accent" data-testid="docs-grid-save-columns" disabled={saveView.isPending || draft === null}
-            onClick={() => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); } })}>{t('docsGrid.save_columns')}</button>
+          <Button priority="accent" data-testid="docs-grid-save-columns" disabled={saveView.isPending || draft === null}
+            onClick={() => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); } })}>{t('docsGrid.save_columns')}</Button>
           <Button onClick={() => setDraft([])}>{t('docsGrid.show_all')}</Button>
         </div>
       </details>
@@ -143,7 +143,7 @@ export function DocumentsGrid() {
               <label className="block">{t('docsGrid.reason')}
                 <input className="input mt-1 w-full" data-testid="docs-grid-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('docsGrid.reason_hint')} />
               </label>
-              <button type="button" className="btn btn-accent" data-testid="docs-grid-mark" disabled={mark.isPending || reason.trim().length < 3} onClick={submitMark}>{t('docsGrid.mark_not_required')}</button>
+              <Button priority="accent" data-testid="docs-grid-mark" disabled={mark.isPending || reason.trim().length < 3} onClick={submitMark}>{t('docsGrid.mark_not_required')}</Button>
             </div>
           )}
           <Button onClick={() => setOpen(null)}>{t('docsGrid.close')}</Button>

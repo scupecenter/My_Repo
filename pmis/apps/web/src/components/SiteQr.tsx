@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QrCode } from '@/components/TwoFactor';
 import { Tip } from '@/components/Tip';
+import { Button } from '@/components/ui';
 
 export interface SiteQrSite { id: string; site_code: string; name: string; name_ar?: string | null }
 
@@ -52,7 +53,7 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
           {failed && <p role="alert" className="text-sm text-lateInk">{t('siteqr.copy_failed')}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <Tip text={t('siteqr.copy_hint')}><button type="button" className="btn" data-testid="site-qr-copy" onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t('siteqr.copied') : t('siteqr.copy')}</button></Tip>
-            <Tip text={t('siteqr.print_hint')}><button type="button" className="btn btn-accent" data-testid="site-qr-print" onClick={() => window.print()}><Printer size={16} />{t('siteqr.print')}</button></Tip>
+            <Tip text={t('siteqr.print_hint')}><Button priority="accent" data-testid="site-qr-print" onClick={() => window.print()}><Printer size={16} />{t('siteqr.print')}</Button></Tip>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

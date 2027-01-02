@@ -10,6 +10,7 @@ import { DocumentsGrid } from './DocumentsGrid';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
+import { Button } from '@/components/ui';
 
 const TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
@@ -88,7 +89,7 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
         <div className="ms-auto flex flex-wrap gap-2">
           <button className="btn" data-testid="docs-zip-picked" disabled={busy || picked.size === 0} onClick={() => zip({ file_ids: [...picked], include_superseded: true })}><Archive size={14} />{t('docs.zip_picked', { count: picked.size })}</button>
           {!f.all && <button className="btn" data-testid="docs-zip-acceptance" disabled={busy} title={t('docs.zip_acceptance_hint')} onClick={() => zip({ site_id: siteId, pack: 'acceptance', include_superseded: false })}><Archive size={14} />{t('docs.zip_acceptance')}</button>}
-          <button className="btn btn-accent" data-testid="docs-zip-all" disabled={busy || !all} title={all ? undefined : t('docs.zip_scope_needed')} onClick={() => all && zip(all)}><Archive size={14} />{t('docs.zip_all')}</button>
+          <Button priority="accent" data-testid="docs-zip-all" disabled={busy || !all} title={all ? undefined : t('docs.zip_scope_needed')} onClick={() => all && zip(all)}><Archive size={14} />{t('docs.zip_all')}</Button>
         </div>
       </div>
       {busy && <p role="status" className="mb-2 text-sm text-mute" data-testid="docs-zip-busy">{t('docs.zip_running')}</p>}

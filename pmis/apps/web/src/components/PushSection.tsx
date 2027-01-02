@@ -2,6 +2,7 @@ import { BellRing } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keyBytes, pushSupported, useMyPush, usePushSubscribe, usePushUnsubscribe } from '@/api/push';
+import { Button } from '@/components/ui';
 
 /**
  * Profile > Notifications on this device (item 13, contract 0.15.105). Turns Web Push on or off for this browser only. The bell and the e-mail
@@ -55,7 +56,7 @@ export function PushSection() {
             <span className="text-sm" data-testid="push-state">{on ? t('push.on') : t('push.off')}</span>
             {on
               ? <button type="button" className="btn" data-testid="push-disable" onClick={() => void turnOff()}>{t('push.disable')}</button>
-              : <button type="button" className="btn btn-accent" data-testid="push-enable" onClick={() => void turnOn()}>{t('push.enable')}</button>}
+              : <Button priority="accent" data-testid="push-enable" onClick={() => void turnOn()}>{t('push.enable')}</Button>}
           </div>)}
       {err && <p role="alert" className="text-sm text-danger" data-testid="push-error">{err}</p>}
     </section>

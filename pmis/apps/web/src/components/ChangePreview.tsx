@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next';
 import { setChangePreviewHandler } from '@/api/client';
 import { showValue, type Change } from '@/lib/changeDiff';
+import { Button } from '@/components/ui';
 
 export const PREVIEW_KEY = 'pmis.settingsPreview';
 /** Personal, per browser: on unless switched off in Settings. */
@@ -44,7 +45,7 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
             {(view?.changes.length ?? 0) > MAX_ROWS && <p className="text-xs text-mute">{t('changePreview.more', { count: (view?.changes.length ?? 0) - MAX_ROWS })}</p>}
             <div className="flex justify-end gap-2">
               <button className="btn" data-testid="change-preview-back" onClick={() => finish(false)}>{t('changePreview.back')}</button>
-              <button className="btn btn-accent" data-testid="change-preview-confirm" onClick={() => finish(true)}>{t('changePreview.confirm')}</button>
+              <Button priority="accent" data-testid="change-preview-confirm" onClick={() => finish(true)}>{t('changePreview.confirm')}</Button>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

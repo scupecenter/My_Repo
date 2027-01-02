@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useStartIntegrityRun } from '@/api/logs';
 import { errText } from '@/components/FormDialog';
+import { Button } from '@/components/ui';
 
 /**
  * L5: the Verify button checks the chain in one request. When the chain is longer than the limit the server answers 422 integrity_too_large; instead of only
@@ -19,7 +20,7 @@ export function IntegrityTooLarge({ log, onClose }: { log: 'audit' | 'security';
       <p>{t('errors.integrity_too_large')}</p>
       {start.isError && <p className="text-lateInk" data-testid="integrity-job-error">{errText(start.error, t)}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-accent" data-testid={`integrity-start-job-${log}`} disabled={start.isPending} onClick={() => start.mutate(log, { onSuccess: () => nav('/admin/logs/integrity') })}>{t('logs.integrity_start_job')}</button>
+        <Button priority="accent" data-testid={`integrity-start-job-${log}`} disabled={start.isPending} onClick={() => start.mutate(log, { onSuccess: () => nav('/admin/logs/integrity') })}>{t('logs.integrity_start_job')}</Button>
         <Link className="btn" to="/admin/logs/integrity" data-testid="integrity-open-runs">{t('logs.integrity_open_runs')}</Link>
         <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
       </div>

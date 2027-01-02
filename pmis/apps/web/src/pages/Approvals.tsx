@@ -1,6 +1,6 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
@@ -40,7 +40,7 @@ function StandInPrompt({ waiting }: { waiting: number }) {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-3 text-sm" data-testid="standin-prompt">
       <span className="me-auto">{t('approvals.standin_text', { count: waiting })}</span>
-      <Link className="btn btn-accent" data-testid="standin-open" to="/admin/delegation?grant=1">{t('approvals.standin_open')}</Link>
+      <Button priority="accent" data-testid="standin-open" to="/admin/delegation?grant=1">{t('approvals.standin_open')}</Button>
       <button className="btn" data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</button>
     </div>
   );

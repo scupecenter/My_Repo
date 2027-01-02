@@ -5,6 +5,7 @@ import { useRegisterRecords } from '@/api/registers';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { copyableData, recordName } from '@/lib/recordTemplate';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /**
  * Item 8, on the record form. A new record: "Start from" a saved template of yours or a previous record of the register; it fills plain values (text, number, list,
@@ -56,7 +57,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
         <>
           <input className="input w-48 py-1 text-xs" maxLength={60} value={name} placeholder={t('recTpl.name')} aria-label={t('recTpl.name')} data-testid="save-template-name"
             onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } }} />
-          <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="save-template-go" disabled={!name.trim() || ops.save.isPending} onClick={save}>{t('recTpl.save')}</button>
+          <Button className="px-2 py-1 text-xs" priority="accent" data-testid="save-template-go" disabled={!name.trim() || ops.save.isPending} onClick={save}>{t('recTpl.save')}</Button>
           <button type="button" className="btn px-2 py-1 text-xs" onClick={() => { setNaming(false); setName(''); }}>{t('common.cancel')}</button>
         </>
       )}

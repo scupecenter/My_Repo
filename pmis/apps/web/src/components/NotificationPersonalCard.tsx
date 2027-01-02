@@ -5,6 +5,7 @@ import { useNotificationPersonalSettings, useSetNotificationPersonalSettings, ty
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Alerts > Policy: the org switches of the personal notification layer (contract 0.15.531). People may choose their own types, a scheduled
@@ -37,7 +38,7 @@ function Card({ s }: { s: NotificationPersonalSettings }) {
         <label className="text-sm">{t('npp.org_keep')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="npp-org-keep" value={d.keep} onChange={(e) => setD({ ...d, keep: e.target.value })} aria-invalid={keep < 1 || keep > 365} /></label>
       </div>
       <p className="text-xs text-mute">{t('npp.org_dedupe_note')}</p>
-      <button type="button" className="btn btn-accent" data-testid="npp-org-save" disabled={!dirty || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button priority="accent" data-testid="npp-org-save" disabled={!dirty || bad} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="npp-org-dialog" title={t('npp.org_title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: s.version, body: { allow_personal: d.allow_personal, allow_dnd: d.allow_dnd, dedupe_minutes: dedupe, decision_retention_days: keep, reason } },

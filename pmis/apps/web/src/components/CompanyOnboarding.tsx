@@ -8,6 +8,7 @@ import {
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { QueryFallback } from './States';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 export const ONBOARDING_STATES: OnboardingState[] = ['not_started', 'in_progress', 'approved'];
 export const stateChip: Record<string, string> = { not_started: 'bg-card2 text-mute', in_progress: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', none: 'bg-card2 text-mute' };
@@ -96,7 +97,7 @@ export function CompanyTemplatesBar({ parties, canEdit }: { parties?: string[]; 
       {canEdit && (
         <div className="flex items-center gap-2">
           <input ref={file} type="file" accept=".xlsx" className="hidden" data-testid="company-import-file" onChange={(e) => upload(e.target.files?.[0])} />
-          <button type="button" className="btn btn-accent" data-testid="company-import" disabled={imp.isPending} onClick={() => file.current?.click()}><FileUp size={16} />{t('companyOnb.upload')}</button>
+          <Button priority="accent" data-testid="company-import" disabled={imp.isPending} onClick={() => file.current?.click()}><FileUp size={16} />{t('companyOnb.upload')}</Button>
         </div>
       )}
       {errs.length > 0 && <ul role="alert" className="text-xs text-lateInk" data-testid="company-import-errors">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}

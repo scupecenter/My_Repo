@@ -7,6 +7,7 @@ import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Button } from '@/components/ui';
 
 /**
  * The Onboarding tab of the Companies page (Companies K4): the list of companies with the document and onboarding chips, the pick-and-act bar (set one checklist item to one status for the companies
@@ -48,7 +49,7 @@ export function CompaniesOnboarding() {
             {ONBOARDING_STATES.map((s) => <option key={s} value={s}>{t(`companyOnb.s_${s}`)}</option>)}
           </select>
         </label>
-        <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
+        <Button priority="accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</Button>
       </div>
       <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="overflow-x-auto">

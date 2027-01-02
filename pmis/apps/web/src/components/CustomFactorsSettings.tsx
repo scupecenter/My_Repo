@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Button } from '@/components/ui';
 
 const blank = (measure: string): CustomFactor => ({ code: '', label_en: '', label_ar: '', measure, good: 0, bad: 100, weight: 5, party_types: [], enabled: true });
 const CODE = /^[a-z][a-z0-9_]{1,30}$/;
@@ -60,7 +61,7 @@ export function CustomFactorsSettings() {
       {!ro && (
         <div className="flex gap-2">
           <button className="btn" data-testid="cfactor-add" disabled={cur.length >= 20} onClick={() => setEdit({ i: null, f: blank(q.data.measures[0]!), types: '' })}>{t('companyScore.custom_add')}</button>
-          <button className="btn btn-accent" data-testid="cfactor-save" disabled={!list || over} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <Button priority="accent" data-testid="cfactor-save" disabled={!list || over} onClick={() => setOpen(true)}>{t('common.save')}</Button>
         </div>
       )}
       {edit && (
