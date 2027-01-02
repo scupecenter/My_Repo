@@ -52291,26 +52291,16 @@ paths:
   /reports/library:
     get:
       tags: [reports]
-      operationId: listReportLibrary
-      summary: The report library — folders, tags and the reports the caller may read (C1-1, migration 10260)
-      description: |
-        Folders as a flat list (the web nests them into a tree and rolls the counts up), tags with counts, and
-        the active reports the caller may read, filtered by folder_id, tag_id and q (name, folder name, tag
-        name or slug). A folder is listed when the caller manages the library, owns it, or can read at least
-        one report in it or below it; counts count only the reports the caller may read. Favourite flags come
-        from the caller's home pins. A report the caller may not read never appears, in any count or list.
-      parameters:
-      - {name: folder_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: tag_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      operationId: getReportLibrary
+      summary: The ready reports the caller may run (0.15.598)
+      description: 0.15.598. Groups and the reports whose register the caller can view in at least one region.
       responses:
         '200':
-          description: Folders, tags and reports.
+          description: The library.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportLibrary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/library/suggest:
     get:
       tags: [reports]
@@ -57487,7 +57477,6 @@ paths:
                 type: object
         '404':
           description: No such metric.
-
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -76728,6 +76717,107 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /reports/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.598)
+      description: 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/pdf:
+    post:
+      tags: [reports]
+      operationId: getReportPdf
+      summary: A ready report as an A4 PDF (0.15.599)
+      description: 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The PDF file.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host.}
+  /reports/{key}/send:
+    post:
+      tags: [reports]
+      operationId: sendReport
+      summary: Send a report to system users by email (0.15.601)
+      description: 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendInput'}
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/deliveries:
+    get:
+      tags: [reports]
+      operationId: listReportDeliveries
+      summary: The delivery log (0.15.601)
+      description: 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/deliveries/{id}/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportSnapshot
+      summary: The saved figures of a delivery (0.15.601)
+      description: 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The saved run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -78643,7 +78733,7 @@ components:
         title_en: {type: string}
         title_ar: {type: string}
         as_of: {type: string, format: date-time}
-        freshness: {type: string, enum: [live, cached]}
+        freshness: {type: string, enum: [live]}
         params:
           type: object
           required: [region_id, from, to, company_id, group_by]
@@ -78700,13 +78790,6 @@ components:
                 required: [label, value]
                 additionalProperties: false
                 properties: {label: {type: string}, value: {type: number}}
-        definition_version: {type: [integer, 'null']}
-        layout: {type: object, additionalProperties: true}
-        consistency: {type: object, additionalProperties: {type: string}}
-        cache: {type: object, additionalProperties: true}
-        quality: {type: object, additionalProperties: true}
-        board_pack: {type: object, additionalProperties: true, description: 'Board pack sections, missing required sections and completeness.'}
-        warnings: {type: array, items: {type: string}}
     ReportRunInput:
       type: object
       additionalProperties: false
@@ -78716,10 +78799,6 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
-        join: {$ref: '#/components/schemas/ReportJoin'}
-        definition_version: {type: integer, minimum: 1, description: 'The real current definition version; any other pin is 422.'}
-        use_cache: {type: boolean}
-        narratives: {type: object, additionalProperties: {type: string, maxLength: 4000}, description: 'Board pack narrative slots by section key.'}
     SiteEsgAssessment:
       type: object
       required: [id, code, site_ref, period, title_en, status, version]
@@ -101657,11 +101736,29 @@ components:
         updated_at: {type: string, format: date-time}
     ReportLibrary:
       type: object
-      required: [folders, tags, reports]
+      required: [groups, items]
+      additionalProperties: false
       properties:
-        folders: {type: array, items: {$ref: '#/components/schemas/ReportFolder'}}
-        tags: {type: array, items: {$ref: '#/components/schemas/ReportTag'}}
-        reports: {type: array, items: {$ref: '#/components/schemas/ReportLibraryItem'}}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label_en, label_ar]
+            additionalProperties: false
+            properties: {key: {type: string}, label_en: {type: string}, label_ar: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, group, title_en, title_ar, group_by, default_view]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              group: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+              group_by: {type: string, enum: [state, region, record_type, site_code]}
+              default_view: {type: string, enum: [table, grouped, chart, cards]}
     ReportTemplate:
       type: object
       required: [id, name, scope_type, scope_key, status, version, owner_id, row_version, definition]
@@ -112352,3 +112449,55 @@ components:
         recipe:
           type: array
           items: {type: string}
+    ReportSendInput:
+      type: object
+      required: [recipients]
+      additionalProperties: false
+      properties:
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        note: {type: string, maxLength: 500}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+    ReportSendResult:
+      type: object
+      required: [id, as_of, recipients]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        as_of: {type: string, format: date-time}
+        recipients: {type: integer}
+    ReportDeliveries:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, report_key, as_of, row_count, created_by, created_by_name, created_at, recipients]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              report_key: {type: string}
+              params: {type: object, additionalProperties: true}
+              as_of: {type: string, format: date-time}
+              row_count: {type: integer}
+              note: {type: string, nullable: true}
+              created_by: {type: string, format: uuid}
+              created_by_name: {type: string}
+              created_at: {type: string, format: date-time}
+              recipients:
+                type: array
+                items:
+                  type: object
+                  required: [user_id, name, status]
+                  additionalProperties: false
+                  properties:
+                    user_id: {type: string, format: uuid}
+                    name: {type: string}
+                    status: {type: string, enum: [queued, skipped, failed]}
+                    error: {type: string, nullable: true}
