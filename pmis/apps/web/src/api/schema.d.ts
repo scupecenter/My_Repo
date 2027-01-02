@@ -26270,6 +26270,10 @@ export interface components {
                 };
             };
         };
+        /** @description 0.15.1105 (migration 1105). Add a card in the column of a register board: one switch per key. */
+        UiBoardAdd: {
+            enabled: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -26303,6 +26307,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            board_add: components["schemas"]["UiBoardAdd"];
             field_hints: components["schemas"]["UiFieldHints"];
             bulk_entry: components["schemas"]["UiBulkEntry"];
             polling: components["schemas"]["UiPolling"];
@@ -26335,6 +26340,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            board_add?: components["schemas"]["UiBoardAdd"];
             field_hints?: components["schemas"]["UiFieldHints"];
             bulk_entry?: components["schemas"]["UiBulkEntry"];
             polling?: components["schemas"]["UiPolling"];

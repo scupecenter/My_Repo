@@ -10159,7 +10159,8 @@
     "why_column_locked": "The column is locked",
     "why_record_locked": "The record is locked",
     "why_state": "Not editable in the state {{state}}",
-    "why_in_record": "Edit this field in the record"
+    "why_in_record": "Edit this field in the record",
+    "add_card": "Add a card to {{name}}"
   },
   "dr": {
     "by_part": "Choose by part (advanced)",
@@ -11811,7 +11812,10 @@
     "field_hints_en": "Hint in English",
     "field_hints_ar": "Hint in Arabic",
     "field_hints_add": "Add hint",
-    "field_hints_remove": "Remove hint"
+    "field_hints_remove": "Remove hint",
+    "board_add_title": "Add card on boards",
+    "board_add_note": "A button at the foot of every column of a register board (grouped by a status field) that opens the new-record form with that column's value already set. Nothing is saved until the form is saved.",
+    "board_add_enabled": "Show Add card at the foot of board columns"
   },
   "scan": {
     "button": "Scan",
