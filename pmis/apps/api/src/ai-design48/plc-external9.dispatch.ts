@@ -5,6 +5,7 @@ import {
 } from '../ai/plc-external-read.rules';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
 import { type Body, str, optStr } from './dispatch-helpers';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -65,20 +66,23 @@ export async function runPlcExternal9(store: Ai48Store, ctx: Ai48Ctx, op: string
       if (decision === 'read' && cfg.liveFetch) {
         const path = optStr(body, 'path') ?? '/';
         if (!path.startsWith('/') || path.includes('..')) throw new Error('read path must be a plain absolute path');
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), Math.min(cfg.timeoutSeconds, 60) * 1000);
         try {
-          const res = await fetch(`https://${destination}${path}`, { method: 'GET', signal: ctrl.signal, redirect: 'error',
-            headers: { accept: 'application/json, text/plain' } });
-          const text = (await res.text()).slice(0, 20000);
+          // Pinned delivery (Strix 2026-12-18): the allowlisted host is resolved once and
+          // the connection only reaches a validated public address (no DNS rebinding).
+          const resolved = await resolveWebhookUrl(`https://${destination}${path}`);
+          if ('error' in resolved) throw new Error(`destination refused: ${resolved.error}`);
+          const res = await requestPinnedHttpsBody(resolved.target, { method: 'GET',
+            headers: { accept: 'application/json, text/plain' },
+            timeoutMs: Math.min(cfg.timeoutSeconds, 60) * 1000, maxResponseBytes: 200_000 });
+          const text = res.body.toString('utf8').slice(0, 20000);
           fact = { value: text, source, ref: `https://${destination}${path}`, retrieved_at: new Date().toISOString(),
             valid_until: new Date(Date.now() + 24 * 3600_000).toISOString(), freshness_limit_hours: 24,
-            source_confidence: res.ok ? 0.8 : 0, extraction_confidence: 0.5, http_status: res.status,
+            source_confidence: res.status >= 200 && res.status < 300 ? 0.8 : 0, extraction_confidence: 0.5, http_status: res.status,
             labelled: 'external fact, not an approved figure; enters the draft only through the governed proposal path' };
-          if (!res.ok) { decision = 'unavailable'; reason = `source answered HTTP ${res.status}`; }
+          if (res.status < 200 || res.status >= 300) { decision = 'unavailable'; reason = `source answered HTTP ${res.status}`; }
         } catch {
           decision = 'unavailable'; reason = 'live read failed or timed out; no estimate is invented (PLC-122/125)';
-        } finally { clearTimeout(timer); }
+        }
       } else if (decision === 'read') {
         decision = 'preview_only'; reason = 'liveFetch is off in stored settings; enable it with a cost cap for a live read';
       }

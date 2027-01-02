@@ -1,7 +1,7 @@
 # Workspace: business rules (P0)
 
 Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
-Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/docs/spec/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
 Anything not stated in a source is marked **ASSUMPTION** and is listed in `open-questions.md` when it matters.

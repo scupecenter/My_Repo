@@ -11,6 +11,7 @@ import { resolveSiteHubLists, resolveSiteHubPersonalScope, siteHubName, siteHubS
 import { SavedViews } from './SavedViews';
 import { StandardTable, type StdCol } from './StandardTable';
 import { UnifiedFilter } from './UnifiedFilter';
+import { Select } from '@/components/ui/Select';
 
 type HubRow = SiteMasterRows['rows'][number];
 type HubCell = HubRow['cells'][string];
@@ -37,7 +38,7 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   // zero state and no rows, counts or names at all; the server applies the same rule to the rows themselves.
   const noAssignment = !!me && !me.is_system_admin && !(me.assignments ?? []).some((a) => a.is_active_now);
   const sections = useSiteMasterSections(!noAssignment);
-  const menus = sections.data?.items ?? [];
+  const menus = useMemo(() => sections.data?.items ?? [], [sections.data]);
   const adv = sp.get('adv') ?? '';
   const tree = decodeFilter(adv);
   const q = sp.get('q') ?? '';
@@ -55,23 +56,17 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   const lists = resolveSiteHubLists(rowsQ.data?.pages[0]?.site_hub_pin ?? null, hub?.names);
   const scopeKeys = siteHubSubmenus(lists).map((m) => m.key);
   // Settings order first, then any scope the setting does not name
-  const ordered = useMemo(() => {
+  const ordered = (() => {
     const first = (hub?.scopes ?? []).filter((k) => scopeKeys.includes(k));
     return [...first, ...scopeKeys.filter((k) => !first.includes(k))];
-  }, [hub?.scopes]); // eslint-disable-line react-hooks/exhaustive-deps
+  })();
   // Personal preference (URL/saved view) is separate from the definition: it only picks defined lists.
   const fromUrl = resolveSiteHubPersonalScope((sp.get('scope') ?? '').split(','), siteHubSubmenus(lists));
   const chosen = sp.has('scope') ? fromUrl : (hub?.default_scopes ?? []).filter((k) => scopeKeys.includes(k));
   const setScope = (next: string[]) => setSp((p) => { const n = new URLSearchParams(p); n.set('layout', 'hub'); n.set('scope', next.join(',')); return n; }, { replace: true });
   const toggle = (k: string) => setScope(chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k]);
-  const hidden = new Set(hub?.hidden_cols ?? []);
   const pinned = Math.max(0, Math.min(6, hub?.pinned ?? 2));
-  const chosenKey = chosen.join(',');
-  const hiddenKey = (hub?.hidden_cols ?? []).join(',');
-  const columns = useMemo(
-    () => siteHubScopeColumns(menus, chosen, hidden),
-    [menus, chosenKey, hiddenKey], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const columns = siteHubScopeColumns(menus, chosen, new Set(hub?.hidden_cols ?? []));
   const cols: StdCol<HubRow>[] = columns.map((c, i) => {
     const text = (r: HubRow) => { const v = r.values[String(c.ord)] ?? ''; return c.value_type === 'date' && v ? fmtDate(v.slice(0, 10), i18n.language) : v; };
     return {
@@ -167,25 +162,25 @@ function HubCellEdit({ row, ord, target, value, ar, onSave }: {
   const testid = `site-hub-edit-${row.site_code}-${ord}`;
   const cls = 'w-full min-w-24 rounded border border-line bg-card px-1 py-0.5 text-sm';
   return (
-    <span className="block" onClick={stop} onKeyDown={stop}>
+    <span className="block">
       {target.input_type === 'list' && target.options?.length ? (
-        <select aria-label={t('siteHub.edit')} data-testid={testid} className={cls} value={shown}
+        <Select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
           onChange={(e) => { setDraft(e.target.value); void commit(e.target.value); }}>
           <option value="" />
           {target.options.map((o) => <option key={o.value} value={o.value}>{ar && o.label_ar ? o.label_ar : o.label_en}</option>)}
-        </select>
+        </Select>
       ) : target.input_type === 'boolean' ? (
-        <select aria-label={t('siteHub.edit')} data-testid={testid} className={cls} value={shown}
+        <Select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
           onChange={(e) => { setDraft(e.target.value); void commit(e.target.value); }}>
           <option value="" /><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option>
-        </select>
+        </Select>
       ) : (
-        <input aria-label={t('siteHub.edit')} data-testid={testid} className={cls}
+        <input aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} className={cls}
           type={target.input_type === 'date' ? 'date' : target.input_type === 'number' ? 'number' : 'text'}
           value={target.input_type === 'date' ? shown.slice(0, 10) : shown}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={(e) => void commit(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+          onKeyDown={(e) => { stop(e); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       )}
       {failed && <span role="alert" className="block text-xs text-lateInk" data-testid={`${testid}-failed`}>{t('siteHub.save_failed')}</span>}
     </span>

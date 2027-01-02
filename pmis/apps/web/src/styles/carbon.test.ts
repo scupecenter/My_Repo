@@ -3,18 +3,19 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Carbon foundation guard for the PMO / tables / forms / filters slice. The Dashboard
- * is outside this foundation and keeps its own design and presentation exactly as it is.
- * Presentation only: Carbon grammar over the product's semantic tokens, so the seven
- * colour/identity profiles (the six switchable designs plus carbon), light/dark, the
- * status colours, IBM Plex Sans Arabic and RTL all keep working exactly as before.
+ * Owned design-system guard: one semantic token set, two surfaces (executive for
+ * dashboard/reports, operational for registers/settings/forms), Radix + Tailwind.
+ * The Dashboard is an executive surface inside the system, not an exception.
+ * Presentation only, so the seven colour/identity profiles (the six switchable
+ * designs plus the carbon colour profile), light/dark, the status colours,
+ * IBM Plex Sans Arabic and RTL all keep working exactly as before.
  */
 const css = readFileSync(join(__dirname, 'carbon.css'), 'utf8');
 const tokens = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
 const index = readFileSync(join(__dirname, 'index.css'), 'utf8');
 const brands = readFileSync(join(__dirname, '..', 'lib', 'brands.ts'), 'utf8');
 
-describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)', () => {
+describe('owned presentation (one token set, executive + operational surfaces)', () => {
   it('is imported by the one stylesheet entry, after the appearance profiles', () => {
     expect(index).toContain("@import './carbon.css';");
     expect(index.indexOf('appearance.css')).toBeLessThan(index.indexOf('carbon.css'));
@@ -42,7 +43,7 @@ describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)'
     expect(block).not.toMatch(/--(done|open|wait|late|lock)/);
   });
 
-  it('covers PMO, every table surface, forms and the collective filter, never the dashboard', () => {
+  it('covers PMO, the dashboard, every table surface, forms and the collective filter', () => {
     for (const sel of ["[data-testid='page-pmo']",
       '[data-table-standard]', '.gx-head', '.gx-row',
       "[data-testid='unified-filter']", "[data-testid='filter-popover']",
@@ -51,12 +52,11 @@ describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)'
       "[data-testid='tile-map']"]) {
       expect(css, sel).toContain(sel);
     }
-    // the dashboard keeps its own design and presentation, outside this foundation:
-    // no rule may scope to it (the header comment names the exclusion only)
-    expect(css).not.toContain(":where([data-testid='page-dashboard']");
-    expect(css).not.toContain("[data-testid='page-dashboard']) .");
-    expect(css).not.toContain(",[data-testid='page-dashboard']");
-    expect(css).not.toContain("[data-testid='page-dashboard'],");
+    // the dashboard is inside the system as the executive surface: scoped rules
+    // name it, and no exclusion wording remains
+    expect(css).toContain("[data-testid='page-dashboard']");
+    expect(css).not.toContain('outside this');
+    expect(css).not.toContain('never in it');
     // FormControl states and the advanced AND/OR grouping stay visible
     expect(css).toContain("[aria-invalid='true']");
     expect(css).toContain("[data-testid^='filter-group-']");
@@ -70,13 +70,29 @@ describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)'
     expect(css).toContain('border-inline-start');
   });
 
-  it('leaves dashboard tabs and pipeline to the dashboard design (no Carbon repaint)', () => {
-    // dashboard tab/pipeline styling is the dashboard's own (index.css), never Carbon's:
-    // no selected-tab or pipeline rule may be scoped to page-dashboard here
-    expect(css).not.toContain("[data-testid='page-dashboard']) [role='tab']");
+  it('dashboard tabs follow the executive surface; the pipeline keeps its own drawing', () => {
+    expect(css).toContain("[data-testid='page-dashboard'],[data-surface]) [role='tablist']");
     expect(css).not.toContain('.pipe .st');
-    // the PMO underline-nav selected state stays Carbon
     expect(css).toContain(":where([data-carbon='underline-nav']) button[aria-pressed='true']");
+  });
+
+  it('defines the two surfaces from the one token set, colours shared, geometry apart', () => {
+    for (const name of ['--surface-bg', '--surface-card-bg', '--surface-text',
+      '--surface-border', '--surface-accent', '--surface-focus-ring',
+      '--surface-state-done-fg', '--surface-state-late-bg', '--surface-font']) {
+      expect(tokens, name).toContain(`${name}:var(--`);
+    }
+    expect(tokens).toContain('[data-surface=operational]');
+    expect(tokens).toContain('[data-surface=executive]');
+    const exec = tokens.slice(tokens.indexOf('[data-surface=executive]'));
+    // executive: soft corners + light shadow from the shared scales
+    expect(exec).toContain('--surface-radius-card:var(--radius-6)');
+    expect(exec).toContain('--surface-shadow-card:var(--shadow-sm)');
+    // a surface never redefines a colour or a status meaning
+    expect(exec).not.toMatch(/--(done|open|wait|late|lock|accent|ink|bg|card):/);
+    const oper = tokens.slice(tokens.indexOf('[data-surface=operational]'), tokens.indexOf('[data-surface=executive]'));
+    expect(oper).toContain('--surface-radius-card:var(--radius-3)');
+    expect(oper).toContain('--surface-shadow-card:none');
   });
 
   it('respects reduced motion, forced colours and print', () => {

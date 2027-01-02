@@ -1,6 +1,6 @@
 # Owner answers to Q37–Q74 (2026-10-29)
 
-Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Answered one by one by the product owner. "Default" means the proposed default in `open-questions.md` was accepted.
 

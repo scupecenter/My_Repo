@@ -1118,6 +1118,7 @@ BEGIN
   -- sham definer the settings guard recognises (8853), not the pmis alias.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     EXECUTE 'ALTER FUNCTION public.pmo_dictionary_sync_from_setting(text) OWNER TO sham_definer';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.pmo_dictionary_items() TO sham_definer';
   END IF;
 END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

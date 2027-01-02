@@ -19,6 +19,7 @@ const PLC32_OUT_OF_SCOPE = ['a report definition is not a run and search hides u
 export class Plc32Service extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'plc32', route: 'pmo/plc-automation', items: PLC32_ITEMS,
       settingsKey: PLC32_SETTINGS_KEY, defaults: PLC32_DEFAULTS,
       operations: PLC32_OPS, outOfScope: PLC32_OUT_OF_SCOPE, run: runPlc32,

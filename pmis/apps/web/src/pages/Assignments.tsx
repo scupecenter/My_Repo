@@ -13,6 +13,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /** By-role view of assignments (`GET /assignments`): pick a role, assign many people at once, or end many rows at once. */
 export function Assignments() {
@@ -71,15 +72,16 @@ export function Assignments() {
         </div>
       )}
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <select className="input w-auto" data-testid="assignments-role" aria-label={t('users.role')} value={roleId} onChange={(e) => { setRoleId(e.target.value); setSel(new Set()); }}>
+        <Select className="input w-auto" data-testid="assignments-role" aria-label={t('users.role')} value={roleId} onChange={(e) => { setRoleId(e.target.value); setSel(new Set()); }}>
           <option value="">{t('assign.all_roles')}</option>
           {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{rname(r)}</option>)}
-        </select>
+        </Select>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="assignments-ended" checked={ended} onChange={(e) => setEnded(e.target.checked)} />{t('assign.include_ended')}</label>
         <UnifiedFilter screen="assignments" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="text-sm text-mute" data-testid="assignments-total">{t('assign.total', { count: total })}</span>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('assign.title_page')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr>
           <th className="w-8 p-2" /><th className="p-2 text-start">{t('assign.person')}</th><th className="p-2 text-start">{t('users.role')}</th><th className="p-2 text-start">{t('assign.level')}</th>
           <th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.projects')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" />

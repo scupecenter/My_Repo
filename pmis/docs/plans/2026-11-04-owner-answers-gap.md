@@ -1,6 +1,6 @@
 # Owner answers of 2026-11-04: gap against what is built
 
-Status (checked against main 2026-12-04): appears built, 114 of 120 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Input: `docs/spec/owner-answers-2026-11-04.md` (108 questions, Arabic answers; not in git yet).
 Compared with: `owner-answers-2026-11-04.md`, `docs/spec/open-questions.md`, `docs/spec/owner-answers-2026-10-29.md`, `CHANGELOG.md` entries 60–79, and the migrations and services on `origin/main` at `646ce03` (migrations up to `0051_templates_streams_master`).

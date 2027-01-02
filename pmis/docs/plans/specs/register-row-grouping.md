@@ -1,6 +1,6 @@
 # Register grid row grouping (XL-7): collapsible groups with subtotals
 
-Status (checked against main 2026-12-04): partly built or renamed since, 12 of 18 identifiers and paths it names exist in the code. Check the code before relying on the rest.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Carrier check (2026-12-04, against main and open PR heads): migration 992 (multi-level groups saved with the view) is open in #1063; migration 1411 (grid_groups) is open in #1521, #1523 and #1844. Not on main.
 

@@ -1,6 +1,6 @@
 # The unified "Layout" panel — decision V1 (2026-11-27)
 
-Status (checked against main 2026-12-04): appears built, 9 of 12 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 The first decision from the display-patterns gap analysis (2026-11-27): merge the view switcher, the density button and the view menu into one "Layout" panel, with the same component on every screen that has views. The panel shows only the options of the current pattern: display options (density, font size, alignment, wrapping, pinning, layout) for table patterns, and board grouping and lanes while in board pattern.
 

@@ -1,6 +1,6 @@
 # Feature build plan after the advanced research (2026-11-14)
 
-Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 References: the advanced research report (in the conversation, 2026-11-14), `2026-11-14-features-review.md`, and `2026-11-14-dashboard-review.md`.
 Rule: nothing existing or agreed is deleted; additions and development only. Everything below is read-only or opens the existing action, and changes no status, owner or date, and does not enter the Master export.

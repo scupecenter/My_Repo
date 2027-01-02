@@ -14,7 +14,9 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SitePicker } from '@/components/RegisterFields';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { safeHref } from '@/lib/markdown';
 import { fmtDateTime } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Connect > Meetings (M3 of the 2026-12-02 communication program; migration 2120, contract 0.15.2120). The module is off by default
@@ -124,7 +126,7 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
           )}
         </div>
       )}
-      {m.join_url && (
+      {m.join_url && safeHref(m.join_url) && (
         <a href={m.join_url} target="_blank" rel="noreferrer" className="btn inline-flex items-center gap-1 text-sm" data-testid="meet-join">
           <ExternalLink size={14} aria-hidden />{t('meet.join')}
         </a>
@@ -243,9 +245,9 @@ function NewMeetingDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       {allowJoin && (
         <div className="grid grid-cols-2 gap-2">
           <label className="block text-sm font-semibold">{t('meet.provider')}
-            <select className="input mt-1 font-normal" data-testid="meet-new-provider" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
+            <Select className="input mt-1 font-normal" data-testid="meet-new-provider" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
               {(['none', 'zoom', 'google_meet', 'teams', 'other'] as const).map((p) => <option key={p} value={p}>{t(`meet.provider_${p}`)}</option>)}
-            </select></label>
+            </Select></label>
           {provider !== 'none' && (
             <label className="block text-sm font-semibold">{t('meet.join_url')}
               <input className="input mt-1 font-normal" data-testid="meet-new-join" maxLength={500} placeholder="https://" value={joinUrl} onChange={(e) => setJoinUrl(e.target.value)} /></label>

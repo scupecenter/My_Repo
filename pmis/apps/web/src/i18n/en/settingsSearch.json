@@ -1,0 +1,8 @@
+{
+  "settingsSearch": {
+    "label": "Search settings",
+    "placeholder": "Search settings…",
+    "hint": "Type a setting name or what it does, then pick a result.",
+    "none": "Nothing found."
+  }
+}

@@ -472,6 +472,8 @@ export function cacheKey(input: {
     if (depth > 8) return '"…"';
     if (Array.isArray(v)) return `[${v.slice(0, 1000).map((x) => stable(x, depth + 1)).join(',')}]`;
     if (v && typeof v === 'object') {
+      return `{${Object.keys(v as Record<string, unknown>).sort((a, b) => a.localeCompare(b))
+        .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`;
       return `{${Object.keys(v as Record<string, unknown>).sort().slice(0, 200)
         .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k], depth + 1)}`).join(',')}}`;
     }

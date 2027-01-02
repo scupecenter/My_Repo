@@ -22,6 +22,7 @@ import {
 import { Check, ChoiceList } from "./ChoiceList";
 import { FormDialog } from "./FormDialog";
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/ui/Select';
 
 /** One owner (jscpd wave 3): the remove-value button of every value editor. */
 function RemoveValueButton({ onRemove }: { onRemove: () => void }) {
@@ -410,7 +411,7 @@ function FieldEditor({
         )}
         {mode === "rel" && (
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               className="input min-h-11 w-auto"
               aria-label={t("filterBuilder.operator")}
               data-testid="filter-date-relop"
@@ -424,7 +425,7 @@ function FieldEditor({
                     {t(`filterBuilder.op.${o}`)}
                   </option>
                 ))}
-            </select>
+            </Select>
             <span className="text-sm">{t("filterBuilder.today")}</span>
             <input
               type="number"

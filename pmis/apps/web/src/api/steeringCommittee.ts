@@ -11,6 +11,7 @@ interface SteeringMember {
 interface SteeringCommitteeRow {
   id: string; code: string; name_en: string; name_ar: string | null;
   scope_kind: string; project_code: string | null; party_key: string | null;
+  project_id?: string | null; parent_committee_id?: string | null; portfolio_id?: string | null;
   enabled: boolean; members: SteeringMember[]; settings: Record<string, unknown>;
 }
 interface SteeringEvidence {
@@ -109,7 +110,19 @@ interface SteeringReport {
     submission_id: string; submission_title: string;
     project_code: string | null; link: string }>;
 }
+interface ProjectBoardSection {
+  enabled: boolean; default_escalation_policy: string; required_for_high_value: boolean;
+  authority_matrix_enabled: boolean; command_center_badge: number;
+  standard_seats: string[]; optional_seats: string[]; escalation_rules: string[]; events: string[];
+  boards: Array<{ id: string; code: string; name_en: string; name_ar: string | null;
+    project_id: string | null; project_code: string | null; parent_committee_id: string | null;
+    enabled: boolean; pending_submissions: number;
+    seats: Array<{ user_id: string; role: string; status: string }> }>;
+  zero_code_template: { id: string; optional: boolean; name_en: string; name_ar: string; seats: string[] };
+  copilot_template: { key: string; mode: string; proposal_only: boolean; prompt_en: string; prompt_ar: string };
+}
 interface SteeringScreen {
+  project_board?: ProjectBoardSection;
   generated_at: string; settings: Record<string, unknown>;
   report?: SteeringReport;
   settings_sources?: Record<string, { layer: string }>;
@@ -128,7 +141,33 @@ export interface SteeringCommitteeClear {
   settings_rows: number; submissions_kept: number; decisions_kept: number;
   evidence_kept: number; note?: string;
 }
+interface SteeringUnification {
+  settings: {
+    enabled: boolean; mirror_legacy_to_steering: boolean; mirror_steering_to_legacy: boolean;
+    default_committee_code: string; default_committee_name_en: string;
+    default_committee_name_ar: string; route_proposals_to_plc_decisions: boolean;
+    route_decisions_to_pmo_register: boolean; route_decisions_to_initiation: boolean;
+    route_votes_to_plc22: boolean; route_votes_to_plc_decisions: boolean; version: number;
+  };
+  links: number;
+  sources: Record<string, { total: number; linked: number }>;
+}
+interface SteeringRoutedProposal {
+  submission_id: string; committee_id: string; plc_decision_id: string | null;
+  stage: string; next_level: string; exceeds_pmo_delegation: boolean;
+  delegation_calc: Record<string, unknown>; idempotent_replay?: boolean;
+}
+interface SteeringRoutedDecision {
+  decision_id: string; decision_ref: string; submission_id: string; stage: string;
+  returned_to_id: string; ack_deadline: string | null;
+  pmo_register_id: string | null; plc_decision_id: string | null;
+  initiation_decision_id: string | null; idempotent_replay?: boolean;
+}
 const KEY = ['steering-committee'] as const;
+export const useSteeringUnification = () => useQuery({
+  queryKey: [...KEY, 'unification'] as const, retry: false,
+  queryFn: () => api.get<SteeringUnification>('/steering-committee/unification'),
+});
 export const useSteeringCommittee = (submissionId?: string | null) => useQuery({
   queryKey: [...KEY, submissionId ?? 'all'] as const, retry: false,
   queryFn: () => api.get<SteeringScreen>(
@@ -175,5 +214,13 @@ export function useSteeringOps() {
     activationWipe: useMutation({ mutationFn: (body: { reason: string }) => api.post('/steering-committee/activation-wipe', { body }), ...opts }),
     committeeClear: useMutation<SteeringCommitteeClear, ApiError, { reason: string; committee_id: string }>({
       mutationFn: (body) => api.post('/steering-committee/committee-clear', { body }), ...opts }),
+    unificationSettings: useMutation<SteeringUnification, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.put('/steering-committee/unification/settings', { body }), ...opts }),
+    unificationBackfill: useMutation<SteeringUnification, ApiError, { reason: string }>({
+      mutationFn: (body) => api.post('/steering-committee/unification/backfill', { body }), ...opts }),
+    routeProposal: useMutation<SteeringRoutedProposal, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/unification/proposals', { body }), ...opts }),
+    routeDecision: useMutation<SteeringRoutedDecision, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/unification/decisions', { body }), ...opts }),
   };
 }

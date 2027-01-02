@@ -6,6 +6,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/ui/Select';
 
 /** Settings, PMO, Export (contract 0.15.9643): the export section of the PMO settings document. */
 function PmoSettingsExportSection() {
@@ -29,7 +30,7 @@ function PmoSettingsExportSection() {
       <label className="block text-sm font-semibold" htmlFor="pmo-export-format">
         {t("pmo.export_format")}
       </label>
-      <select
+      <Select
         id="pmo-export-format"
         data-testid="pmo-export-format"
         className="input"
@@ -38,7 +39,7 @@ function PmoSettingsExportSection() {
       >
         <option value="xlsx">xlsx</option>
         <option value="csv">csv</option>
-      </select>
+      </Select>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" data-testid="pmo-export-notify" checked={row.notify_on_done} onChange={(e) => setDraft({ ...row, notify_on_done: e.target.checked })} />
         {t("pmo.export_notify_on_done")}
@@ -115,11 +116,11 @@ function PmoExportRulesSection() {
         <p className="text-xs text-mute">{t('pmoExportSet.off_by_default')}</p>
       </div>
       <label className="block text-sm font-semibold">{t('pmoExportSet.default_format')}
-        <select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoExportSet-default_format" value={v.default_format} onChange={(e) => set({ ...v, default_format: e.target.value })}><option value="pdf">{t('pmoExportSet.default_format_pdf')}</option><option value="xlsx">{t('pmoExportSet.default_format_xlsx')}</option><option value="docx">{t('pmoExportSet.default_format_docx')}</option><option value="png">{t('pmoExportSet.default_format_png')}</option></select>
+        <Select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoExportSet-default_format" value={v.default_format} onChange={(e) => set({ ...v, default_format: e.target.value })}><option value="pdf">{t('pmoExportSet.default_format_pdf')}</option><option value="xlsx">{t('pmoExportSet.default_format_xlsx')}</option><option value="docx">{t('pmoExportSet.default_format_docx')}</option><option value="png">{t('pmoExportSet.default_format_png')}</option></Select>
         <span className="block text-xs font-normal text-mute">{t('pmoExportSet.default_format_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoExportSet.pdf_orientation')}
-        <select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoExportSet-pdf_orientation" value={v.pdf_orientation} onChange={(e) => set({ ...v, pdf_orientation: e.target.value })}><option value="portrait">{t('pmoExportSet.pdf_orientation_portrait')}</option><option value="landscape">{t('pmoExportSet.pdf_orientation_landscape')}</option></select>
+        <Select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoExportSet-pdf_orientation" value={v.pdf_orientation} onChange={(e) => set({ ...v, pdf_orientation: e.target.value })}><option value="portrait">{t('pmoExportSet.pdf_orientation_portrait')}</option><option value="landscape">{t('pmoExportSet.pdf_orientation_landscape')}</option></Select>
         <span className="block text-xs font-normal text-mute">{t('pmoExportSet.pdf_orientation_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoExportSet.site_row_cap')}

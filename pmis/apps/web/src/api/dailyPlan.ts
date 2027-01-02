@@ -9,7 +9,7 @@ export type DailyPlanRow = S['DailyPlanRow'];
 export type DailyPlanRegion = S['DailyPlanRegion'];
 export type DailyPlanRowInput = S['DailyPlanRowInput'];
 export type DailyPlanSettings = S['DailyPlanSettings'];
-export type DailyPlanSettingsInput = S['DailyPlanSettingsInput'];
+type DailyPlanSettingsInput = S['DailyPlanSettingsInput'];
 export type DailyPlanColumn = S['DailyPlanColumn'];
 
 export const useDailyPlan = (date: string | null | undefined) =>
@@ -43,7 +43,7 @@ export const exportDailyPlan = (date: string, regions: number[], sites?: string[
 /** 0564 (3b): TPL-DAILY-PLAN filled with the plan of the day (one region when the view has one), and its import (applied at once, one refused row refuses the file). */
 export const downloadDailyPlanTemplate = (date: string, regions: number[]) =>
   downloadFile('/templates/TPL-DAILY-PLAN/download', { date, region_id: regions.length === 1 ? String(regions[0]) : undefined });
-export type DailyPlanImportResult = { id: string; rows: number; updated: number; added: number; removed: number; unchanged: number };
+type DailyPlanImportResult = { id: string; rows: number; updated: number; added: number; removed: number; unchanged: number };
 export const useImportDailyPlan = () => {
   const qc = useQueryClient();
   return useMutation<DailyPlanImportResult, ApiError, { file: File }>({
@@ -56,7 +56,7 @@ export const useDailyPlanSettings = () => useQuery({ queryKey: ['daily-plan-sett
 
 /** 0826: the Create-plan candidates of a region (every site that needs action) and the caller's discipline default view. */
 export type NeedsActionSite = { site_id: string; site_code: string; site_name: string | null; overall_status: string; why: ('open_work' | 'open_problem' | 'open_trip')[]; open_problems: number; blockers?: { procurement: boolean; access: boolean }; cw: boolean; te: boolean };
-export type NeedsAction = { discipline: { enabled: boolean; default: 'cw' | 'te' | 'all' }; sites: NeedsActionSite[] };
+type NeedsAction = { discipline: { enabled: boolean; default: 'cw' | 'te' | 'all' }; sites: NeedsActionSite[] };
 export const useNeedsAction = (region: number | null, enabled = true) =>
   useQuery({ queryKey: ['daily-plan-needs-action', region], enabled: enabled && region !== null, queryFn: () => api.get<NeedsAction>('/daily-plans/needs-action', { query: { region_id: region ?? undefined } }) });
 /** PMO cycle (12527): plan-row needs, the unified PMO requests, specialist/PMO transitions, the issued letter, dashboard counts, routing settings. */
@@ -96,6 +96,9 @@ export const useSetDailyPlanSettings = () => {
   const qc = useQueryClient();
   return useMutation<DailyPlanSettings, ApiError, DailyPlanSettingsInput & { version: number; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/daily-plan', { version, body }),
+    // The PUT answers the saved settings: seed the cache with them so the screen
+    // shows the saved order at once, not the pre-save one until the refetch lands.
+    onSuccess: (r) => qc.setQueryData(['daily-plan-settings'], r),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['daily-plan-settings'] }),
   });
 };

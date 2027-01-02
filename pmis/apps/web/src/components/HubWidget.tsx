@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
 
 /** The test ids of one hub's widgets (each hub keeps its own, so its tests and links do not change). */
-export interface HubIds { card: string; more: string; title: string; badge?: string }
+interface HubIds { card: string; more: string; title: string; badge?: string }
 export const DATA_HUB_IDS: HubIds = { card: 'hub-widget', more: 'hub-more', title: 'hub-w', badge: 'hub-badge' };
 export const FINANCE_HUB_IDS: HubIds = { card: 'fh-card', more: 'fh-more', title: 'fh-c' };
 

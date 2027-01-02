@@ -310,13 +310,13 @@ describe("steering connect bridge (batch E, grafted)", () => {
   });
 
   it("connect bridge negatives: required meeting and wider payload are refused, minutes never approve", () => {
-    expect(connectBridgeErrors({ meeting_required: true })).toContain("meeting_must_stay_optional");
-    expect(connectBridgeErrors({ alert_payload: "full" })).toContain("alert_payload_must_be_alert_link_only");
-    expect(connectBridgeErrors({ default_provider: "carrier_pigeon" })).toContain("unknown_meeting_provider");
+    expect(connectBridgeErrors({ meeting_required: true } as never)).toContain("meeting_must_stay_optional");
+    expect(connectBridgeErrors({ alert_payload: "full" } as never)).toContain("alert_payload_must_be_alert_link_only");
+    expect(connectBridgeErrors({ default_provider: "carrier_pigeon" } as never)).toContain("unknown_meeting_provider");
     expect(connectBridgeErrors({ meeting_duration_minutes: 2 })).toContain("meeting_duration_out_of_range");
     expect(connectBridgeErrors({ alert_retry_days: 365 })).toContain("alert_retry_days_out_of_range");
-    expect(connectBridgeErrors({ alert_channels: ["carrier_pigeon"] })).toContain("unknown_alert_channel");
-    expect(connectBridgeErrors({ alert_events: ["everything"] })).toContain("unknown_alert_event");
+    expect(connectBridgeErrors({ alert_channels: ["carrier_pigeon"] } as never)).toContain("unknown_alert_channel");
+    expect(connectBridgeErrors({ alert_events: ["everything"] } as never)).toContain("unknown_alert_event");
     expect(connectBridgeErrors({})).toEqual([]);
     expect(resolveSteeringSettings([]).connect_bridge.alert_channels)
       .toEqual(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "custom"]);

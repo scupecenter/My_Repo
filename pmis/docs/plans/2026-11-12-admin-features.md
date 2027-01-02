@@ -1,6 +1,6 @@
 # Plan: the five admin features (2026-11-12)
 
-Status (checked against main 2026-12-04): partly verified: `is_milestone_task` and `date_field` exist in code (`apps/web/src/api/schema.d.ts`). Historical plan; read the code for current behavior.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 The live tracking file for this round: what was implemented, what is under way, and what remains. Updated with every advance.
 Last update: 2026-11-13 13:15 UTC (the maximum-flexibility and freeze-lifting decisions).

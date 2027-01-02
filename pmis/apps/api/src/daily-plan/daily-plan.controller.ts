@@ -1,10 +1,9 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { IdempotencyService } from '../db/idempotency.service';
 import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
@@ -134,36 +133,3 @@ export class PmoRequestsController {
   transition(@Param('id') id: string, @Body() body: unknown) { return this.svc.pmoTransition(id, body); }
 }
 
-/** Settings > My Work > Daily Plan (0.15.67). */
-@Controller('settings')
-export class DailyPlanSettingsController {
-  constructor(private readonly svc: DailyPlanService) {}
-
-  @Get('daily-plan')
-  async get(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.settings();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Get('pmo-cycle')
-  async getPmoCycle(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.pmoCycleSettings();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('pmo-cycle')
-  async setPmoCycle(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.setPmoCycleSettings(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('daily-plan')
-  async set(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.setSettings(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-}

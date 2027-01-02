@@ -1,0 +1,155 @@
+# arc20-order: 1864
+  /wiki:
+    get:
+      tags: [wiki]
+      operationId: listWikiPages
+      summary: The wiki pages, by team (0.15.8066)
+      description: The wiki pages, by team (0.15.8066)
+      parameters:
+        - {name: q, in: query, required: false, description: 'Search the title and the text (0.15.8066; 100 characters at most).', schema: {type: string, maxLength: 100}}
+        - {name: site_id, in: query, required: false, description: 'Only the pages linked to this site (0.15.8066).', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: All pages with their computed verification state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [wiki]
+      operationId: createWikiPage
+      summary: Create a wiki page (0.15.8066)
+      description: Writing needs `documents.edit` for all regions; 409 while the section is switched off (0.15.8066).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1865
+  /wiki/stale:
+    get:
+      tags: [wiki]
+      operationId: listStaleWikiPages
+      summary: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+      description: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+      responses:
+        '200':
+          description: Due and overdue pages, soonest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1866
+  /wiki/{id}:
+    get:
+      tags: [wiki]
+      operationId: getWikiPage
+      summary: One wiki page (0.15.4250)
+      description: One wiki page (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [wiki]
+      operationId: saveWikiPage
+      summary: Save a wiki page (0.15.8066)
+      description: If-Match carries the version read; a stale version is 412. Writing needs `documents.edit` for all regions; 409 while the section is switched off; the site links the caller cannot see survive the save (0.15.8066).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1867
+  /wiki/{id}/verify:
+    post:
+      tags: [wiki]
+      operationId: verifyWikiPage
+      summary: Stamp a wiki page verified (0.15.4250)
+      description: Stamp a wiki page verified (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reverify_days: {type: integer, minimum: 30, maximum: 365}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1868
+  /wiki/{id}/hide:
+    post:
+      tags: [wiki]
+      operationId: hideWikiPage
+      summary: Hide a wiki page, never delete it (0.15.8066)
+      description: Needs `documents.edit` for all regions. A hidden page is 404 on every read and keeps its row, its history and its site links.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page is hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

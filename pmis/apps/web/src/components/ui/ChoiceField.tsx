@@ -17,13 +17,14 @@ export function ChoiceField({
   description,
   className = '',
   id,
+  'aria-describedby': describedByProp,
   ...rest
 }: ChoiceFieldProps & { type: 'checkbox' | 'radio'; inputRef?: Ref<HTMLInputElement> }) {
   const auto = useId();
   const descId = description ? `${id ?? auto}-d` : undefined;
   return (
     <label className={['ui-check', rest.disabled ? 'opacity-60' : 'cursor-pointer', className].filter(Boolean).join(' ')}>
-      <input {...rest} ref={inputRef} id={id} type={type} aria-describedby={descId} className="ui-check-box" />
+      <input {...rest} ref={inputRef} id={id} type={type} aria-describedby={[describedByProp, descId].filter(Boolean).join(' ') || undefined} className="ui-check-box" />
       {(label !== undefined || description) && (
         <span className="min-w-0">
           {label !== undefined && <span className="font-semibold">{label}</span>}

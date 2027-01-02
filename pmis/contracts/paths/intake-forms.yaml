@@ -1,0 +1,136 @@
+# arc20-order: 556
+  /intake-forms:
+    get:
+      tags: [intake]
+      operationId: listIntakeForms
+      summary: The public intake forms the caller manages (all of them for a System Admin)
+      description: 0.15.600. A form's owner and creator and a System Admin see it. `sharing_locked` is true while the lock `block_public_sharing` is on (links then answer like unknown links). The token is never listed (only its last 4 characters, `token_hint`).
+      x-db-path: intake_forms_json
+      responses:
+        '200':
+          description: The forms.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sharing_locked, items]
+                properties:
+                  sharing_locked: { type: boolean }
+                  items: { type: array, items: { $ref: '#/components/schemas/IntakeForm' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [intake]
+      operationId: createIntakeForm
+      summary: Make a public intake form and its link
+      description: |
+        0.15.600. The caller becomes the owner: the records of the form are created as this person, so the caller must hold the create right of the register and be an entry holder of its Matrix row (403 `action_forbidden`, 403 `not_eligible_holder`). Only a register with a triage queue (422 `validation_failed`, code `no_triage`). `field_codes` are the asked fields (active, typed by a person: text, number, date, list, yes/no). `fixed` presets other fields (a date field accepts the word `@today`). Refused with 403 `action_forbidden` (`sharing_locked`) while the admin lock `block_public_sharing` is on. The answer carries `token` once: only its hash is stored, it cannot be shown again (replace the link instead).
+      x-db-path: intake_form_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntakeFormCreate' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeFormWithToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 557
+  /intake-forms/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [intake]
+      operationId: updateIntakeForm
+      summary: Change a form, switch it off or on, set its expiry and limits
+      description: 0.15.600. The register and the site never change (make a new form). Switching a form on is refused while the lock `block_public_sharing` is on. Switching it off ends the link at once.
+      x-db-path: intake_form_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntakeFormPatch' }
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeFormWithToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+    delete:
+      tags: [intake]
+      operationId: deleteIntakeForm
+      summary: Delete a form that is switched off
+      description: 0.15.600. 409 `invalid_transition` while the form is on. The records it created stay.
+      x-db-path: intake_form_delete
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 558
+  /intake-forms/{id}/replace-link:
+    post:
+      tags: [intake]
+      operationId: replaceIntakeFormLink
+      summary: Make a new link; the old one stops working at once
+      description: 0.15.600. The new `token` is in this answer only. Refused while the lock `block_public_sharing` is on.
+      x-db-path: intake_form_save
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The form with its new token.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeFormWithToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 559
+  /intake-forms/{id}/submissions:
+    get:
+      tags: [intake]
+      operationId: listIntakeSubmissions
+      summary: The last 50 submissions of a form
+      description: 0.15.600. Who sent it (name and contact as typed, both optional), when, the record created and its triage state.
+      x-db-path: intake_submissions_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The submissions, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/IntakeSubmission' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
