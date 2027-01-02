@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { InboundService, pullJsonBody } from '../src/integrations/inbound.service';
+import { unifiedScheduler } from '../src/jobs/unified-scheduler';
 import { signInbound } from '../src/integrations/inbound.signing';
 import {
   FakeDb, UNIT_ENC_KEY, UNIT_UUID, UNIT_UUID2, adminAuth, fakeAccess, fakeConfig,
@@ -204,12 +205,23 @@ describe('InboundService admin doors (unit, fake door)', () => {
   });
 
   it('bootstrap registers only with jobs on; destroy unregisters and waits', async () => {
-    const off = setup();
-    off.svc.onApplicationBootstrap();
-    await off.svc.onModuleDestroy();
-    const on = setup(undefined, { config: { jobsEnabled: true } });
-    on.svc.onApplicationBootstrap();
-    await on.svc.onModuleDestroy();
+    const register = vi.spyOn(unifiedScheduler, 'register');
+    const unregister = vi.spyOn(unifiedScheduler, 'unregister');
+    try {
+      const off = setup();
+      off.svc.onApplicationBootstrap();
+      expect(register).not.toHaveBeenCalled();
+      await off.svc.onModuleDestroy();
+      const on = setup(undefined, { config: { jobsEnabled: true } });
+      on.svc.onApplicationBootstrap();
+      expect(register.mock.calls.map((c) => c[0])).toEqual(['inbound_retry', 'inbound_pull']);
+      await on.svc.onModuleDestroy();
+      expect(unregister.mock.calls.map((c) => c[0]))
+        .toEqual(['inbound_retry', 'inbound_pull', 'inbound_retry', 'inbound_pull']);
+    } finally {
+      register.mockRestore();
+      unregister.mockRestore();
+    }
   });
 });
 

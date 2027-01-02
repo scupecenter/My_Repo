@@ -18,6 +18,15 @@
 # release's prisma/migrations folder). Optional: MIGRATIONS_DIR,
 # GRANTS_SQL, FRESH_DB, UPGRADE_DB.
 set -euo pipefail
+# Deterministic planner for both replays: historical tpl_master_columns()
+# ordered Master candidates by task_code only, so tied candidates (one task
+# in several streams) took the planner's join order and the Master
+# field_set_hash flipped between fresh and upgrade replay, issuing 2 extra
+# template versions (audit template_version_issued) in fresh only.
+# Migration 202701021930 makes the order deterministic going forward; this
+# pin makes the historical replay itself planner-independent. The md5
+# comparison below is unchanged.
+export PGOPTIONS="-c max_parallel_workers_per_gather=0 -c enable_hashjoin=off -c enable_hashagg=off -c enable_mergejoin=off"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 MIGRATIONS_DIR=${MIGRATIONS_DIR:-$ROOT/pmis/apps/api/prisma/migrations}

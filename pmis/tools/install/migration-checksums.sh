@@ -66,6 +66,8 @@ sham_known_comment_fix() {
     202612312100_run02_ci_gates:996dd9bf33c9021822433b1f24cda0edf8dc8eda02b4d59f6bd46579d4d9c283:30240acb2aa39ecb063198db2edd5bbf1b5883678ce7ae81ab6f6d1bf74f9187) return 0 ;;
     202701012300_b1_methodology_effective_config_door:762dd91279393a636b3442e51a17bfc8b2c321cdf3562d5736cb7dd3dc507bb1:a85c1a7bb20a28fc9b368cb2cb755fb2bccdbefa76d54470c51123372bb9a1f5) return 0 ;;
     202701012300_b1_methodology_effective_config_door:a85c1a7bb20a28fc9b368cb2cb755fb2bccdbefa76d54470c51123372bb9a1f5:762dd91279393a636b3442e51a17bfc8b2c321cdf3562d5736cb7dd3dc507bb1) return 0 ;;
+    202701021915_reset_domain_emit_guard:902a6339e497c6400837491445a84c8edcf76acc0c582d389b849a0ce6d3599a:db82a32f9dbec9e1cad48e7714657a368ab5d6f38efa8aecc251a6be2cf9a927) return 0 ;;
+    202701021915_reset_domain_emit_guard:db82a32f9dbec9e1cad48e7714657a368ab5d6f38efa8aecc251a6be2cf9a927:902a6339e497c6400837491445a84c8edcf76acc0c582d389b849a0ce6d3599a) return 0 ;;
     *) return 1 ;;
   esac
 }

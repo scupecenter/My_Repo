@@ -487,7 +487,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | pmo_fx_rates | KEEP | The FX rates of PMO finance (migration 9613): the rate of a currency pair on a day, shared reference data, never deleted by a reset. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
-| automation_event_outbox | LOG | Transactional event outbox (4297, P4): one row per canonical occurrence across layers, with attempts/backoff/dead state; drained by the automation job. |
+| automation_event_outbox | LOG | Transactional event outbox (4297, P4): one row per canonical occurrence across layers, with attempts/backoff/dead state; drained by the automation job. Domain emitters (12735) do not enqueue for reset deletes (202701021915). |
 | automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
 | governance_automation_runs | LOG | Governance automation journal: one claim per kind, target and period (10930); settings stay in `settings`. |
 | work_calendars | KEEP | Calendar (weekend). |

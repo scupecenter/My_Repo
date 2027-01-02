@@ -567,7 +567,7 @@ describe('the run', () => {
 
   it('two starts at once: exactly one runs; a file move that fails leaves the request files_pending (the database part is committed)', async () => {
     // a kept outbox journal row: the deletes enqueue system events into automation_event_outbox, which must not roll the reset back (202701021900)
-    await db.query(`INSERT INTO automation_event_outbox (dedupe_key, source, event) VALUES ('reset-keep-probe', 'test', 'reset.keep_probe') ON CONFLICT (dedupe_key) DO NOTHING`);
+    await db.query(`INSERT INTO automation_event_outbox (dedupe_key, source, event, subject_key) VALUES ('reset-keep-probe', 'test', 'reset.keep_probe', 'reset-keep-probe') ON CONFLICT (dedupe_key) DO NOTHING`);
     failMove.once = true;
     const [a, b] = await Promise.all([post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, tag), post(admin2, `/requests/${id}/run`, { confirm_text: phrase }, tag)]);
     const codes = [a.status, b.status].sort();
