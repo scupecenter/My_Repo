@@ -36,6 +36,7 @@ CREATE POLICY rls_seed_write ON qr_signed_labels FOR ALL TO sham_app, pmis_app
 CREATE OR REPLACE FUNCTION qr_signed_labels_supersede() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('qr_signed_labels_supersede');
   UPDATE public.qr_signed_labels
      SET status = 'superseded', superseded_by = NEW.jti, updated_at = now()
    WHERE family = NEW.family AND ref_id = NEW.ref_id AND status = 'active' AND jti <> NEW.jti;
@@ -59,18 +60,10 @@ VALUES ('qr_labels.trust',
   now())
 ON CONFLICT (key) DO NOTHING;
 
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
-  IF position('qr_label_revoked' IN def) = 0 AND position(') AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)' IN def) > 0 THEN
-    def := replace(def, ') AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)',
-      ',
-    (119, ''qr_label_revoked'', ''trust'', ''Signed QR label revoked'', ''أُلغي ملصق QR موقّع'', ''qr_label_revoked'', ARRAY[''holder''], false, true, true, false)
-  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: notification type as a cat_enum_item row (notif_catalogue reads the catalogue; converted in 202701021248_signed_qr_labels).
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+VALUES ('notif_catalogue', 'qr_label_revoked', jsonb_build_object('ord', 119, 'code', 'qr_label_revoked', 'category', 'trust', 'label_en', 'Signed QR label revoked', 'label_ar', 'أُلغي ملصق QR موقّع', 'kind', 'qr_label_revoked', 'recipients', to_jsonb(ARRAY['holder']::text[]), 'admins_only', false, 'mandatory', true, 'immediate', true, 'email', false), 119, '202701021248_signed_qr_labels')
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs, ord = EXCLUDED.ord;
 
 DO $$ BEGIN
   GRANT SELECT, INSERT, UPDATE ON public.qr_signed_labels TO sham_definer;

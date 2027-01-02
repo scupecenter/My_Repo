@@ -739,3 +739,13 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021247_site_sign_logistics); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.site_sign_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sign_receipts FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sign_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sign_lines FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sign_claims ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sign_claims FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sign_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sign_links FORCE ROW LEVEL SECURITY;

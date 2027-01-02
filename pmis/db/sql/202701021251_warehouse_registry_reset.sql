@@ -68,16 +68,11 @@ INSERT INTO public.settings_registry
   ('qr_labels.trust', 'trust', 'object', '{"enabled": true, "revoked_kids": [], "families": {"register_record": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "warehouse_item": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "warehouse_serial": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "library_form": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "site_sign": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "asset": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "document": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}}}'::jsonb, 'admin_save_setting', '/settings/registry', 'Signed QR labels (migration 12521): per-family enable, label lifetime days (0 = no expiry), public verify, signed-scan requirement and revoked signing key ids for the seven label families.', 'warehouse registry reset (9974): qr key seeded by 12521, declared with its complete seed default (12522 sorts before 9639 in lexical order, so the declaration lives here)', now(), ARRAY['global'], '{"required_keys":["enabled","families","revoked_kids"]}'::jsonb, '{"control":"json","section":"registry","label_en":"Signed QR labels","label_ar":"ملصقات QR الموقّعة","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"},{"surface":"api","route":"/qr-labels/issue","en":"Signed QR label issue and revoke","ar":"إصدار وإلغاء ملصقات QR الموقّعة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
-DO $$
-DECLARE def text; anchor text := '(''wh_movements'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''),'; n int;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''site_sign_receipts''' IN def) = 0 THEN
-    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: wh_movements anchor found % times, expected exactly 1', n; END IF;
-    EXECUTE replace(def, anchor, anchor || ' (''site_sign_claims'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''), (''site_sign_links'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''), (''site_sign_lines'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''), (''site_sign_receipts'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''),');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021251_warehouse_registry_reset).
+SELECT public.cat_reset_table_upsert('site_sign_claims', 'delete', 'warehouse', 'ARRAY[''warehouse'']', 0, NULL, 'ARC-03 catalogue row (202701021251_warehouse_registry_reset)');
+SELECT public.cat_reset_table_upsert('site_sign_links', 'delete', 'warehouse', 'ARRAY[''warehouse'']', 0, NULL, 'ARC-03 catalogue row (202701021251_warehouse_registry_reset)');
+SELECT public.cat_reset_table_upsert('site_sign_lines', 'delete', 'warehouse', 'ARRAY[''warehouse'']', 0, NULL, 'ARC-03 catalogue row (202701021251_warehouse_registry_reset)');
+SELECT public.cat_reset_table_upsert('site_sign_receipts', 'delete', 'warehouse', 'ARRAY[''warehouse'']', 0, NULL, 'ARC-03 catalogue row (202701021251_warehouse_registry_reset)');
 
 DO $$
 DECLARE def text; anchor text := '''wh_movement_lines'', ''wh_movements'','; n int;
@@ -101,16 +96,8 @@ BEGIN
   END IF;
 END $$;
 
-DO $$
-DECLARE def text; anchor text := '(''wh_movements'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''),'; n int;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''qr_signed_labels''' IN def) = 0 THEN
-    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: wh_movements anchor found % times, expected exactly 1', n; END IF;
-    EXECUTE replace(def, anchor, anchor || ' (''qr_signed_labels'', ''mixed'', ''*'', ''CASE WHEN t.family IN (''''warehouse_item'''',''''warehouse_serial'''',''''site_sign'''') THEN ARRAY[''''warehouse''''] WHEN t.family IN (''''library_form'''',''''document'''') THEN ARRAY[''''documents''''] WHEN t.family = ''''asset'''' THEN ARRAY[''''sites''''] WHEN t.family = ''''register_record'''' THEN coalesce((SELECT CASE WHEN public.data_reset_register_part(r.register_key) IS NULL THEN ''''{}''''::text[] ELSE ARRAY[public.data_reset_register_part(r.register_key)] END FROM public.register_records r WHERE r.id::text = t.ref_id OR r.entity_id::text = t.ref_id ORDER BY r.is_current DESC LIMIT 1), ARRAY[''''sites'''']) ELSE ARRAY[''''sites''''] END''),');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021251_warehouse_registry_reset).
+SELECT public.cat_reset_table_upsert('qr_signed_labels', 'mixed', '*', 'CASE WHEN t.family IN (''warehouse_item'',''warehouse_serial'',''site_sign'') THEN ARRAY[''warehouse''] WHEN t.family IN (''library_form'',''document'') THEN ARRAY[''documents''] WHEN t.family = ''asset'' THEN ARRAY[''sites''] WHEN t.family = ''register_record'' THEN coalesce((SELECT CASE WHEN public.data_reset_register_part(r.register_key) IS NULL THEN ''{}''::text[] ELSE ARRAY[public.data_reset_register_part(r.register_key)] END FROM public.register_records r WHERE r.id::text = t.ref_id OR r.entity_id::text = t.ref_id ORDER BY r.is_current DESC LIMIT 1), ARRAY[''sites'']) ELSE ARRAY[''sites''] END', 0, NULL, 'ARC-03 catalogue row (202701021251_warehouse_registry_reset)');
 
 DO $$
 DECLARE def text; anchor text := '''site_sign_claims'', ''site_sign_links'', ''site_sign_lines'', ''site_sign_receipts'', ''wh_movement_lines'', ''wh_movements'','; n int;
