@@ -1782,7 +1782,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -6469,7 +6468,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -7009,7 +7007,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -8161,7 +8158,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -8235,7 +8231,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -27042,7 +27037,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -29249,6 +29243,70 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send-contacts:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a text notice of a report to saved company contacts (0.15.1820)
+      description: 0.15.1820. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+      responses:
+        '201':
+          description: Queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports/company-contacts:
+    get:
+      tags: [reports]
+      operationId: getReportsCompanyContacts
+      summary: The switch "send to company contacts" (0.15.1820)
+      description: 0.15.1820. Any signed-in user reads it. OFF by default. The response carries an ETag.
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportsCompanyContacts
+      summary: Switch sending to company contacts ON or OFF (0.15.1820)
+      description: 0.15.1820. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 components:

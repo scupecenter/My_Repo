@@ -456,7 +456,6 @@ describe('hybrid mode list', () => {
       'GET /sites', 'GET /sites/:id', 'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft', 'GET /tasks/:id',
       'PATCH /tasks/:id', 'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve',
       'POST /tasks/:id/reject', 'POST /tasks/:id/claim', 'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments',
-      'POST /tasks/:id/comments', 'GET /approvals', 'POST /approvals/bulk',
       'DELETE /groups/:id/members/:userId', 'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
       'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
       'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses',
@@ -1160,6 +1159,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk',
       'POST /companies/import', 'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item',
       'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
+      'GET /settings/reports/company-contacts', 'PUT /settings/reports/company-contacts', 'POST /reports/:key/send-contacts',
       'PUT /settings/bi-feed',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);

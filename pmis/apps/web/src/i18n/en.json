@@ -2022,7 +2022,6 @@
     "section_security_passkeys": "Passkeys",
     "section_security_pages": "Pages access",
     "security_blocked": "The security settings are hidden from your role. A System Admin can allow a role under Settings, Security, Pages access.",
-    "section_security_emailin": "Email-in",
     "section_workflow_simulate": "Who approves?",
     "section_workflow_levels": "Approval levels",
     "section_workflow_advanced-ops": "Advanced operations",
@@ -6205,7 +6204,8 @@
     "ev_closed": "closed",
     "ev_date_moved": "date moved",
     "shifted": "moved by a suspension",
-    "no_events": "No gate change recorded yet."
+    "no_events": "No gate change recorded yet.",
+    "rfi_pmis": "Workspace (scenario, then flags)"
   },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
@@ -12849,40 +12849,6 @@
     "o_running": "Running",
     "o_skipped": "Skipped"
   },
-  "emailin": {
-    "title": "Email-in",
-    "note": "Mail to the workspace's dedicated inbound address waits here as a review draft, never as a record. A reviewer creates the issue through the ordinary form. Off by default.",
-    "enabled": "Accept inbound mail",
-    "enabled_note": "Only while on does the gateway door accept messages. A shared token of at least 16 characters is required to switch on.",
-    "token": "Shared token",
-    "token_keep": "Leave empty to keep the current token",
-    "token_empty": "No token set yet",
-    "token_note": "The token is write-only and never shown again. The gateway sends it with every message.",
-    "allowlist": "Sender allowlist",
-    "allowlist_note": "One per line: a full address (name@example.com) or a whole domain (@example.com).",
-    "authresults": "Require SPF and DKIM pass",
-    "authresults_note": "Recommended. Mail whose sender authentication did not pass is refused.",
-    "never": "Never changed. Inbound mail is off.",
-    "confirm_on": "Switch inbound mail on? {{count}} sender entries are allowed. The change is audited with your reason.",
-    "confirm_off": "Switch inbound mail off? The gateway door refuses every message. The change is audited with your reason.",
-    "drafts": "Review drafts",
-    "status_pending": "Pending",
-    "status_converted": "Converted",
-    "status_discarded": "Discarded",
-    "all": "All",
-    "empty": "No drafts here.",
-    "col_when": "Received",
-    "col_from": "From",
-    "col_subject": "Subject",
-    "col_auth": "Authentication",
-    "col_status": "Status",
-    "no_subject": "(no subject)",
-    "review_note": "Review: open a pending draft, then discard it, or create the issue in the Issue Log through the ordinary new-record form and mark the draft converted.",
-    "review_title": "Review inbound mail",
-    "review_submit": "Save review",
-    "record_id": "Issue record id (optional)",
-    "record_id_hint": "The id of the issue you created"
-  },
   "training": {
     "label": "Training mode",
     "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
@@ -13127,7 +13093,15 @@
     "hidden": "Hide a ready report",
     "hidden_note": "A hidden report leaves the library and cannot be run. It is not deleted: untick it to show it again.",
     "range": "Check the numbers: rows 100 to 5000, days 30 to 3650, header up to 120 characters.",
-    "confirm": "Save the Report Center settings?"
+    "confirm": "Save the Report Center settings?",
+    "contacts_title": "Send to company contacts",
+    "contacts_note": "Off by default. While off, nothing is sent to a company contact. When on, a report notice (text only, with no figures and no file) can go to the saved contacts of a company, by hand or from a schedule. Every change is audited.",
+    "contacts_on": "Switched ON: report notices can be sent to company contacts.",
+    "contacts_off": "Switched OFF: nothing is sent to company contacts.",
+    "contacts_turn_on": "Switch on",
+    "contacts_turn_off": "Switch off",
+    "contacts_confirm_on": "This lets the system send a text notice to people outside the system, at the email addresses saved for company contacts. Confirm only if you intend that.",
+    "contacts_confirm_off": "Nothing will be sent to company contacts after this. Schedules that name contacts keep running for the system users only."
   },
   "reportCenter": {
     "w_narrow": "narrow",
@@ -13313,6 +13287,12 @@
       "cards": "Cards",
       "grouped": "Grouped with totals",
       "chart": "Chart"
-    }
+    },
+    "contacts_title": "Company contacts",
+    "contacts_note": "Send a notice to the saved contacts of a company. The notice has the report name, the as-of time and your note. It has no figures and no file. Sending is switched off in Settings > Data > Reports until a System Admin turns it on.",
+    "contacts_off": "Sending to company contacts is switched off (Settings > Data > Reports).",
+    "contacts_company": "Company",
+    "contacts_none": "This company has no active contact with an email address.",
+    "sched_contacts": "and {{n}} company contacts"
   }
 }

@@ -112,6 +112,8 @@ export class PdfService {
     }
   }
 
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(process.env.PDF_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), `file://${src}`,
+
   private readonly logger = new Logger('PdfService');
 
   private noSandboxArgs(): string[] {
