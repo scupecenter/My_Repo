@@ -51,7 +51,7 @@ ALTER TABLE m365_gap_items FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS m365_gap_items_read ON m365_gap_items;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
-    EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO sham_definer, pmis_reset_owner '
+    EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO sham_definer, sham_reset_owner '
       || 'USING (current_user IN (''sham_definer'', ''sham_definer'', ''sham_reset_owner'', ''sham_reset_owner'') OR app_is_seeding())';
   ELSE
     EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO sham_definer '
@@ -247,16 +247,8 @@ END $$;
 
 -- Data reset coverage (0152): the gap catalogue and its workflow state are reference data, so KEEP, next to access_requests.
 -- data_reset_plan() is patched in place (0361 pattern), never redefined.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''m365_gap_items''' IN def) = 0 THEN
-    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: access_requests was not found'; END IF;
-    def := replace(def, '''access_requests''', '''access_requests'', ''m365_gap_items''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021426_m365_gap_report).
+SELECT public.cat_reset_table_upsert('m365_gap_items', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021426_m365_gap_report)');
 
 GRANT SELECT, UPDATE ON public.m365_gap_items TO sham_reset_owner;
 
