@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useDeleteSlackConnection, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useSlackCatalog, useSlackMobileSummary, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -189,6 +189,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'thread_reply_text', label: 'extint.slack_thread_reply_text', type: 'text' },
     { key: 'commands_enabled', label: 'extint.slack_commands_enabled', type: 'bool' },
     { key: 'command_name', label: 'extint.slack_command_name', type: 'text' },
+    { key: 'slack_field_map', label: 'extint.slack_field_map', type: 'map' },
+    { key: 'slack_conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
   ],
   // __MORE_KIND_FIELDS__
   zoom: [
@@ -283,6 +285,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [reasonOpen, setReasonOpen] = useState(false);
   const jiraTest = useJiraTestConnection();
   const jiraDelete = useDeleteJiraConnection();
+  const slackDelete = useDeleteSlackConnection();
+  const slackCatalog = useSlackCatalog();
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -403,6 +407,11 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
       {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
+{item.kind === 'slack' && slackCatalog.data && (
+        <p className="mt-2 text-sm text-mute" data-testid="extint-slack-catalog">
+          {slackCatalog.data.connector.label_en} · {slackCatalog.data.connector.package} · {slackCatalog.data.outbox}
+        </p>)}
+      {item.kind === 'slack' && enabled && !item.enabled && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
@@ -436,7 +445,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         <FormDialog open={deleteOpen && item.kind !== 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
           // Delete = wipe config and the sealed secret and switch off, in one audited save:
           // the kind returns unconfigured and nothing can send or receive until re-entered.
-          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          if (item.kind === 'slack') await slackDelete.mutateAsync({ reason });
+          else await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
           toast(t('settings.audited'));
           setEnabled(false); setConfig({}); setSecret(''); setSecretParts({});
           setClearSecret(false);
@@ -1105,6 +1115,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
   const test = useSlackTest();
   const testConnection = useSlackTestConnection();
   const channels = useSlackChannels();
+  const mobileSummary = useSlackMobileSummary(ar ? 'ar' : 'en');
   const oauth = useSlackOauthStart();
   const dispatch = useSlackDispatch();
   const [event, setEvent] = useState<string>('decision_recorded');
@@ -1122,6 +1133,11 @@ function SlackActivity({ ar }: { ar: boolean }) {
     <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
       <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
       <p className="text-sm text-mute">{t('extint.slack_note')}</p>
+      {mobileSummary.data && (
+        <p className="mt-1 text-sm" data-testid="extint-slack-mobile-summary">
+          {mobileSummary.data.label} · {mobileSummary.data.enabled ? t('extint.on') : t('extint.off')}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         <button className="btn" type="button" disabled={test.isPending} onClick={() => openReason('test')}>{t('extint.test_connection')}</button>
         <button className="btn" type="button" data-testid="extint-slack-test-connection" disabled={testConnection.isPending} onClick={() => openReason('test-connection')}>{t('extint.test_connection_real')}</button>

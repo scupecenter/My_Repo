@@ -1,5 +1,4 @@
 import { Injectable, Optional } from "@nestjs/common";
-import { ModuleRef } from "@nestjs/core";
 import type { AuthContext } from "../auth/auth.types";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
@@ -17,6 +16,7 @@ import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProg
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
 import { askCapabilityGateRefusal } from "./ai-governance";
+import { AskService } from "../ask/ask.service";
 
 const askBody = z
   .object({
@@ -130,50 +130,13 @@ export class AiAskService {
     private readonly reader: AiReaderService,
     private readonly ai: AiService,
     private readonly db: DbService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly askService: AskService,
     @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
-  /** Union with main: the Ask module lookup behind availability / connect-thread delegation. */
-  private async askModule(): Promise<{
-    answerQuestion(
-      auth: AuthContext,
-      input: {
-        question: string;
-        records?: { kind: string; id: string }[];
-        context?: Record<string, unknown> | null;
-        history?: { role: "question" | "answer"; text: string }[];
-      },
-      knownFeatures?: Record<string, unknown>,
-      countedAlready?: boolean,
-      opts?: {
-        door?: "ask" | "ai-ask" | "connect-ask";
-        preReadRecords?: { kind: string; id: string; display: string; fields: { code: string; value: string | number | boolean | null }[] }[];
-        promptExtras?: string[];
-      },
-    ): Promise<{
-      id: string; text: string; engine: string; portfolio_id: string | null; can_execute: false;
-      sources: { entity: string; id: string; display: string; href: string }[];
-      records_read: { kind: string; id: string; display: string; fields: { code: string; value: string | number | boolean | null }[] }[];
-    }>;
-    answerConnectThread(auth: AuthContext, body: { thread_id: string; question: string; project_id?: string; portfolio_id?: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
-  } | null> {
-    if (!this.moduleRef) return null;
-    try {
-      const spec = "../ask/ask.service";
-      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
-      if (!mod?.AskService) return null;
-      const found = this.moduleRef.get(mod.AskService as never, { strict: false }) as { answerQuestion?: unknown; answerConnectThread?: unknown } | undefined;
-      return found?.answerQuestion ? (found as never) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  /** True only while the independent Ask module is present and resolvable in this installation. */
-  async available(): Promise<boolean> {
-    return (await this.askModule()) !== null;
-  }
+  // Item 20: static DI only — the one AskService injected by Nest, no
+  // dynamic-name loading, no availability probe, no dead absence branch:
+  // if the module were absent Nest would fail to construct this service.
 
   /** Capability registry gate (items 132-136, band 2): the one gate every
    * Ask door runs -- the layer/capability pair this request runs under must
@@ -207,9 +170,7 @@ export class AiAskService {
     // PMO39 membership-first on the delegation door too, before the bridge.
     if (b.project_id) await this.assertProjectScope(b.project_id);
     await resolveAskPortfolioId(this.db.tx, { project_id: b.project_id, portfolio_id: b.portfolio_id });
-    const ask = await this.askModule();
-    if (!ask?.answerConnectThread) return { written: false, reason: "ask_module_not_merged" };
-    return ask.answerConnectThread(auth, b);
+    return this.askService.answerConnectThread(auth, b);
   }
 
   private async memoryCfg(): Promise<MemoryCfg> {
@@ -368,33 +329,26 @@ export class AiAskService {
         || !!b.context?.project_id || !!b.context?.portfolio_id
         || !!b.context?.selection?.length;
       if (anchored) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
-      const engine = await this.askModule();
-      if (!engine) {
-        const text = "No sourced answer: the Ask engine is not available, and no model was called for this question.";
-        await this.auditAsk(askFeatures, { engine: "none", question: b.question, sources: 0, portfolio_id: null });
-        return {
-          id: null, text, can_execute: false, portfolio_id: null, sources: [],
-          bundle: buildBundle({
-            requestId: null, answer: text, records: [], context: b.context, state: {}, limit: 0, semantic: false,
-            clarification: null, proposalsEnabled: false, hasSession: false,
-          }),
-        };
-      }
-      const answer = await engine.answerQuestion(
+      const answer = await this.askService.answerQuestion(
         auth,
         { question: b.question, context: b.context ? { surface: b.context.surface, selection: [], filters: b.context.filters ?? {} } : null },
         askFeatures.features,
         true,
         { door: "ai-ask" },
       );
+      const sources = (answer.sources ?? []).map((s) => ({ entity: s.entity, id: s.id, display: s.display, href: s.href }));
       return {
         id: null,
         text: answer.text,
         can_execute: false,
         portfolio_id: answer.portfolio_id,
-        sources: (answer.sources ?? []).map((s) => ({ entity: s.entity, id: s.id, display: s.display, href: s.href })),
+        sources,
+        // Item 20: the fallback bundle carries the same sources as
+        // citations and the visible state, never empty beside sources.
         bundle: buildBundle({
-          requestId: null, answer: answer.text, records: [], context: b.context, state: {}, limit: 0, semantic: false,
+          requestId: null, answer: answer.text, records: [], sources, context: b.context,
+          state: { context: b.context ?? null, sources, engine: answer.engine, portfolio_id: answer.portfolio_id },
+          limit: 0, semantic: false,
           clarification: null, proposalsEnabled: false, hasSession: false,
         }),
       };
@@ -511,11 +465,6 @@ export class AiAskService {
     // answering -- deterministic/cap fallback, prompt, citation
     // verification, audit -- to AskService.answerQuestion, the same engine
     // POST /ask and Connect Ask use. No second answer path lives here.
-    const engine = await this.askModule();
-    if (!engine) {
-      const text = "No sourced answer: the Ask engine is not available, and no model was called for this question.";
-      return noSourcedAnswer("none", text, max_records, null, false);
-    }
     const promptExtras: string[] = [];
     if (context) {
       promptExtras.push(`Dialogue state (server-verified): surface=${context.surface} filters=${JSON.stringify(context.filters)} period=${context.period ? `${context.period.from}..${context.period.to}` : "none"} selected=${context.selection.length}.`);
@@ -539,7 +488,7 @@ export class AiAskService {
         history.push({ role: "question", text: t.question }, { role: "answer", text: t.answer });
       }
     }
-    const answer = await engine.answerQuestion(
+    const answer = await this.askService.answerQuestion(
       auth,
       {
         question: b.question,
@@ -603,7 +552,13 @@ export class AiAskService {
   }
 
   /** Converts the session's answer into a proposed task / report / decision (proposal only, audited; the real
-   *  creation or decision stays with its own domain door, permission and approval). */
+   *  creation or decision stays with its own domain door, permission and approval).
+   *  Item 22 consistency: ai_ask_proposal_add only stores the proposal in the
+   *  session state (execution_status=proposed, can_execute=false). It creates
+   *  no task/report/decision, enqueues nothing and executes nothing, so it is
+   *  not a second executor beside ProposalExecutor: a governed AI-action
+   *  proposal becomes a real write solely through ProposalExecutor after
+   *  human approval (docs/spec/ai-deterministic-rules-and-queues.md). */
   async convert(body: unknown): Promise<{ proposal: Record<string, unknown>; execution_status: "proposed"; can_execute: false }> {
     const b = parse(convertBody, body);
     const mem = await this.memoryCfg();

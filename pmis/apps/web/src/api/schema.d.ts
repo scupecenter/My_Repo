@@ -3353,7 +3353,7 @@ export interface paths {
         put?: never;
         /**
          * Connection test with a real provider proof (reason, audited)
-         * @description 0.15.99959. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list. 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
+         * @description 0.15.99959. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list, a non-secret test fingerprint and the activation-proof expiry. A successful test is required before enabling (exact channel/base URL/secret, 10 minutes). 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
          */
         post: operations["slackTestConnectionReal"];
         delete?: never;
@@ -58048,6 +58048,118 @@ export interface paths {
          * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
          */
         get: operations["getCiGates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the Slack connection (full-delete lifecycle, audited)
+         * @description Package 5 completion. System Admin. The ext row itself (config, sealed
+         *     secret, test proof) and every pending/dead Slack row on the one
+         *     automation_event_outbox are deleted in one audited door; nothing can
+         *     send or receive until settings are re-entered and tested again.
+         *     Enabling Slack (or changing channel/base URL/workspace/OAuth client
+         *     data/scopes/field map/secret while on) requires a successful Test
+         *     Connection of exactly those values within 10 minutes; the test result
+         *     carries a non-secret fingerprint and proof expiry. OAuth starts on a
+         *     configured draft (Draft -> Connect -> Test -> Enable). The channel
+         *     list follows Slack cursor pagination inbound to exhaustion, deduped
+         *     by channel id. Inbound events map through config.slack_field_map with
+         *     config.slack_conflict_policy and ride automation_event_outbox; the
+         *     parallel slack_messages queue no longer exists.
+         */
+        delete: operations["deleteSlackConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Slack catalog surface (tab 2, package 5)
+         * @description Tab 2 (Messaging & notifications) entry, OFF by default, settings key integrations.connector.slack, sealed secret fields, native features, cursor pagination and live enabled/has_secret state; never a secret. Cache-Control no-store.
+         */
+        get: operations["slackCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/report-center": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Center row for Slack
+         * @description Live enabled/has_secret/channel state with pending and dead-letter counts from automation_event_outbox; no secret material. Cache-Control no-store.
+         */
+        get: operations["slackReportCenter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/mobile-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connect mobile summary for Slack
+         * @description Enabled state with ar/en labels for the Connect mobile surface; never a secret. Cache-Control no-store.
+         */
+        get: operations["slackMobileSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Relations map for Slack
+         * @description Connector to tab/package/ext kind, inbound field-map/conflict config points and the automation_event_outbox delivery relation. Cache-Control no-store.
+         */
+        get: operations["slackRelations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -189605,6 +189717,128 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description CI gate registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteSlackConnection: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; unconfigured and off. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    slackCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalog surface. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    slackReportCenter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    slackMobileSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mobile summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    slackRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The relations map. */
             200: {
                 headers: {
                     [name: string]: unknown;

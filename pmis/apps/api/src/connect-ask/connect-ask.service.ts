@@ -1,5 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -13,6 +12,7 @@ import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect
 import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
 import { assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from '../db/db-call.service';
 import { askCapabilityGateRefusal, normalizeGovernance } from '../ai/ai-governance';
+import { AskService } from '../ask/ask.service';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
@@ -46,7 +46,7 @@ export class ConnectAskService extends FeatureSettingsService {
   constructor(
     db: DbService,
     stepUp: StepUpService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly askService: AskService,
   ) {
     super(db, stepUp, {
       stateSql: Prisma.sql`SELECT connect_ask_state() AS r`,
@@ -55,29 +55,16 @@ export class ConnectAskService extends FeatureSettingsService {
     });
   }
 
-  /** The Ask module's bridge, when that carrier has merged: AskService is loaded by name so this
-   * surface compiles and runs unchanged while Ask is absent (guarded written:false). The bridge
-   * target is the Ask module, never the AI engine directly. */
-  private async bridgeFn(): Promise<AskBridgeFn | null> {
-    if (!this.moduleRef) return null;
-    const spec = '../ask/ask.service';
-    const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
-    if (!mod?.AskService) return null;
-    try {
-      const svc = this.moduleRef.get(mod.AskService as never, { strict: false }) as
-        | { answerConnectThread?: AskBridgeFn }
-        | undefined;
-      return svc?.answerConnectThread ? svc.answerConnectThread.bind(svc) : null;
-    } catch {
-      return null;
-    }
+  /** Item 20: direct static DI of the one Ask engine; no ModuleRef/dynamic import/silent null. */
+  private bridgeFn(): AskBridgeFn {
+    return (auth, body) => this.askService.answerConnectThread(auth, body);
   }
 
   /** Call the bridge inside a savepoint: a bridge failure (including a database
    * error that would poison the request transaction) never takes the queued
    * question down with it. */
   private async answerViaBridge(auth: AuthContext, threadId: string, question: string, projectId?: string, portfolioId?: string): Promise<AskBridgeResult> {
-    const run = () => callAskBridge(() => this.bridgeFn(), auth, threadId, question, projectId, portfolioId);
+    const run = () => callAskBridge(async () => this.bridgeFn(), auth, threadId, question, projectId, portfolioId);
     if (!this.db.inRequestTx) return run();
     await this.db.tx.$executeRaw`SAVEPOINT ask_bridge`;
     const answer = await run();

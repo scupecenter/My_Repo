@@ -104,14 +104,14 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     deployment_modes: ['cloud'],
     config_defaults: { base_url: 'https://slack.com/api', message_format: 'card' },
     required_config: ['channel'],
-    secret_fields: ['webhook_url', 'bot_token', 'signing_secret'],
+    secret_fields: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
     scopes: [
       { name: 'chat:write', purpose: 'Post notifications to the configured channel.' },
       { name: 'channels:read', purpose: 'Prove the workspace and channel in the connection test.' },
     ],
-    webhook_events: ['message.channels', 'app_mention'],
+    webhook_events: ['message.channels', 'app_mention', 'message.groups'],
     expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'oauth_token'],
+    smoke_checks: ['settings_complete', 'oauth_token', 'channel'],
   }),
   T({
     key: 'jira', provider: 'jira', display_name: 'Jira', auth_type: 'api_key',

@@ -91,6 +91,14 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     requiredScopes: [], requiredFields: [], secretFields: [], webhook: null,
   },
   {
+    id: 'slack', provider: 'slack', displayName: 'Slack',
+    authType: 'oauth2', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
+    baseUrl: 'https://slack.com/api', testPath: '/auth.test', testMethod: 'POST', authHeader: null,
+    requiredScopes: ['chat:write', 'channels:read', 'channels:history', 'app_mentions:read', 'commands'],
+    requiredFields: ['channel'], secretFields: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
+    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24, events: ['message.channels', 'app_mention'] },
+  },
+  {
     id: 'livekit', provider: 'livekit', displayName: 'LiveKit',
     authType: 'api_key', hostingModes: ['embedded', 'self_hosted', 'cloud'], defaultHostingMode: 'embedded',
     baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,

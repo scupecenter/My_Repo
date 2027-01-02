@@ -1,6 +1,7 @@
 import { hideAlerts } from './optimistic';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
+import { loadSlackMobileSummary } from '../../../connectmobile/src/connector-status';
 import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
@@ -1344,6 +1345,25 @@ export const useGoogleMeetImported = () => useQuery({ queryKey: ['google-meet-im
 
 /** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+/** Package 5 catalog surface: Slack in tab 2, OFF by default, presence only. */
+interface SlackCatalog {
+  surface: 'catalog'; tab: 2; label_en: string; label_ar: string;
+  connector: { id: 'slack'; package: 5; tab: 2; default_enabled: false; settings_key: string; screen: string; label_en: string; label_ar: string };
+  enabled: boolean; has_secret: boolean; channel: string | null; outbox: 'automation_event_outbox';
+}
+export const useSlackCatalog = () => useQuery({ queryKey: ['slack-catalog'], queryFn: () => api.get<SlackCatalog>('/settings/integrations/external/slack/catalog') });
+/** Package 5 mobile summary: state only, shaped by the one mobile loader. */
+export const useSlackMobileSummary = (lang: 'ar' | 'en') => useQuery({
+  queryKey: ['slack-mobile-summary', lang], retry: false,
+  queryFn: () => loadSlackMobileSummary(
+    (req) => api.get<{ items?: { key?: unknown; label?: unknown; enabled?: unknown }[] }>(req.path), lang),
+});
+/** Package 5 Report Center row: live state, pending and dead-letter counts, no secret. */
+interface SlackReportCenter {
+  surface: 'report_center';
+  rows: { key: string; tab: 2; enabled: boolean; has_secret: boolean; channel: string | null; pending: number; dead_letters: number; outbox: 'automation_event_outbox' }[];
+}
+export const useSlackReportCenter = () => useQuery({ queryKey: ['slack-report-center'], queryFn: () => api.get<SlackReportCenter>('/settings/integrations/external/slack/report-center') });
 export const useSlackNotify = () => {
   const qc = useQueryClient();
   return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; channel?: string; thread_ts?: string; reason: string }>({
@@ -1358,12 +1378,19 @@ export const useSlackTest = () => {
     onSettled: () => refresh(qc, 'slack-messages'),
   });
 };
-interface SlackConnectionTest { ok: boolean; mode: string; enabled: boolean; message_id: string | null; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+interface SlackConnectionTest { ok: boolean; mode: string; enabled: boolean; message_id: string | null; team: string | null; fingerprint?: string | null; activation_proof_expires_at?: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {
   const qc = useQueryClient();
   return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
     onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useDeleteSlackConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationSetting & { deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: ({ reason }) => api.del('/settings/integrations/external/slack/connection', { query: { reason } }),
+    onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
 export const useSlackChannels = () => {

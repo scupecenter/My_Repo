@@ -7908,7 +7908,8 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "slack_field_map": "Inbound field map (channel, entity_type, local_id, event_type, text, workspace_name)"
   },
   "fbudget": {
     "no_category": "No category",

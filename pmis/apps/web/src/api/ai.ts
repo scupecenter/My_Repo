@@ -151,6 +151,13 @@ interface AiAskBundle {
   clarification: null | { code: string; question_en: string; question_ar: string; options: { id: string; label_en: string; label_ar: string; effect_en: string; effect_ar: string }[] };
   proposed_actions: { kind: 'task' | 'report' | 'decision'; status: 'proposed'; endpoint: string; requires_session: true }[];
   state: Record<string, unknown>;
+  can_execute: false;
+  narrative?: string | null;
+  query_plan?: unknown;
+  quick_actions?: unknown[];
+  followups?: unknown[];
+  preview?: unknown;
+  context?: unknown;
 }
 export interface AiAskAnswer extends Omit<AiAnswer, 'id'> { id: string | null; bundle: AiAskBundle }
 export const useAiAsk = () => useMutation<AiAskAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; semantic?: boolean; context?: AiAskContext; clarification_answer?: string }>({

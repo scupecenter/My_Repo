@@ -120,6 +120,20 @@ function fakeProvider(opts: { authOk?: boolean; oauthOk?: boolean } = {}) {
   return { calls, restore: () => { fakeSlack.handler = null; } };
 }
 
+/** Save OFF, Test Connection (fake provider) for the fingerprint proof, then enable. */
+async function enableSlack(api: Api,
+  config: Record<string, unknown>, secret?: string) {
+  const off = await api.call('put', '/settings/integrations/external/slack',
+    { enabled: false, config, ...(secret ? { secret } : {}), reason });
+  if (off.status !== 200) return off;
+  const fake = fakeProvider();
+  try {
+    const tested = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+    if (tested.body.ok !== true) return tested;
+  } finally { fake.restore(); }
+  return api.call('put', '/settings/integrations/external/slack', { enabled: true, config, reason });
+}
+
 describe('channel chat integration (99959)', () => {
   it('off refuses notify/test/channels/oauth; enabling names the missing channel and secret; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
@@ -141,8 +155,7 @@ describe('channel chat integration (99959)', () => {
     expect((await api.call('put', '/settings/integrations/external/slack',
       { enabled: true, config, secret: 'not-json', reason })).status).toBe(422);
 
-    const saved = await api.call('put', '/settings/integrations/external/slack',
-      { enabled: true, config, secret: envelope, reason });
+    const saved = await enableSlack(api, config, envelope);
     expect(saved.status).toBe(200);
     expect(saved.body.enabled).toBe(true);
     expect(saved.body.has_secret).toBe(true);
@@ -209,6 +222,8 @@ describe('channel chat integration (99959)', () => {
         .get(`${API}/integrations/slack/oauth/callback?code=good-code&state=${encodeURIComponent(state ?? '')}`);
       expect(ok.status).toBe(200);
       expect(ok.body.ok).toBe(true);
+      expect(ok.body.test_ok).toBe(true);
+      expect(typeof ok.body.fingerprint).toBe('string');
       expect(ok.body.workspace_name).toBe('Acme');
       expect(JSON.stringify(ok.body)).not.toContain(BOT);
       // Replay of the same state stores nothing twice.
@@ -247,17 +262,25 @@ describe('channel chat integration (99959)', () => {
       expect(reply.body.status).toBe('sent');
       expect(fake.calls.some((c) => c.url.includes('/chat.postMessage') && c.body.includes('thread_ts'))).toBe(true);
 
-      // A queued decision row (as the trigger writes it) drains through dispatch, once.
+      // A queued decision row (as the trigger writes it on the one
+      // automation_event_outbox) drains through dispatch, once.
       await db.query(
-        `INSERT INTO slack_messages (direction, channel, entity_type, local_id, event_type, title, text, status, dedup_key)
-         VALUES ('outbound', 'C1', 'decision', $1, 'decision_recorded', 'Queued decision', 'Body.', 'queued', $2)`,
+        `INSERT INTO automation_event_outbox
+           (dedupe_key, source, event, subject, subject_key, status, attempts, available_at)
+         VALUES ('slack:' || md5($2), 'connector', 'slack_message',
+           jsonb_build_object('connection_key', 'slack', 'direction', 'outbound',
+             'channel', 'C1', 'entity_type', 'decision', 'local_id', $1::text,
+             'event_type', 'decision_recorded', 'title', 'Queued decision',
+             'text', 'Body.', 'payload', '{}'::jsonb),
+           'connector:slack', 'pending', 0, now() + interval '100 years')`,
         [`dec3-${TAG}`, `decision_recorded:decision:dec3-${TAG}`]);
       const dispatched = await api.call('post', '/settings/integrations/external/slack/deliveries', { reason });
       expect(dispatched.status).toBe(200);
       expect(dispatched.body.messages_sent).toBeGreaterThan(0);
       const row = await db.query(
-        `SELECT status FROM slack_messages WHERE dedup_key = $1`, [`decision_recorded:decision:dec3-${TAG}`]);
-      expect(row.rows[0].status).toBe('sent');
+        `SELECT status FROM automation_event_outbox WHERE dedupe_key = 'slack:' || md5($1)`,
+        [`decision_recorded:decision:dec3-${TAG}`]);
+      expect(row.rows[0].status).toBe('done');
     } finally { fake.restore(); }
   });
 
@@ -314,10 +337,12 @@ describe('channel chat integration (99959)', () => {
     const decision = await api.call('post', `/meetings/${created.body.id}/decisions`, { body: `Queue this decision ${TAG}` });
     expect(decision.status).toBe(201);
     const rows = await db.query(
-      `SELECT status, event_type FROM slack_messages WHERE event_type = 'decision_recorded' AND text LIKE $1`,
+      `SELECT status, subject->>'event_type' AS event_type FROM automation_event_outbox
+        WHERE source = 'connector' AND subject_key = 'connector:slack'
+          AND subject->>'event_type' = 'decision_recorded' AND subject->>'text' LIKE $1`,
       [`%${TAG}%`]);
     expect(rows.rows.length).toBe(1);
-    expect(rows.rows[0].status).toBe('queued');
+    expect(rows.rows[0].status).toBe('pending');
   });
 
   it('delete returns unconfigured: config and sealed secret wiped, off, no resurrection (DIRECT-ACT-08)', async () => {
@@ -371,15 +396,17 @@ describe('channel chat integration (99959)', () => {
     expect(testedBot.body.mode).toBe('bot');
     expect(testedBot.body.ok).toBe(false); // refused API base URL, recorded failed
     // Activate with no new secret, then prove the signing secret survived the rotation.
-    const enabled = await api.call('put', '/settings/integrations/external/slack',
-      { enabled: true, config: { channel: '#general', base_url: 'https://127.0.0.1:1/api' }, reason });
+    const enabled = await enableSlack(api, { channel: '#general', base_url: 'https://127.0.0.1:1/api' });
     expect(enabled.status).toBe(200);
     const challenge = await slackEvent({ type: 'url_verification', challenge: `challenge-partial-${TAG}` });
     expect(challenge.status).toBe(200);
     expect(challenge.body.challenge).toBe(`challenge-partial-${TAG}`);
     // Removing only the bot token (empty string) leaves the webhook in place: mode falls back.
-    const clearedBot = await api.call('put', '/settings/integrations/external/slack',
-      { enabled: true, config: { channel: '#general' }, secret: JSON.stringify({ bot_token: '' }), reason });
+    // Rotating the secret while on needs a fresh test: save OFF, test, re-enable.
+    const clearedBotOff = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: { channel: '#general' }, secret: JSON.stringify({ bot_token: '' }), reason });
+    expect(clearedBotOff.status).toBe(200);
+    const clearedBot = await enableSlack(api, { channel: '#general' });
     expect(clearedBot.status).toBe(200);
     const testedWebhook = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
     expect(testedWebhook.status).toBe(200);
@@ -406,12 +433,7 @@ describe('channel chat integration (99959)', () => {
 
   it('thread replies: an app mention is answered in-thread when enabled; bot messages never are', async () => {
     const { api } = await adminApi(app, db);
-    const saved = await api.call('put', '/settings/integrations/external/slack', {
-      enabled: true,
-      config: { ...config, thread_replies_enabled: true, thread_reply_text: 'On it.', bot_user_id: 'Ubot' },
-      secret: JSON.stringify({ webhook_url: 'https://127.0.0.1:1/hook', bot_token: BOT, signing_secret: SIGNING, client_secret: CLIENT_SECRET }),
-      reason,
-    });
+    const saved = await enableSlack(api, { ...config, thread_replies_enabled: true, thread_reply_text: 'On it.', bot_user_id: 'Ubot' }, JSON.stringify({ webhook_url: 'https://127.0.0.1:1/hook', bot_token: BOT, signing_secret: SIGNING, client_secret: CLIENT_SECRET }));
     expect(saved.status).toBe(200);
     const fake = fakeProvider();
     try {
@@ -438,11 +460,7 @@ describe('channel chat integration (99959)', () => {
 
   it('slash commands: signed help/status recorded once, bad signature 401, disabled switch answers plainly', async () => {
     const { api } = await adminApi(app, db);
-    const saved = await api.call('put', '/settings/integrations/external/slack', {
-      enabled: true,
-      config: { ...config, commands_enabled: true, command_name: '/epm' },
-      secret: envelope, reason,
-    });
+    const saved = await enableSlack(api, { ...config, commands_enabled: true, command_name: '/epm' }, envelope);
     expect(saved.status).toBe(200);
     const command = (text: string, secret: string = SIGNING, trigger = `trig-${TAG}-${text}`) => {
       const raw = new URLSearchParams({

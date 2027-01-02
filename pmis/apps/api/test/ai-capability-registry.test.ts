@@ -187,8 +187,10 @@ describe('production caller wiring', () => {
     expect(engine).toContain("await this.assertCapabilityGate(opts.door ?? 'ask', input.context, roles)");
     // Connect thread answering gates before the thread history is read.
     expect(engine).toContain("await this.assertCapabilityGate('connect-ask', null, roles)");
-    expect(engine).toContain('await askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance })');
-    expect(engine).not.toMatch(/from ['"]\.\.\/ai\//);
+    expect(engine).toContain('askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance })');
+    // Item 20: the one allowed ../ai import is the AiService class for static DI.
+    expect(engine).toContain("import { AiService } from '../ai/ai.service';");
+    expect(engine).not.toMatch(/from ['"]\.\.\/ai\/(?!ai\.service['"])/);
     // POST /connect/ask/questions gates before queueing: the one 403,
     // never a queued question answered written:false.
     expect(connect).toContain("askCapabilityGateRefusal(null, 'connect-ask', null, roles)");
@@ -288,7 +290,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       const seen: string[] = [];
       const svc = new AskService(
         rolesOnlyDb(roles, seen, {}) as never, {} as never, {} as never, {} as never,
-        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never, {} as never,
       );
       await expect403(svc.ask(auth, body));
       expect(seen).toHaveLength(reads); // roles (+ ai_cfg for a custom key): no scope/features/engine query
@@ -309,7 +311,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
         // ('cement') is deferred by the pre-check to this loaded check,
         // which refuses it while the custom-register policy is inactive.
         { askSettings: reached, runFeature: reached, governanceSettings: async () => normalizeGovernance(undefined) } as never,
-        rolesOnlyDb(roles, seen) as never,
+        rolesOnlyDb(roles, seen) as never, {} as never,
       );
       await expect403(svc.ask(auth, body));
       expect(seen).toHaveLength(1); // roles only; governance via AiService
@@ -318,7 +320,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
 
   it('POST /connect/ask/questions: no internal role is 403 before queueing', async () => {
     const seen: string[] = [];
-    const svc = new ConnectAskService(rolesOnlyDb([], seen) as never, {} as never);
+    const svc = new ConnectAskService(rolesOnlyDb([], seen) as never, {} as never, {} as never);
     await expect403(svc.ask(auth, { question: 'Where is site X?' }));
     expect(seen).toHaveLength(1); // never queued, never audited
   });
@@ -328,7 +330,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       const seen: string[] = [];
       const svc = new AskService(
         rolesOnlyDb([], seen) as never, {} as never, {} as never, {} as never,
-        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never, {} as never,
       );
       await expect403(svc.answerQuestion(auth, { question: 'How many sites are there?' }, undefined, true, { door }));
       expect(seen).toHaveLength(1);
@@ -337,7 +339,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
     const seen: string[] = [];
     const svc = new AskService(
       rolesOnlyDb([], seen) as never, {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+      {} as never, {} as never, {} as never, { write: async () => undefined } as never, {} as never,
     );
     await expect403(svc.answerConnectThread(auth, {
       thread_id: '11111111-1111-4111-8111-111111111111', question: 'Where is site X?',
@@ -356,7 +358,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       const seen: string[] = [];
       const svc = new AskService(
         rolesOnlyDb([], seen) as never, {} as never, {} as never, {} as never,
-        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never, {} as never,
       );
       await expect403(run(svc));
       expect(seen, name).toHaveLength(1); // roles only: no switch/scope/model query
@@ -384,7 +386,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       const seen: string[] = [];
       const svc = new AskService(
         rolesOnlyDb(INTERNAL, seen, disabledGovernance) as never, {} as never, {} as never, {} as never,
-        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never, {} as never,
       );
       await expect403(svc.ask(auth, { question: 'How many sites are there?' }));
       expect(seen).toHaveLength(2);
@@ -397,7 +399,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       const svc = new AiAskService(
         { visibleRecords: reached, askRecords: reached, openRecords: reached } as never,
         { askSettings: reached, runFeature: reached, governanceSettings: async () => gov } as never,
-        rolesOnlyDb(INTERNAL, seen, disabledGovernance) as never,
+        rolesOnlyDb(INTERNAL, seen, disabledGovernance) as never, {} as never,
       );
       await expect403(svc.ask(auth, { question: 'How many sites are there?' }));
       expect(seen).toHaveLength(1); // roles only; governance via AiService
@@ -405,7 +407,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
     // POST /connect/ask/questions: refused before queueing, never written:false.
     {
       const seen: string[] = [];
-      const svc = new ConnectAskService(rolesOnlyDb(INTERNAL, seen, disabledGovernance) as never, {} as never);
+      const svc = new ConnectAskService(rolesOnlyDb(INTERNAL, seen, disabledGovernance) as never, {} as never, {} as never);
       await expect403(svc.ask(auth, { question: 'Where is site X?' }));
       expect(seen).toHaveLength(2);
       expect(seen[1]).toContain('ai_cfg()');
@@ -415,7 +417,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       const seen: string[] = [];
       const svc = new AskService(
         rolesOnlyDb(INTERNAL, seen, disabledGovernance) as never, {} as never, {} as never, {} as never,
-        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never, {} as never,
       );
       await expect403(svc.answerQuestion(auth, { question: 'How many sites are there?' }, undefined, true, { door }));
       expect(seen, door).toHaveLength(2);

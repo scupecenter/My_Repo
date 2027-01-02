@@ -16,6 +16,7 @@ import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 import { Select } from '@/components/ui/Select';
 import { UpdaterReportPanel } from '@/components/UpdaterSurfacesPanel';
+import { useSlackReportCenter } from '@/api/settings';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -51,6 +52,7 @@ export function ReportCenter() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const lib = useReportLibrary();
+  const slackReport = useSlackReportCenter();
   const run = useRunReport();
   const gate = useDownloadGate();
   const [picked, setPicked] = useState('');
@@ -121,6 +123,17 @@ export function ReportCenter() {
       </section>
 
       <UpdaterReportPanel />
+{!!slackReport.data?.rows.length && (
+        <section className="card space-y-2 p-4" data-testid="rc-slack-connector">
+          <h2 className="font-semibold">{ar ? 'سلاك' : 'Slack'}</h2>
+          {slackReport.data.rows.map((r) => (
+            <p key={r.key} className="text-sm">
+              {r.channel ?? '-'} · {r.enabled ? (ar ? 'مفعّل' : 'Enabled') : (ar ? 'مغلق' : 'Off')}
+              {' · '}{ar ? 'قيد الانتظار' : 'Pending'}: {r.pending}
+              {' · '}{ar ? 'ميتة' : 'Dead'}: {r.dead_letters}
+            </p>))}
+        </section>
+      )}
       <PmiReportingPanel />
       <ReportExternalSourcesPanel />
       {!!allItems.length && (

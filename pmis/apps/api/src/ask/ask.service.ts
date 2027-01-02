@@ -1,5 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -25,6 +24,8 @@ import {
 } from './ask-extensions';
 import { createHash, randomBytes } from 'node:crypto';
 import { askCapabilityGateRefusal, citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AiRecordLike, type AskSource } from './ai-interface';
+import { AiService } from '../ai/ai.service';
+import { unifyAskBundle } from '../common/ask-bundle';
 import {
   clarificationFor, isFollowUp, queryPlan, quickActions, stateOf, tableAndChart,
   type AskContext, type AskState, type AskTurn,
@@ -146,7 +147,7 @@ export class AskService extends DoorService {
     private readonly filters: FilterCatalogService,
     private readonly search: SearchService,
     private readonly syslog: SyslogService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly aiService: AiService,
   ) {
     super(db, { preconditionDetail: 'The Ask settings changed since you read them. Reload and try again.' });
   }
@@ -165,10 +166,10 @@ export class AskService extends DoorService {
     context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
     roles: readonly string[],
   ): Promise<void> {
-    const pre = await askCapabilityGateRefusal(door, context, roles, null);
+    const pre = askCapabilityGateRefusal(door, context, roles, null);
     if (pre) throw new ProblemException(403, 'action_forbidden', { detail: pre });
     const cfg = await this.run<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
-    const refusal = await askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance });
+    const refusal = askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance });
     if (refusal) throw new ProblemException(403, 'action_forbidden', { detail: refusal });
   }
 
@@ -237,8 +238,8 @@ export class AskService extends DoorService {
     return askProjectRecordKeys(this.db.tx, projectId, records);
   }
 
-  private async ai(auth: AuthContext, projectId?: string): Promise<AiInterface | null> {
-    return loadAiInterface(this.moduleRef, async (anchors, question, capOverride) => {
+  private ai(auth: AuthContext, projectId?: string): AiInterface {
+    return loadAiInterface(this.aiService, async (anchors, question, capOverride) => {
       const cap = Math.min(50, Math.max(1, capOverride ?? 20));
       const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
       if (terms.length < 2) return { records: [], max_records: cap };
@@ -275,13 +276,14 @@ export class AskService extends DoorService {
     context: AskContext | null,
     narrative: string | null,
     pending = false,
+    extras: { citations?: unknown[]; clarification?: unknown } = {},
   ): Json {
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
     const { table, chart } = tableAndChart(engine, out);
     const ext = normalizeExtensions(f.extensions) as unknown as Record<string, { enabled?: boolean }>;
     const experience = normalizeExperience(f.experience);
-    return {
-      can_execute: false,
+    const legacy = {
+      can_execute: false as const,
       narrative,
       table,
       chart,
@@ -296,6 +298,18 @@ export class AskService extends DoorService {
       context: (context ?? null) as unknown as Json,
       state: stateOf(engine, context, typeof out.term === 'string' ? out.term : null) as unknown as Json,
     };
+    // Item 20: same unified bundle as /ai/ask and Connect; legacy fields kept.
+    const unified = unifyAskBundle({
+      narrative, answer: narrative ?? '', table: legacy.table, chart: legacy.chart,
+      query_plan: legacy.query_plan, preview: legacy.preview,
+      quick_actions: legacy.quick_actions, followups: legacy.followups,
+      context: legacy.context, state: legacy.state,
+      citations: extras.citations ?? [], clarification: extras.clarification ?? null,
+      execution_status: engine === 'clarification' ? 'needs_clarification' : narrative ? 'answered' : 'no_evidence',
+    });
+    return { ...legacy, version: 1, execution_status: unified.execution_status, answer: unified.answer,
+      citations: unified.citations, plan: unified.plan, qc_warnings: unified.qc_warnings,
+      clarification: unified.clarification, proposed_actions: unified.proposed_actions, bundle: unified } as unknown as Json;
   }
 
   /**
@@ -598,7 +612,7 @@ export class AskService extends DoorService {
       return {
         engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: f.confirm_query !== false,
         clarification: clarification as unknown as Json,
-        ...this.bundle('clarification', question, {}, f, ctx, null),
+        ...this.bundle('clarification', question, {}, f, ctx, null, false, { clarification }),
       };
     }
     // Anchored ("Ask about this record") and surface questions take the one answer path below.
@@ -610,7 +624,7 @@ export class AskService extends DoorService {
         engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false,
         can_execute: false, portfolio_id: portfolioId,
         text: a.text, sources: a.sources, citations: a.citations, caps: a.caps, id: a.id,
-        ...this.bundle(a.engine, question, {}, f, ctx, a.text),
+        ...this.bundle(a.engine, question, {}, f, ctx, a.text, false, { citations: a.citations }),
       };
     }
     // A follow-up with visible state re-runs that engine with the new wording
@@ -659,8 +673,7 @@ export class AskService extends DoorService {
       gen = confirmed;
     } else {
       // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
-      const ai = await this.ai(auth);
-      if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
+      const ai = this.ai(auth);
       // ARCH46-25: the one daily+monthly AI cost cap, before anything is read or run --
       // the same refusal /ai/ask gives, never masked as an unavailable engine below.
       await ai.assertCostHeadroom();
@@ -872,7 +885,9 @@ export class AskService extends DoorService {
       return noneAnswer('none',
         'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.',
         'No sourced answer: the AI engine is not available, and no records were read for this question.');
+      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text, false, { citations: citationsOf(sources) }) };
     }
+    const ai = this.ai(auth, projectId);
     // ARCH46-25: over either AI cost cap (daily/monthly) nothing is read and nothing runs
     // on this door either -- Ask, Connect (through answerConnectThread) and /ai/ask share
     // the one cap and authority. The deterministic branch above already answered without
@@ -976,7 +991,7 @@ export class AskService extends DoorService {
     const citedSources = sources.filter((s) => v.cited.includes(`${s.entity}:${s.id}`));
     await audit('ai', citedSources.length);
     const text = v.text.slice(0, cfg.max_answer_chars);
-    return { id: reply.id, text, sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps, portfolio_id: portfolioId, can_execute: false, records_read: read.records, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
+    return { id: reply.id, text, sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps, portfolio_id: portfolioId, can_execute: false, records_read: read.records, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text, false, { citations: citationsOf(citedSources) }) };
   }
 
   private renderDeterministic(engine: string, out: Json, lang: 'ar' | 'en'): string {
@@ -1095,8 +1110,7 @@ export class AskService extends DoorService {
     } else if (b.action === 'writing') {
       // Writing (AI-13): always a draft for human review, through the one
       // AiInterface (draft_text/summarize); never sent, published or saved
-      // over an original by Ask. Unavailable AI is said plainly, with the
-      // original text returned unchanged as the draft.
+      // over an original by Ask. Direct DI (item 20): no unavailable branch.
       const mode = b.mode ?? 'draft';
       if (!ext.writing.modes.includes(mode)) {
         throw new ProblemException(422, 'validation_failed', { detail: `Writing mode ${mode} is not enabled.` });
@@ -1105,21 +1119,17 @@ export class AskService extends DoorService {
       const instruction = b.question?.trim() ?? '';
       if (mode !== 'draft' && !source) throw new ProblemException(422, 'validation_failed', { detail: 'Text is required for this writing mode.' });
       if (mode === 'draft' && !instruction) throw new ProblemException(422, 'validation_failed', { detail: 'An instruction is required to draft.' });
-      const ai = await this.ai(auth);
-      if (!ai) {
-        out = { action: b.action, mode, status: 'ai_unavailable', draft: source, is_draft: true };
-      } else {
-        await ai.assertCostHeadroom();
-        const prompt = [
-          mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
-          mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',
-          mode === 'summarize' ? 'Summarize the text, keeping decisions, tasks, dates and numbers; invent nothing.' : '',
-          mode === 'translate' ? `Translate the text to ${b.target_language === 'ar' ? 'Arabic' : 'English'}, keeping numbers, identifiers, dates and names unchanged.` : '',
-          source ? `Text:\n${redactSensitive(source)}` : '',
-        ].filter(Boolean).join('\n');
-        const r = await ai.runFeature(mode === 'summarize' ? 'summarize' : 'writing', prompt);
-        out = { action: b.action, mode, status: 'draft', draft: r.text, is_draft: true, id: r.id };
-      }
+      const ai = this.ai(auth);
+      await ai.assertCostHeadroom();
+      const prompt = [
+        mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
+        mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',
+        mode === 'summarize' ? 'Summarize the text, keeping decisions, tasks, dates and numbers; invent nothing.' : '',
+        mode === 'translate' ? `Translate the text to ${b.target_language === 'ar' ? 'Arabic' : 'English'}, keeping numbers, identifiers, dates and names unchanged.` : '',
+        source ? `Text:\n${redactSensitive(source)}` : '',
+      ].filter(Boolean).join('\n');
+      const r = await ai.runFeature(mode === 'summarize' ? 'summarize' : 'writing', prompt);
+      out = { action: b.action, mode, status: 'draft', draft: r.text, is_draft: true, id: r.id };
     } else if (b.action === 'glossary') {
       if (b.op === 'export') out = { action: b.action, op: 'export', glossary: glossaryExport(ext) as unknown as Json };
       else if (b.op === 'import') out = { action: b.action, op: 'import', terms: parseGlossaryImport(b.import_text ?? '') as unknown as Json[], note: 'Save these as glossary.custom_terms in Settings > Ask (versioned); import alone changes nothing.' };

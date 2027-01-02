@@ -293,7 +293,7 @@ describe('door behaviour: POST /ai/ask deterministic fallback while the model ga
       askRecords: async () => { throw new Error('reader reached'); },
       openRecords: async () => { throw new Error('reader reached'); },
     };
-    const svc = new AiAskService(reader as never, { governanceSettings: async () => normalizeGovernance(undefined) } as never, db as never, { get: () => engine } as never);
+    const svc = new AiAskService(reader as never, { governanceSettings: async () => normalizeGovernance(undefined) } as never, db as never, engine as never);
     return { svc, engineCalls };
   };
   const auth = { user: { id: 'u1' }, state: {} } as never;
@@ -364,7 +364,7 @@ describe('door behaviour: the one engine converts model-gate refusals to the det
     };
     const svc = new AskService(
       db as never, {} as never, {} as never, {} as never, {} as never,
-      {} as never, search as never, syslog as never, { get: () => fakeAi } as never,
+      {} as never, search as never, syslog as never, fakeAi as never,
     );
     return { svc, audits };
   };

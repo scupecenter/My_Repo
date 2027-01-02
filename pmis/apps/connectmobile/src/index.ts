@@ -14,3 +14,4 @@ export * from './device-acceptance.js';
 export * from './portal.js';
 export * from './role-companion.js';
 export * from './device-revocation.js';
+export * from './connector-status.js';

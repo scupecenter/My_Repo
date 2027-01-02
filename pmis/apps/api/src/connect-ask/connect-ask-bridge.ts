@@ -39,6 +39,8 @@ export async function callAskBridge(
     if (!r || typeof r.written !== 'boolean') return { written: false, reason: 'bridge_unavailable' };
     return r.written ? { written: true, ...(r.id ? { id: r.id } : {}) } : { written: false, reason: r.reason ?? 'bridge_unavailable' };
   } catch {
+    // Guarded contract: a loader/bridge failure is bridge_unavailable; the
+    // raw error message never travels to the caller (no internal detail leak).
     return { written: false, reason: 'bridge_unavailable' };
   }
 }

@@ -172,10 +172,10 @@ describe('unified connector activation framework (points 11-12)', () => {
     last_test_status: 'ok', last_test_at: '2026-12-22T11:00:00.000Z', last_test_detail: null,
   };
 
-  it('ships one template for each of the fourteen connectors with hosting modes and provider probes', () => {
-    expect(CONNECTOR_TEMPLATES).toHaveLength(14);
+  it('ships one template for each of the fifteen connectors with hosting modes and provider probes', () => {
+    expect(CONNECTOR_TEMPLATES).toHaveLength(15);
     expect(CONNECTOR_TEMPLATES.map((t) => t.id)).toEqual([
-      'microsoft-teams', 'zoom', 'google-meet', 'connect', 'livekit', 'e2e-encryption',
+      'microsoft-teams', 'zoom', 'google-meet', 'connect', 'slack', 'livekit', 'e2e-encryption',
       'ai-assistant', 'ai-providers', 'voice-translation', 'sharepoint-onedrive',
       'push-notifications', 'smtp-email', 'calendar-sync', 'background-jobs',
     ]);
@@ -766,6 +766,8 @@ describe('integration framework doors (9991, database)', () => {
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
     expect(templates.body.activation_templates).toHaveLength(14);
+    expect(templates.body.items).toHaveLength(20);
+    expect(templates.body.activation_templates).toHaveLength(15);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,

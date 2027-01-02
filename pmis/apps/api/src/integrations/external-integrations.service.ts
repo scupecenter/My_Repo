@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { activationProof, activationProofValid, collectPages, connectorMobileStatus, connectorPackage, connectorReportRows, dedupeKey, mapSlackInbound, nextCursorOf, proofFingerprint, redactForLog, validSlackFieldMap, ACTIVATION_PROOF_TTL_MS, type SlackConflictPolicy } from './framework/connector-package';
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
@@ -33,8 +34,10 @@ const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
-  slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
-  zoom: ['client_secret', 'webhook_secret_token'],
+  // Slack/Zoom envelope fields come from the one connector catalogue
+  // (via connectorPackage), never a parallel hand-written list.
+  slack: connectorPackage('slack')?.secretFields ?? [],
+  zoom: connectorPackage('zoom')?.secretFields ?? [],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** Connector registrations live in the one framework registry
@@ -185,6 +188,10 @@ const configSchema = z.object({
   // (default /epm) and its switch (on unless turned off, like actions).
   commands_enabled: z.boolean().optional(),
   command_name: z.string().trim().regex(/^\/[a-z0-9_-]{1,32}$/).optional(),
+  slack_field_map: z.record(z.string(), z.string()).optional()
+    .refine((m) => m === undefined || validSlackFieldMap(m),
+      { message: 'Slack field map targets are channel/entity_type/local_id/event_type/text/workspace_name with plain dot paths.' }),
+  slack_conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
   site_hostname: z.string().trim().regex(/^[A-Za-z0-9.-]+$/).max(253).optional(),
   site_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]*$/).max(500).optional(),
   drive_id: z.string().trim().min(1).max(512).optional(),
@@ -397,6 +404,13 @@ const PUBLIC_LIMIT = 120;
  *  because the HMAC no longer matches, and a save that changes any of them drops it. */
 export const JIRA_ACTIVATION_PROOF_KEY = '_jira_activation_proof';
 export const JIRA_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
+/** Slack (package 5) server-only test-fingerprint proof entry, same contract as Jira. */
+export const SLACK_ACTIVATION_PROOF_KEY = '_slack_activation_proof';
+const withoutSlackActivationProof = (config: Json): Json => {
+  if (!(SLACK_ACTIVATION_PROOF_KEY in config)) return config;
+  const { [SLACK_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+};
 
 const jiraBaseUrl = (v: unknown): string => {
   if (typeof v !== 'string') return '';
@@ -606,6 +620,47 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
  * events and interactions, and a scheduler that drains the queue every minute once enabled.
  * base URL after the same public-address check the outbound webhooks use.
  */
+/** Effective Slack secret envelope for the activation gate: known fields only,
+ *  in a fixed order, so a partial rotation and the stored envelope fingerprint
+ *  identically when they carry the same values. */
+function envForSlackGate(incoming: string | undefined | null, storedSecret: string | null): Json {
+  const raw = incoming ?? storedSecret;
+  if (!raw) return {};
+  try {
+    const p: unknown = JSON.parse(raw);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return {};
+    const out: Json = {};
+    for (const k of connectorPackage('slack')?.secretFields ?? []) {
+      const v = (p as Json)[k];
+      if (typeof v === 'string' && v) out[k] = v;
+    }
+    return out;
+  } catch { return {}; }
+}
+
+/** The exact Slack configuration the Test fingerprint binds (package 5):
+ * channel, base URL, workspace and EVERY OAuth field (client id,
+ * redirect URI, scopes, bot user) plus the inbound switches, field map
+ * and conflict policy. Changing any of them after the test invalidates
+ * the proof; the secret envelope (webhook/bot/signing/client secret)
+ * is bound separately by envForSlackGate. */
+export function slackGateConfig(config: Json): Json {
+  const pick = (k: string) => config[k] ?? null;
+  return {
+    channel: pick('channel'), base_url: pick('base_url'),
+    workspace_name: pick('workspace_name'), team_id: pick('team_id'),
+    bot_user_id: pick('bot_user_id'),
+    oauth_client_id: pick('oauth_client_id'),
+    oauth_redirect_uri: pick('oauth_redirect_uri'),
+    oauth_scopes: pick('oauth_scopes'),
+    events_enabled: pick('events_enabled'), actions_enabled: pick('actions_enabled'),
+    commands_enabled: pick('commands_enabled'), command_name: pick('command_name'),
+    thread_replies_enabled: pick('thread_replies_enabled'),
+    slack_field_map: pick('slack_field_map'),
+    slack_conflict_policy: pick('slack_conflict_policy'),
+  };
+}
+
 @Injectable()
 export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
   /**
@@ -907,7 +962,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async listSettings(): Promise<Json> {
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
-      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) }
+      : i.kind === 'slack' ? { ...i, config: withoutSlackActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
     return { ...r, items };
   }
 
@@ -1058,10 +1114,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // field filled) merges over the stored envelope, so rotating one field never
     // wipes the others. Enabling/activating names every missing field.
     let secretToStore = secretText;
-    const envelopeFields = kind === 'teams'
-      ? (['webhook_url', 'security_token', 'client_secret'] as const)
-      : kind === 'slack' ? (['webhook_url', 'bot_token', 'signing_secret', 'client_secret'] as const)
-      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
+    const envelopeFields = kind === 'teams' || kind === 'slack' || kind === 'google_meet'
+      ? (connectorPackage(kind)?.secretFields ?? []) : null;
     const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
     if (envelopeFields && (b.secret || activating)) {
       const existing = await this.setting(kind);
@@ -1160,6 +1214,26 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
     }
+    if (kind === 'slack') {
+      // Test-fingerprint gate (package 5): enabling Slack, or changing its channel/base
+      // URL/secret while on, needs a recent successful Test Connection of exactly those
+      // values. The proof is server-only in the stored config; a matching proof is
+      // carried over, a stale/mismatched one is dropped, never client-supplied.
+      const stored = await this.setting('slack');
+      const effectiveSecret = b.clear_secret ? '' : JSON.stringify(envForSlackGate(secretToStore, stored.secret));
+      const gateConfig: Json = slackGateConfig(b.config as Json);
+      const storedGateConfig: Json = slackGateConfig(stored.config);
+      const proof = stored.config[SLACK_ACTIVATION_PROOF_KEY];
+      const proofValid = effectiveSecret !== ''
+        && activationProofValid(this.encKey(), proof, 'slack', gateConfig, effectiveSecret);
+      const connectionChanged = JSON.stringify(gateConfig) !== JSON.stringify(storedGateConfig)
+        || effectiveSecret !== JSON.stringify(envForSlackGate(null, stored.secret));
+      if (b.enabled && (!stored.enabled || connectionChanged) && !proofValid) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Test the Slack connection successfully before enabling it. The test must match the channel, base URL and secret being saved and be less than 10 minutes old.' }]);
+      }
+      configToSave = proofValid ? { ...configToSave, [SLACK_ACTIVATION_PROOF_KEY]: proof } : withoutSlackActivationProof(configToSave);
+    }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
@@ -1172,7 +1246,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
+    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) }
+      : kind === 'slack' ? { ...saved, config: withoutSlackActivationProof((saved.config as Json) ?? {}) } : saved;
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -3878,6 +3953,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       });
       const data = (await res.json().catch(() => ({}))) as Json;
       if (!res.ok || data.ok !== true) {
+        // Log redaction (package contract): secret-bearing keys are dropped
+        // at every depth before anything about the call reaches the log.
+        this.log.warn(`slack ${method} failed: ${JSON.stringify(redactForLog({ status: res.status, payload, data })).slice(0, 500)}`);
         return { ok: false, status: res.status, data, error: typeof data.error === 'string' ? data.error : `provider answered ${res.status}` };
       }
       return { ok: true, status: res.status, data, error: null };
@@ -3956,6 +4034,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT slack_messages_json() AS r`);
   }
 
+  /** All Slack channels, following conversations.list cursor pagination inbound
+   *  (package 5 native pagination), deduped by channel id. */
+  private async slackChannelList(config: Json, env: Json): Promise<Json[]> {
+    const { items, truncated } = await collectPages<Json>(async (cursor) => {
+      const r = await this.slackCall(config, env, 'conversations.list',
+        { types: 'public_channel,private_channel', limit: 200, ...(cursor ? { cursor } : {}) });
+      if (!r.ok) {
+        throw new ProblemException(403, 'action_forbidden', { detail: `The provider refused the channel list: ${r.error ?? 'unknown'}.` });
+      }
+      return { items: Array.isArray(r.data.channels) ? (r.data.channels as Json[]) : [], next: nextCursorOf('cursor', r.data) };
+    }, (c) => String(c.id ?? ''));
+    // Never present a truncated list as complete: the channel proof and the
+    // admin list both fail closed instead of silently dropping channels.
+    if (truncated) {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'The provider channel list did not finish paginating; try again.' });
+    }
+    return items;
+  }
+
   /** Admin channel list (bot token required); a provider refusal is named, never a silent empty list. */
   async slackChannels(): Promise<Json> {
     const s = await this.setting('slack');
@@ -3966,16 +4063,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (typeof env.bot_token !== 'string' || !env.bot_token) {
       throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A bot token is required to list channels.' }]);
     }
-    const r = await this.slackCall(s.config, env, 'conversations.list', { types: 'public_channel,private_channel', limit: 200 });
-    if (!r.ok) {
-      throw new ProblemException(403, 'action_forbidden', { detail: `The provider refused the channel list: ${r.error ?? 'unknown'}.` });
-    }
-    const channels = Array.isArray(r.data.channels) ? (r.data.channels as Json[]) : [];
+    const channels = await this.slackChannelList(s.config, env);
     return {
       items: channels.map((c) => ({
         id: c.id, name: c.name, is_private: c.is_private === true,
         is_member: c.is_member === true, num_members: typeof c.num_members === 'number' ? c.num_members : null,
       })),
+      total: channels.length,
     };
   }
 
@@ -3998,11 +4092,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           result.workspace_name = auth.data.team ?? null;
           result.team_id = auth.data.team_id ?? null;
           result.bot_user_id = auth.data.user_id ?? null;
-          const list = await this.slackCall(s.config, env, 'conversations.list', { types: 'public_channel,private_channel', limit: 200 });
-          if (!list.ok) {
-            result.detail = `auth.test passed; the channel list failed: ${list.error ?? 'unknown'}.`;
+          let channels: Json[] | null = null;
+          try { channels = await this.slackChannelList(s.config, env); } catch { channels = null; }
+          if (!channels) {
+            result.detail = 'auth.test passed; the channel list failed.';
           } else {
-            const channels = Array.isArray(list.data.channels) ? (list.data.channels as Json[]) : [];
             const wanted = typeof s.config.channel === 'string' ? s.config.channel.replace(/^#/, '') : '';
             result.channel_found = channels.some((c) => c.id === wanted || c.name === wanted);
             result.ok = result.channel_found === true;
@@ -4051,7 +4145,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (botToken) {
       const r = await this.slackCall(s.config, env, 'auth.test', {});
       if (!r.ok) error = `auth.test failed: ${r.error ?? 'unknown'}.`;
-      else team = typeof r.data.team === 'string' ? r.data.team : null;
+      else {
+        team = typeof r.data.team === 'string' ? r.data.team : null;
+        // The proof covers the configured channel, so the test must prove that
+        // channel exists (cursor-paginated list), not only that the token works.
+        try {
+          const channels = await this.slackChannelList(s.config, env);
+          const wanted = typeof s.config.channel === 'string' ? s.config.channel.replace(/^#/, '') : '';
+          if (!wanted || !channels.some((c) => c.id === wanted || c.name === wanted)) {
+            error = 'auth.test passed but the configured channel was not found in the channel list.';
+          }
+        } catch { error = 'auth.test passed; the channel list failed.'; }
+      }
     } else {
       const bad = await checkWebhookUrl(webhookUrl);
       if (bad) {
@@ -4076,20 +4181,123 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       status: error ? 'failed' : 'sent', note: error ?? 'connection test ok',
       detail: { mode, ok: error === null },
     })}::jsonb, ${b.reason}::text) AS r`);
-    if (error === null) await this.touchConnectorSeen('slack');
+    let fingerprint: string | null = null;
+    let proofExpiresAt: string | null = null;
+    if (error === null) {
+      await this.touchConnectorSeen('slack');
+      // Test-fingerprint proof (package 5): persisted server-only against the freshest
+      // stored row, preserving enabled/config/sealed secret; enabling must match it.
+      try {
+        const fresh = await this.setting('slack');
+        const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
+        const proof = activationProof(this.encKey(), 'slack',
+          slackGateConfig(fresh.config),
+          JSON.stringify(envForSlackGate(null, fresh.secret)), exp);
+        await this.door(Prisma.sql`SELECT ext_setting_save('slack'::text, ${fresh.enabled}::boolean,
+          ${JSON.stringify({ ...withoutSlackActivationProof(fresh.config), [SLACK_ACTIVATION_PROOF_KEY]: proof })}::jsonb,
+          ${null}::text, false::boolean, ${b.reason}::text) AS r`);
+        fingerprint = proofFingerprint(proof);
+        proofExpiresAt = new Date(exp).toISOString();
+      } catch {
+        return { ok: false, mode, enabled: s.enabled, team,
+          checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: false,
+            detail: 'the connection test succeeded but its activation proof could not be stored; test again' }] };
+      }
+    } else {
+      // A failed test revokes a matching earlier proof (fail closed).
+      try {
+        const fresh = await this.setting('slack');
+        if (SLACK_ACTIVATION_PROOF_KEY in fresh.config) {
+          await this.door(Prisma.sql`SELECT ext_setting_save('slack'::text, ${fresh.enabled}::boolean,
+            ${JSON.stringify(withoutSlackActivationProof(fresh.config))}::jsonb,
+            ${null}::text, false::boolean, ${b.reason}::text) AS r`);
+        }
+      } catch { /* the failed test result stands */ }
+    }
+    const checks = [
+      { name: 'settings_complete', ok: typeof s.config.channel === 'string' && !!s.config.channel,
+        detail: 'channel and sealed secret entered' },
+      { name: 'oauth_token', ok: error === null, detail: error ?? 'provider accepted the test' },
+      { name: 'channel', ok: error === null, detail: error ?? 'configured channel verified' },
+    ];
+    const smoke = await this.recordSmoke('slack', checks, b.reason);
     return {
       ok: error === null, mode, enabled: s.enabled, message_id: recorded.id ?? null, team,
-      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
+      fingerprint, activation_proof_expires_at: proofExpiresAt, smoke,
+      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }, ...checks],
     };
+  }
+
+  /** Full-delete lifecycle (package 5, point 5): the ext row itself
+   *  (config, sealed secret, test proof) and every Slack outbox row
+   *  (pending, dead and done) are deleted in one audited door; nothing
+   *  can send or receive until an admin re-enters settings and tests. */
+  async slackDeleteConnection(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT slack_connection_delete(${b.reason}::text) AS r`);
+  }
+
+  /** Catalog surface (points 1-2): Slack in tab 2, OFF by default. */
+  async slackCatalog(): Promise<Json> {
+    const s = await this.setting('slack');
+    const entry = connectorPackage('slack');
+    return { surface: 'catalog', tab: 2, tab_key: 'messaging_notifications',
+      label_en: 'Messaging & notifications', label_ar: 'المراسلة والإشعارات',
+      connector: { id: 'slack', package: 5, tab: 2, default_enabled: false,
+        settings_key: 'integrations.connector.slack',
+        screen: '/settings/security/integrations',
+        label_en: entry?.labelEn ?? 'Slack', label_ar: entry?.labelAr ?? 'سلاك',
+        secret_fields: entry?.secretFields ?? [], native_features: entry?.nativeFeatures ?? [],
+        pagination: entry?.pagination ?? 'cursor', hosts: entry?.hosts ?? [] },
+      enabled: s.enabled, has_secret: Boolean(s.secret),
+      channel: typeof s.config.channel === 'string' ? s.config.channel : null,
+      outbox: 'automation_event_outbox' };
+  }
+
+  /** Report Center surface (point 9): Slack row with live state and
+   *  dead-letter count from the one outbox; no secret material. */
+  async slackReportCenter(): Promise<Json> {
+    const s = await this.setting('slack');
+    let dead = 0; let pending = 0;
+    try {
+      const log = await this.slackMessages();
+      const items = Array.isArray(log.items) ? (log.items as Json[]) : [];
+      dead = items.filter((i) => i.dead_letter === true).length;
+      pending = items.filter((i) => i.outbox_status === 'pending').length;
+    } catch { /* log unavailable pre-migration: state row still reports */ }
+    const rows = connectorReportRows({ slack: { enabled: s.enabled, deadLetters: dead } })
+      .filter((r) => r.key === 'slack')
+      .map((r) => ({ ...r, tab: 2, has_secret: Boolean(s.secret),
+        channel: typeof s.config.channel === 'string' ? s.config.channel : null,
+        pending, outbox: 'automation_event_outbox' }));
+    return { surface: 'report_center', rows };
+  }
+
+  /** Mobile + relations surfaces (point 9). */
+  async slackMobileSummary(): Promise<Json> {
+    const s = await this.setting('slack');
+    return { surface: 'connectmobile', tab: 2,
+      items: connectorMobileStatus({ slack: { enabled: s.enabled } }, 'en')
+        .filter((i) => i.key === 'slack'),
+      items_ar: connectorMobileStatus({ slack: { enabled: s.enabled } }, 'ar')
+        .filter((i) => i.key === 'slack') };
+  }
+
+  async slackRelations(): Promise<Json> {
+    return { surface: 'relations', relations: [{
+      connector: 'slack', tab: 2, package: 5, ext_kind: 'slack',
+      inbound: { field_map: 'config.slack_field_map',
+        conflict_policy: 'config.slack_conflict_policy', pagination: 'cursor' },
+      delivery: { outbox: 'automation_event_outbox', log: 'automation_event_outbox' },
+    }] };
   }
 
   /** Admin OAuth start: a signed, expiring, single-use state; the authorize URL goes to the browser. */
   async slackOauthStart(raw: unknown): Promise<Json> {
     const b = parse(reasonBody, raw);
     const s = await this.setting('slack');
-    if (!s.enabled) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. Save the data, enable it, then connect OAuth.' });
-    }
+    // Draft -> Connect -> Test -> Enable: OAuth starts on a configured
+    // draft; activation still needs the fingerprint Test afterwards.
     const clientId = typeof s.config.oauth_client_id === 'string' ? s.config.oauth_client_id : '';
     const redirectUri = typeof s.config.oauth_redirect_uri === 'string' ? s.config.oauth_redirect_uri : '';
     if (!clientId) throw problems.validation([{ path: '/config/oauth_client_id', code: 'invalid', message: 'An OAuth client ID is required.' }]);
@@ -4137,8 +4345,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.unauthenticated('The OAuth state does not match.');
     }
     const s = await this.setting('slack', true);
-    if (!s.enabled || !s.secret) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off.' });
+    if (!s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat has no sealed secret envelope.' });
     }
     const env = this.secretEnvelope(s.secret);
     const clientId = typeof s.config.oauth_client_id === 'string' ? s.config.oauth_client_id : '';
@@ -4169,12 +4377,27 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const team = (data.team as Json) ?? {};
     const merged = { ...env, bot_token: data.access_token };
     const enc = encryptSecret(this.encKey(), 'ext:slack', Buffer.from(JSON.stringify(merged), 'utf8'));
-    return this.doorJob(Prisma.sql`SELECT slack_oauth_store(${JSON.stringify({
+    const stored = await this.doorJob(Prisma.sql`SELECT slack_oauth_store(${JSON.stringify({
       secret_enc: enc, state_nonce: nonce,
       workspace_name: typeof team.name === 'string' ? team.name : null,
       team_id: typeof team.id === 'string' ? team.id : null,
       bot_user_id: typeof data.bot_user_id === 'string' ? data.bot_user_id : null,
     })}::jsonb) AS r`, 'slack_oauth');
+    // The OAuth exchange replaced the secret, so the earlier test proof no
+    // longer matches it: prove the exact new token+channel now and store a
+    // fresh fingerprint proof; a failed proof switches Slack off (fail
+    // closed) instead of running on an untested credential.
+    const test = await this.slackTestConnection({ reason: 'OAuth callback connection test' });
+    if (test.ok !== true) {
+      const fresh = await this.setting('slack');
+      await this.door(Prisma.sql`SELECT ext_setting_save('slack'::text, false::boolean,
+        ${JSON.stringify(withoutSlackActivationProof(fresh.config))}::jsonb,
+        ${null}::text, false::boolean, ${'OAuth connection test failed; Slack switched off'}::text) AS r`);
+      return { ...stored, ok: false, enabled: false, test_ok: false,
+        detail: 'The OAuth token was stored but its connection test failed, so Slack was switched off. Test the connection before enabling it again.' };
+    }
+    return { ...stored, test_ok: true, fingerprint: test.fingerprint ?? null,
+      activation_proof_expires_at: test.activation_proof_expires_at ?? null };
   }
 
   /** Admin dispatch now (the scheduler does the same every minute; this is only a retry shortcut). */
@@ -4264,16 +4487,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { challenge: body.challenge };
     }
     const inner = (body.event as Json) ?? {};
-    const payload = {
+    const native = {
       channel: typeof inner.channel === 'string' ? inner.channel : null,
       workspace_name: typeof body.team_domain === 'string' ? body.team_domain : null,
       entity_type: typeof inner.entity_type === 'string' ? inner.entity_type : null,
       local_id: typeof inner.local_id === 'string' ? inner.local_id : null,
       event_type: typeof inner.type === 'string' ? inner.type : typeof body.type === 'string' ? body.type : 'event',
-      title: '',
       text: typeof inner.text === 'string' ? inner.text : '',
+    };
+    const { mapped, conflict } = mapSlackInbound(native, body,
+      config.slack_field_map,
+      (typeof config.slack_conflict_policy === 'string'
+        ? config.slack_conflict_policy : 'manual') as SlackConflictPolicy);
+    const payload = {
+      ...mapped,
+      title: '',
+      mapped, conflict: conflict.length ? conflict : null,
       // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      dedup_key: dedupeKey('slack', rawBody ?? Buffer.alloc(0)),
       payload: body,
     };
     const recorded = await this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
@@ -4338,7 +4569,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       entity_type: null, local_id: null,
       event_type: `interaction:${kind}`.slice(0, 120), title: '',
       text: typeof message.text === 'string' ? message.text : '',
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      dedup_key: dedupeKey('slack', rawBody ?? Buffer.alloc(0)),
       payload,
     })}::jsonb) AS r`, 'slack_inbound');
     const responseUrl = typeof payload.response_url === 'string' ? payload.response_url : '';
@@ -4382,7 +4613,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       entity_type: null, local_id: null,
       event_type: `command:${sub || 'help'}`.slice(0, 120), title: '',
       text: text.slice(0, 2000),
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      dedup_key: dedupeKey('slack', rawBody ?? Buffer.alloc(0)),
       payload: { command, text, user_id: typeof body.user_id === 'string' ? body.user_id : null,
         channel_id: typeof body.channel_id === 'string' ? body.channel_id : null,
         team_id: typeof body.team_id === 'string' ? body.team_id : null,

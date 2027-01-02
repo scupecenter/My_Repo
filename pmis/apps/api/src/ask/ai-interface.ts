@@ -3,13 +3,15 @@
  *
  * Ask is an independent module with its own switch, settings, caps and audit (`ask.features`, 3210);
  * AI is an independent system/engine with its own governance and settings (`ai.config`, 1661/9937).
- * Ask consumes AI only through this file: a guarded dynamic import of the AI system's
- * `AiService.runFeature`, resolved through the Nest module registry so Ask compiles and runs
- * unchanged while the AI system is absent or off; records are read as the caller through the
+ * Ask consumes AI only through this file: direct static DI of the AI system's
+ * `AiService.runFeature` (item 20; no ModuleRef, no dynamic import, no silent null);
+ * records are read as the caller through the
  * existing permission-scoped search, never through a second data path.
- * No other Ask file imports from `../ai/`, and no AI file implements Ask logic: the AI carrier's
+ * AskService imports only the AiService class for Nest DI; no AI file implements Ask logic: the AI carrier's
  * `/ai/ask` surface delegates back to this module's `AskService.answerQuestion`.
  */
+
+import { askCapabilityGateRefusal as governanceGate, normalizeGovernance } from '../ai/ai-governance';
 
 interface AiAskSettingsLike {
   // AI-side model tuning only. Citations, answer language and the Ask caps live once in
@@ -46,8 +48,10 @@ export interface AiInterface {
   ): Promise<{ records: AiRecordLike[]; max_records: number }>;
 }
 
-interface ModuleRefLike {
-  get(token: unknown, opts?: { strict?: boolean }): unknown;
+export interface AiServiceLike {
+  runFeature?: (feature: 'ask' | 'draft_text' | 'summarize', prompt: string, images?: { mime: string; data_base64: string }[], sourceKinds?: string[], opts?: { cited_values?: number[]; portfolio_id?: string | null }) => Promise<{ id: string; text: string }>;
+  askSettings?: () => Promise<Partial<AiAskSettingsLike>>;
+  assertCostHeadroom?: () => Promise<void>;
 }
 
 /** The permission-scoped record reader AskService supplies (global search as the caller). */
@@ -66,51 +70,30 @@ export type AiRecordReader = AiInterface['readRecords'];
  * record the asker may already see. Null while the AI carrier is absent:
  * deterministic Ask keeps answering, plainly.
  */
-export async function loadAiInterface(
-  moduleRef?: ModuleRefLike | null,
-  reader?: AiRecordReader | null,
-): Promise<AiInterface | null> {
-  if (!moduleRef || !reader) return null;
-  try {
-    const aiSpec = '../ai/ai.service';
-    const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
-    if (!aiMod?.AiService) return null;
-    const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
-      | {
-          runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[]; portfolio_id?: string | null }) => Promise<{ id: string; text: string }>;
-          askSettings?: () => Promise<Partial<AiAskSettingsLike>>;
-          assertCostHeadroom?: () => Promise<void>;
-        }
-      | undefined;
-    if (!ai?.runFeature) return null;
-    const featureOf = (f: AiAskFeature): string => (f === 'ask' ? 'ask' : f === 'writing' ? 'draft_text' : 'summarize');
-    return {
-      // The live ai.config.ask tuning; caps, citations and answer language live once in ask.features.
-      askSettings: async () => {
-        // Fail closed: a settings read failure (or a missing reader) must never widen the gate.
-        // allow_unanchored opens only on an explicit stored true; max_records already defaults to 0.
-        const s = (await ai.askSettings?.().catch(() => null)) ?? {};
-        return {
-          max_records: Number(s.max_records ?? 0),
-          max_answer_chars: Number(s.max_answer_chars ?? 8000),
-          allow_unanchored: s.allow_unanchored === true,
-          scope_kinds: Array.isArray(s.scope_kinds) ? s.scope_kinds.filter((k): k is string => typeof k === 'string') : [],
-          temperature: Number(s.temperature ?? 0.2),
-          system_prompt_extra: typeof s.system_prompt_extra === 'string' ? s.system_prompt_extra : '',
-        };
-      },
-      // The same durable daily+monthly cap /ai/ask checks; absent on an older AI carrier
-      // it is a no-op and the call-time hard gate in runFeature still refuses exceedance.
-      assertCostHeadroom: async () => { await ai.assertCostHeadroom?.(); },
-      // Source kinds ride along so the knowledge allowlist/blocklist governs this path too.
-      runFeature: (feature, prompt, citedValues, sourceKinds, opts) =>
-        ai.runFeature!(featureOf(feature), prompt, [], [...new Set(sourceKinds ?? [])],
-          { cited_values: citedValues ?? [], portfolio_id: opts?.portfolio_id ?? null }),
-      readRecords: reader,
-    };
-  } catch {
-    return null;
-  }
+export function loadAiInterface(
+  ai: AiServiceLike,
+  reader: AiRecordReader,
+): AiInterface {
+  if (!ai?.runFeature) throw new Error('AiService.runFeature is required (direct DI, item 20)');
+  const featureOf = (f: AiAskFeature): 'ask' | 'draft_text' | 'summarize' => (f === 'ask' ? 'ask' : f === 'writing' ? 'draft_text' : 'summarize');
+  return {
+    askSettings: async () => {
+      const s = (await ai.askSettings?.().catch((err: unknown) => { console.warn('[p1] swallowed error in ai-interface.ts:', err instanceof Error ? err.name : 'unknown'); return null; })) ?? {};
+      return {
+        max_records: Number(s.max_records ?? 0),
+        max_answer_chars: Number(s.max_answer_chars ?? 8000),
+        allow_unanchored: s.allow_unanchored === true,
+        scope_kinds: Array.isArray(s.scope_kinds) ? s.scope_kinds.filter((k): k is string => typeof k === 'string') : [],
+        temperature: Number(s.temperature ?? 0.2),
+        system_prompt_extra: typeof s.system_prompt_extra === 'string' ? s.system_prompt_extra : '',
+      };
+    },
+    assertCostHeadroom: async () => { await ai.assertCostHeadroom?.(); },
+    runFeature: (feature, prompt, citedValues, sourceKinds, opts) =>
+      ai.runFeature!(featureOf(feature), prompt, [], [...new Set(sourceKinds ?? [])],
+        { cited_values: citedValues ?? [], portfolio_id: opts?.portfolio_id ?? null }),
+    readRecords: reader,
+  };
 }
 
 /**
@@ -125,23 +108,13 @@ export async function loadAiInterface(
  * enabled, so the door refuses. The gate grants no execution:
  * can_execute=false everywhere (HITL).
  */
-export async function askCapabilityGateRefusal(
+export function askCapabilityGateRefusal(
   door: 'ask' | 'ai-ask' | 'connect-ask',
   context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
   roles: readonly string[],
   governance: { raw: unknown } | null,
-): Promise<string | null> {
-  const spec = '../ai/ai-governance';
-  const mod = (await import(spec).catch(() => null)) as {
-    askCapabilityGateRefusal?: (
-      gov: unknown, door: string, context: unknown, roles: readonly string[],
-    ) => string | null;
-    normalizeGovernance?: (raw: unknown) => unknown;
-  } | null;
-  if (!mod?.askCapabilityGateRefusal || !mod.normalizeGovernance)
-    return 'AI capability registry is unavailable (fail-closed)';
-  return mod.askCapabilityGateRefusal(
-    governance ? mod.normalizeGovernance(governance.raw) : null, door, context, roles);
+): string | null {
+  return governanceGate(governance ? normalizeGovernance(governance.raw) : null, door, context, roles);
 }
 
 export interface AskSource {

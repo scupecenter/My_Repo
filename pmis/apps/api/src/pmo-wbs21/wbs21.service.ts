@@ -1,7 +1,7 @@
-import { Injectable, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
+import { Injectable } from '@nestjs/common';
 import { AccessService } from '../access/access.service';
 import { loadAiInterface } from '../ask/ai-interface';
+import { AiService } from '../ai/ai.service';
 import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
 import type { Ai48Ctx } from '../ai-design48/persisted';
@@ -38,7 +38,7 @@ export class Wbs21Service extends Design48SurfaceService {
   constructor(
     db: DbService,
     access: AccessService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly aiService: AiService,
   ) {
     super(db, access, {
       group: 'wbs21', route: 'pmo-wbs/complete', items: WBS21_ITEMS,
@@ -108,7 +108,7 @@ export class Wbs21Service extends Design48SurfaceService {
         // redaction and audit govern the call. The record reader is
         // caller-scoped through the ai48 doors (own/participant
         // records only); generation cites only supplied sources.
-        const ai = await loadAiInterface(this.moduleRef, async () => {
+        const ai = loadAiInterface(this.aiService, async () => {
           const records = await this.store.listRecords(AI_DRAFT_SESSION_ITEM, AI_DRAFT_SESSION_KIND, null, 20);
           return {
             records: records.map((r) => ({
