@@ -30,6 +30,8 @@ export interface OutgoingMail {
   kind?: string;
   /** Message-ID without the angle brackets; generated when absent. */
   messageId?: string;
+  /** One file (m166, migration 1114): the mail becomes multipart/mixed, the text first, the file as a base64 part. */
+  attachment?: { filename: string; mime: string; content: Buffer };
 }
 
 export class SmtpError extends Error {
@@ -80,8 +82,13 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
     }
     if (!/^[A-Za-z0-9+/=\s]+$/.test(a.contentBase64) || a.contentBase64.length === 0) {
       throw new SmtpError('attachment content is not base64', null, true);
-    }
   }
+  const wrap = (b: Buffer): string => b.toString('base64').replace(/.{1,76}/g, '$&\r\n');
+  const body = wrap(Buffer.from(m.text.replace(/\r?\n/g, '\r\n'), 'utf8'));
+  const a = m.attachment;
+  if (a && !/^[A-Za-z0-9][A-Za-z0-9._ -]{0,100}$/.test(a.filename)) throw new SmtpError('not a safe attachment file name', null, true);
+  if (a && !/^[a-z]+\/[a-z0-9.+-]+$/.test(a.mime)) throw new SmtpError('not a valid attachment type', null, true);
+  const boundary = a ? `=_pmis_${randomUUID().replace(/-/g, '')}` : '';
   const headers = [
     `From: ${fromHeader(cfg.fromHeader)}`,
     `To: <${m.to}>`,
@@ -104,6 +111,8 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
     'Content-Transfer-Encoding: base64',
     '',
     body,
+    ...(a ? [`Content-Type: multipart/mixed; boundary="${boundary}"`] : ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64']),
+    ...(m.kind ? [`X-PMIS-Kind: ${m.kind}`] : []),
   ];
   for (const a of attachments) {
     parts.push(
@@ -117,6 +126,14 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
   }
   parts.push(`--${boundary}--`, '');
   return { data: `${headers.join('\r\n')}\r\n\r\n${parts.join('\r\n')}`, messageId };
+  if (a) {
+    const parts = [
+      `--${boundary}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', body.replace(/\r\n$/, ''),
+      `--${boundary}`, `Content-Type: ${a.mime}; name="${a.filename}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${a.filename}"`, '', wrap(a.content).replace(/\r\n$/, ''),
+      `--${boundary}--`, '',
+    ];
+    return { data: `${headers.join('\r\n')}\r\n\r\n${parts.join('\r\n')}`, messageId };
+  return { data: `${headers.join('\r\n')}\r\n\r\n${body}`, messageId };
 }
 
 interface Reply {
