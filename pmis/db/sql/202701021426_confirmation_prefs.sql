@@ -13,25 +13,28 @@
 -- Idempotent in-place patch (as 0581 and 0842): the stored function text is edited only when the dimension is missing. Safe to run twice.
 -- No table, no column, no permission, no role or grant change. Nothing in Security is touched.
 
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.ui_pref_options()'::regprocedure);
-  IF position('show_confirmations' IN def) = 0 THEN
-    IF position($c$'settings_mode', ARRAY['basic', 'advanced'])$c$ IN def) > 0 THEN
-      def := replace(def, $c$'settings_mode', ARRAY['basic', 'advanced'])$c$, $c$'settings_mode', ARRAY['basic', 'advanced'],
-    'show_confirmations', ARRAY['on', 'off'],
-    'confirm_countdown', ARRAY['0', '3', '5', '8', '10', '15', '30'])$c$);
-    ELSE
-      RAISE EXCEPTION 'ui_pref_options: the settings_mode dimension was not found';
-    END IF;
-    EXECUTE def;
-  END IF;
-
-  def := pg_get_functiondef('public.ui_pref_defaults()'::regprocedure);
-  IF position('show_confirmations' IN def) = 0 THEN
-    IF position('"settings_mode": "advanced"' IN def) = 0 THEN RAISE EXCEPTION 'ui_pref_defaults: the settings_mode default was not found'; END IF;
-    def := replace(def, '"settings_mode": "advanced"', '"settings_mode": "advanced", "show_confirmations": "on", "confirm_countdown": "5"');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: ui-pref dimensions as cat_enum_item rows (ui_pref_options/ui_pref_defaults read the catalogue; converted in 202701021426_confirmation_prefs).
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'ui_pref_options', 'show_confirmations', to_jsonb(ARRAY['on', 'off']::text[]),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'ui_pref_options' AND key <> '__shape'), 0) + 1,
+       '202701021426_confirmation_prefs'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'ui_pref_options', 'confirm_countdown', to_jsonb(ARRAY['0', '3', '5', '8', '10', '15', '30']::text[]),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'ui_pref_options' AND key <> '__shape'), 0) + 1,
+       '202701021426_confirmation_prefs'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'ui_pref_defaults', 'show_confirmations', to_jsonb('on'::text),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'ui_pref_defaults' AND key <> '__shape'), 0) + 1,
+       '202701021426_confirmation_prefs'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'ui_pref_defaults', 'confirm_countdown', to_jsonb('5'::text),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'ui_pref_defaults' AND key <> '__shape'), 0) + 1,
+       '202701021426_confirmation_prefs'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
