@@ -103,7 +103,7 @@ export function memoryStore(): FieldStore {
 /* ------------------------------------------------------------------ encryption at rest (AES-256-GCM, non-extractable per-user key) */
 
 /** What is actually stored for an action or a snapshot: a random IV and the ciphertext. The id / snapshot key rides beside it as the store key. */
-export interface EncryptedFieldRecord { enc: 1; iv: Uint8Array<ArrayBuffer>; ct: ArrayBuffer }
+interface EncryptedFieldRecord { enc: 1; iv: Uint8Array<ArrayBuffer>; ct: ArrayBuffer }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 

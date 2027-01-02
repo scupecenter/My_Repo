@@ -4,7 +4,7 @@ import type { StockMovement } from './types';
 
 /** WH-1 (migration 1461, contract 0.15.1461): warehouse stock count. A draft: the switch is off by default. */
 interface StockCountPublic { enabled: boolean }
-export interface StockCountSetting extends StockCountPublic { version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+interface StockCountSetting extends StockCountPublic { version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
 
 /** The switch, for any signed-in user. While it is off (or not loaded) the screens show no count button. */
 export const useStockCountSwitch = () => useQuery({ queryKey: ['stock-count'], retry: false, staleTime: 60_000, queryFn: () => api.get<StockCountPublic>('/warehouse/stock-count-settings') });
