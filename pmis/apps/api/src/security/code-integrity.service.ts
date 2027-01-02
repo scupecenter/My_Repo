@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
+import { ActivationService } from '../settings/activation.service';
 import { trustAnchors } from '../common/trust-anchors';
 import {
   assessUpdateDescriptor,
@@ -37,6 +38,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     private readonly db: DbService,
     private readonly runs: JobRunsService,
     private readonly syslog: SyslogService,
+    private readonly activation: ActivationService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -73,8 +75,11 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     const rows = await this.db.client.$queryRaw<{ a: unknown; b: unknown }[]>`
       SELECT calc_setting('security.code_integrity', '{}'::jsonb) AS a,
              calc_setting('security.integrity_alerts', '{}'::jsonb) AS b`;
+    const rawIntegrity = (rows[0]?.a ?? {}) as { public_key_pem?: string; update_descriptor_path?: string };
     return {
-      integrity: parseCodeIntegritySettings(rows[0]?.a),
+      integrity: { ...parseCodeIntegritySettings(rows[0]?.a),
+        public_key_pem: rawIntegrity.public_key_pem,
+        update_descriptor_path: rawIntegrity.update_descriptor_path } as CodeIntegritySettings,
       alerts: parseIntegrityAlertSettings(rows[0]?.b),
     };
   }
@@ -95,13 +100,15 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     return resolve(process.cwd());
   }
 
-  private publicKey(settings: CodeIntegritySettings, root: string): string | null {
-    const path =
-      settings.public_key_path ||
-      trustAnchors().integrityPublicKeyPath ||
-      join(root, 'pmis', 'tools', 'install', 'integrity-public-key.pub');
+  /** The vendor key entered on screen: security.code_integrity.public_key_pem
+   * (Registry screen) or the sealed license.vendor_key from Settings >
+   * Activation, unsealed by ActivationService. No server file, no embedded
+   * placeholder and no environment key. */
+  private async publicKey(settings: CodeIntegritySettings): Promise<string | null> {
+    const pem = (settings as CodeIntegritySettings & { public_key_pem?: string }).public_key_pem;
+    if (pem && pem.includes('BEGIN PUBLIC KEY')) return pem;
     try {
-      return existsSync(path) ? readFileSync(path, 'utf8') : null;
+      return await this.activation.vendorKeyPem();
     } catch {
       return null;
     }
@@ -122,9 +129,12 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       const manifestPath =
         integrity.manifest_path || trustAnchors().integrityManifestPath || join(root, 'pmis', 'integrity-manifest.json');
       const manifest = readManifest(manifestPath);
-      const findings = verifyIntegrity(root, manifest, this.publicKey(integrity, root), integrity.exclusions);
+      const publicKey = await this.publicKey(integrity);
+      const findings = verifyIntegrity(root, manifest, publicKey, integrity.exclusions);
       // An update descriptor left by an update attempt must carry the vendor signature.
-      const descriptorPath = trustAnchors().updateDescriptorPath;
+      const descriptorPath = trustAnchors().updateDescriptorPath ||
+        (integrity as CodeIntegritySettings & { update_descriptor_path?: string }).update_descriptor_path ||
+        join(root, 'pmis', 'update-descriptor.json');
       if (descriptorPath && existsSync(descriptorPath)) {
         let descriptor: { signature?: string; payload?: string } | null = null;
         try {
@@ -132,7 +142,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
         } catch {
           descriptor = null;
         }
-        findings.push(...assessUpdateDescriptor(descriptor, this.publicKey(integrity, root)));
+        findings.push(...assessUpdateDescriptor(descriptor, publicKey));
       }
       const unsignedUpdate = findings.filter((f) => f.kind === 'unsigned_update');
       const tamper = findings.filter((f) => f.kind !== 'unsigned_update');
@@ -167,7 +177,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       const root = this.codeRoot(integrity);
       const manifestPath =
         integrity.manifest_path || trustAnchors().integrityManifestPath || join(root, 'pmis', 'integrity-manifest.json');
-      const findings = verifyIntegrity(root, readManifest(manifestPath), this.publicKey(integrity, root), integrity.exclusions);
+      const findings = verifyIntegrity(root, readManifest(manifestPath), await this.publicKey(integrity), integrity.exclusions);
       if (findings.length === 0) return { status: 'ok', detail: '', checked_at, source: 'live', findings: 0 };
       return {
         status: 'mismatch',

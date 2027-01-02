@@ -732,3 +732,62 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2693
+  /sales-readiness/license/verify:
+    post:
+      tags: [settings]
+      operationId: verifySalesLicense
+      summary: Verify a license key or signed license before activating or importing it (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Checks a text key, a signed license document, or both, and writes nothing: the key is hashed in the API and only its fingerprint prefix comes back, and a text key alone never proves the vendor while a signed license is required. A signed document is verified offline against the vendor public key entered in Settings (`license.vendor_key`, the only key source). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseVerifyInput'}
+      responses:
+        '200':
+          description: The verification result; nothing was activated or imported.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseVerifyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2694
+  /sales-readiness/license/expiry-job:
+    get:
+      tags: [settings]
+      operationId: getSalesLicenseExpiryJob
+      summary: The license-expiry notice job switch (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). The `sales_readiness` registry switch that runs the license-expiry notices, read inside the license section itself (`license_expiry_job_json`). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The expiry-notice job switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSalesLicenseExpiryJob
+      summary: Switch the license-expiry notices on or off (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Switches the `sales_readiness` license-expiry notices on or off from the license section (`license_expiry_job_set`; reason 3 to 500 characters, audited `license_expiry_job_update`). Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: license_expiry_job_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseExpiryJobInput'}
+      responses:
+        '200':
+          description: The expiry-notice job switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

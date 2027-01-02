@@ -3,16 +3,17 @@
 #
 # Trust model (fail-closed, no opt-out)
 #   * The vendor signs update packages OFFLINE with an Ed25519 private key.
-#   * Only the matching PUBLIC key ships to client installations, embedded at
-#     pmis/tools/install/trusted-update-key.pub (next to this script). That
-#     embedded file is the ONLY trust root on the install path: no
-#     environment variable and no command-line flag can replace it, and no
-#     setting can disable verification. SHAM_TRUSTED_UPDATE_KEY and
-#     SHAM_REQUIRE_SIGNED_UPDATES=0 (or any value other than 1) are refused
-#     outright instead of being honoured or silently ignored.
-#   * While the embedded key is missing or still the REPLACE placeholder,
-#     every package is refused. Release packaging must embed the real vendor
-#     public key before any signed update can be verified or installed.
+#   * The matching PUBLIC key is embedded at packaging beside this script
+#     (trusted-update-key.pub with trusted-update-key.fingerprint beside
+#     it). That embedded key is the ONLY trust root for this shell gate: no
+#     installer script, no environment variable and no command-line flag
+#     can replace it, and no setting can disable verification.
+#     SHAM_TRUSTED_UPDATE_KEY and SHAM_REQUIRE_SIGNED_UPDATES=0 (or any
+#     value other than 1) are refused outright. While the embedded key is
+#     absent or still the release placeholder every package is refused
+#     (fail-closed). The vendor key entered in Settings > Activation is
+#     sealed in the database and governs in-application verification only;
+#     it is never written to a server file.
 #   * No private key ever exists on a client. This script needs openssl and
 #     python3 (one strict JSON parser; there is no fallback parser that
 #     could disagree with it).
@@ -44,7 +45,7 @@
 #
 # Single-read pinning: the public key, manifest and signature are each read
 # exactly once into a private (mode 700) temporary snapshot, and every check
-# below — placeholder, fingerprint, field parsing, signature — runs on that
+# below — key, fingerprint, field parsing, signature — runs on that
 # snapshot, never on the original paths again. Swapping a file after (or
 # during) the read therefore cannot make the parser see one manifest and
 # the signature check another. update.sh likewise never re-reads the
@@ -52,11 +53,11 @@
 # script writes only after every check has passed on the snapshot.
 #
 # Checks, each with its own message and exit code:
-#   16 PLACEHOLDER_KEY / MISSING_KEY  embedded key missing or still the REPLACE
-#                                     placeholder (always refused, no opt-out)
+#   16 MISSING_KEY / PLACEHOLDER_KEY  embedded vendor key absent or still
+#                                     the release placeholder (always refused)
 #   10 UNSIGNED                       manifest or signature file missing/empty
 #   17 INVALID_MANIFEST               manifest is not parseable / a required field is absent
-#   12 WRONG_KEY                      manifest fingerprint != embedded key fingerprint
+#   12 WRONG_KEY                      manifest fingerprint != vendor key fingerprint
 #   11 TAMPERED_SIGNATURE             Ed25519 signature does not verify over the manifest
 #   18 MISSING_ARTIFACT               artifact file not found
 #   14 CHECKSUM_MISMATCH              artifact SHA-256 != manifest artifact_sha256
@@ -82,8 +83,7 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EMBEDDED_PUBLIC_KEY="$SCRIPT_DIR/trusted-update-key.pub"
-PUBLIC_KEY="$EMBEDDED_PUBLIC_KEY"
+PUBLIC_KEY="$SCRIPT_DIR/trusted-update-key.pub"
 TEST_PUBLIC_KEY=""
 TRUST_BUNDLE="$SCRIPT_DIR/trust-bundle.json"
 TEST_TRUST_BUNDLE=""
@@ -96,7 +96,7 @@ fail_usage() { echo "ERROR USAGE: $1" >&2; exit 2; }
 
 # --- Trust-root / opt-out overrides are refused, never honoured -------------
 if [[ -n "${SHAM_TRUSTED_UPDATE_KEY:-}" ]]; then
-  fail_usage "SHAM_TRUSTED_UPDATE_KEY is not accepted: the embedded trusted-update-key.pub is the only trust root and cannot be replaced from the environment."
+  fail_usage "SHAM_TRUSTED_UPDATE_KEY is not accepted: the vendor key embedded at packaging beside this script is the only trust root and cannot be replaced from the environment."
 fi
 case "${SHAM_REQUIRE_SIGNED_UPDATES:-1}" in
   1) ;;
@@ -119,7 +119,7 @@ while [[ $# -gt 0 ]]; do
     --test-trust-bundle)   TEST_TRUST_BUNDLE="${2:-}"; shift 2 ;;
     --installed-trust-bundle-version) INSTALLED_BUNDLE_VERSION="${2:-}"; shift 2 ;;
     --public-key|--require-signed)
-      fail_usage "$1 is not accepted: the embedded trusted-update-key.pub is the only trust root and verification cannot be disabled. For tests use SHAM_VERIFY_TEST_MODE=1 with --test-public-key; test results never reach an install." ;;
+      fail_usage "$1 is not accepted: the vendor key embedded at packaging beside this script is the only trust root and verification cannot be disabled. For tests use SHAM_VERIFY_TEST_MODE=1 with --test-public-key; test results never reach an install." ;;
     -h|--help)             usage; exit 0 ;;
     *) echo "ERROR USAGE: unknown argument: $1" >&2; usage; exit 2 ;;
   esac
@@ -171,24 +171,53 @@ snapshot() {
   cat -- "$1" > "$2" 2>/dev/null
 }
 
-# --- 1. Embedded public key must be real (always; there is no opt-out) ------
-if ! snapshot "$PUBLIC_KEY" "$SNAP_KEY"; then
-  echo "ERROR MISSING_KEY: trusted update public key not found: $PUBLIC_KEY" >&2
-  echo "Refusing update: no vendor public key is embedded, so no package can be verified (fail-closed)." >&2
-  exit 16
-fi
-if grep -qi 'REPLACE' "$SNAP_KEY" 2>/dev/null \
-   || ! openssl pkey -pubin -in "$SNAP_KEY" -noout >/dev/null 2>&1; then
-  echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY still contains the REPLACE placeholder (or is not a valid public key)." >&2
-  echo "Refusing update: release packaging must embed the real vendor public key before signed updates can be verified (fail-closed, no opt-out)." >&2
-  exit 16
+# --- 1. Embedded vendor key must be real (always; no opt-out) --------------
+# The only trust root is the vendor public key embedded at packaging beside
+# this script, with its fingerprint beside it. No installer script and no
+# environment variable can substitute it; absent or placeholder = refused
+# (fail-closed). The Settings-entered key stays sealed in the database and
+# is never written to a server file.
+key_is_real() { ! grep -qi 'REPLACE' "$1" 2>/dev/null && openssl pkey -pubin -in "$1" -noout >/dev/null 2>&1; }
+if [[ $TEST_MODE -eq 0 || -z $TEST_PUBLIC_KEY ]]; then
+  embedded_fp="$SCRIPT_DIR/trusted-update-key.fingerprint"
+  if [[ ! -f $PUBLIC_KEY ]]; then
+    echo "ERROR MISSING_KEY: no vendor public key embedded at packaging beside this script ($PUBLIC_KEY)." >&2
+    echo "Refusing update: a package can only verify against the embedded vendor key (fail-closed, no opt-out)." >&2
+    exit 16
+  fi
+  if ! snapshot "$PUBLIC_KEY" "$SNAP_KEY" || ! key_is_real "$SNAP_KEY"; then
+    echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY is not a valid public key (absent real key or release placeholder)." >&2
+    echo "Refusing update: embed the real vendor public key at packaging first (fail-closed, no opt-out)." >&2
+    exit 16
+  fi
+  if [[ ! -f $embedded_fp ]]; then
+    echo "ERROR MISSING_KEY: no embedded key fingerprint beside $PUBLIC_KEY ($embedded_fp)." >&2
+    exit 16
+  fi
+  perms=$(stat -c %a "$PUBLIC_KEY" 2>/dev/null || echo 777)
+  if (( (8#$perms & 8#022) != 0 )); then
+    echo "ERROR WRONG_KEY: vendor key $PUBLIC_KEY is group/other-writable; refusing." >&2; exit 12
+  fi
+  want_fp=$(tr -d ' \n' < "$embedded_fp")
+  got_fp=$(openssl pkey -pubin -in "$SNAP_KEY" -outform DER 2>/dev/null | sha256sum | cut -d' ' -f1)
+  if [[ $want_fp != "$got_fp" ]]; then
+    echo "ERROR WRONG_KEY: vendor key fingerprint does not match $embedded_fp; refusing." >&2; exit 12
+  fi
+  echo "Using the vendor public key embedded at packaging (fingerprint $got_fp)." >&2
+else
+  if ! snapshot "$PUBLIC_KEY" "$SNAP_KEY"; then
+    echo "ERROR MISSING_KEY: trusted update public key not found: $PUBLIC_KEY" >&2; exit 16
+  fi
+  if ! key_is_real "$SNAP_KEY"; then
+    echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY is not a valid public key." >&2; exit 16
+  fi
 fi
 
-# The embedded key must be Ed25519, the only algorithm this verifier accepts.
+# The vendor key must be Ed25519, the only algorithm this verifier accepts.
 key_alg="$(openssl pkey -pubin -in "$SNAP_KEY" -text -noout 2>/dev/null | head -1)"
 case "$key_alg" in
   *ED25519*|*Ed25519*) ;;
-  *) echo "ERROR WRONG_KEY: embedded key at $PUBLIC_KEY is not an Ed25519 public key ($key_alg)" >&2; exit 12 ;;
+  *) echo "ERROR WRONG_KEY: vendor key at $PUBLIC_KEY is not an Ed25519 public key ($key_alg)" >&2; exit 12 ;;
 esac
 
 # --- 2. Manifest and signature must both be present (unsigned = refused) ----

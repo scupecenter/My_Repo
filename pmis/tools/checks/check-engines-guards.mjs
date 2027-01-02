@@ -83,6 +83,9 @@ export const BASELINES = {
   distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
   controllerRoutes: 3260, // RUN-02 union with main 78452ba9: +1 door GET /settings/system-health/ci-gates; exact union count, shrink-only from here
   // was 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
+  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #4545 migrations 999642-999648 and #3345 marketplace migrations add no settings table, so the union with main a50341c8334f stays 9
+  distinctTriggers: 424, // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145); +1 cache_invalidate_ from #4545 migration 999642 (its settings/roles/users NOTIFY triggers); #3345 adds no trigger, shrink-only from the union count
+  controllerRoutes: 3106, // 3067 measured on main eec552edaf34 + 24 Marketplace/Updater doors from #3345 + 12 architecture-ops doors from #4545 + 3 net new Activation doors from #4067, each measured on its union; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

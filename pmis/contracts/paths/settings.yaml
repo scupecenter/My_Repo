@@ -3965,7 +3965,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7125,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7137,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7149,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7203,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7241,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7259,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7279,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7297,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7337,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7355,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7375,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7413,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7431,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7449,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8816,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -16580,7 +16580,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18745,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20196,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20256,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20276,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20287,3 +20287,322 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/voice-meeting:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingSettings
+      summary: Meeting voice settings (captions, translation, transcription, voice-over)
+      description: '0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.'
+      responses:
+        '200':
+          description: The meeting voice settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putVoiceMeetingSettings
+      summary: Save meeting voice settings
+      description: '0.15.12424. Admin settings edit, If-Match and a reason required, audited. Enabling runs the real provider connection test first; a failed test saves nothing.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /settings/voice-meeting/test:
+    post:
+      tags: [settings]
+      operationId: testVoiceMeetingSettings
+      summary: Test the meeting voice provider connection
+      description: '0.15.12424. Admin settings edit. Real probe against the provider door; nothing is saved.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2683
+  /settings/voice-meeting/runtime:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingRuntime
+      summary: Live in-meeting voice configuration
+      description: '0.15.12424. Switches, provider and languages for the in-meeting controls; never the key.'
+      responses:
+        '200':
+          description: The runtime configuration.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingRuntime'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2684
+  /settings/voice-meeting/transcribe:
+    post:
+      tags: [settings]
+      operationId: transcribeVoiceMeeting
+      summary: Transcribe one meeting audio chunk
+      description: '0.15.12424. Sends the chunk to the configured provider transcription door; the browser provider transcribes on the device and is refused here.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeInput'} } }
+      responses:
+        '200':
+          description: The transcript text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /settings/voice-meeting/translate:
+    post:
+      tags: [settings]
+      operationId: translateVoiceMeeting
+      summary: Translate one meeting caption line
+      description: '0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateInput'} } }
+      responses:
+        '200':
+          description: The translated text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /settings/voice-meeting/transcript:
+    get:
+      tags: [settings]
+      operationId: listVoiceMeetingTranscript
+      summary: Stored transcript lines of one meeting
+      description: '0.15.12424. Meeting participants only; lines older than the retention setting are purged first. Readable while meeting voice is off so history survives a switch-off.'
+      parameters:
+        - { name: meeting_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The stored transcript lines, oldest first.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptList'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: recordVoiceMeetingTranscript
+      summary: Store one transcript line on its meeting
+      description: '0.15.12424. Meeting participants only, and only while store_transcript is on in Settings; lines older than the retention setting are purged first and the audit row carries lengths only.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptInput'} } }
+      responses:
+        '200':
+          description: The stored line id and time.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptRecorded'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2687
+  /settings/license-key:
+    get:
+      tags: [settings]
+      operationId: getLicenseVendorKey
+      summary: Signed-license vendor key settings (activation)
+      description: '0.15.12424. Admin settings view. The key itself is not returned; its fingerprint is.'
+      responses:
+        '200':
+          description: The vendor key settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/LicenseKeySettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putLicenseVendorKey
+      summary: Save the signed-license vendor key (activation)
+      description: |
+        0.15.12424. Admin settings edit, If-Match and a reason required, audited.
+        Paste the Ed25519 public key PEM in Settings instead of a server file; enabling
+        tests it first. The sales-readiness import prefers this key while enabled.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                public_key_pem: { type: string, maxLength: 4000 }
+                clear_key: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/LicenseKeySettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2688
+  /settings/license-key/test:
+    post:
+      tags: [settings]
+      operationId: testLicenseVendorKey
+      summary: Test a vendor public key (activation)
+      description: '0.15.12424. Admin settings edit. The key must be readable Ed25519; a sample signed license document is verified when given.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [public_key_pem]
+              properties:
+                public_key_pem: { type: string, maxLength: 4000 }
+                document: { description: 'An optional sample signed license document.' }
+      responses:
+        '200':
+          description: The test verdict with the key fingerprint.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2689
+  /settings/languages:
+    get:
+      tags: [settings]
+      operationId: listAddedLanguages
+      summary: Added language packs (activation)
+      description: '0.15.12424. The language packs added in Settings; Arabic and English stay built in.'
+      responses:
+        '200':
+          description: The added languages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, version]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/LanguagePackInfo'} }
+                  version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [settings]
+      operationId: saveAddedLanguage
+      summary: Add or replace a language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; a structurally invalid pack saves nothing, an incomplete pack saves as a draft only, and enabling requires 100% completeness against English.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pack, reason]
+              properties:
+                pack: {$ref: '#/components/schemas/LanguagePack'}
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The saved language state.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2690
+  /settings/languages/test:
+    post:
+      tags: [settings]
+      operationId: testAddedLanguage
+      summary: Test a language pack without saving it (activation)
+      description: '0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and completeness against the built-in English reference (missing, empty, placeholder mismatches, extra keys) are checked; ok only at 100%.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pack]
+              properties:
+                pack: {$ref: '#/components/schemas/LanguagePack'}
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2691
+  /settings/languages/{code}:
+    get:
+      tags: [settings]
+      operationId: getAddedLanguage
+      summary: One enabled language pack, live (activation)
+      description: '0.15.12424. 404 while the pack is absent, off or incomplete; extra keys are stripped.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The language pack translations.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePack'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [settings]
+      operationId: wipeAddedLanguage
+      summary: Wipe an added language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The pack was wiped.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2692
+  /settings/languages/{code}/enabled:
+    put:
+      tags: [settings]
+      operationId: setAddedLanguageEnabled
+      summary: Enable or disable an added language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new state.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

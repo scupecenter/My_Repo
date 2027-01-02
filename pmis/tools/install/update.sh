@@ -6,16 +6,19 @@
 # Fail-closed signed-update gate: a plain git pull is not proof the new code
 # came from the vendor, so there is no unsigned path and no opt-out. The
 # package (a directory holding manifest.json, manifest.json.sig and the
-# artifact) must verify against the embedded public key
-# (trusted-update-key.pub, the only trust root) before anything is fetched,
+# artifact) must verify against the vendor public key embedded at
+# packaging beside the verifier (the only trust root for this gate)
+# before anything is fetched,
 # and the tree is then fast-forwarded to exactly the commit named in the
 # verified manifest — never to whatever the branch tip happens to be.
 # SHAM_REQUIRE_SIGNED_UPDATES=0, SHAM_TRUSTED_UPDATE_KEY and
 # SHAM_VERIFY_TEST_MODE in the environment are refused outright: nothing in
 # the environment can disable verification, replace the trust root, or let
-# a test verification reach an install. While the embedded key is still the
-# REPLACE placeholder every update is refused until release packaging
-# embeds the real vendor public key.
+# a test verification reach an install. While the embedded key is absent or still
+# the release placeholder every update is refused (fail-closed) until
+# packaging embeds the real vendor public key. The vendor key entered in
+# Settings > Data > Activation stays sealed in the database, governs
+# in-application verification only, and is never written to a server file.
 # Data and settings are kept. This gate covers code updates only; in-system
 # settings and configuration changes are unaffected.
 set -euo pipefail
@@ -42,7 +45,7 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
 # --- Refuse every environment override of the gate ---------------------------
 if [[ -n "${SHAM_TRUSTED_UPDATE_KEY:-}" ]]; then
-  echo "Refusing to update: SHAM_TRUSTED_UPDATE_KEY is not accepted; the embedded trusted-update-key.pub is the only trust root and cannot be replaced from the environment." >&2
+  echo "Refusing to update: SHAM_TRUSTED_UPDATE_KEY is not accepted; the vendor key embedded at packaging beside the verifier is the only trust root and cannot be replaced from the environment." >&2
   exit 1
 fi
 case "${SHAM_REQUIRE_SIGNED_UPDATES:-1}" in

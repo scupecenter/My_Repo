@@ -1,5 +1,6 @@
 {
   "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-31 on union of carrier #4544 with main dc865b99: 867 served operations, 762 ui, 105 api-only, 0 unclassified. The contract carries 867 settings operations, equal to the served count.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-30 on carrier #4067 (activation) unioned with main 91674c94c353 (#3345 marketplace/updater and #4545 architecture-ops merged): 832 served operations, 746 ui, 86 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -38,6 +39,9 @@
       "fate": "ui"
     },
     "DELETE /settings/integrations/saml/idps/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/languages/{}": {
       "fate": "ui"
     },
     "DELETE /settings/marketplace/packages/{}": {
@@ -748,7 +752,12 @@
     "GET /settings/label-gaps": {
       "fate": "ui"
     },
+    "GET /settings/languages": {
+    "GET /settings/languages/{}": {
     "GET /settings/library-archive": {
+      "fate": "ui"
+    },
+    "GET /settings/license-key": {
       "fate": "ui"
     },
     "GET /settings/link-fills": {
@@ -1152,6 +1161,15 @@
       "fate": "ui"
     },
     "GET /settings/view-log-settings": {
+      "fate": "ui"
+    },
+    "GET /settings/voice-meeting": {
+      "fate": "ui"
+    },
+    "GET /settings/voice-meeting/runtime": {
+      "fate": "ui"
+    },
+    "GET /settings/voice-meeting/transcript": {
       "fate": "ui"
     },
     "GET /settings/warehouse-lots": {
@@ -1805,9 +1823,11 @@
       "reason": "operational: link-rule save door (999609) driven through the automation settings doors; no production web caller yet, the LinkTriggers screen reads and saves triggers through the wired link-triggers doors."
     },
     "POST /settings/link-rules/convert-chain": {
-      "fate": "api-only",
       "reason": "operational: one-shot register_chain_rules conversion into automation_link_rules (999609); run by an operator, no production web caller."
-    },
+    "POST /settings/languages": {
+      "fate": "ui"
+    "POST /settings/languages/test": {
+    "POST /settings/license-key/test": {
     "POST /settings/link-triggers": {
       "fate": "ui"
     },
@@ -1953,6 +1973,18 @@
       "fate": "ui"
     },
     "POST /settings/updater/wipe": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/test": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/transcribe": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/transcript": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/translate": {
       "fate": "ui"
     },
     "POST /settings/weight-sets": {
@@ -2403,7 +2435,13 @@
     "PUT /settings/knowledge-governance": {
       "fate": "ui"
     },
+    "PUT /settings/languages/{}/enabled": {
+      "fate": "ui"
+    },
     "PUT /settings/library-archive": {
+      "fate": "ui"
+    },
+    "PUT /settings/license-key": {
       "fate": "ui"
     },
     "PUT /settings/link-fills": {
@@ -2690,6 +2728,9 @@
       "fate": "ui"
     },
     "PUT /settings/view-log-settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/voice-meeting": {
       "fate": "ui"
     },
     "PUT /settings/warehouse-lots": {

@@ -58056,6 +58056,312 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/voice-meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meeting voice settings (captions, translation, transcription, voice-over)
+         * @description 0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.
+         */
+        get: operations["getVoiceMeetingSettings"];
+        /**
+         * Save meeting voice settings
+         * @description 0.15.12424. Admin settings edit, If-Match and a reason required, audited. Enabling runs the real provider connection test first; a failed test saves nothing.
+         */
+        put: operations["putVoiceMeetingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the meeting voice provider connection
+         * @description 0.15.12424. Admin settings edit. Real probe against the provider door; nothing is saved.
+         */
+        post: operations["testVoiceMeetingSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live in-meeting voice configuration
+         * @description 0.15.12424. Switches, provider and languages for the in-meeting controls; never the key.
+         */
+        get: operations["getVoiceMeetingRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe one meeting audio chunk
+         * @description 0.15.12424. Sends the chunk to the configured provider transcription door; the browser provider transcribes on the device and is refused here.
+         */
+        post: operations["transcribeVoiceMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Translate one meeting caption line
+         * @description 0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.
+         */
+        post: operations["translateVoiceMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored transcript lines of one meeting
+         * @description 0.15.12424. Meeting participants only; lines older than the retention setting are purged first. Readable while meeting voice is off so history survives a switch-off.
+         */
+        get: operations["listVoiceMeetingTranscript"];
+        put?: never;
+        /**
+         * Store one transcript line on its meeting
+         * @description 0.15.12424. Meeting participants only, and only while store_transcript is on in Settings; lines older than the retention setting are purged first and the audit row carries lengths only.
+         */
+        post: operations["recordVoiceMeetingTranscript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/license-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signed-license vendor key settings (activation)
+         * @description 0.15.12424. Admin settings view. The key itself is not returned; its fingerprint is.
+         */
+        get: operations["getLicenseVendorKey"];
+        /**
+         * Save the signed-license vendor key (activation)
+         * @description 0.15.12424. Admin settings edit, If-Match and a reason required, audited.
+         *     Paste the Ed25519 public key PEM in Settings instead of a server file; enabling
+         *     tests it first. The sales-readiness import prefers this key while enabled.
+         */
+        put: operations["putLicenseVendorKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/license-key/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a vendor public key (activation)
+         * @description 0.15.12424. Admin settings edit. The key must be readable Ed25519; a sample signed license document is verified when given.
+         */
+        post: operations["testLicenseVendorKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Added language packs (activation)
+         * @description 0.15.12424. The language packs added in Settings; Arabic and English stay built in.
+         */
+        get: operations["listAddedLanguages"];
+        put?: never;
+        /**
+         * Add or replace a language pack (activation)
+         * @description 0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; a structurally invalid pack saves nothing, an incomplete pack saves as a draft only, and enabling requires 100% completeness against English.
+         */
+        post: operations["saveAddedLanguage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a language pack without saving it (activation)
+         * @description 0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and completeness against the built-in English reference (missing, empty, placeholder mismatches, extra keys) are checked; ok only at 100%.
+         */
+        post: operations["testAddedLanguage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One enabled language pack, live (activation)
+         * @description 0.15.12424. 404 while the pack is absent, off or incomplete; extra keys are stripped.
+         */
+        get: operations["getAddedLanguage"];
+        put?: never;
+        post?: never;
+        /**
+         * Wipe an added language pack (activation)
+         * @description 0.15.12424. Admin settings edit, a reason required, audited.
+         */
+        delete: operations["wipeAddedLanguage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages/{code}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable an added language pack (activation)
+         * @description 0.15.12424. Admin settings edit, a reason required, audited.
+         */
+        put: operations["setAddedLanguageEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a license key or signed license before activating or importing it (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). Checks a text key, a signed license document, or both, and writes nothing: the key is hashed in the API and only its fingerprint prefix comes back, and a text key alone never proves the vendor while a signed license is required. A signed document is verified offline against the vendor public key entered in Settings (`license.vendor_key`, the only key source). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["verifySalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/expiry-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The license-expiry notice job switch (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). The `sales_readiness` registry switch that runs the license-expiry notices, read inside the license section itself (`license_expiry_job_json`). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesLicenseExpiryJob"];
+        /**
+         * Switch the license-expiry notices on or off (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). Switches the `sales_readiness` license-expiry notices on or off from the license section (`license_expiry_job_set`; reason 3 to 500 characters, audited `license_expiry_job_update`). Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        put: operations["setSalesLicenseExpiryJob"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -89365,6 +89671,8 @@ export interface components {
             enforce_seats: boolean;
             enforce_modules: boolean;
             enforce_expiry: boolean;
+            enforce_installation_binding: boolean;
+            require_installation_binding: boolean;
             warn_days: number;
             notify_on_reject: boolean;
             notify_on_gate: boolean;
@@ -89416,6 +89724,7 @@ export interface components {
         };
         SalesProtectionStatus: {
             settings: components["schemas"]["SalesProtectionSettings"];
+            installation_fingerprint: string | null;
             installed_version: string | null;
             installed_at: string | null;
             update_trust: components["schemas"]["SalesUpdateTrustSettings"];
@@ -90017,6 +90326,216 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        /** @description 0.15.12424 (activation). A connection, key or pack test verdict; nothing was saved. */
+        ActivationTestResult: {
+            ok: boolean;
+            detail: string;
+            fingerprint?: string;
+            keys?: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). How complete an added language pack is against the reference catalogue. */
+        LanguageCompleteness: {
+            complete: boolean;
+            total: number;
+            valid: number;
+            percent: number;
+            missing_count: number;
+            extra_count: number;
+            error_count: number;
+            missing: string[];
+            extra: string[];
+            errors: string[];
+            reference_fingerprint: string;
+            stale?: boolean;
+            /** Format: date-time */
+            checked_at?: string | null;
+        };
+        /** @description 0.15.12424 (activation). One added language pack. */
+        LanguagePack: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            translations: {
+                [key: string]: string;
+            };
+        };
+        /** @description 0.15.12424 (activation). */
+        LanguagePackInfo: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            enabled: boolean;
+            keys: number;
+            completeness: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). */
+        LanguagePackState: {
+            code: string;
+            enabled?: boolean;
+            wiped?: boolean;
+            version: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). The signed-license vendor key as stored; only its fingerprint is returned. */
+        LicenseKeySettings: {
+            enabled: boolean;
+            has_key: boolean;
+            fingerprint: string | null;
+            version: number;
+        };
+        SalesLicenseExpiryJob: {
+            /** @enum {string} */
+            code: "sales_readiness";
+            enabled: boolean;
+            cadence: string;
+            updated_at: string | null;
+        };
+        SalesLicenseExpiryJobInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        /** @description 0.15.9981 (license completion). A text key, a signed license document, or both; at least one is needed. Nothing is written. */
+        SalesLicenseVerifyInput: {
+            key?: string;
+            /** @description The signed license document {payload, signature}; verified offline against the vendor key in Settings and never stored. A malformed document answers ok false, it is not a field error. */
+            document?: {
+                [key: string]: unknown;
+            };
+        };
+        SalesLicenseVerifyResult: {
+            require_signed_license: boolean;
+            key: {
+                ok: boolean;
+                fingerprint_prefix: string;
+                would_activate: boolean;
+                detail: string;
+            } | null;
+            document: {
+                ok: boolean;
+                license_id?: string;
+                issued_to?: string;
+                /** @enum {string|null} */
+                edition?: "standard" | "professional" | "enterprise" | null;
+                seat_limit?: number | null;
+                modules?: string[];
+                expires_at?: string | null;
+                grace_days?: number;
+                signing_key_fingerprint?: string;
+                detail: string;
+            } | null;
+        };
+        VoiceMeetingRuntime: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
+            store_transcript: boolean;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            source_language: string;
+            target_languages: string[];
+        };
+        VoiceMeetingSettings: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url: string;
+            region: string;
+            model: string;
+            translation_model: string;
+            source_language: string;
+            target_languages: string[];
+            store_transcript: boolean;
+            retention_days: number;
+            has_secret: boolean;
+            version: number;
+        };
+        VoiceMeetingSettingsInput: {
+            enabled?: boolean;
+            captions_enabled?: boolean;
+            translation_enabled?: boolean;
+            transcription_enabled?: boolean;
+            voiceover_enabled?: boolean;
+            voiceover_rate?: number;
+            /** @enum {string} */
+            provider?: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url?: string;
+            region?: string;
+            model?: string;
+            translation_model?: string;
+            source_language?: string;
+            target_languages?: string[];
+            store_transcript?: boolean;
+            retention_days?: number;
+            secret?: string;
+            clear_secret?: boolean;
+            reason?: string;
+        };
+        VoiceTranscribeInput: {
+            audio_base64: string;
+            mime?: string;
+            language?: string;
+        };
+        VoiceTranscribeResult: {
+            text: string;
+            language: string | null;
+            provider: string;
+        };
+        VoiceTranscriptInput: {
+            /** Format: uuid */
+            meeting_id: string;
+            text: string;
+            language?: string;
+            translated_text?: string;
+            target_language?: string;
+        };
+        /** @description 0.15.12424 (activation). One stored meeting voice transcript line. */
+        VoiceTranscriptLine: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            language: string | null;
+            translated_body: string | null;
+            target_language: string | null;
+            /** Format: uuid */
+            author_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranscriptList: {
+            /** Format: uuid */
+            meeting_id: string;
+            items: components["schemas"]["VoiceTranscriptLine"][];
+        };
+        VoiceTranscriptRecorded: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meeting_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranslateInput: {
+            text: string;
+            source_language?: string;
+            target_language: string;
+        };
+        VoiceTranslateResult: {
+            text: string;
+            source_language: string | null;
+            target_language: string;
+            provider: string;
         };
     };
     responses: {
@@ -189617,6 +190136,545 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting voice settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getVoiceMeetingRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runtime configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingRuntime"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    transcribeVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscribeInput"];
+            };
+        };
+        responses: {
+            /** @description The transcript text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscribeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    translateVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranslateInput"];
+            };
+        };
+        responses: {
+            /** @description The translated text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranslateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVoiceMeetingTranscript: {
+        parameters: {
+            query: {
+                meeting_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored transcript lines, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordVoiceMeetingTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscriptInput"];
+            };
+        };
+        responses: {
+            /** @description The stored line id and time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptRecorded"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The vendor key settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseKeySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    public_key_pem?: string;
+                    clear_key?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseKeySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    public_key_pem: string;
+                    /** @description An optional sample signed license document. */
+                    document?: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The test verdict with the key fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listAddedLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The added languages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LanguagePackInfo"][];
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pack: components["schemas"]["LanguagePack"];
+                    enabled?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved language state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pack: components["schemas"]["LanguagePack"];
+                };
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The language pack translations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    wipeAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The pack was wiped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAddedLanguageEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    verifySalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description The verification result; nothing was activated or imported. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseVerifyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expiry-notice job switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseExpiryJobInput"];
+            };
+        };
+        responses: {
+            /** @description The expiry-notice job switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

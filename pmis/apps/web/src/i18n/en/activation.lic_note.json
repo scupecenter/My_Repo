@@ -1,0 +1,3 @@
+{
+  "activation.lic_note": "Paste the vendor Ed25519 public key. While enabled, signed-license import verifies against this key instead of a server file. The private key never enters this system."
+}

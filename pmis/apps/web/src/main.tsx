@@ -4,9 +4,9 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
-import { ToastProvider } from './components/Toast';
 import { api } from './api/client';
-import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, forgetMarketplacePackage, savedLanguageCode, savedMarketplacePackage, scheduleFullLocale } from './i18n';
+import { ToastProvider } from './components/Toast';
+import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, forgetLanguagePack, forgetMarketplacePackage, savedLanguageCode, savedMarketplacePackage, scheduleFullLocale } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
@@ -16,7 +16,7 @@ import './styles/motion.css';
 
 const savedPack = savedLanguageCode();
 const savedPackage = savedMarketplacePackage();
-if (savedPack && savedPackage) document.documentElement.lang = savedPack;
+if (savedPack) document.documentElement.lang = savedPack;
 else void applyLocale(currentLocale(), false); // core only: the full catalogue is scheduled after first paint
 applyTheme(currentTheme());
 applyBrand(savedBrand());
@@ -38,14 +38,19 @@ async function boot() {
     // Hybrid (VITE_REAL_API=auth-users): every API route goes to the real server or answers 501 not_available (mocks/realApi.ts); no demo
     // session is created for the real user any more (P0 of the 2026-11-17 audit).
   }
-  if (savedPack && savedPackage) {
+  if (savedPack) {
     try {
-      const pack = await api.get<{ code: string; dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(
-        `/settings/marketplace/packages/${savedPackage}/translations`);
-      await applyLanguagePack(pack.code, pack.dir, pack.translations);
+      if (savedPackage) {
+        const pack = await api.get<{ code: string; dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(
+          `/settings/marketplace/packages/${savedPackage}/translations`);
+        await applyLanguagePack(pack.code, pack.dir, pack.translations);
+      } else {
+        const pack = await api.get<{ dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(`/settings/languages/${savedPack}`);
+        await applyLanguagePack(savedPack, pack.dir, pack.translations);
+      }
     } catch (e) {
-      // A wiped or disabled package is forgotten; a transient or signed-out failure keeps the choice for the next start.
-      if ((e as { status?: number }).status === 404) { forgetMarketplacePackage(); void applyLocale(currentLocale(), false); }
+      // A wiped or disabled pack/package is forgotten; a transient or signed-out failure keeps workspace.locale for the next start.
+      if ((e as { status?: number }).status === 404) { forgetMarketplacePackage(); forgetLanguagePack(savedPack); }
       else { document.documentElement.lang = currentLocale(); document.documentElement.dir = currentLocale() === 'ar' ? 'rtl' : 'ltr'; }
     }
   }

@@ -72,21 +72,38 @@ export function scheduleFullLocale(): void {
   }, 4000);
 }
 
+let languageGeneration = 0;
+/** A newer language choice (or a disable/wipe) invalidates a pack fetch still in flight. */
+export const nextLanguageGeneration = (): number => ++languageGeneration;
 /** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
 export function applyLocale(l: Locale, full = true): Promise<void> {
+  nextLanguageGeneration();
   localStorage.removeItem('workspace.marketplacePackage');
   localStorage.setItem('workspace.locale', l);
+  localStorage.setItem('workspace.locale.builtin', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   return ensureLocale(l, full);
 }
-/** An added language pack (FT-32 marketplace package): applied now and saved in workspace.locale, so the next start loads the same pack again (main.tsx). */
-export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>) {
+/** An added language pack (Settings > Data > Activation, or an FT-32 marketplace package): applied now and saved in workspace.locale, so the next start loads the same pack again (main.tsx). */
+export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>,
+  generation?: number) {
+  if (generation !== undefined && generation !== languageGeneration) return;
+  nextLanguageGeneration();
+  const before = localStorage.getItem('workspace.locale');
+  if (before === 'en' || before === 'ar') localStorage.setItem('workspace.locale.builtin', before);
   i18n.addResourceBundle(code, 'translation', translations, true, true);
   localStorage.setItem('workspace.locale', code);
   document.documentElement.lang = code;
   document.documentElement.dir = dir;
   await i18n.changeLanguage(code);
+}
+/** The pack was disabled or wiped: return at once to the last built-in language chosen. */
+export function forgetLanguagePack(code: string): Locale | null {
+  if (savedLanguageCode() !== code) return null;
+  const back: Locale = localStorage.getItem('workspace.locale.builtin') === 'ar' ? 'ar' : 'en';
+  void applyLocale(back);
+  return back;
 }
 /** The saved added-language code at start, or null for the built-in Arabic/English. */
 export const savedLanguageCode = (): string | null => {

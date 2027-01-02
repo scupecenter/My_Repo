@@ -615,6 +615,18 @@ export const settingsHandlers = [
     if (!BI().owner_ids.includes(me)) return problem(403, 'action_forbidden', 'This account is not an owner of the BI feed.');
     return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap, daily_budget: BI().daily_calls, daily_used: 0 });
   }),
+  http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ enabled: false, key_configured: false, fingerprint: null, version: 0 }); }),
+  http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ enabled: false, key_configured: false, fingerprint: null, version: 1 }); }),
+  http.post(`${B}/settings/license-key/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, detail: 'no vendor key configured', fingerprint: 'mockfingerprint0' }); }),
+  http.get(`${B}/settings/languages`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [], version: 0 }); }),
+  http.post(`${B}/settings/languages/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, detail: 'invalid language pack', fingerprint: 'mockfingerprint0' }); }),
   http.get(`${B}/settings/updater/mobile-summary`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ surface: 'mobile', connector: 'updater_support', read_only: true, enabled: false, host_configured: false, feed_configured: false, support_centre_configured: false, cases_total: 0, cases_open: 0, cases_breached: 0, cases_resolved: 0, last_case_at: null }); }),
   http.get(`${B}/settings/updater/report-center`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ surface: 'report_center', connector: 'updater_support', read_only: true, enabled: false, host_configured: false, feed_configured: false, support_centre_configured: false, totals: { cases: 0, open: 0, breached: 0, resolved: 0 }, by_status: [], by_severity: [], recent: [] }); }),
   http.get(`${B}/settings/marketplace/packages`, () => { const g = needAdmin(); if (g) return g;
@@ -5850,7 +5862,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.post(`${B}/sales-readiness/license/activate`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ key?: string; issued_to?: string; expires_at?: string | null; reason?: string }>(request);
-    if (!/^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key ?? '')) return problem(422, 'validation_failed', 'The license key must look like SHAM-XXXX-XXXX-XXXX-XXXX');
+    if (!/^WORKSPACE-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key ?? '')) return problem(422, 'validation_failed', 'The license key must look like WORKSPACE-XXXX-XXXX-XXXX-XXXX');
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
     const s = SR();
     s.license = { activated: true, status: 'active', issued_to: b.issued_to ?? '', expires_at: b.expires_at ?? null, activated_at: new Date().toISOString(), fingerprint_prefix: '00000000', expiry_reminder_days: 30 };

@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73628,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76703,370 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/voice-meeting:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingSettings
+      summary: Meeting voice settings (captions, translation, transcription, voice-over)
+      description: '0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.'
+      responses:
+        '200':
+          description: The meeting voice settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putVoiceMeetingSettings
+      summary: Save meeting voice settings
+      description: '0.15.12424. Admin settings edit, If-Match and a reason required, audited. Enabling runs the real provider connection test first; a failed test saves nothing.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/test:
+    post:
+      tags: [settings]
+      operationId: testVoiceMeetingSettings
+      summary: Test the meeting voice provider connection
+      description: '0.15.12424. Admin settings edit. Real probe against the provider door; nothing is saved.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/voice-meeting/runtime:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingRuntime
+      summary: Live in-meeting voice configuration
+      description: '0.15.12424. Switches, provider and languages for the in-meeting controls; never the key.'
+      responses:
+        '200':
+          description: The runtime configuration.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingRuntime'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/voice-meeting/transcribe:
+    post:
+      tags: [settings]
+      operationId: transcribeVoiceMeeting
+      summary: Transcribe one meeting audio chunk
+      description: '0.15.12424. Sends the chunk to the configured provider transcription door; the browser provider transcribes on the device and is refused here.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeInput'} } }
+      responses:
+        '200':
+          description: The transcript text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/translate:
+    post:
+      tags: [settings]
+      operationId: translateVoiceMeeting
+      summary: Translate one meeting caption line
+      description: '0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateInput'} } }
+      responses:
+        '200':
+          description: The translated text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/transcript:
+    get:
+      tags: [settings]
+      operationId: listVoiceMeetingTranscript
+      summary: Stored transcript lines of one meeting
+      description: '0.15.12424. Meeting participants only; lines older than the retention setting are purged first. Readable while meeting voice is off so history survives a switch-off.'
+      parameters:
+        - { name: meeting_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The stored transcript lines, oldest first.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptList'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: recordVoiceMeetingTranscript
+      summary: Store one transcript line on its meeting
+      description: '0.15.12424. Meeting participants only, and only while store_transcript is on in Settings; lines older than the retention setting are purged first and the audit row carries lengths only.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptInput'} } }
+      responses:
+        '200':
+          description: The stored line id and time.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptRecorded'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/license-key:
+    get:
+      tags: [settings]
+      operationId: getLicenseVendorKey
+      summary: Signed-license vendor key settings (activation)
+      description: '0.15.12424. Admin settings view. The key itself is not returned; its fingerprint is.'
+      responses:
+        '200':
+          description: The vendor key settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/LicenseKeySettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putLicenseVendorKey
+      summary: Save the signed-license vendor key (activation)
+      description: |
+        0.15.12424. Admin settings edit, If-Match and a reason required, audited.
+        Paste the Ed25519 public key PEM in Settings instead of a server file; enabling
+        tests it first. The sales-readiness import prefers this key while enabled.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                public_key_pem: { type: string, maxLength: 4000 }
+                clear_key: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/LicenseKeySettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/license-key/test:
+    post:
+      tags: [settings]
+      operationId: testLicenseVendorKey
+      summary: Test a vendor public key (activation)
+      description: '0.15.12424. Admin settings edit. The key must be readable Ed25519; a sample signed license document is verified when given.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [public_key_pem]
+              properties:
+                public_key_pem: { type: string, maxLength: 4000 }
+                document: { description: 'An optional sample signed license document.' }
+      responses:
+        '200':
+          description: The test verdict with the key fingerprint.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/languages:
+    get:
+      tags: [settings]
+      operationId: listAddedLanguages
+      summary: Added language packs (activation)
+      description: '0.15.12424. The language packs added in Settings; Arabic and English stay built in.'
+      responses:
+        '200':
+          description: The added languages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, version]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/LanguagePackInfo'} }
+                  version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [settings]
+      operationId: saveAddedLanguage
+      summary: Add or replace a language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; a structurally invalid pack saves nothing, an incomplete pack saves as a draft only, and enabling requires 100% completeness against English.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pack, reason]
+              properties:
+                pack: {$ref: '#/components/schemas/LanguagePack'}
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The saved language state.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/languages/test:
+    post:
+      tags: [settings]
+      operationId: testAddedLanguage
+      summary: Test a language pack without saving it (activation)
+      description: '0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and completeness against the built-in English reference (missing, empty, placeholder mismatches, extra keys) are checked; ok only at 100%.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pack]
+              properties:
+                pack: {$ref: '#/components/schemas/LanguagePack'}
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/languages/{code}:
+    get:
+      tags: [settings]
+      operationId: getAddedLanguage
+      summary: One enabled language pack, live (activation)
+      description: '0.15.12424. 404 while the pack is absent, off or incomplete; extra keys are stripped.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The language pack translations.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePack'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [settings]
+      operationId: wipeAddedLanguage
+      summary: Wipe an added language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The pack was wiped.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/languages/{code}/enabled:
+    put:
+      tags: [settings]
+      operationId: setAddedLanguageEnabled
+      summary: Enable or disable an added language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new state.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /sales-readiness/license/verify:
+    post:
+      tags: [settings]
+      operationId: verifySalesLicense
+      summary: Verify a license key or signed license before activating or importing it (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Checks a text key, a signed license document, or both, and writes nothing: the key is hashed in the API and only its fingerprint prefix comes back, and a text key alone never proves the vendor while a signed license is required. A signed document is verified offline against the vendor public key entered in Settings (`license.vendor_key`, the only key source). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseVerifyInput'}
+      responses:
+        '200':
+          description: The verification result; nothing was activated or imported.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseVerifyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/expiry-job:
+    get:
+      tags: [settings]
+      operationId: getSalesLicenseExpiryJob
+      summary: The license-expiry notice job switch (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). The `sales_readiness` registry switch that runs the license-expiry notices, read inside the license section itself (`license_expiry_job_json`). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The expiry-notice job switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSalesLicenseExpiryJob
+      summary: Switch the license-expiry notices on or off (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Switches the `sales_readiness` license-expiry notices on or off from the license section (`license_expiry_job_set`; reason 3 to 500 characters, audited `license_expiry_job_update`). Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: license_expiry_job_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseExpiryJobInput'}
+      responses:
+        '200':
+          description: The expiry-notice job switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -111692,13 +112031,15 @@ components:
     SalesProtectionSettings:
       type: object
       additionalProperties: false
-      required: [enabled, require_signed_license, enforce_seats, enforce_modules, enforce_expiry, warn_days, notify_on_reject, notify_on_gate, notify_on_import, notify_license_expiry, integrity_status, integrity_detail, integrity_checked_at]
+      required: [enabled, require_signed_license, enforce_seats, enforce_modules, enforce_expiry, enforce_installation_binding, require_installation_binding, warn_days, notify_on_reject, notify_on_gate, notify_on_import, notify_license_expiry, integrity_status, integrity_detail, integrity_checked_at]
       properties:
         enabled: { type: boolean }
         require_signed_license: { type: boolean }
         enforce_seats: { type: boolean }
         enforce_modules: { type: boolean }
         enforce_expiry: { type: boolean }
+        enforce_installation_binding: { type: boolean }
+        require_installation_binding: { type: boolean }
         warn_days: { type: integer, minimum: 0, maximum: 365 }
         notify_on_reject: { type: boolean }
         notify_on_gate: { type: boolean }
@@ -111758,9 +112099,10 @@ components:
     SalesProtectionStatus:
       type: object
       additionalProperties: false
-      required: [settings, installed_version, installed_at, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
+      required: [settings, installation_fingerprint, installed_version, installed_at, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
       properties:
         settings: { $ref: '#/components/schemas/SalesProtectionSettings' }
+        installation_fingerprint: { type: [string, 'null'] }
         installed_version: { type: [string, 'null'] }
         installed_at: { type: [string, 'null'] }
         update_trust: { $ref: '#/components/schemas/SalesUpdateTrustSettings' }
@@ -112352,3 +112694,256 @@ components:
         recipe:
           type: array
           items: {type: string}
+    ActivationTestResult:
+      type: object
+      description: '0.15.12424 (activation). A connection, key or pack test verdict; nothing was saved.'
+      required: [ok, detail]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+        fingerprint: { type: string }
+        keys: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
+    LanguageCompleteness:
+      type: object
+      description: '0.15.12424 (activation). How complete an added language pack is against the reference catalogue.'
+      required: [complete, total, valid, percent, missing_count, extra_count, error_count, missing, extra, errors, reference_fingerprint]
+      properties:
+        complete: { type: boolean }
+        total: { type: integer }
+        valid: { type: integer }
+        percent: { type: number }
+        missing_count: { type: integer }
+        extra_count: { type: integer }
+        error_count: { type: integer }
+        missing: { type: array, items: { type: string } }
+        extra: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+        reference_fingerprint: { type: string }
+        stale: { type: boolean }
+        checked_at: { type: [string, 'null'], format: date-time }
+    LanguagePack:
+      type: object
+      description: '0.15.12424 (activation). One added language pack.'
+      required: [code, name, dir, translations]
+      properties:
+        code: { type: string, pattern: '^[a-z]{2,3}(-[A-Za-z]{2,4})?$' }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        dir: { type: string, enum: [ltr, rtl] }
+        translations: { type: object, additionalProperties: { type: string, maxLength: 2000 } }
+    LanguagePackInfo:
+      type: object
+      description: '0.15.12424 (activation).'
+      required: [code, name, dir, enabled, keys, completeness]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        dir: { type: string, enum: [ltr, rtl] }
+        enabled: { type: boolean }
+        keys: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
+    LanguagePackState:
+      type: object
+      description: '0.15.12424 (activation).'
+      required: [code, version]
+      properties:
+        code: { type: string }
+        enabled: { type: boolean }
+        wiped: { type: boolean }
+        version: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
+    LicenseKeySettings:
+      type: object
+      description: '0.15.12424 (activation). The signed-license vendor key as stored; only its fingerprint is returned.'
+      required: [enabled, has_key, fingerprint, version]
+      properties:
+        enabled: { type: boolean }
+        has_key: { type: boolean }
+        fingerprint: { type: [string, 'null'] }
+        version: { type: integer }
+    SalesLicenseExpiryJob:
+      type: object
+      additionalProperties: false
+      required: [code, enabled, cadence, updated_at]
+      properties:
+        code: { type: string, enum: [sales_readiness] }
+        enabled: { type: boolean }
+        cadence: { type: string }
+        updated_at: { type: [string, 'null'] }
+    SalesLicenseExpiryJobInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    SalesLicenseVerifyInput:
+      type: object
+      additionalProperties: false
+      description: '0.15.9981 (license completion). A text key, a signed license document, or both; at least one is needed. Nothing is written.'
+      properties:
+        key: { type: string, pattern: '^WORKSPACE-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$' }
+        document:
+          type: object
+          additionalProperties: {}
+          description: 'The signed license document {payload, signature}; verified offline against the vendor key in Settings and never stored. A malformed document answers ok false, it is not a field error.'
+    SalesLicenseVerifyResult:
+      type: object
+      additionalProperties: false
+      required: [require_signed_license, key, document]
+      properties:
+        require_signed_license: { type: boolean }
+        key:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [ok, fingerprint_prefix, would_activate, detail]
+          properties:
+            ok: { type: boolean }
+            fingerprint_prefix: { type: string }
+            would_activate: { type: boolean }
+            detail: { type: string }
+        document:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [ok, detail]
+          properties:
+            ok: { type: boolean }
+            license_id: { type: string }
+            issued_to: { type: string }
+            edition: { type: [string, 'null'], enum: [standard, professional, enterprise, null] }
+            seat_limit: { type: [integer, 'null'] }
+            modules: { type: array, items: { type: string } }
+            expires_at: { type: [string, 'null'] }
+            grace_days: { type: integer }
+            signing_key_fingerprint: { type: string }
+            detail: { type: string }
+    VoiceMeetingRuntime:
+      type: object
+      additionalProperties: false
+      required: [enabled, captions_enabled, translation_enabled, transcription_enabled, voiceover_enabled, voiceover_rate, store_transcript, provider, source_language, target_languages]
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        voiceover_enabled: { type: boolean }
+        voiceover_rate: { type: number, minimum: 0.5, maximum: 2 }
+        store_transcript: { type: boolean }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+    VoiceMeetingSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, captions_enabled, translation_enabled, transcription_enabled, voiceover_enabled, voiceover_rate, provider, base_url, region, model, translation_model, source_language, target_languages, store_transcript, retention_days, has_secret, version]
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        voiceover_enabled: { type: boolean }
+        voiceover_rate: { type: number, minimum: 0.5, maximum: 2 }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        base_url: { type: string }
+        region: { type: string }
+        model: { type: string }
+        translation_model: { type: string }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+        store_transcript: { type: boolean }
+        retention_days: { type: integer }
+        has_secret: { type: boolean }
+        version: { type: integer }
+    VoiceMeetingSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        voiceover_enabled: { type: boolean }
+        voiceover_rate: { type: number, minimum: 0.5, maximum: 2 }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        base_url: { type: string }
+        region: { type: string }
+        model: { type: string }
+        translation_model: { type: string }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+        store_transcript: { type: boolean }
+        retention_days: { type: integer, minimum: 1, maximum: 3650 }
+        secret: { type: string, writeOnly: true }
+        clear_secret: { type: boolean }
+        reason: { type: string }
+    VoiceTranscribeInput:
+      type: object
+      additionalProperties: false
+      required: [audio_base64]
+      properties:
+        audio_base64: { type: string }
+        mime: { type: string }
+        language: { type: string }
+    VoiceTranscribeResult:
+      type: object
+      additionalProperties: false
+      required: [text, language, provider]
+      properties:
+        text: { type: string }
+        language: { type: [string, 'null'] }
+        provider: { type: string }
+    VoiceTranscriptInput:
+      type: object
+      additionalProperties: false
+      required: [meeting_id, text]
+      properties:
+        meeting_id: { type: string, format: uuid }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+        language: { type: string }
+        translated_text: { type: string, minLength: 1, maxLength: 5000 }
+        target_language: { type: string }
+    VoiceTranscriptLine:
+      type: object
+      additionalProperties: false
+      description: '0.15.12424 (activation). One stored meeting voice transcript line.'
+      required: [id, body, language, translated_body, target_language, author_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        language: { type: [string, 'null'] }
+        translated_body: { type: [string, 'null'] }
+        target_language: { type: [string, 'null'] }
+        author_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    VoiceTranscriptList:
+      type: object
+      additionalProperties: false
+      required: [meeting_id, items]
+      properties:
+        meeting_id: { type: string, format: uuid }
+        items: { type: array, items: {$ref: '#/components/schemas/VoiceTranscriptLine'} }
+    VoiceTranscriptRecorded:
+      type: object
+      additionalProperties: false
+      required: [id, meeting_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        meeting_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    VoiceTranslateInput:
+      type: object
+      additionalProperties: false
+      required: [text, target_language]
+      properties:
+        text: { type: string }
+        source_language: { type: string }
+        target_language: { type: string }
+    VoiceTranslateResult:
+      type: object
+      additionalProperties: false
+      required: [text, source_language, target_language, provider]
+      properties:
+        text: { type: string }
+        source_language: { type: [string, 'null'] }
+        target_language: { type: string }
+        provider: { type: string }
