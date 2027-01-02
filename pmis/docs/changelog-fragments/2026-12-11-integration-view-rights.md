@@ -1,8 +1,8 @@
-## 2026-12-11: حقا عرض للقراءة فقط للتكاملات والإعدادات (9781)
+## 2026-12-11: Two read-only view rights for integrations and settings (9781)
 
-### إضافة
-- حقان جديدان قابلان للتفويض: integrations.view (عرض التكاملات) وsettings.view (عرض الإعدادات)؛ يقبل POST /delegations كليهما (0.15.9929).
-- حامل integrations.view يقرأ شاشات التكاملات عبر أبواب العرض القائمة ولا يكتب ولا يفتح الإعدادات؛ وحامل settings.view يقرأ شاشات الإعدادات ولا يفتح التكاملات.
+### Added
+- Two new delegable rights: integrations.view (view integrations) and settings.view (view settings); POST /delegations accepts both (0.15.9929).
+- A holder of integrations.view reads the integrations screens through the existing view doors, does not write and does not open settings; a holder of settings.view reads the settings screens and does not open integrations.
 
-### أمان
-- لا ترحيل ولا منح جديد؛ الحقان عرض فقط ويستخدمان آلية التفويض القائمة ومسار المصادقة القائم.
+### Security
+- No migration and no new grant; both rights are view-only and use the existing delegation mechanism and the existing authentication path.

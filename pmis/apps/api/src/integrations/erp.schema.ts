@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { circuitSettingsSchema } from "./framework/circuit-breaker";
 
 /** ERP linkage (migrations 9569-9579, docs/spec/erp-linkage.md): request bodies of the Integration doors. */
 
@@ -30,6 +31,7 @@ export const integrationLinkSaveSchema = z.object({
     interval_hours: z.number().int().min(1).max(720).optional(),
     cap: z.number().int().min(0).max(10).optional(),
   }).strict().optional(),
+  circuit: circuitSettingsSchema.partial().strict().optional(),
   schedule: z.object({
     kind: z.enum(["pull", "push", "reconciliation", "health"]).optional(),
     every_minutes: z.number().int().min(5).max(10080).optional(),
@@ -42,6 +44,7 @@ export const integrationLinkSaveSchema = z.object({
     allowed_ops: z.array(z.enum(["constant", "format", "concat"])).max(10).optional(),
   }).strict().optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_mode: z.enum(["drop", "hash"]).optional(),
   entity_map: z.record(z.string(), z.unknown()).optional(),
   fiscal_periods: z.record(z.string(), z.unknown()).optional(),
   attach: z.object({ enabled: z.boolean().optional(), direction: z.enum(["in", "out", "both"]).optional() }).strict().optional(),
@@ -136,10 +139,12 @@ export const integrationLinkPoliciesPutSchema = z.object({
     interval_hours: z.number().int().min(1).max(720).optional(),
     cap: z.number().int().min(0).max(10).optional(),
   }).strict().nullable().optional(),
+  circuit: circuitSettingsSchema.partial().strict().nullable().optional(),
   idempotency_required: z.boolean().optional(),
   provenance_enabled: z.boolean().optional(),
   conflict_policy: z.enum(["queue", "erp_wins", "system_wins", "newest_wins"]).optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_mode: z.enum(["drop", "hash"]).optional(),
   reason,
 }).strict();
 
@@ -158,4 +163,17 @@ export const integrationInboundLinkSchema = z.object({
   match_key: z.string().trim().min(1).max(120).nullable().optional(),
   ops_enabled: z.boolean().optional(),
   reason,
+}).strict();
+
+/** The one connector registry (9580): a connector registers kind/labels/category/capabilities once. */
+export const connectorBody = z.object({
+  kind: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+  label_en: z.string().trim().min(1).max(80),
+  label_ar: z.string().trim().min(1).max(80),
+  category: z.enum(['erp', 'tracker', 'messaging', 'calendar', 'schedule', 'identity', 'signing', 'release', 'generic']),
+  capabilities: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  settings_key: z.string().trim().min(1).max(80).nullable().optional(),
+  owner_engine: z.string().trim().min(1).max(40).optional(),
+  enabled: z.boolean().optional(),
+  reason: z.string().trim().min(3).max(1000),
 }).strict();
