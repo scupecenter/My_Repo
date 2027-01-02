@@ -11,13 +11,11 @@ import { DrawerFrame } from './DrawerFrame';
 import { EChart } from './EChart';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
-import { tilesOn, useMapSettings } from '@/api/mapSettings';
+import { tilesOn, googleTilesOn, useMapSettings } from '@/api/mapSettings';
 import { useGoogleStatus } from '@/api/mapsGoogle';
 import { altTileTemplate, useAltStatus } from '@/api/mapsAlternative';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
-import { MapPinInfo } from './MapPinInfo';
-import type { LatLon } from '@/lib/googleMaps';
 import { WeatherBadge, WeatherPanel, WeatherStrip } from './WeatherBadge';
 import { useWeatherForecast } from '@/api/weather';
 import type { Stop } from '@/lib/routePlan';
@@ -110,6 +108,9 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const altStatus = useAltStatus();
   const wx = useWeatherForecast();
   const [wxOn, setWxOn] = useState(false);
+  const tiles = tilesOn(mapCfg) || googleTilesOn(mapCfg, googleStatus);
+  const [outline, setOutline] = useState(false);
+  const onTiles = tiles && !outline;
   // The bases the person may pick beside the outline: the alternative provider tiles when
   // that provider is enabled with a tile template (migration 9994, through this server),
   // the local (OSM) tiles when they are on, and the Google road/satellite layers when the
@@ -233,6 +234,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-layout" aria-pressed={layout === 'list'} onClick={() => setLayout(layout === 'map' ? 'list' : 'map')}>
             {layout === 'map' ? <><List size={14} />{t('siteMap.as_list')}</> : <><MapIcon size={14} />{t('siteMap.as_map')}</>}
           </button>
+          {layout === 'map' && tiles && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-base" aria-pressed={onTiles} onClick={() => setOutline(!outline)}><MapIcon size={14} />{onTiles ? t('tileMap.show_outline') : t('tileMap.show_tiles')}</button>}
           {layout === 'map' && (bases.length > 1 || (bases.length === 1 && bases[0] !== 'osm')) && (
             <select className="input px-2 py-1 text-xs" data-testid="map-base-select" aria-label={t('googleMaps.base')} value={base} onChange={(e) => setPickBase(e.target.value as Base)}>
               <option value="outline">{t('googleMaps.base_outline')}</option>
@@ -284,8 +286,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
         <span className="chip gap-1 border border-line text-xs" data-testid="map-legend-late"><span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-late" aria-hidden />{t('siteMap.late_ring')}</span>
       </div>
 
-      <RoutePlanner stops={route} onChange={setRoute} regionName={regionName} onLine={setLine} />
-      {pin && pinOn && layout === 'map' && <MapPinInfo pin={pin} onClose={() => setPin(null)} />}
+      <RoutePlanner stops={route} onChange={setRoute} regionName={regionName} />
 
       {q.isLoading ? <div className="animate-pulse rounded bg-lockBg" style={{ height }} data-testid="map-loading" /> : layout === 'map' ? (
         <div className="overflow-hidden rounded border border-line" style={{ background: 'var(--map-sea)' }}>
@@ -293,13 +294,14 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
             <p className="m-0 bg-bg p-3 text-sm text-mute" role="status" data-testid="map-empty">{shown.length === 0 ? t('siteMap.empty') : t('siteMap.map_empty')}</p>
           )}
           {onTiles
-            ? <TileMap marks={ms} cfg={tileCfg} onPick={pinOn ? setPin : undefined} picked={pinOn ? pin : null} line={line} height={full ? 'calc(100vh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
-            : <EChart build={build} renderer="canvas" height={full ? 'calc(100vh - 220px)' : height} label={summary} testid="map-chart"
+            ? <TileMap marks={ms} cfg={mapCfg} height={full ? 'calc(100dvh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
+            : <EChart build={build} renderer="canvas" height={full ? 'calc(100dvh - 220px)' : height} label={summary} testid="map-chart"
               onClick={(p) => { const id = (p.data as { site?: string } | undefined)?.site; if (id) setOpen(id); }} />}
         </div>
       ) : (
-        <div className="overflow-auto rounded border border-line" style={{ maxHeight: full ? 'calc(100vh - 220px)' : height }}>
+        <div className="overflow-auto rounded border border-line" style={{ maxHeight: full ? 'calc(100dvh - 220px)' : height }}>
           <table className="w-full text-sm" data-testid="map-list">
+            <caption className="sr-only">{t('siteMap.title')}</caption>
             <thead><tr className="text-mute"><th className="px-2 py-1 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.name')}</th><th className="px-2 text-start">{t('sites.region')}</th>
               <th className="px-2 text-start">{t('siteMap.light_col')}</th><th className="px-2 text-start">{t('siteMap.f.stream')}</th><th className="px-2 text-start">{t('siteMap.f.ms')}</th><th className="px-2"><span className="sr-only">{t('route.add')}</span></th></tr></thead>
             <tbody>

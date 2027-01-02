@@ -38,14 +38,38 @@ export function siteSearchCond(s: SiteSearch, alias = 's', extra: Prisma.Sql[] =
   return Prisma.sql`(${a}.site_code ILIKE ${p} OR ${a}.owner_site_id ILIKE ${p} OR ${a}.name ILIKE ${p}${more.length ? Prisma.join(more, '') : Prisma.empty})`;
 }
 
+/** The project part of a site scope (AccessService.projectScope): authorized projects, and unassigned sites in the general perspective only. */
+export interface SiteProjectScope {
+  projectIds: readonly string[];
+  includeUnassigned: boolean;
+}
+
+/**
+ * The project condition on `sites s` (alias by default): an assigned site appears only in an authorized project;
+ * an unassigned site (project_id IS NULL) only when the scope includes it (the authorized general perspective,
+ * never a project perspective). An empty project set without unassigned matches nothing - fail closed.
+ */
+export function siteProjectCond(scope: SiteProjectScope, alias = 's'): Prisma.Sql {
+  const a = Prisma.raw(alias);
+  if (!scope.projectIds.length) return scope.includeUnassigned ? Prisma.sql`${a}.project_id IS NULL` : Prisma.sql`FALSE`;
+  const assigned = Prisma.sql`${a}.project_id = ANY(${[...scope.projectIds]}::uuid[])`;
+  return scope.includeUnassigned ? Prisma.sql`(${a}.project_id IS NULL OR ${assigned})` : assigned;
+}
+
 /**
  * The scope of the "found / not found" answer on `sites s`: active sites in EVERY given region set (the intersection; null = no limit from
- * that set, an empty set = nothing). Pass the regions of the screen's own module AND the caller's `sites` view regions, so the answer never
- * says whether a site exists in a region where the caller may not see sites (security review 2026-11-24).
+ * that set, an empty set = nothing), and - when a project scope is given - inside that project scope too, so a pasted
+ * code never says "found" for a site of another project in the same region (Site Hub slice 2b). Pass the regions of
+ * the screen's own module AND the caller's `sites` view regions, so the answer never says whether a site exists in a
+ * region where the caller may not see sites (security review 2026-11-24).
  */
-export function siteScope(...regionSets: (number[] | null)[]): Prisma.Sql {
+export function siteScope(...sets: ((number[] | null) | SiteProjectScope)[]): Prisma.Sql {
   const conds: Prisma.Sql[] = [Prisma.sql`s.is_active`];
-  for (const r of regionSets) if (r !== null) conds.push(Prisma.sql`s.region_id = ANY(${r}::int[])`);
+  for (const r of sets) {
+    if (r === null) continue;
+    if (Array.isArray(r)) conds.push(Prisma.sql`s.region_id = ANY(${r}::int[])`);
+    else conds.push(siteProjectCond(r));
+  }
   return Prisma.join(conds, ' AND ');
 }
 

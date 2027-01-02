@@ -1,7 +1,4 @@
 import { useState } from 'react';
-import { PlaceSearch } from '@/components/PlaceSearch';
-import { useGoogleStatus } from '@/api/mapsGoogle';
-import { streetViewUrl } from '@/lib/googleMaps';
 import { navigateHref } from '@/lib/siteMap';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +10,7 @@ import { ApiError } from '@/api/client';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Technical decision Q473 (contract 0.14.1): the identity of a site (English and Arabic name, address, coordinates, region, cluster) is never edited directly. "Propose a change"
@@ -28,7 +26,6 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
   const toast = useToast();
   const me = useMe(true).data;
   const regions = useRegions();
-  const g = useGoogleStatus();
   const propose = useProposeSiteChange(site.id);
   const admin = isAdmin(me);
   const may = !!me && (admin || hasGrant(me, 'create') || hasGrant(me, 'edit'));
@@ -76,8 +73,8 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
   const field = (k: 'name' | 'name_ar' | 'address' | 'latitude' | 'longitude' | 'cluster_code', label: string, extra: { dir?: 'rtl'; inputMode?: 'decimal'; path?: string } = {}) => (
     <label className="flex flex-col gap-1 text-sm" key={k}>
       <span className="text-mute">{label}</span>
-      <input className="input" data-testid={`site-identity-${k}`} value={form![k]} dir={extra.dir} inputMode={extra.inputMode} onChange={(e) => set(k, e.target.value)} aria-invalid={!!err(extra.path ?? k)} />
-      {errText(extra.path ?? k) && <span className="text-xs text-lateInk" role="alert" data-testid={`site-identity-error-${extra.path ?? k}`}>{errText(extra.path ?? k)}</span>}
+      <input className="input" data-testid={`site-identity-${k}`} value={form![k]} dir={extra.dir} inputMode={extra.inputMode} onChange={(e) => set(k, e.target.value)} aria-invalid={!!err(extra.path ?? k)} aria-describedby={err(extra.path ?? k) ? `site-identity-error-${extra.path ?? k}` : undefined} />
+      {errText(extra.path ?? k) && <span className="text-xs text-lateInk" role="alert" id={`site-identity-error-${extra.path ?? k}`} data-testid={`site-identity-error-${extra.path ?? k}`}>{errText(extra.path ?? k)}</span>}
     </label>
   );
 
@@ -94,7 +91,6 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
         <div className="mt-3 flex flex-col gap-3" data-testid="site-identity-form">
           <p className="text-mute" data-testid="site-identity-note">{admin ? t('siteIdentity.note_admin') : t('siteIdentity.note')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2"><PlaceSearch testid="site-identity-place-search" onFound={(x) => setForm((p) => (p ? { ...p, latitude: x.lat.toFixed(6), longitude: x.lon.toFixed(6), address: p.address.trim() === '' ? x.label : p.address } : p))} /></div>
             {field('name', t('siteIdentity.name'))}
             {field('name_ar', t('siteIdentity.name_ar'), { dir: 'rtl' })}
             {field('address', t('siteIdentity.address'))}
@@ -103,16 +99,13 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
             {navigateHref(site.latitude, site.longitude) && (
               <a className="btn self-end" href={navigateHref(site.latitude, site.longitude)!} data-testid="site-identity-navigate">{t('siteIdentity.navigate')}</a>
             )}
-            {g.features.street_view && typeof site.latitude === 'number' && typeof site.longitude === 'number' && (
-              <a className="btn self-end" href={streetViewUrl({ lat: site.latitude, lon: site.longitude })} target="_blank" rel="noopener noreferrer" data-testid="site-identity-streetview">{t('googleMaps.street_view')}</a>
-            )}
             {admin && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-mute">{t('siteIdentity.region')}</span>
-                <select className="input" data-testid="site-identity-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
+                <Select className="input" data-testid="site-identity-region_id" value={form.region_id} aria-invalid={!!err('region_id')} aria-describedby={err('region_id') ? 'site-identity-error-region_id' : undefined} onChange={(e) => set('region_id', e.target.value)}>
                   {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
-                </select>
-                {errText('region_id') && <span className="text-xs text-lateInk" role="alert" data-testid="site-identity-error-region_id">{errText('region_id')}</span>}
+                </Select>
+                {errText('region_id') && <span className="text-xs text-lateInk" role="alert" id="site-identity-error-region_id" data-testid="site-identity-error-region_id">{errText('region_id')}</span>}
               </label>
             )}
             {admin && field('cluster_code', t('siteIdentity.cluster'))}
@@ -120,7 +113,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
           {admin && form.region_id !== cur.region_id && (
             <p className="text-mute" data-testid="site-identity-move">{t('siteIdentity.move', { from: regionName(site.region_id), to: regionName(Number(form.region_id)) })}</p>
           )}
-          {err('site_code') && <p className="text-lateInk" role="alert">{errText('site_code')}</p>}
+          {err('site_code') && <p className="text-lateInk" role="alert" id="site-identity-error-site_code">{errText('site_code')}</p>}
           {other.length > 0 && <ul className="text-xs text-lateInk" role="alert" data-testid="site-identity-errors">{other.map((e, i) => <li key={i}>{e.path}: {t(`siteIdentity.err.${e.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</li>)}</ul>}
           <div className="flex flex-wrap items-center gap-2">
             <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-identity-reason" value={form.reason}

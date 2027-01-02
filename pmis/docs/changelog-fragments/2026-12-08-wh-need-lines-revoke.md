@@ -1,3 +1,3 @@
-## 2026-12-08: إعادة الحدود الأمنية لدالة خطوط الاحتياج (P7-12)
-**أمان**
-- أدوار التطبيق لم تعد تستطيع تنفيذ الدالة الداخلية `wh_site_need_lines(uuid)` مباشرة (ترحيل 8932 مع مرآته `db/sql/8932_wh_need_lines_revoke.sql`)، فيعود الاختبار الأمني P7-12 إلى مقصده: الاستدعاء المباشر مرفوض. الترحيل 8851 كان قد منح التنفيذ لأن طلب «الاحتياج» في المستودع كان يُرفض، والآن يقرأ الطلب نفس السطور عبر الباب الدفعي `wh_site_need_lines_batch(uuid[])` (ترحيل 8079) مع فحص المناطق لكل موقع داخل الدالة كما كان، ويبقى `wh_site_dispatch` قابلاً للاستدعاء كما كان. تضييق صلاحية فقط: لا مسار ولا مفتاح صلاحية ولا دور ولا جدول جديد.
+## 2026-12-08: Restoring the security boundaries of the need-lines function (P7-12)
+**Security**
+- Application roles can no longer execute the internal `wh_site_need_lines(uuid)` function directly (migration 8932 with its mirror `db/sql/8932_wh_need_lines_revoke.sql`), so the P7-12 security test returns to its intent: a direct call is rejected. Migration 8851 had granted execution because the warehouse "need" request was being rejected, and now the request reads the same lines through the batch door `wh_site_need_lines_batch(uuid[])` (migration 8079) with the per-site region check inside the function as before, and `wh_site_dispatch` remains callable as before. A permission tightening only: no new route, permission key, role or table.

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
@@ -11,6 +11,9 @@ import { parse } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
+import { geocodeQuerySchema, mapGoogleKeyPutSchema, tileParamsSchema } from "./maps-google.schema";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { activationValid, providerFingerprint, secretHashOf } from "./maps-providers";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
 import { altAutocompleteQuerySchema, altTileParamsSchema, autocompleteQuerySchema, geocodeQuerySchema, mapAlternativePutSchema, mapAlternativeTestSchema, mapGoogleKeyPutSchema, mapGoogleKeyTestSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
 
@@ -18,26 +21,12 @@ type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
 type GeocodingProvider = "none" | "google";
 
-interface GoogleBlock {
-  enabled: boolean; default_provider: "osm" | "google";
-  geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean;
-  tier: "free" | "paid"; cap_geocoding: number; cap_places: number; cap_routes: number; cap_tiles: number;
-  alert_percent: number; hard_stop: boolean; region: string;
-}
-const GOOGLE_BLOCK_DEFAULT: GoogleBlock = {
-  enabled: false, default_provider: "osm", geocoding: true, places: true, routing: true, road_tiles: true, satellite: true,
-  street_view: true, click_pin: true, tier: "free", cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000,
-  cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: "",
-};
-type GoogleFeature = "geocoding" | "places" | "routes" | "tiles";
-
 export interface MapGoogleCfg {
   tile_source: GoogleTileSource;
   google_enabled: boolean;
   google_layer: GoogleLayer;
   geocoding_provider: GeocodingProvider;
   google_region: string;
-  google?: Partial<GoogleBlock>;
 }
 const CFG_DEFAULT: MapGoogleCfg = {
   tile_source: "self_hosted",
@@ -53,7 +42,7 @@ const TIMEOUT_MS = 8000;
 const TILE_TIMEOUT_MS = 10_000;
 export const GOOGLE_MAPS_USER_AGENT = "Telecom-Site-Delivery-Workspace-maps/1.0 (site planning; non-personal)";
 const USER_AGENT = GOOGLE_MAPS_USER_AGENT;
-const GOOGLE_HOSTS = new Set(["maps.googleapis.com", "tile.googleapis.com", "places.googleapis.com", "routes.googleapis.com"]);
+const GOOGLE_HOSTS = new Set(["geocode.googleapis.com", "tile.googleapis.com"]);
 
 /** Paid Google calls are bounded twice (the shared database rate limiter, migration 1380):
  * a per-person per-minute rate and a whole-system daily cap, for geocoding and for tiles
@@ -87,7 +76,6 @@ export interface GoogleStatus {
   google_layer: GoogleLayer;
   geocoding: boolean;
   region: string;
-  features: { geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean };
 }
 export interface GoogleTile {
   body: Buffer;
@@ -190,6 +178,9 @@ export function resolveAltTestKey(enteredKey: string | undefined, enteredUrl: st
  * under TOTP_ENC_KEY, the same envelope as the outbound secrets) and is never returned by any endpoint.
  * Settings: ui.features section map (tile_source, google_enabled, google_layer, geocoding_provider, google_region).
  * Fixed hosts, no redirects, a timeout; answers are trimmed to the few fields the screens use. The paid
+ * doors (geocoding, tiles) need a map-using module (sites or dashboard view, or the map settings
+ * admin) and are bounded by GOOGLE_RATE_LIMITS; the monthly usage counters live in the open Google
+ * Maps usage work (SEC-3453).
  * doors (geocoding, places, routes, tiles) need a map-using module (sites or dashboard view, or the
  * map settings admin) and are bounded by GOOGLE_RATE_LIMITS and by the monthly caps of the google
  * block (migrations 8900/9446: the count is kept in maps_google_usage, so a restart keeps it; the
@@ -222,45 +213,69 @@ export class MapsGoogleService {
   /** The map section of ui.features, with the seed filling what was never saved. */
   async cfg(auth: AuthContext): Promise<MapGoogleCfg> {
     const j = await this.one<{ sections?: { map?: Partial<MapGoogleCfg> } }>(auth, Prisma.sql`SELECT ui_features_json() AS r`);
-    return { ...CFG_DEFAULT, ...(j.sections?.map ?? {}) };
+    const ui = { ...CFG_DEFAULT, ...(j.sections?.map ?? {}) };
+    const c = await this.central(auth);
+    const features = (c.config.features ?? {}) as Record<string, unknown>;
+    return {
+      ...ui,
+      google_enabled: c.active,
+      google_layer: c.config.layer === "satellite" ? "satellite" : "roadmap",
+      google_region: typeof c.config.region === "string" ? c.config.region : ui.google_region,
+      geocoding_provider: c.active && features.geocoding !== false ? "google" : "none",
+      tile_source: ui.tile_source === "google" && c.active && features.tiles !== false ? "google" : ui.tile_source,
+    };
+  }
+
+  /** Central Google provider state (intfw_connections google_maps): the one
+   * config/secret/test/fingerprint/activation the old door now rides. */
+  private async central(auth: AuthContext): Promise<{
+    enabled: boolean; active: boolean; has_secret: boolean; version: number;
+    config: Record<string, unknown>; field_mapping: Record<string, string>;
+    conflict_policy: string; fingerprint: string; test_status: string | null;
+    test_fingerprint: string | null; tested_at: string | null; exists: boolean;
+  }> {
+    const j = await this.one<Record<string, unknown>>(auth, Prisma.sql`SELECT maps_provider_json('google'::text) AS r`);
+    const state = {
+      enabled: j.enabled === true, has_secret: j.has_secret === true,
+      version: typeof j.version === "number" ? j.version : 0,
+      config: (j.config ?? {}) as Record<string, unknown>,
+      field_mapping: (j.field_mapping ?? {}) as Record<string, string>,
+      conflict_policy: String(j.conflict_policy ?? "manual"),
+      fingerprint: String(j.fingerprint ?? ""),
+      test_status: (j.test_status as string | null) ?? null,
+      test_fingerprint: (j.test_fingerprint as string | null) ?? null,
+      tested_at: (j.tested_at as string | null) ?? null,
+      exists: j.exists === true,
+    };
+    return { ...state, active: activationValid(state) };
   }
 
   private async keyConfigured(auth: AuthContext): Promise<boolean> {
-    const j = await this.one<{ key_configured?: boolean }>(auth, Prisma.sql`SELECT map_google_key_json() AS r`);
-    return j.key_configured === true;
+    return (await this.central(auth)).has_secret;
   }
 
   /** Whether a key is stored, and the version of that state (the If-Match value for the write door). Never the key. */
   private async keyState(auth: AuthContext): Promise<{ key_configured: boolean; version: number }> {
-    const j = await this.one<{ key_configured?: boolean; version?: number }>(auth, Prisma.sql`SELECT map_google_key_json() AS r`);
-    return { key_configured: j.key_configured === true, version: typeof j.version === "number" ? j.version : 0 };
+    const c = await this.central(auth);
+    return { key_configured: c.has_secret, version: c.version };
   }
 
   /** The encrypted key, decrypted in memory (server-side only). Null when no key was ever saved. */
   private async secret(auth: AuthContext): Promise<string | null> {
-    // coalesce: DbCallService refuses a NULL result (500); no key is '' here, never an error.
-    const enc = await this.dbCall.call<string>(auth, Prisma.sql`SELECT coalesce(map_google_key_secret(), '') AS r`);
+    const enc = await this.dbCall.call<string>(auth, Prisma.sql`SELECT coalesce(maps_provider_secret('google'::text), '') AS r`);
     if (!enc) return null;
-    try {
-      return decryptSecret(this.encKey(), "map-google", enc).toString("utf8");
-    } catch {
-      this.log.warn("the stored Google Maps key does not decrypt");
-      return null;
+    for (const aad of ["google_maps", "maps-google", "map-google"]) {
+      try { return decryptSecret(this.encKey(), aad, enc).toString("utf8"); } catch { /* next */ }
     }
+    this.log.warn("the stored Google Maps key does not decrypt");
+    return null;
   }
 
   /** GET /maps/google/status: what the screens may offer. No key, no usage numbers. */
-  /** The google block of the map section (caps and feature switches), seed defaults filling what was never saved. */
-  private block(c: MapGoogleCfg): GoogleBlock {
-    return { ...GOOGLE_BLOCK_DEFAULT, ...(c.google ?? {}) };
-  }
-
   async status(auth: AuthContext): Promise<GoogleStatus> {
     const c = await this.cfg(auth);
     const key = await this.keyConfigured(auth);
     const available = c.google_enabled && key;
-    const g = this.block(c);
-    const on = available && g.enabled;
     return {
       available,
       enabled: c.google_enabled,
@@ -268,33 +283,8 @@ export class MapsGoogleService {
       tile_source: c.tile_source,
       google_layer: c.google_layer,
       geocoding: available && c.geocoding_provider === "google",
-      region: c.google_region || g.region,
-      features: {
-        geocoding: on && g.geocoding && c.geocoding_provider === "google",
-        places: on && g.places,
-        routing: on && g.routing,
-        road_tiles: on && g.road_tiles && c.tile_source === "google" && c.google_layer === "roadmap",
-        satellite: on && g.satellite && c.tile_source === "google" && c.google_layer === "satellite",
-        street_view: on && g.street_view,
-        click_pin: on && g.click_pin,
-      },
+      region: c.google_region,
     };
-  }
-
-  /** GET /maps/google/usage (admin.settings view): this month's count of each feature against its cap. */
-  async usage(auth: AuthContext) {
-    await this.access.requireAdmin("admin.settings", "view");
-    const c = await this.cfg(auth);
-    const g = this.block(c);
-    const month = new Date().toISOString().slice(0, 7);
-    const counts = await this.one<Partial<Record<GoogleFeature, number>>>(auth, Prisma.sql`SELECT maps_google_usage_get(${month}) AS r`);
-    const caps: Record<GoogleFeature, number> = { geocoding: g.cap_geocoding, places: g.cap_places, routes: g.cap_routes, tiles: g.cap_tiles };
-    const usage = {} as Record<GoogleFeature, { used: number; cap: number; alert: boolean; reached: boolean }>;
-    for (const f of ["geocoding", "places", "routes", "tiles"] as GoogleFeature[]) {
-      const used = Number(counts[f] ?? 0), cap = caps[f];
-      usage[f] = { used, cap, alert: cap > 0 && used * 100 >= cap * g.alert_percent, reached: cap > 0 && used >= cap };
-    }
-    return { month, key_configured: await this.keyConfigured(auth), tier: g.tier, since: "month_start" as const, usage };
   }
 
   /** GET /settings/map-google-key (admin.settings view): only whether a key is stored, and its version. Never the key. */
@@ -316,145 +306,53 @@ export class MapsGoogleService {
     if (b.clear === true && b.key) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "Save a key, or clear it, not both." }]);
     }
-    if (b.clear === true) {
-      const cleared = await this.one<{ key_configured: boolean; version: number }>(
-        auth, Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text, ${version}::int) AS r`,
-      );
-      this.sessions.clear();
-      return cleared;
-    }
-    if (!b.key || !GOOGLE_KEY_RE.test(b.key)) {
+    if (b.clear !== true && (!b.key || !GOOGLE_KEY_RE.test(b.key))) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "A Google Maps API key." }]);
     }
-    const enc = encryptSecret(this.encKey(), "map-google", Buffer.from(b.key, "utf8"));
-    const saved = await this.one<{ key_configured: boolean; version: number }>(
-      auth, Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text, ${version}::int) AS r`,
-    );
+    const c = await this.central(auth);
+    const config = Object.keys(c.config).length ? c.config
+      : { region: "", language: "ar", layer: "roadmap", features: { geocoding: true, places: true, routing: true, tiles: true } };
+    const nextSecret = b.clear === true ? "" : b.key!;
+    const fingerprint = providerFingerprint("google",
+      { config, field_mapping: c.field_mapping, conflict_policy: c.conflict_policy },
+      secretHashOf(nextSecret));
+    const enc = b.clear === true ? null
+      : encryptSecret(this.encKey(), "google_maps", Buffer.from(b.key!, "utf8"));
+    const saved = await this.one<{ has_secret?: boolean; version?: number }>(auth,
+      Prisma.sql`SELECT maps_provider_save('google'::text, ${JSON.stringify(config)}::jsonb,
+        ${enc}::text, ${b.clear === true}::boolean, ${JSON.stringify(c.field_mapping)}::jsonb,
+        ${c.conflict_policy}::text, ${fingerprint}::text, ${b.reason}::text,
+        ${c.exists ? version : null}::int) AS r`);
     this.sessions.clear();
-    return saved;
+    return { key_configured: saved.has_secret === true, version: saved.version ?? 0 };
   }
 
-  /**
-   * POST /settings/map-google-key/test: one real call to EACH configured Google
-   * service (Geocoding, Places, Routes, Map Tiles) with the entered key, or the
-   * stored sealed key when none is entered, so the admin proves every service
-   * the settings will use before saving or enabling Google; a key that works
-   * for Geocoding alone does not prove Places, Routes or Tiles, whose APIs are
-   * enabled separately in Google Cloud. A service counts as configured by its
-   * feature switch plus its provider choice (geocoding_provider for Geocoding,
-   * tile_source and the chosen layer for Tiles); the master switches do not
-   * hide a service from the test, so it can run before activation. When no
-   * service is configured yet, Geocoding alone proves the key itself. System
-   * Admin only with a fresh step-up; each call is counted against its own
-   * monthly counter like any paid call, a refused or failed service is
-   * reported by name and never falls back to another service or provider, and
-   * the key is never returned, logged or put in an error text.
-   */
-  async testKey(auth: AuthContext, raw: unknown): Promise<{ ok: boolean; detail: string }> {
-    const b = parse(mapGoogleKeyTestSchema, raw ?? {});
-    if (!(await this.access.isSystemAdmin())) {
-      throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin tests the Google Maps key." });
-    }
-    await this.stepUp.require(auth);
-    const key = b.key ?? (await this.secret(auth));
-    if (!key || !GOOGLE_KEY_RE.test(key)) {
-      return { ok: false, detail: "No key to test: enter a key, or save one first." };
-    }
-    const c = await this.cfg(auth);
-    const g = this.block(c);
-    const region = (c.google_region || g.region).toLowerCase();
-    const checks: { feature: GoogleFeature; label: string; kind: "geocode" | "tile"; run: () => Promise<boolean> }[] = [];
-    const geocodingCheck = {
-      feature: "geocoding" as GoogleFeature, label: "Geocoding", kind: "geocode" as const,
-      run: async () => {
-        const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-        url.searchParams.set("latlng", "0,0");
-        url.searchParams.set("key", key);
-        const r = await this.googleGet(url.toString());
-        if ("error" in r) return false;
-        const status = typeof r.json.status === "string" ? r.json.status : "";
-        return r.status === 200 && (status === "OK" || status === "ZERO_RESULTS");
-      },
-    };
-    if (g.geocoding && c.geocoding_provider === "google") checks.push(geocodingCheck);
-    if (g.places) {
-      checks.push({ feature: "places", label: "Places", kind: "geocode", run: async () => {
-        const body: Record<string, unknown> = { input: "Tripoli", sessionToken: randomUUID() };
-        if (region) body.includedRegionCodes = [region];
-        const r = await this.googlePost("https://places.googleapis.com/v1/places:autocomplete", key, "suggestions.placePrediction.placeId,suggestions.placePrediction.text", body);
-        return !("error" in r) && r.status === 200;
-      } });
-    }
-    if (g.routing) {
-      checks.push({ feature: "routes", label: "Routes", kind: "geocode", run: async () => {
-        const waypoint = (lat: number, lon: number) => ({ location: { latLng: { latitude: lat, longitude: lon } } });
-        const body = { origin: waypoint(32.9, 13.2), destination: waypoint(32.91, 13.21), travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE" };
-        const r = await this.googlePost("https://routes.googleapis.com/directions/v2:computeRoutes", key, "routes.distanceMeters,routes.duration", body);
-        return !("error" in r) && r.status === 200;
-      } });
-    }
-    if (c.tile_source === "google" && (c.google_layer === "roadmap" ? g.road_tiles : g.satellite)) {
-      // A fresh session, never the cached one: the test must prove this key now.
-      checks.push({ feature: "tiles", label: "Tiles", kind: "tile", run: async () => (await this.createTileSession(c.google_layer, key, c.google_region || g.region)) !== null });
-    }
-    if (checks.length === 0) checks.push(geocodingCheck);
-    const parts: string[] = [];
-    let ok = true;
-    for (const check of checks) {
-      let passed = false;
-      try {
-        await this.spend(auth, check.kind, c, check.feature);
-        passed = await check.run();
-      } catch (e) {
-        if (!(e instanceof ProblemException)) throw e;
-        passed = false;
-      }
-      if (!passed) ok = false;
-      parts.push(`${check.label}: ${passed ? "ok" : "failed"}`);
-    }
-    const detail = ok
-      ? `Connected: Google accepted the key for every configured service (${parts.join(", ")}).`
-      : `Google did not accept the key for every configured service (${parts.join(", ")}). Check the key, enable each failed API in Google Cloud, allow this server in the key restrictions, and check the monthly caps and quota.`;
-    return { ok, detail };
-  }
-
-  /** One call to a fixed Google host: https only, no redirects, a timeout, the key never in a log or an error text. */
-  private async googleCall(method: "GET" | "POST", url: string, headers: Record<string, string>, body?: unknown): Promise<{ status: number; json: Record<string, unknown> } | { error: string }> {
+  /** One pinned-https call to a fixed Google host. The key travels in the X-Goog-Api-Key
+   * header only, never in the query string, a log or an error text. Redirects are refused. */
+  private async googleCall(method: "GET" | "POST", url: string, key: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<{ status: number; body: Buffer; json: Record<string, unknown>; contentType: string } | { error: string }> {
     let host: string;
-    try {
-      host = new URL(url).hostname;
-    } catch {
-      return { error: "bad url" };
-    }
+    try { host = new URL(url).hostname; } catch { return { error: "bad url" }; }
     if (!GOOGLE_HOSTS.has(host)) return { error: "fixed hosts only" };
     try {
-      const res = await fetch(url, {
+      const resolved = await resolveWebhookUrl(url);
+      if ("error" in resolved) return { error: resolved.error };
+      const r = await requestPinnedHttpsBody(resolved.target, {
         method,
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...headers },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json", "X-Goog-Api-Key": key,
+          ...(url.includes("geocode.googleapis.com") ? { "X-Goog-FieldMask": "results.formattedAddress,results.location,results.placeId" } : {}),
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        timeoutMs, maxResponseBytes: 4_000_000,
       });
       let json: Record<string, unknown> = {};
-      try {
-        const j = (await res.json()) as unknown;
-        if (j && typeof j === "object") json = j as Record<string, unknown>;
-      } catch {
-        json = {};
-      }
-      return { status: res.status, json };
-    } catch (e) {
-      return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" };
-    }
+      try { const j = JSON.parse(r.body.toString("utf8")) as unknown; if (j && typeof j === "object") json = j as Record<string, unknown>; } catch { json = {}; }
+      return { status: r.status, body: r.body, json, contentType: r.headers["content-type"] ?? "image/png" };
+    } catch { return { error: "request failed" }; }
   }
 
-  private googleGet(url: string, extraHeaders: Record<string, string> = {}) {
-    return this.googleCall("GET", url, extraHeaders);
-  }
-
-  /** One POST to a fixed Google host (Places/Routes): the key in a header only. */
-  private googlePost(url: string, key: string, fieldMask: string, body: unknown) {
-    return this.googleCall("POST", url, { "Content-Type": "application/json", "x-goog-api-key": key, "x-goog-fieldmask": fieldMask }, body);
+  private async googleGet(url: string, key: string): Promise<{ status: number; json: Record<string, unknown> } | { error: string }> {
+    const r = await this.googleCall("GET", url, key);
+    return "error" in r ? r : { status: r.status, json: r.json };
   }
 
   private googleFail(): ProblemException {
@@ -471,9 +369,8 @@ export class MapsGoogleService {
     throw new ProblemException(403, "module_forbidden", { detail: "You cannot use sites or dashboard." });
   }
 
-  /** One paid call against the per-person minute rate, the daily cap and the monthly cap of its feature
-   * (9446: counted in the database under a row lock; at the cap with the hard stop on, refused and not counted). */
-  private async spend(auth: AuthContext, kind: "geocode" | "tile", c?: MapGoogleCfg, feature?: GoogleFeature): Promise<void> {
+  /** One paid call against the per-person minute rate and the daily cap. */
+  private async spend(auth: AuthContext, kind: "geocode" | "tile"): Promise<void> {
     const perMinute = kind === "geocode" ? GOOGLE_RATE_LIMITS.geocodePerMinute : GOOGLE_RATE_LIMITS.tilePerMinute;
     const perDay = kind === "geocode" ? GOOGLE_RATE_LIMITS.geocodePerDay : GOOGLE_RATE_LIMITS.tilePerDay;
     const waitMinute = await this.limiter.hit(`maps-google:${kind}:user:${auth.user.id}`, perMinute, 60_000);
@@ -490,149 +387,38 @@ export class MapsGoogleService {
     }
   }
 
-  /** The paid doors share one gate: map use, Google on, the feature on, a stored key. 404 while off, nothing spent. */
-  private async gate(auth: AuthContext, feature: "geocoding" | "places" | "routing"): Promise<{ c: MapGoogleCfg; key: string }> {
-    await this.requireMapUse(auth);
-    const c = await this.cfg(auth);
-    const g = this.block(c);
-    if (!c.google_enabled || !g.enabled || !g[feature] || (feature === "geocoding" && c.geocoding_provider !== "google")) {
-      throw problems.notFound("Google Maps is not switched on for this feature (Settings > Screens > Map).");
-    }
-    const key = await this.secret(auth);
-    if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
-    return { c, key };
-  }
-
-  /** One counted Geocoding call behind the shared gate; returns the raw result records. 404 while off or keyless, 502 when Google does not answer. */
-  private async geocodingRecords(auth: AuthContext, params: Record<string, string>, withRegion: boolean): Promise<Record<string, unknown>[]> {
-    const { c, key } = await this.gate(auth, "geocoding");
-    await this.spend(auth, "geocode", c, "geocoding");
-    const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-    for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
-    url.searchParams.set("key", key);
-    if (withRegion && c.google_region) url.searchParams.set("region", c.google_region.toLowerCase());
-    const r = await this.googleGet(url.toString());
-    if ("error" in r || r.status !== 200) throw this.googleFail();
-    const results = Array.isArray(r.json.results) ? r.json.results : [];
-    return results.filter((item): item is Record<string, unknown> => !!item && typeof item === "object").slice(0, 5);
-  }
-
   /** GET /maps/google/geocode?q=... : address -> coordinates, through the server. 404 when Google is off or has no key. */
   async geocode(auth: AuthContext, raw: unknown): Promise<{ results: GooglePlace[] }> {
     const { q } = parse(geocodeQuerySchema, raw);
+    await this.requireMapUse(auth);
+    const c = await this.cfg(auth);
+    if (!c.google_enabled || c.geocoding_provider !== "google") {
+      throw problems.notFound("Google geocoding is off.");
+    }
+    const key = await this.secret(auth);
+    if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
+    await this.spend(auth, "geocode");
+    const url = new URL(`https://geocode.googleapis.com/v4/geocode/address/${encodeURIComponent(q)}`);
+    if (c.google_region) url.searchParams.set("regionCode", c.google_region.toUpperCase());
+    const r = await this.googleGet(url.toString(), key);
+    if ("error" in r || r.status !== 200) throw this.googleFail();
+    const results = Array.isArray(r.json.results) ? r.json.results : [];
     const out: GooglePlace[] = [];
-    for (const rec of await this.geocodingRecords(auth, { address: q }, true)) {
-      const loc = (rec.geometry as Record<string, unknown> | undefined)?.location as Record<string, unknown> | undefined;
-      const lat = typeof loc?.lat === "number" ? loc.lat : Number.NaN;
-      const lon = typeof loc?.lng === "number" ? loc.lng : Number.NaN;
+    for (const item of results.slice(0, 5)) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      const loc = ((rec.geometry as Record<string, unknown> | undefined)?.location ?? rec.location) as Record<string, unknown> | undefined;
+      const lat = typeof (loc?.lat ?? loc?.latitude) === "number" ? Number(loc?.lat ?? loc?.latitude) : Number.NaN;
+      const lon = typeof (loc?.lng ?? loc?.longitude) === "number" ? Number(loc?.lng ?? loc?.longitude) : Number.NaN;
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -85 || lat > 85 || lon < -180 || lon > 180) continue;
       out.push({
         lat,
         lon,
-        label: typeof rec.formatted_address === "string" ? rec.formatted_address : q,
-        place_id: typeof rec.place_id === "string" ? rec.place_id : undefined,
+        label: typeof (rec.formatted_address ?? rec.formattedAddress) === "string" ? String(rec.formatted_address ?? rec.formattedAddress) : q,
+        place_id: typeof (rec.place_id ?? rec.placeId) === "string" ? String(rec.place_id ?? rec.placeId) : undefined,
       });
     }
     return { results: out };
-  }
-
-  /** GET /maps/google/reverse?lat&lon : point -> address, through the server. Counted as geocoding. */
-  async reverse(auth: AuthContext, raw: unknown): Promise<{ results: GooglePlace[] }> {
-    const { lat, lon } = parse(reverseQuerySchema, raw);
-    const records = await this.geocodingRecords(auth, { latlng: `${lat},${lon}` }, false);
-    return {
-      results: records.map((rec) => ({
-        lat, lon,
-        label: typeof rec.formatted_address === "string" ? rec.formatted_address : `${lat}, ${lon}`,
-        place_id: typeof rec.place_id === "string" ? rec.place_id : undefined,
-      })),
-    };
-  }
-
-  /** GET /maps/google/places/autocomplete?q&session : place suggestions (Places API New, one billed session per search). */
-  async autocomplete(auth: AuthContext, raw: unknown): Promise<{ results: { place_id: string; label: string }[] }> {
-    const q = parse(autocompleteQuerySchema, raw);
-    const { c, key } = await this.gate(auth, "places");
-    await this.spend(auth, "geocode", c, "places");
-    const g = this.block(c);
-    const body: Record<string, unknown> = { input: q.q, sessionToken: q.session };
-    if (g.region) body.includedRegionCodes = [g.region.toLowerCase()];
-    if (q.lat !== undefined && q.lon !== undefined) body.locationBias = { circle: { center: { latitude: q.lat, longitude: q.lon }, radius: 50000 } };
-    const r = await this.googlePost("https://places.googleapis.com/v1/places:autocomplete", key, "suggestions.placePrediction.placeId,suggestions.placePrediction.text", body);
-    if ("error" in r || r.status !== 200) throw this.googleFail();
-    const suggestions = Array.isArray(r.json.suggestions) ? r.json.suggestions : [];
-    const out: { place_id: string; label: string }[] = [];
-    for (const s of suggestions.slice(0, 5)) {
-      const pred = (s as Record<string, unknown> | null)?.placePrediction as Record<string, unknown> | undefined;
-      const text = pred?.text as Record<string, unknown> | undefined;
-      if (typeof pred?.placeId === "string" && typeof text?.text === "string") out.push({ place_id: pred.placeId, label: text.text });
-    }
-    return { results: out };
-  }
-
-  /** GET /maps/google/places/:id?session : one place, trimmed to name, address and position. */
-  async place(auth: AuthContext, rawParams: unknown, rawQuery: unknown): Promise<GooglePlace & { name?: string }> {
-    const { id } = parse(placeParamSchema, rawParams);
-    const { session } = parse(placeQuerySchema, rawQuery);
-    const { c, key } = await this.gate(auth, "places");
-    await this.spend(auth, "geocode", c, "places");
-    const url = new URL(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`);
-    url.searchParams.set("sessionToken", session);
-    const r = await this.googleGet(url.toString(), { "x-goog-api-key": key, "x-goog-fieldmask": "id,displayName.text,formattedAddress,location" });
-    if ("error" in r || r.status !== 200) throw this.googleFail();
-    const loc = r.json.location as Record<string, unknown> | undefined;
-    const name = (r.json.displayName as Record<string, unknown> | undefined)?.text;
-    const lat = typeof loc?.latitude === "number" ? loc.latitude : Number.NaN;
-    const lon = typeof loc?.longitude === "number" ? loc.longitude : Number.NaN;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw this.googleFail();
-    return { lat, lon, label: typeof r.json.formattedAddress === "string" ? r.json.formattedAddress : (typeof name === "string" ? name : id), place_id: id, name: typeof name === "string" ? name : undefined };
-  }
-
-  /** GET /maps/google/route?points=lat,lon;... : road distance, time and line (Routes API, no live traffic). */
-  async route(auth: AuthContext, raw: unknown): Promise<{ found: boolean; distance_m?: number; duration_s?: number; polyline?: string }> {
-    const { points } = parse(routeQuerySchema, raw);
-    const pts = points.split(";").map((part) => { const [lat, lon] = part.split(",").map(Number); return { lat: lat!, lon: lon! }; });
-    const { c, key } = await this.gate(auth, "routing");
-    await this.spend(auth, "geocode", c, "routes");
-    const waypoint = (p: { lat: number; lon: number }) => ({ location: { latLng: { latitude: p.lat, longitude: p.lon } } });
-    const body = {
-      origin: waypoint(pts[0]!), destination: waypoint(pts[pts.length - 1]!),
-      intermediates: pts.slice(1, -1).map(waypoint),
-      travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE",
-    };
-    const r = await this.googlePost("https://routes.googleapis.com/directions/v2:computeRoutes", key, "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline", body);
-    if ("error" in r || r.status !== 200) throw this.googleFail();
-    const routes = Array.isArray(r.json.routes) ? r.json.routes : [];
-    const first = routes[0] as Record<string, unknown> | undefined;
-    if (!first) return { found: false };
-    const duration = typeof first.duration === "string" ? Number(first.duration.replace(/s$/, "")) : Number.NaN;
-    const polyline = (first.polyline as Record<string, unknown> | undefined)?.encodedPolyline;
-    return {
-      found: true,
-      distance_m: typeof first.distanceMeters === "number" ? first.distanceMeters : undefined,
-      duration_s: Number.isFinite(duration) ? duration : undefined,
-      polyline: typeof polyline === "string" ? polyline : undefined,
-    };
-  }
-
-  /** One fresh Map Tiles API session for a layer + region + key, or null when Google refuses. */
-  private async createTileSession(layer: GoogleLayer, key: string, region: string): Promise<{ session: string; expiry?: unknown } | null> {
-    const url = new URL("https://tile.googleapis.com/v1/createSession");
-    url.searchParams.set("key", key);
-    try {
-      const res = await fetch(url.toString(), {
-        method: "POST",
-        headers: { "User-Agent": USER_AGENT, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ mapType: layer, language: "en", ...(region ? { region } : {}) }),
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (res.status !== 200) return null;
-      const j = (await res.json()) as { session?: unknown; expiry?: unknown };
-      return typeof j.session === "string" && j.session ? { session: j.session, expiry: j.expiry } : null;
-    } catch {
-      return null;
-    }
   }
 
   /** The Map Tiles API session for one layer + region + key, created once and kept until shortly before it expires. */
@@ -641,11 +427,14 @@ export class MapsGoogleService {
     const cacheKey = googleSessionCacheKey(layer, region, key);
     const kept = this.sessions.get(cacheKey);
     if (kept && kept.until > now) return kept.token;
-    const created = await this.createTileSession(layer, key, region);
-    if (!created) return null;
-    const until = typeof created.expiry === "string" ? Date.parse(created.expiry) - 60_000 : now + 60 * 60_000;
-    this.sessions.set(cacheKey, { token: created.session, until: Number.isFinite(until) ? until : now + 60 * 60_000 });
-    return created.session;
+    const r = await this.googleCall("POST", "https://tile.googleapis.com/v1/createSession", key,
+      { mapType: layer, language: "en", ...(region ? { region } : {}) });
+    if ("error" in r || r.status !== 200) return null;
+    const j = r.json as { session?: unknown; expiry?: unknown };
+    if (typeof j.session !== "string" || !j.session) return null;
+    const until = typeof j.expiry === "string" ? Date.parse(j.expiry) - 60_000 : now + 60 * 60_000;
+    this.sessions.set(cacheKey, { token: j.session, until: Number.isFinite(until) ? until : now + 60 * 60_000 });
+    return j.session;
   }
 
   /** GET /maps/google/tiles/:layer/:z/:x/:y : one tile picture, passed through the server. 404 when Google tiles are off. */
@@ -653,7 +442,7 @@ export class MapsGoogleService {
     const p = parse(tileParamsSchema, raw);
     await this.requireMapUse(auth);
     const c = await this.cfg(auth);
-    if (!c.google_enabled || !this.block(c).enabled || c.tile_source !== "google" || !(p.layer === "roadmap" ? this.block(c).road_tiles : this.block(c).satellite)) {
+    if (!c.google_enabled || c.tile_source !== "google") {
       throw problems.notFound("Google tiles are off.");
     }
     // The layer is the admin's setting, never the caller's choice: a request for the other layer is
@@ -663,26 +452,15 @@ export class MapsGoogleService {
     }
     const key = await this.secret(auth);
     if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
-    await this.spend(auth, "tile", c, "tiles");
+    await this.spend(auth, "tile");
     const fetchTile = async (session: string): Promise<{ status: number; body: Buffer; contentType: string } | null> => {
       const url = new URL(`https://tile.googleapis.com/v1/2dtiles/${p.z}/${p.x}/${p.y}`);
       url.searchParams.set("session", session);
-      url.searchParams.set("key", key);
-      try {
-        const res = await fetch(url.toString(), {
-          method: "GET",
-          headers: { "User-Agent": USER_AGENT, Accept: "image/*" },
-          redirect: "manual",
-          signal: AbortSignal.timeout(TILE_TIMEOUT_MS),
-        });
-        if (res.status === 401 || res.status === 403) return null;
-        if (res.status !== 200) throw this.googleFail();
-        const buf = Buffer.from(await res.arrayBuffer());
-        return { status: res.status, body: buf, contentType: res.headers.get("content-type") ?? "image/png" };
-      } catch (e) {
-        if (e instanceof ProblemException) throw e;
-        throw this.googleFail();
-      }
+      const r = await this.googleCall("GET", url.toString(), key, undefined, TILE_TIMEOUT_MS);
+      if ("error" in r) throw this.googleFail();
+      if (r.status === 401 || r.status === 403) return null;
+      if (r.status !== 200) throw this.googleFail();
+      return { status: r.status, body: r.body, contentType: r.contentType };
     };
     let session = await this.sessionFor(p.layer, key, c.google_region);
     if (!session) throw this.googleFail();

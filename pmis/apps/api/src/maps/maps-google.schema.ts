@@ -19,13 +19,6 @@ export const mapGoogleKeyPutSchema = z
     path: ['key'],
   });
 
-/** POST /settings/map-google-key/test body: a key to test before saving, or empty to test the stored key. The test calls each configured Google service once. */
-export const mapGoogleKeyTestSchema = z
-  .object({
-    key: z.string().trim().regex(/^[A-Za-z0-9_-]{20,100}$/).optional(),
-  })
-  .strict();
-
 /** GET /maps/google/geocode query: the address to look up, 1 to 200 characters. */
 export const geocodeQuerySchema = z
   .object({
@@ -54,13 +47,10 @@ export const reverseQuerySchema = z
 
 /** GET /maps/google/places/autocomplete query: text, the billed session, an optional bias point. */
 export const autocompleteQuerySchema = z
-  .object({
     q: z.string().trim().min(1).max(200),
     session: z.string().trim().min(1).max(100),
     lat: z.coerce.number().min(-85).max(85).optional(),
     lon: z.coerce.number().min(-180).max(180).optional(),
-  })
-  .strict();
 
 /** GET /maps/google/places/:id path and query. */
 export const placeParamSchema = z.object({ id: z.string().trim().min(1).max(300) }).strict();
@@ -68,7 +58,6 @@ export const placeQuerySchema = z.object({ session: z.string().trim().min(1).max
 
 /** GET /maps/google/route query: 2 to 25 points as "lat,lon;lat,lon". */
 export const routeQuerySchema = z
-  .object({
     points: z
       .string()
       .trim()
@@ -82,8 +71,6 @@ export const routeQuerySchema = z
           return extra === undefined && Number.isFinite(la) && Number.isFinite(lo) && la >= -85 && la <= 85 && lo >= -180 && lo <= 180;
         });
       }, { message: "2 to 25 points as lat,lon separated by ;" }),
-  })
-  .strict();
 
 /** A globally routable IP address: no private, loopback, link-local, CGNAT, documentation,
  * benchmarking, multicast or reserved range, and no IPv4-mapped IPv6 hiding a private IPv4. */
@@ -123,7 +110,6 @@ export function isPublicHttpsUrl(raw: string): boolean {
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":") || host.startsWith("[")) return isPublicIpAddress(host);
   return host.includes(".");
-}
 
 const httpsUrl = z.string().trim().max(500).refine((v) => v === "" || isPublicHttpsUrl(v), { message: "An https address on a public host." });
 const tileTemplate = z.string().trim().max(500).refine(
@@ -133,7 +119,6 @@ const tileTemplate = z.string().trim().max(500).refine(
 
 /** PUT /settings/map-alternative-provider body (contract 0.15.9994). The key is write-only. */
 export const mapAlternativePutSchema = z
-  .object({
     reason: z.string().trim().min(3).max(1000),
     enabled: z.boolean(),
     provider_name: z.string().trim().max(100),
@@ -145,7 +130,6 @@ export const mapAlternativePutSchema = z
     key: z.string().trim().min(8).max(200).optional(),
     clear_key: z.boolean().optional(),
     clear: z.boolean().optional(),
-  })
   .strict()
   .refine((v) => !(v.key && v.clear_key), { message: "Save a key, or clear it, not both.", path: ["key"] })
   .refine((v) => !v.enabled || v.geocode_base_url !== "" || v.route_base_url !== "" || v.tile_url_template !== "", {
@@ -154,28 +138,17 @@ export const mapAlternativePutSchema = z
 
 /** POST /settings/map-alternative-provider/test body: entered values, or empty to test the stored configuration. */
 export const mapAlternativeTestSchema = z
-  .object({
     geocode_base_url: httpsUrl.optional(),
     route_base_url: httpsUrl.optional(),
     tile_url_template: tileTemplate.optional(),
-    key: z.string().trim().min(8).max(200).optional(),
-  })
-  .strict();
 
 /** GET /maps/alternative/tiles/:z/:x/:y path. */
 export const altTileParamsSchema = z
-  .object({
     z: z.coerce.number().int().min(0).max(19),
     x: z.coerce.number().int().min(0),
     y: z.coerce.number().int().min(0),
-  })
-  .strict()
   .refine((v) => v.x < 2 ** v.z && v.y < 2 ** v.z, { message: "The tile is outside the world." });
 
 /** GET /maps/alternative/places/autocomplete query (session accepted for symmetry, never sent out). */
 export const altAutocompleteQuerySchema = z
-  .object({
-    q: z.string().trim().min(1).max(200),
     session: z.string().trim().min(1).max(100).optional(),
-  })
-  .strict();

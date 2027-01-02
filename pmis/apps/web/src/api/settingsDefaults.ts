@@ -32,6 +32,19 @@ const useSettingsDefaults = () =>
   useQuery({ queryKey: ['settings-defaults'], retry: false, staleTime: 60_000, queryFn: () => api.get<SettingsDefaults>('/settings/engine/defaults') });
 
 /**
+ * Whether a setting was never saved (must-have م-12): the defaults reader lists only settings with an audit row, so
+ * a key with no row was never saved and the page shows the shipped default. The reader is admin-only; outside an
+ * admin page the answer is "not never-saved" rather than a wrong note.
+ */
+export function useNeverSaved(key: string): boolean {
+  const q = useSettingsDefaults();
+  return useMemo(() => {
+    if (!q.data) return false;
+    return !q.data.items.some((row) => row.key === key);
+  }, [q.data, key]);
+}
+
+/**
  * The sections (and tabs) with a Changed dot: a setting changed when its shipped value differs from its current value.
  * The section comes from the settings registry declaration carried on the row (the single catalogue); a key with no
  * declared section gets no dot, never a wrong one. No key-to-section catalogue is kept in code.

@@ -55,7 +55,7 @@ describe('Google Maps settings (0.15.9635)', () => {
     expect(res.body.sections.map).toEqual(SEED);
     const st = await plain.api.call('get', '/maps/google/status');
     expect(st.status).toBe(200);
-    expect(st.body).toEqual({ available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '', features: { geocoding: false, places: false, routing: false, road_tiles: false, satellite: false, street_view: false, click_pin: false } });
+    expect(st.body).toEqual({ available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '' });
     const key = await admin.api.call('get', '/settings/map-google-key');
     expect(key.status).toBe(200);
     expect(key.body.key_configured).toBe(false);
@@ -198,9 +198,7 @@ describe('Google paid-door guards (unit)', () => {
       call: async (_a: unknown, sql: { strings: string[] }) =>
         sql.strings.join('').includes('ui_features_json')
           ? { sections: { map: { google_enabled: true, tile_source: 'google', geocoding_provider: 'google', google_layer: 'roadmap', google_region: 'LY' } } }
-          : sql.strings.join('').includes('maps_google_usage_add')
-            ? { allowed: true, used: 1, alert_now: false }
-            : enc,
+          : enc,
     };
     const access = {
       hasGrant: async (_a: unknown, m: string) => (opts.grants ?? ['sites']).includes(m),
@@ -291,48 +289,6 @@ describe('Google paid-door guards (unit)', () => {
     expect(counts.size).toBe(0);
     const ok = await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
     expect(ok.contentType).toBe('image/png');
-  });
-
-  it('tests the entered or stored key against every configured service, never returning it', async () => {
-    // The fake setting configures all four services (geocoding provider google,
-    // tile source google, every feature switch at its default on).
-    const fn = vi.fn(async (url: string) => {
-      const u = String(url);
-      if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-test', expiry: new Date(Date.now() + 3_600_000).toISOString() }) };
-      const host = new URL(u).hostname;
-      if (host === 'places.googleapis.com' || host === 'routes.googleapis.com') return { status: 200, json: async () => ({}) };
-      return { status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) };
-    });
-    vi.stubGlobal('fetch', fn);
-    const { svc } = fakeMaps();
-    const entered = await svc.testKey(auth, { key: 'ENTERED-FAKE-GOOGLE-KEY-0000000000' });
-    expect(entered.ok).toBe(true);
-    expect(JSON.stringify(entered)).not.toContain('ENTERED-FAKE');
-    const called = fn.mock.calls.map((c) => String(c[0]));
-    expect(called.some((u) => u.includes('maps.googleapis.com/maps/api/geocode/json'))).toBe(true);
-    expect(called.some((u) => u.includes('places.googleapis.com/v1/places:autocomplete'))).toBe(true);
-    expect(called.some((u) => u.includes('routes.googleapis.com/directions/v2:computeRoutes'))).toBe(true);
-    expect(called.some((u) => u.includes('tile.googleapis.com/v1/createSession'))).toBe(true);
-    for (const label of ['Geocoding: ok', 'Places: ok', 'Routes: ok', 'Tiles: ok']) expect(entered.detail).toContain(label);
-    const stored = await svc.testKey(auth, {});
-    expect(stored.ok).toBe(true);
-    expect(JSON.stringify(stored)).not.toContain(KEY);
-    // One refused service fails the test by name; the others are still tested,
-    // nothing falls back to another service or provider.
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      const u = String(url);
-      if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-test' }) };
-      const host = new URL(u).hostname;
-      if (host === 'places.googleapis.com') return { status: 403, json: async () => ({}) };
-      if (host === 'routes.googleapis.com') return { status: 200, json: async () => ({}) };
-      return { status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) };
-    }));
-    const refused = await svc.testKey(auth, { key: 'ENTERED-FAKE-GOOGLE-KEY-0000000000' });
-    expect(refused.ok).toBe(false);
-    expect(refused.detail).toContain('Places: failed');
-    expect(refused.detail).toContain('Geocoding: ok');
-    expect(JSON.stringify(refused)).not.toContain('ENTERED-FAKE');
-    await expect(svc.testKey(auth, { key: 'short' })).rejects.toSatisfy((e: unknown) => statusOf(e) === 422);
   });
 
   it('serves paid tiles with a private cache header, never public', async () => {

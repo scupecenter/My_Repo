@@ -8,7 +8,7 @@ import { PINNED_RECORDS_MAX, setRecordPinned, visitRecord, type RecRef } from '@
 /** Item 5: records the visit (recent list, last seen state) and shows the pin button of a record page. */
 export function RecordPin({ rec, signature }: { rec: RecRef; signature: string }) {
   const { t } = useTranslation();
-  useEffect(() => { visitRecord(rec, signature); }, [rec.id, rec.code, rec.name, rec.path, signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { visitRecord(rec, signature); }, [rec.id, rec.code, rec.name, rec.path, signature]); // eslint-disable-line react-hooks/exhaustive-deps -- visit recorded per record identity fields and signature, not per object identity
   const { pins, setPins, ready, full: listFull } = usePinList();
   const key = recPinKey(rec.id);
   const on = pins.includes(key);

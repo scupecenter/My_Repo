@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'maps_providers') base = await this.mapsProvidersRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -587,6 +588,30 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+  /** Maps providers: central connection state + outbox deliveries/DLQ + sync links. */
+  private async mapsProvidersRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    await this.access.requireRegions('dashboard', 'view');
+    const rows0 = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(
+      Prisma.sql`SELECT maps_provider_report_json() AS r`);
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'test_status', label_en: 'Test', label_ar: 'الاختبار', kind: 'text' },
+      { code: 'tested_at', label_en: 'Tested at', label_ar: 'وقت الاختبار', kind: 'date' },
+      { code: 'test_fresh', label_en: 'Test fresh', label_ar: 'الاختبار حديث', kind: 'text' },
+      { code: 'delivered', label_en: 'Delivered', label_ar: 'المسلّمة', kind: 'number' },
+      { code: 'dlq', label_en: 'Dead letter', label_ar: 'الميتة', kind: 'number' },
+      { code: 'links', label_en: 'Site links', label_ar: 'روابط المواقع', kind: 'number' },
+      { code: 'last_outcome_at', label_en: 'Last outcome', label_ar: 'آخر نتيجة', kind: 'date' },
+    ];
+    const rows: Item[] = (rows0[0]?.r.rows ?? []).map((r) => ({
+      ...r,
+      test_fresh: r.test_fresh === true ? 'yes' : 'no',
+      delivered: Number(r.delivered ?? 0), dlq: Number(r.dlq ?? 0), links: Number(r.links ?? 0),
+    }));
+    return this.finish(def, p, by, columns, rows, false);
   }
 
   /**

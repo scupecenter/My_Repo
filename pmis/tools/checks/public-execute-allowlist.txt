@@ -43,9 +43,6 @@ channels_admin() # channels door/state: body checks actor/admin before read or w
 channels_features() # channels door/state: body checks actor/admin before read or write
 channels_features_state() # channels door/state: body checks actor/admin before read or write
 channels_open() # channels door/state: body checks actor/admin before read or write
-dashboard_share_create(p jsonb, p_reason text) # dashboard share door: token-checked resolve; create/revoke check actor ownership
-dashboard_share_resolve(p_token text) # dashboard share door: token-checked resolve; create/revoke check actor ownership
-dashboard_share_revoke(p_id uuid, p_reason text) # dashboard share door: token-checked resolve; create/revoke check actor ownership
 data_reset_deleting() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 deleg_covers(p_id uuid, p_module text, p_action "PermissionAction") # permission/actor resolver: called by RLS policies and definer doors for every session; reads only the caller's own grants, no direct table write
 deleg_effective(p_id uuid) # permission/actor resolver: called by RLS policies and definer doors for every session; reads only the caller's own grants, no direct table write
@@ -79,6 +76,8 @@ pmo_plc_governance_settings() # read-only predicate/lookup used by doors and pol
 pmo_plc_governance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
 pmo_plc_tolerance_settings() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 pmo_plc_tolerance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
+pmo_risks_change_linkage_fill() # trigger function (12610): fills the mandatory PMO linkage on system site-change proposals and historical direct-approved rows from the record's own site/creator/batch; no direct table write beyond the row being written
+pmo_risks_change_linkage_visible(p_register_key text, p_project_ref text, p_created_by uuid, p_site_id uuid) # RLS policy resolver (12610): called by the restrictive risks/change_control isolation policy for every session; reads only the caller's project grants and the record site's project, no direct table write
 project_directory_json() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 region_references(p_region integer) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 register_is_locked(p_key text) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
