@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { DraftBar, useDraft } from '@/components/DraftBar';
 import { legacyKey } from '@/components/SavedViews';
@@ -14,6 +14,23 @@ import { Sites } from './Sites';
 
 /** P10 (contract 0.12.12, owner answers Q115 and Q117): saved views on the server for every list screen, sharing, and server-side drafts. */
 const options = async (u: Parameters<typeof readSelectOptions>[0]) => (await readSelectOptions(u, screen.getByTestId('views-select'))).map((o) => o.label);
+
+/** LNK-4-CRIT: replace the clipboard for one test and hand back its restore. */
+const stubClipboard = (writeText: ((text: string) => Promise<void>) | undefined) => {
+  const original = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
+  Object.defineProperty(window.navigator, 'clipboard', { value: writeText ? { writeText } : undefined, configurable: true });
+  return () => {
+    if (original) Object.defineProperty(window.navigator, 'clipboard', original);
+    else Reflect.deleteProperty(window.navigator, 'clipboard');
+  };
+};
+
+const linkView = {
+  id: '5a000000-0000-4000-8000-0000000000aa', screen_key: 'audit-log', name: 'Link view', filters: {}, columns: {}, sort: [], stripped_columns: 0,
+  owner: { id: '5a000000-0000-4000-8000-000000000002', display_name: 'Demo User 01' }, owner_left: false, is_owner: true,
+  shared: false, audience: null, can_edit: true, can_share: true, is_active: true, version: 1, imported: false,
+  created_at: '2027-01-02T00:00:00Z', updated_at: '2027-01-02T00:00:00Z',
+};
 
 describe('saved views as tabs', () => {
   it('shows the default view and each saved view as a tab, and arrow keys move between them', async () => {
@@ -144,6 +161,45 @@ describe('saved views on the list screens', () => {
     await pickSelect(u, screen.getByTestId('views-select'), { name: /Lead view/ });
     expect(screen.getByTestId('views-stripped')).toHaveTextContent('2 hidden columns left out');
     expect(screen.getByTestId('views-owner-left')).toBeInTheDocument();
+  });
+
+  it('copies the shareable /views/<id> link from the copy button, and reports a clipboard failure instead of staying silent', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/saved-views`, () => HttpResponse.json({ can_share: 'all', can_manage: false, items: [linkView] })));
+    const u = userEvent.setup();
+    renderApp(<AuditLog />);
+    await screen.findAllByTestId(/^audit-table-row-/);
+    await pickSelect(u, screen.getByTestId('views-select'), { name: /Link view/ });
+
+    const writeText = vi.fn(async (_text: string) => undefined);
+    let restore = stubClipboard(writeText);
+    try {
+      await u.click(await screen.findByTestId('views-copy-link'));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(writeText.mock.calls[0]?.[0]).toContain(`/views/${linkView.id}`);
+      expect(await screen.findByText('Link copied')).toBeInTheDocument();
+    } finally { restore(); }
+
+    const denied = vi.fn(async (_text: string) => { throw new Error('clipboard denied'); });
+    restore = stubClipboard(denied);
+    try {
+      await u.click(screen.getByTestId('views-copy-link'));
+      expect(await screen.findByText('The link could not be copied. Copy the address from the browser bar instead.')).toBeInTheDocument();
+    } finally { restore(); }
+
+    restore = stubClipboard(undefined);
+    try {
+      await u.click(screen.getByTestId('views-copy-link'));
+      await waitFor(() => expect(screen.getAllByText('The link could not be copied. Copy the address from the browser bar instead.').length).toBeGreaterThan(1));
+    } finally { restore(); }
+  });
+
+  it('reports an unreadable view_id in the address instead of dropping it silently', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/saved-views`, () => HttpResponse.json({ can_share: 'none', can_manage: false, items: [] })));
+    renderApp(<AuditLog />, { route: '/?view_id=5a000000-0000-4000-8000-0000000000bb' });
+    expect(await screen.findByText(/This view link is not available to you/)).toBeInTheDocument();
+    expect(screen.queryByTestId('views-copy-link')).toBeNull();
   });
 
   it('is in Arabic too', async () => {
