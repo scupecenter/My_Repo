@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { createHash, createHmac, createSign, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -27,6 +29,7 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -36,6 +39,7 @@ const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
 };
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar', 'schedule'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** Connector registrations live in the one framework registry
  *  (framework/connector-templates.ts: jira, teams and erp templates, #3862).
@@ -125,6 +129,22 @@ const configSchema = z.object({
   oracle_api_version: z.string().trim().regex(/^[0-9]+(\.[0-9]+){1,4}$/).optional(),
   oracle_organization_code: z.string().trim().min(1).max(60).optional(),
   oracle_resource: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
+  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
+  system_name: z.string().trim().min(1).max(120).optional(),
+  company_code: z.string().trim().min(1).max(60).optional(),
+  issuer: z.string().trim().min(1).max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
+  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  schedule_provider: z.enum(['ms_project', 'p6']).optional(),
+  file_format: z.enum(['mpp', 'xml', 'xer']).optional(),
+  calendar_provider: z.enum(['google', 'outlook']).optional(),
+  calendar_id: z.string().trim().min(1).max(500).optional(),
+  client_id: z.string().trim().min(1).max(500).optional(),
+  tenant_id: z.string().trim().min(1).max(200).optional(),
+  timezone: z.string().trim().min(1).max(80).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -386,6 +406,65 @@ const zoomMeetingBody = z.object({
   reason,
 }).strict();
 
+const scheduleLinkBody = z.object({
+  entity_type: z.enum(['task', 'site']),
+  local_id: z.string().trim().min(1).max(200),
+  external_id: z.string().trim().min(1).max(512),
+  wbs: z.string().trim().max(100).optional(),
+  external_key: z.string().trim().max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
+  local_version: z.string().max(200).optional(),
+  external_version: z.string().max(200).optional(),
+  predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
+  planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  reason,
+}).strict();
+const scheduleImportBody = z.object({
+  template: z.literal('schedule-import'),
+  version: z.literal(1),
+  provider: z.enum(['ms_project', 'p6']),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
+  mode: z.enum(['preview', 'apply']).default('apply'),
+  // One explicit confirmation for the writing door: apply without it writes nothing.
+  confirm: z.boolean().default(false),
+  tasks: z.array(z.object({
+    external_id: z.string().trim().min(1).max(512),
+    wbs: z.string().trim().max(100).optional(),
+    name: z.string().trim().max(300).optional(),
+    planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
+    entity_type: z.enum(['task', 'site']).optional(),
+    local_id: z.string().trim().min(1).max(200).optional(),
+  }).strict()).max(5000),
+  file_ref: z.string().trim().max(1000).optional(),
+  reason,
+}).strict();
+
+
+const calendarLinkBody = z.object({
+  entity_type: z.enum(['task', 'record', 'site']),
+  local_id: z.string().trim().min(1).max(200),
+  external_event_id: z.string().trim().min(1).max(512).optional(),
+  title: z.string().trim().max(300).optional(),
+  start: z.string().trim().max(100).optional(),
+  end: z.string().trim().max(100).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
+  local_version: z.string().max(200).optional(),
+  external_version: z.string().max(200).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  reason,
+}).strict();
+const calendarPullBody = z.object({
+  time_min: z.string().trim().max(100).optional(),
+  time_max: z.string().trim().max(100).optional(),
+  reason,
+}).strict();
+
+
+
 const PUBLIC_LIMIT = 120;
 
 /** Jira activation proof: a successful connection test leaves this server-only entry in the
@@ -604,6 +683,12 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
  * {"webhook_url?", "bot_token?", "signing_secret?", "client_secret?"}, encrypted, never returned.
  * OAuth (signed single-use state), connection test, channel list, threaded replies, signed inbound
  * events and interactions, and a scheduler that drains the queue every minute once enabled.
+ * Channel chat (migration 9615): channel messages (Block Kit) and inbound channel events, via
+ * Calendar sync (migration 9621): task dates to and from an external calendar, plus busy times.
+ * The stored secret is the OAuth client secret or a service-account JSON key; access tokens are
+ * acquired by the service, never hardcoded.
+ * Project schedule sync (migration 9622): import/export of project schedules, WBS, tasks and
+ * dependencies. The stored secret is the provider API token, used only for API calls.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
@@ -689,7 +774,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     unifiedScheduler.register('connector_maintenance', 3_600_000, () =>
       gated(this.db, 'connector_maintenance', () => this.connectorMaintenance())
         .catch((e: unknown) => this.log.warn(`connector_maintenance failed: ${e instanceof Error ? e.message : 'error'}`)));
-  }
 
   async onModuleDestroy(): Promise<void> {
     for (const code of ['zoom_sync', 'teams_dispatch', 'slack_dispatch', 'ext_sync', 'connector_maintenance']) {
@@ -697,7 +781,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
     if (this.syncBusy) await this.syncBusy.catch(() => undefined);
-  }
 
   private async zoomQueueTick(): Promise<void> {
     if (this.zoomBusy) return;
@@ -705,19 +788,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!s.enabled || !s.secret) return;
     this.zoomBusy = this.zoomProcessQueue({ reason: 'Automatic Zoom queue processing (zoom_sync).' }, true);
     try { await this.zoomBusy; } finally { this.zoomBusy = null; }
-  }
 
   /** Zoom door: the signed zoom_sync job in the background, the signed-in admin otherwise. */
   private doorZoom(sql: Prisma.Sql, job: boolean): Promise<Json> {
     return job ? this.doorJob(sql, 'zoom_sync') : this.door(sql);
-  }
 
-  /**
    * Release publish transport (9991): pinned https only — the target was
    * resolved once and every address validated public, redirects are never
    * followed, so the sealed secret cannot be steered to a private/internal
    * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
-   */
   private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
     (target, secret, body) => requestPinnedHttps(target, {
       method: 'POST',
@@ -725,6 +804,39 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       body,
       timeoutMs: 10_000,
     });
+  private readonly log = new Logger('external-integrations');
+
+   * One outbound provider call through the proven egress door: resolve once, validate every
+   * address, connect only to the pinned addresses, never follow redirects, cap the reply.
+   * No bare fetch: a configured URL can never steer the socket to a private address through a
+   * second DNS answer. A reply that is not a JSON object (when JSON is expected) is logged
+   * structured and reported as parseError so callers fail closed instead of reading it as {}.
+  private async providerRequest(
+    url: string,
+    init: { method?: string; headers: Record<string, string>; body?: string; timeoutMs: number; expectJson?: boolean },
+  ): Promise<{ status: number; ok: boolean; data: Json; parseError: boolean }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const reply = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method ?? 'GET', headers: init.headers, body: init.body,
+      timeoutMs: init.timeoutMs, maxResponseBytes: 8 * 1024 * 1024,
+    let data: Json = {};
+    let parseError = false;
+    if (init.expectJson) {
+      const text = reply.body.toString('utf8').trim();
+      try {
+        const parsed: unknown = text ? JSON.parse(text) : null;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('reply is not a JSON object');
+        data = parsed as Json;
+      } catch (e) {
+        parseError = true;
+        this.log.warn(JSON.stringify({
+          event: 'provider_invalid_json', host: resolved.target.host, status: reply.status,
+          error: e instanceof Error ? e.message : 'invalid JSON',
+        }));
+      }
+    return { status: reply.status, ok: reply.status >= 200 && reply.status < 300, data, parseError };
+
   private encKey(): Buffer {
     return this.encKeys()[0]!;
   }
@@ -1021,26 +1133,27 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (kind === 'onedrive' && !b.config.drive_id && !b.config.user_principal_name
         && b.config.auth_mode !== 'delegated_refresh') {
         missing.push({ path: '/config/user_principal_name', code: 'invalid', message: 'A drive owner (or a drive ID) is required to enable OneDrive.' });
-      }
       if (missing.length > 0) throw problems.validation(missing);    }
     if (b.enabled && kind === 'teams' && b.config.graph_enabled && b.config.client_id && !/^[0-9a-fA-F-]{36}$/.test(b.config.client_id)) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Teams Graph client_id must be a GUID.' }]);
-    }
     if (b.enabled && kind === 'slack' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
-    }
     if (b.enabled && kind === 'slack' && !effectiveEnv.webhook_url && !effectiveEnv.bot_token) {
       throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required to enable this integration.' }]);
-    }
     if (b.enabled && kind === 'zoom' && !b.config.client_id) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Zoom client_id is required to enable this integration.' }]);
-    }
     if (b.enabled && kind === 'zoom' && (b.config.auth_mode ?? 'server_to_server') === 'server_to_server' && !b.config.account_id) {
       throw problems.validation([{ path: '/config/account_id', code: 'invalid', message: 'A Zoom account_id is required for server-to-server OAuth.' }]);
-    }
     if (b.enabled && kind === 'zoom' && !effectiveEnv.client_secret) {
       throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'A Zoom client_secret is required to enable this integration.' }]);
-    }
+    if (b.enabled && kind === 'schedule' && b.config.file_format
+      && ((b.config.schedule_provider === 'p6' && b.config.file_format === 'mpp')
+        || (b.config.schedule_provider === 'ms_project' && b.config.file_format === 'xer'))) {
+      throw problems.validation([{ path: '/config/file_format', code: 'invalid', message: 'The file format does not belong to the chosen schedule provider (MS Project: mpp/xml, P6: xer/xml).' }]);
+    if (b.enabled && kind === 'schedule' && (!b.config.schedule_provider || !b.config.project_key)) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A schedule provider and project key are required to enable this integration.' }]);
+    if (b.enabled && kind === 'calendar' && (!b.config.calendar_provider || !b.config.calendar_id)) {
+      throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar provider and calendar id are required to enable this integration.' }]);
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
@@ -1393,6 +1506,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!error && 'target' in resolved) {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
+        const res = await this.providerRequest(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
@@ -1400,10 +1514,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             record_register: env.record_register, record_id: env.record_id,
           }),
           timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+          timeoutMs: 10_000, expectJson: true,
         });
         let body: Json = {};
         try { body = JSON.parse(res.body.toString('utf8')) as Json; } catch { body = {}; }
         if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
+        const body = res.data;
+        if (!res.ok) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
       } catch {
@@ -1479,10 +1596,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (cfg.config.direction === 'inbound') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to push.' });
-    }
     if (system === 'erp' && typeof cfg.config.company_code !== 'string') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is not fully configured.' });
-    }
     // Jira (migration 9625): map the entity to its Jira issue type and the payload status to its
     // Jira status before anything is stored or sent; unmapped values pass through unchanged.
     const storedPayload: Json = { ...b.payload };
@@ -1495,6 +1610,31 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const localStatus = storedPayload.status;
         if (typeof localStatus === 'string' && localStatus) {
           storedPayload.status = this.jiraStatus(localStatus, cfg.config);
+    const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
+      ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
+    const s = await this.setting(system);
+    let error: string | null = null;
+    if (!s.secret || typeof s.config.base_url !== 'string') {
+      error = 'integration is not fully configured';
+    } else {
+      const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
+      const bad = await checkWebhookUrl(url);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        try {
+          const res = await this.providerRequest(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+            body: JSON.stringify({
+              system, entity_type: ev.entity_type, local_id: ev.local_id,
+              external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
+              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
+            }),
+            timeoutMs: 10_000,
+          });
+          if (!res.ok) error = `provider answered ${res.status}`;
+        } catch {
+          error = 'provider request failed';
         }
       }
     }
@@ -1849,6 +1989,21 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const error = graphChannel
       ? await this.teamsPostChannel(s.config, env, b.title, b.text)
       : await this.teamsPostWebhook(s.config, env, b);
+    const bad = await checkWebhookUrl(webhookUrl);
+    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
+    if (!error) {
+      try {
+        const res = await this.providerRequest(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.teamsCard(s.config, b)),
+          timeoutMs: 10_000,
+        });
+        if (!res.ok) error = `provider answered ${res.status}`;
+      } catch {
+        error = 'provider request failed';
+      }
+    }
     return this.door(Prisma.sql`SELECT teams_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text) AS r`);
   }
@@ -1931,6 +2086,394 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private teamsCloud(config: Json): (typeof TEAMS_CLOUDS)[TeamsCloud] {
     const cloud = typeof config.cloud === 'string' && config.cloud in TEAMS_CLOUDS ? (config.cloud as TeamsCloud) : 'global';
     return TEAMS_CLOUDS[cloud];
+
+  // ---- Channel chat (migration 9615) ----
+  private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
+    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
+    if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
+    return {
+      blocks: [
+        { type: 'header', text: { type: 'plain_text', text: b.title.slice(0, 150), emoji: true } },
+        { type: 'section', text: { type: 'mrkdwn', text: `${b.event_type} · ${where}\n${b.text}` } },
+      ],
+    };
+  }
+
+  /** Posts one notification to the configured channel (bot API when a bot token is set, else the incoming webhook). A provider failure keeps the message queued with the error. */
+  async slackNotify(raw: unknown): Promise<Json> {
+    const b = parse(notifyBody, raw);
+    const s = await this.setting('slack');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
+    if (!/^https:\/\/[^/\s]+/.test(webhookUrl) && !botToken) {
+      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
+    const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
+    if (!allowed.includes(b.event_type)) {
+      throw problems.validation([{ path: '/event_type', code: 'invalid', message: 'This event type is not enabled for Channel chat.' }]);
+    const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
+      channel: s.config.channel, workspace_name: s.config.workspace_name, entity_type: b.entity_type,
+      local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
+      dedup_key: randomUUID(), payload: {},
+    })}::jsonb, ${b.reason}::text) AS r`);
+    let error: string | null = null;
+    let externalId: string | null = null;
+    if (botToken) {
+      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+      const url = `${apiBase}/chat.postMessage`;
+      const bad = await checkWebhookUrl(url);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        try {
+          const res = await this.providerRequest(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+            body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
+            timeoutMs: 10_000, expectJson: true,
+          });
+          const data = res.data;
+          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
+          else externalId = typeof data.ts === 'string' ? data.ts : null;
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    } else {
+      const bad = await checkWebhookUrl(webhookUrl);
+          const res = await this.providerRequest(webhookUrl, {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.slackBlocks(s.config, b)),
+            timeoutMs: 10_000,
+          if (!res.ok) error = `provider answered ${res.status}`;
+    return this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text, ${externalId}::text) AS r`);
+
+  async slackMessages(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT slack_messages_json() AS r`);
+
+  /** Verifies a Slack Events API call: v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret. */
+  private async requireSlackEvents(signature: string | undefined, timestamp: string | undefined, rawBody: Buffer | undefined, ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`ext-webhook:slack:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('slack', true);
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const signingSecret = typeof env.signing_secret === 'string' ? env.signing_secret : '';
+    if (!s.enabled || !signingSecret) throw problems.unauthenticated('This integration is off.');
+    const ts = Number(timestamp ?? '');
+    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+      throw problems.unauthenticated('The webhook signature does not match.');
+    const base = `v0:${ts}:${(rawBody ?? Buffer.alloc(0)).toString('utf8')}`;
+    const expected = `v0=${createHmac('sha256', signingSecret).update(base).digest('hex')}`;
+    const given = (signature ?? '').trim().toLowerCase();
+    const ok = given.length === expected.length
+      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+
+  async slackEvents(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    await this.requireSlackEvents(signature, timestamp, rawBody, ip);
+    if (body.type === 'url_verification' && typeof body.challenge === 'string') {
+      return { challenge: body.challenge };
+    const inner = (body.event as Json) ?? {};
+    const payload = {
+      channel: typeof inner.channel === 'string' ? inner.channel : null,
+      workspace_name: typeof body.team_domain === 'string' ? body.team_domain : null,
+      entity_type: typeof inner.entity_type === 'string' ? inner.entity_type : null,
+      local_id: typeof inner.local_id === 'string' ? inner.local_id : null,
+      event_type: typeof inner.type === 'string' ? inner.type : typeof body.type === 'string' ? body.type : 'event',
+      title: '',
+      text: typeof inner.text === 'string' ? inner.text : '',
+      // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: body,
+    return this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
+
+  // ---- Calendar sync (migration 9621) ----
+  private calTokenCache = new Map<string, { token: string; exp: number }>();
+
+  /**
+   * Access token for the configured provider, acquired from the stored secret (never hardcoded):
+   * Google takes a service-account JSON key (RS256 JWT exchange); Outlook takes the client-credentials
+   * flow (client_id + tenant_id in config, client_secret in the secret); a plain pasted Bearer token is
+   * used as-is. Tokens are cached in memory until a minute before expiry.
+   */
+  private async calendarAccessToken(provider: string, config: Json, secret: string): Promise<string> {
+    const cacheKey = `${provider}:${(config.calendar_id as string) ?? ''}`;
+    const cached = this.calTokenCache.get(cacheKey);
+    if (cached && cached.exp > Date.now() / 1000 + 60) return cached.token;
+    let token: string | null = null;
+    let exp = 0;
+    if (provider === 'google') {
+      try {
+        const key = JSON.parse(secret) as Json;
+        if (typeof key.client_email === 'string' && typeof key.private_key === 'string') {
+          const now = Math.floor(Date.now() / 1000);
+          const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+          const claims = Buffer.from(JSON.stringify({
+            iss: key.client_email, scope: 'https://www.googleapis.com/auth/calendar',
+            aud: 'https://oauth2.googleapis.com/token', exp: now + 3600, iat: now,
+          })).toString('base64url');
+          const unsigned = `${header}.${claims}`;
+          const sig = createSign('RSA-SHA256').update(unsigned).sign(key.private_key as string, 'base64url');
+          const res = await this.providerRequest('https://oauth2.googleapis.com/token', {
+            method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${sig}`)}`,
+          if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
+          token = data.access_token; exp = now + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
+      } catch {
+        token = null;
+    } else if (provider === 'outlook') {
+      const clientId = config.client_id as string | undefined;
+      const tenant = config.tenant_id as string | undefined;
+      if (clientId && tenant) {
+          const res = await this.providerRequest(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+            body: `client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(secret)}&scope=${encodeURIComponent('https://graph.microsoft.com/.default')}&grant_type=client_credentials`,
+          token = data.access_token; exp = Math.floor(Date.now() / 1000) + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
+          token = null;
+    if (!token && /^[A-Za-z0-9._-]{16,}$/.test(secret.trim())) {
+      // Fallback: the secret is a pasted Bearer access token, used as-is.
+      token = secret.trim(); exp = Math.floor(Date.now() / 1000) + 600;
+    if (!token) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached with the stored credentials.' });
+    this.calTokenCache.set(cacheKey, { token, exp });
+    return token;
+
+  private async calendarSetting(): Promise<{ provider: string; calendarId: string; config: Json; secret: string }> {
+    const s = await this.setting('calendar');
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync is off. A System Admin enables it in Settings first.' });
+    const provider = typeof s.config.calendar_provider === 'string' ? s.config.calendar_provider : '';
+    const calendarId = typeof s.config.calendar_id === 'string' ? s.config.calendar_id : '';
+    if (provider !== 'google' && provider !== 'outlook') {
+      throw problems.validation([{ path: '/config/calendar_provider', code: 'invalid', message: 'A calendar provider is required.' }]);
+    if (!calendarId) {
+      throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar id is required.' }]);
+    return { provider, calendarId, config: s.config, secret: s.secret };
+
+  async saveCalendarLink(raw: unknown): Promise<Json> {
+    const b = parse(calendarLinkBody, raw);
+    const { provider, calendarId } = await this.calendarSetting();
+    const payload = { ...b, provider, calendar_id: calendarId };
+    return this.door(Prisma.sql`SELECT calendar_link_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+
+  async listCalendarLinks(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT calendar_links_json() AS r`);
+
+  /** Pushes one link to the provider and records the result; the event log is the audit trail. */
+  async pushCalendarLink(linkId: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), linkId);
+    const b = parse(pushBody, raw);
+    const { provider, calendarId, config, secret } = await this.calendarSetting();
+    const ev = await this.door(Prisma.sql`SELECT calendar_event_outbound(${linkId}::uuid, ${randomUUID()}::text, ${b.reason}::text) AS r`);
+    const token = await this.calendarAccessToken(provider, config, secret);
+    const tz = typeof config.timezone === 'string' ? config.timezone : undefined;
+    const start = typeof ev.start === 'string' ? ev.start : null;
+    const end = typeof ev.end === 'string' ? ev.end : null;
+    let externalId: string | null = typeof ev.external_event_id === 'string' ? ev.external_event_id : null;
+    const googleTime = (v: string | null) => (v ? (/T00:00:00/.test(v) ? { date: v.slice(0, 10) } : { dateTime: v, timeZone: tz }) : undefined);
+    const body = provider === 'google'
+      ? { summary: ev.title, start: googleTime(start), end: googleTime(end),
+          extendedProperties: { private: { sham_entity_type: ev.entity_type, sham_local_id: ev.local_id } } }
+      : { subject: ev.title,
+          start: start ? { dateTime: start, timeZone: tz ?? 'UTC' } : undefined,
+          end: end ? { dateTime: end, timeZone: tz ?? 'UTC' } : undefined };
+    const url = provider === 'google'
+      ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`
+      : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`;
+    try {
+      const res = await this.providerRequest(url, {
+        method: externalId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body), timeoutMs: 10_000, expectJson: true,
+      });
+      const data = res.data;
+      if (!res.ok) error = `provider answered ${res.status}`;
+      else externalId = typeof data.id === 'string' ? data.id : externalId;
+      if (!error && !externalId) error = 'provider returned no event id';
+    } catch {
+      error = 'provider request failed';
+    const marked = await this.door(Prisma.sql`SELECT calendar_event_mark(${ev.event_id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text, ${externalId}::text) AS r`);
+    return { ...ev, ...marked };
+
+  /** Lists the provider events in the window and applies each through calendar_event_inbound. */
+  async pullCalendar(raw: unknown): Promise<Json> {
+    const b = parse(calendarPullBody, raw);
+    const timeMin = b.time_min ?? new Date().toISOString();
+    const timeMax = b.time_max ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
+    let items: Json[];
+      const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
+        headers: { Authorization: `Bearer ${token}` },
+        timeoutMs: 15_000, expectJson: true,
+      if (!res.ok || res.parseError) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+      items = ((data.items as Json[]) ?? []).map((e) => {
+        const priv = (((e.extendedProperties as Json) ?? {}).private as Json) ?? {};
+        const start = (e.start as Json) ?? {};
+        const end = (e.end as Json) ?? {};
+        return {
+          provider, calendar_id: calendarId, external_event_id: e.id,
+          title: typeof e.summary === 'string' ? e.summary : '',
+          start: typeof start.dateTime === 'string' ? start.dateTime : typeof start.date === 'string' ? start.date : null,
+          end: typeof end.dateTime === 'string' ? end.dateTime : typeof end.date === 'string' ? end.date : null,
+          event_type: 'update',
+          entity_type: typeof priv.sham_entity_type === 'string' ? priv.sham_entity_type : null,
+          local_id: typeof priv.sham_local_id === 'string' ? priv.sham_local_id : null,
+          external_version: typeof e.etag === 'string' ? e.etag : null,
+          payload: e,
+        };
+      const url = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events?$filter=start/dateTime ge '${encodeURIComponent(timeMin)}' and end/dateTime le '${encodeURIComponent(timeMax)}'&$top=250`;
+      items = ((data.value as Json[]) ?? []).map((e) => {
+          title: typeof e.subject === 'string' ? e.subject : '',
+          start: typeof start.dateTime === 'string' ? start.dateTime : null,
+          end: typeof end.dateTime === 'string' ? end.dateTime : null,
+          entity_type: null, local_id: null,
+          external_version: typeof e.changeKey === 'string' ? e.changeKey : null,
+    let applied = 0; let duplicates = 0; let conflicts = 0; let unlinked = 0;
+    for (const item of items) {
+      const r = await this.door(Prisma.sql`SELECT calendar_event_inbound(${JSON.stringify(item)}::jsonb, ${b.reason}::text) AS r`);
+      if (r.duplicate === true) duplicates++;
+      else if (r.status === 'conflict') conflicts++;
+      else if (typeof r.note === 'string' && r.note.startsWith('unlinked')) unlinked++;
+      else applied++;
+    return { provider, calendar_id: calendarId, received: items.length, applied, duplicates, conflicts, unlinked };
+
+  /** Reads busy times from the provider (busy blocks only, never event details). */
+  async calendarFreeBusy(timeMin: string | undefined, timeMax: string | undefined): Promise<Json> {
+    const min = timeMin ?? new Date().toISOString();
+    const max = timeMax ?? new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
+      const res = await this.providerRequest('https://www.googleapis.com/calendar/v3/freeBusy', {
+        method: 'POST',
+        body: JSON.stringify({ timeMin: min, timeMax: max, items: [{ id: calendarId }] }),
+        timeoutMs: 10_000, expectJson: true,
+      const cals = (data.calendars as Json) ?? {};
+      const cal = (cals[calendarId] as Json) ?? {};
+      return { provider, calendar_id: calendarId, busy: (cal.busy as unknown[]) ?? [] };
+    const res = await this.providerRequest('https://graph.microsoft.com/v1.0/me/calendar/getSchedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        schedules: [calendarId],
+        startTime: { dateTime: min, timeZone: 'UTC' }, endTime: { dateTime: max, timeZone: 'UTC' },
+        availabilityViewInterval: 60,
+      }),
+      timeoutMs: 10_000, expectJson: true,
+    });
+    if (!res.ok || res.parseError) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+    const data = res.data;
+    const first = ((data.value as Json[]) ?? [])[0] ?? {};
+    return { provider, calendar_id: calendarId, busy: (first.scheduleItems as unknown[]) ?? [] };
+
+  // ---- Project schedule sync (migration 9622) ----
+  private async scheduleSetting(): Promise<{ provider: string; projectKey: string; config: Json; secret: string }> {
+    const s = await this.setting('schedule');
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Project schedule sync is off. A System Admin enables it in Settings first.' });
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : '';
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    if (provider !== 'ms_project' && provider !== 'p6') {
+      throw problems.validation([{ path: '/config/schedule_provider', code: 'invalid', message: 'A schedule provider is required.' }]);
+    if (!/^[A-Z][A-Z0-9_]{1,19}$/.test(projectKey)) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required.' }]);
+    return { provider, projectKey, config: s.config, secret: s.secret };
+
+  async saveScheduleLink(raw: unknown): Promise<Json> {
+    const b = parse(scheduleLinkBody, raw);
+    const { provider, projectKey } = await this.scheduleSetting();
+    const payload = { ...b, provider, project_key: projectKey };
+    return this.door(Prisma.sql`SELECT schedule_link_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+
+  async listScheduleLinks(): Promise<Json> {
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : null;
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : null;
+    return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text) AS r`);
+
+  /** The system-generated schedule import template for the configured provider (MS Project and
+   *  P6 are separate provider positions): identity, structure and field map the import verifies. */
+  async scheduleImportTemplate(): Promise<Json> {
+      template: 'schedule-import',
+      version: 1,
+      provider,
+      providers: ['ms_project', 'p6'],
+      project_key: typeof s.config.project_key === 'string' ? s.config.project_key : null,
+      fields: [
+        { name: 'external_id', required: true, type: 'string', max_length: 512 },
+        { name: 'wbs', required: false, type: 'string', max_length: 100 },
+        { name: 'name', required: false, type: 'string', max_length: 300 },
+        { name: 'planned_start', required: false, type: 'date' },
+        { name: 'planned_finish', required: false, type: 'date' },
+        { name: 'predecessors', required: false, type: 'string[]', default: [] },
+        { name: 'entity_type', required: false, type: 'enum', values: ['task', 'site'] },
+        { name: 'local_id', required: false, type: 'string', max_length: 200 },
+      field_map: { external_id: 'link.external_id', local_id: 'link.local_id', wbs: 'link.wbs',
+        planned_start: 'link.planned_start', planned_finish: 'link.planned_finish', predecessors: 'link.predecessors' },
+      modes: ['preview', 'apply'],
+      requires_confirmation_for_apply: true,
+      tasks: [],
+
+  /** System template only: identity/provider/project must match the stored setting or the whole
+   *  file is refused. Preview classifies new/existing/duplicate/conflict writing nothing; apply
+   *  refuses whole on any conflict (no partial), SQL pre-validates every row before any write. */
+  async importSchedule(raw: unknown): Promise<Json> {
+    const b = parse(scheduleImportBody, raw);
+    if (b.provider !== provider || b.project_key !== projectKey) {
+      throw problems.validation([{ path: '/provider', code: 'invalid', message: 'The file belongs to another schedule provider or project; nothing was applied.' }]);
+    const stored = await this.listScheduleLinks();
+    const storedLinks = ((stored.items as Json[]) ?? []).map((l) => ({
+      entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''), external_id: String(l.external_id ?? ''),
+    }));
+    const seen = new Map<string, string>(); const tasks: typeof b.tasks = []; const items: Json[] = [];
+    let duplicates = 0; let conflicts = 0;
+    for (let i = 0; i < b.tasks.length; i += 1) {
+      const task = b.tasks[i]!;
+      const pairing = `${task.entity_type ?? ''}\u0000${task.local_id ?? ''}`;
+      const prior = seen.get(task.external_id);
+      const sameExternal = storedLinks.find((l) => l.external_id === task.external_id);
+      const sameLocal = task.local_id ? storedLinks.find((l) => l.entity_type === (task.entity_type ?? 'task') && l.local_id === task.local_id) : undefined;
+      if (prior !== undefined && prior === pairing) { duplicates += 1; items.push({ row: i + 1, status: 'duplicate', external_id: task.external_id }); continue; }
+      if (prior !== undefined || (sameExternal && task.local_id && sameExternal.local_id !== task.local_id) || (sameLocal && sameLocal.external_id !== task.external_id)) {
+        conflicts += 1; items.push({ row: i + 1, status: 'conflict', external_id: task.external_id }); continue;
+      seen.set(task.external_id, pairing); tasks.push(task);
+      items.push({ row: i + 1, status: sameExternal ? 'existing' : 'new', external_id: task.external_id });
+    const classified = { template: b.template, version: b.version, provider, project_key: projectKey,
+      requires_confirmation: b.mode !== 'apply' || !b.confirm,
+      previewed: items.filter((x) => x.status === 'new').length, existing: items.filter((x) => x.status === 'existing').length,
+      duplicates, conflicts, items };
+    if (b.mode === 'preview') return { ...classified, mode: 'preview', imported: 0 };
+    if (!b.confirm) return { ...classified, mode: 'apply', status: 'confirmation_required', imported: 0 };
+    if (conflicts > 0) return { ...classified, mode: 'apply', status: 'refused', imported: 0 };
+    const rest: Record<string, unknown> = { ...b };
+    delete rest.confirm;
+    const payload = { ...rest, tasks, provider, project_key: projectKey };
+    const applied = await this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    return { ...applied, ...classified, mode: 'apply' };
+
+  /** Exports the linked schedule: posts it to the provider API when one is configured, else returns the payload for file download. */
+  async exportSchedule(raw: unknown): Promise<Json> {
+    const { provider, projectKey, config, secret } = await this.scheduleSetting();
+    const run = await this.door(Prisma.sql`SELECT schedule_run_start(${provider}::text, ${projectKey}::text, 'export'::text, NULL::text, ${b.reason}::text) AS r`);
+    const payload = await this.door(Prisma.sql`SELECT schedule_export_json(${provider}::text, ${projectKey}::text) AS r`);
+    const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
+    if (!baseUrl) {
+      const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid, 'processed'::text, 'export payload returned for file download'::text, NULL::jsonb) AS r`);
+      return { ...run, ...marked, payload };
+    const url = baseUrl.replace(/\/$/, '');
+    const bad = await checkWebhookUrl(url);
+    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
+    if (!error) {
+        const res = await this.providerRequest(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+          body: JSON.stringify(payload),
+          timeoutMs: 30_000,
+        });
+        if (!res.ok) error = `provider answered ${res.status}`;
+        error = 'provider request failed';
+    const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'exported'}::text, NULL::jsonb) AS r`);
+    return { ...run, ...marked };
+
+  // ---- Release management (FT-43) ----
+  async listReleases(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT releases_json() AS r`);
   }
 
   /** Client-credentials token for the configured tenant/app; cached in memory only, never stored or logged. */

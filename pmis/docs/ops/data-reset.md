@@ -315,6 +315,11 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | jira_sync_runs | KEEP | External tracker sync runs (migration 9625): scheduled and manual sync passes with counts. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
+| schedule_links | KEEP | Schedule links (migration 9622): local rows linked to provider schedule tasks, WBS and dependencies. Integration history. |
+| schedule_runs | KEEP | Schedule runs (migration 9622): import/export runs with counts. Integration audit history. |
+| calendar_links | KEEP | Calendar links (migration 9621): local rows linked to provider events, dates and sync state. Integration history. |
+| calendar_events | KEEP | Calendar sync events (migration 9621): the deduplicated inbound/outbound event log. Integration audit history. |
+| slack_messages | KEEP | Channel chat messages (migration 9615): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
 | teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |

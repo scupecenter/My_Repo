@@ -235,6 +235,10 @@ import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogService } from './dashboard/change-log.service';
+import { OutboundController } from './integrations/outbound.controller';
+import { ScheduleSettingsController } from './integrations/external-integrations.controller';
+import { CalendarSettingsController } from './integrations/external-integrations.controller';
+import { SlackSettingsController, SlackEventsController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { SlackService } from './integrations/slack.service';
 import { M365FilesService } from './integrations/m365-files.service'; // 99966 sharepoint/onedrive (own line)
@@ -660,6 +664,16 @@ GuestAccessController,
       DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
       // 0.15.431 (own line)
       MarketplaceController, UpdaterMarketplaceRemoteController,
+      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      ScheduleSettingsController, // schedule (own line)
+      CalendarSettingsController, // calendar (own line)
+      SlackSettingsController, SlackEventsController, // slack (own line)
+      TeamsSettingsController, TeamsWebhookController, // teams (own line)
+      ForecastMethodController, // 0.15.474 (own line)
+      CurveSourceController, // 0.15.1190 (own line)
+      DashboardFlowController, DashboardFlowSettingsController,
+      ProgressCurveController, // 0.15.1190 (own line)
+      ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
