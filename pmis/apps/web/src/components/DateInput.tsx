@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react';
-import { useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { forwardRef, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -32,7 +32,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'def
   'data-testid'?: string;
 };
 
-export function DateInput({ value, onChange, className = '', min, max, disabled, picker: withPicker = true, 'data-testid': testid, ...rest }: Props) {
+export const DateInput = forwardRef<HTMLInputElement, Props>(function DateInput({ value, onChange, className = '', min, max, disabled, picker: withPicker = true, 'data-testid': testid, ...rest }: Props, ref) {
   const { t } = useTranslation();
   const [text, setText] = useState(value ?? '');
   const [seen, setSeen] = useState(value ?? '');
@@ -58,6 +58,7 @@ export function DateInput({ value, onChange, className = '', min, max, disabled,
     <span className={wrap} dir="ltr">
       <input
         {...rest}
+        ref={ref}
         data-testid={testid}
         min={min} max={max}
         type="text" inputMode="numeric" dir="ltr" autoComplete="off" spellCheck={false}
@@ -76,4 +77,4 @@ export function DateInput({ value, onChange, className = '', min, max, disabled,
         onChange={(e) => { if (e.target.value) { setText(e.target.value); onChange(e); } }} />}
     </span>
   );
-}
+});

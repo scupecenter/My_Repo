@@ -1,0 +1,1 @@
+- Security (Strix 2026-12-18, item 25): the capacity-sizer tool escapes every dynamic value reaching innerHTML (esc now covers the single quote too), and tests/check.mjs refuses unescaped innerHTML and exercises a real XSS payload through the header, scenario name and import paths.

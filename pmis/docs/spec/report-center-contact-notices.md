@@ -2,7 +2,7 @@
 
 - **Items:** #852; must-haves m-12 (settings), m-37 (opt-in/opt-out), m-38 (template, zero figures), m-39
   (per-contact failure handling), m-40 (per-contact log), P1-16 (stakeholder + communications-plan links).
-- **Migration:** 10120 (`10120_report_company_contact_notices`, mirror `db/sql/10120_report_company_contact_notices.sql`).
+- **Migration:** 10120 (`202701021354_report_company_contact_notices`, mirror `db/sql/202701021354_report_company_contact_notices.sql`).
 - **Depends on:** R1-1 (PR #3920, migration 10000) for the delivery register, the `reports.company_contacts` key and
   setter, the `report_contact_notice_failed` kind and the reports permission actions. This PR branches from main, so
   the two register tables it writes are carried as an interface copy (`CREATE TABLE IF NOT EXISTS`, identical to

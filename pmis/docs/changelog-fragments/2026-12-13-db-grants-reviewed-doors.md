@@ -1,0 +1,3 @@
+## 2026-12-13 (DbGrants): Registering two reviewed functions in the grant-check baseline list
+- **Changed:** Two functions already on main were registered in `tools/checks/db-grants-baseline.txt` after reviewing their bodies: `idm_installer_unlock` accepts only a member of the migrator role, and `email_in_receive` is a sessionless gate verifying the shared token, the sender list and SPF/DKIM; so the grant-check warning no longer shows for them on every run. No change to roles, policies or functions.
+- **Changed:** The web raw-tables baseline list was updated with two screens already on main (attendance settings and legal-hold settings, one table in each), becoming 126 screens and 163 tables.

@@ -1,0 +1,46 @@
+# arc20-order: 627
+  /search:
+    get:
+      tags: [search]
+      operationId: globalSearch
+      summary: Global search across sites, registers, documents, meetings, people and contractors (0.15.19, F4)
+      description: |
+        Ctrl+K and the top-bar search. Each group is limited to what the caller may read: `sites` needs `view` on `sites` in the site's region; `registers` needs `view` on the register's module in the record's region; `documents` need `view` on `sites` in the site's region; `meetings` need `view` on `meetings` (a global meeting, or one of the caller's regions); `contractors` need `view` on `contractors`; `people` need `view` on `admin.users`. A group the caller cannot read is absent (no 403). Matching ignores case, the Arabic letter forms (alef, taa marbuta, yaa and alef maqsura), tashkeel, tatweel, Arabic-Indic digits and Latin diacritics. Read only: an item carries the route to open, and nothing changes.
+      parameters:
+        - { name: q, in: query, required: true, description: 'Text to find, 2 to 100 characters.', schema: { type: string, minLength: 2, maxLength: 100 } }
+        - name: types
+          in: query
+          description: 'Groups to search (default: all eight).'
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/SearchType' } }
+        - { name: limit, in: query, description: 'Items per group (1 to 10).', schema: { type: integer, minimum: 1, maximum: 10, default: 5 } }
+      responses:
+        '200':
+          description: Groups in the order of `types`, each with its visible total.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 628
+  /search/site-ids:
+    post:
+      tags: [search]
+      operationId: lookupSiteIds
+      summary: Many Site IDs at once, found and not found (0.15.19, F4)
+      description: |
+        The paste of a list of Site IDs (new lines, commas or spaces) in Ctrl+K. Matching ignores case and surrounding spaces. Only sites the caller may read (`view` on `sites`, in their regions) are found; any other ID, including one that exists but is out of reach, is listed in `not_found`, so the answer never shows whether a site exists elsewhere. Read only. Duplicates in the input are answered once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteIdLookupInput' }
+      responses:
+        '200':
+          description: The sites found (with the route to open) and the IDs not found, in input order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteIdLookupResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

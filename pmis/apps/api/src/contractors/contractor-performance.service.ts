@@ -18,9 +18,9 @@ const thresholdsSchema = z.object({
   }).strict(),
 }).strict();
 
-export type Level = 'ok' | 'amber' | 'red' | 'insufficient';
+export type Level = 'green' | 'amber' | 'red' | 'none';
 interface Pair { amber: number; red: number }
-export interface Thresholds {
+interface Thresholds {
   min_sample: number; snag_overdue_pct: Pair; snag_return_pct: Pair; quality_fail_pct: Pair; contract_expiry_days: Pair;
 }
 interface ThresholdsJson { thresholds: Thresholds; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
@@ -35,32 +35,32 @@ interface Row {
   acc_total: number; acc_passed: number;
 }
 
-const RANK: Record<Level, number> = { insufficient: 0, ok: 1, amber: 2, red: 3 };
+const RANK: Record<Level, number> = { none: 0, green: 1, amber: 2, red: 3 };
 
-/** A percentage measure: the share of `part` in `total`; "insufficient" below the least sample, else amber at or above amber and red at or above red. */
+/** A percentage measure: the share of `part` in `total`; "none" below the least sample, else amber at or above amber and red at or above red. */
 export function pctLevel(part: number, total: number, t: Pair, minSample: number): { pct: number | null; level: Level } {
-  if (total <= 0) return { pct: null, level: 'insufficient' };
+  if (total <= 0) return { pct: null, level: 'none' };
   const p = Math.round((part * 1000) / total) / 10;
-  if (total < minSample) return { pct: p, level: 'insufficient' };
-  return { pct: p, level: p >= t.red ? 'red' : p >= t.amber ? 'amber' : 'ok' };
+  if (total < minSample) return { pct: p, level: 'none' };
+  return { pct: p, level: p >= t.red ? 'red' : p >= t.amber ? 'amber' : 'green' };
 }
 
 /** Days left to the end of the nearest active contract: amber at or below amber, red at or below red (an ended contract is red). */
 export function expiryLevel(daysLeft: number | null, t: Pair): Level {
-  if (daysLeft === null) return 'insufficient';
-  return daysLeft <= t.red ? 'red' : daysLeft <= t.amber ? 'amber' : 'ok';
+  if (daysLeft === null) return 'none';
+  return daysLeft <= t.red ? 'red' : daysLeft <= t.amber ? 'amber' : 'green';
 }
 
 export function overall(levels: Level[]): Level {
-  const known = levels.filter((l) => l !== 'insufficient');
-  if (!known.length) return 'insufficient';
-  return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+  const known = levels.filter((l) => l !== 'none');
+  if (!known.length) return 'none';
+  return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), known[0]!);
 }
 
 /**
  * Contractor performance (migration 0180): computed on read from data that already exists, nothing is typed by a person and nothing is stored.
  *   delay days and issues  from `issues` of the party; snags from `snags` (responsible party; cancelled ones are not counted); quality from
- *   `quality_inspections` (a result of Pass or Fail counts, N/A and Pending do not); orders from `procurement_records` (open = the order status is
+ *   the quality register (a result of Pass or Fail counts, N/A and Pending do not); orders from the procurement register (open = the order status is
  *   not one of the closing statuses of the contractor rules); contract from the active rows of `external_party_contracts`, else the party's own end date.
  * The rows are those the caller's regions let it read (row security). The thresholds are the setting `contractors.performance`, edited in Settings.
  */
@@ -131,8 +131,10 @@ export class ContractorPerformanceService {
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
       WITH ${accCte} cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1),
-      iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status::text <> 'closed'))::int AS open, coalesce(sum(delay_days), 0)::int AS delay
-              FROM issues WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id),
+      iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status <> 'closed'))::int AS open, 0::int AS delay
+              FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.external_party_id AS party_id, (CASE WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(r.data ->> 'issue_status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text AS status
+                    FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND r.site_id IS NOT NULL AND (CASE WHEN r.data ->> 'raised_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (r.data ->> 'raised_date')::date END) IS NOT NULL ORDER BY r.entity_id, r.version_no DESC) i
+              WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id), -- no flow ever wrote issues.delay_days, so the sum was always 0; the register has no such field and the parity is a literal 0
       sn AS (SELECT responsible_party_id AS party_id, count(*)::int AS total,
                     (count(*) FILTER (WHERE status::text NOT IN ('closed', 'cancelled')))::int AS open,
                     (count(*) FILTER (WHERE target_date IS NOT NULL AND ((status::text NOT IN ('closed', 'cancelled') AND target_date < CURRENT_DATE)
@@ -140,10 +142,10 @@ export class ContractorPerformanceService {
                     (count(*) FILTER (WHERE return_count > 0))::int AS returned
              FROM snags WHERE responsible_party_id IS NOT NULL AND status::text <> 'cancelled' ${inPhase('site_id')} GROUP BY responsible_party_id),
       q AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE lower(btrim(result)) = 'fail'))::int AS failed
-            FROM quality_inspections WHERE party_id IS NOT NULL AND lower(btrim(result)) IN ('pass', 'fail') ${inPhase('site_id')} GROUP BY party_id),
+            FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) WHERE party_id IS NOT NULL AND lower(btrim(result)) IN ('pass', 'fail') ${inPhase('site_id')} GROUP BY party_id),
       o AS (SELECT pr.party_id, count(*)::int AS total,
                    (count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM cfg, unnest(cfg.cl) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))))::int AS open
-            FROM procurement_records pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
+            FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
       c AS (SELECT party_id, (count(*))::int AS active, min(end_date) FILTER (WHERE end_date IS NOT NULL) AS end_date
             FROM external_party_contracts WHERE status = 'active' GROUP BY party_id)
       SELECT p.id::text AS party_id, p.name, p.type::text AS type, p.is_active,

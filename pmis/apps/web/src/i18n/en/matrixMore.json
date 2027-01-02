@@ -1,0 +1,16 @@
+{
+  "matrixMore": {
+    "rule": "Rule",
+    "rule_any_one": "Any one holder",
+    "rule_all_members": "All members",
+    "level_count": "Levels",
+    "warn_title": "Check before you publish",
+    "self_approval_row": "{{names}} holds L1 and L2 of {{row}}: their submission is the final approval and needs re-authentication (B5).",
+    "skip_row": "{{names}} holds L1 and L2 on {{row}}: L2 is skipped and logged.",
+    "empty_cells": "These levels have no holder: {{list}}. Add a holder to L1 and to L2.",
+    "empty_cell_one": "{{name}}: {{level}} has no holder. L1 and L2 each need at least one.",
+    "refused": "The matrix was not saved.",
+    "kind_user": "person",
+    "kind_mixed": "mixed holders"
+  }
+}

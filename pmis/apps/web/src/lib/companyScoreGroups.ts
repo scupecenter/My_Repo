@@ -2,7 +2,7 @@
  * K6 (company score views): pure helpers for the ranking cards, the per-type tab and the dashboard block. The company type (CW contractor, TE vendor,
  * supplier, ...) comes from the contractor performance report by party id, so the score API is not changed.
  */
-export interface Scored { party_id: string; name: string; total: number | null }
+interface Scored { party_id: string; name: string; total: number | null }
 
 export const avgTotal = (items: Scored[]): number | null => {
   const v = items.map((i) => i.total).filter((x): x is number => x !== null);
@@ -19,5 +19,15 @@ export function typeSummary<T extends Scored>(items: T[], typeOf: (id: string) =
 /** Best first, a company without a total last. */
 export const bestFirst = <T extends Scored>(items: T[]): T[] => [...items].sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || a.name.localeCompare(b.name));
 
-/** The tone of a total: 75 and above is plain, lower is flagged, none is muted. */
-export const scoreTone = (v: number | null): string => (v === null ? 'bg-card2 text-mute' : v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk');
+import { rag, RAG_TONE, type RagThreshold } from './rag';
+
+/**
+ * The tone of a total. While the contractor_ranking context of Settings > RAG thresholds is on, the shared
+ * engine colours it (green/amber/red); while it is off, the historic rule stands: 75 and above is plain,
+ * lower is flagged, none is muted.
+ */
+export const scoreTone = (v: number | null, ctx?: RagThreshold | null): string => {
+  if (v === null) return 'bg-card2 text-mute';
+  const tone = rag(v, ctx);
+  return tone === 'none' ? (v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk') : RAG_TONE[tone];
+};

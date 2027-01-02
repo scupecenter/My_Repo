@@ -1,0 +1,132 @@
+# arc20-order: 518
+  /announcements:
+    get:
+      tags: [announcements]
+      operationId: listAnnouncements
+      summary: Announcements I sent (a System Admin sees all), newest first, with answer counts
+      description: Announcements I sent (a System Admin sees all), newest first, with answer counts
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Announcements.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/AnnouncementSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [announcements]
+      operationId: sendAnnouncement
+      summary: Send an announcement (System Admin, or a delegation of announcements.create)
+      description: |
+        The recipients are fixed when it is sent: active users matching `all` or any of the chosen users, groups, roles
+        (an assignment valid today) and departments, never the sender. 422 `validation_failed` with `errors[].code` =
+        `no_recipients` when nobody matches. Each recipient sees it as a blocking pop-up until they answer.
+      x-db-path: ann_send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnnouncementInput' }
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnnouncementSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 519
+  /announcements/{announcement_id}:
+    parameters:
+      - { name: announcement_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [announcements]
+      operationId: getAnnouncement
+      summary: One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
+      description: One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
+      responses:
+        '200':
+          description: Announcement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnnouncementDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 520
+  /announcements/{announcement_id}/responses:
+    parameters:
+      - { name: announcement_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [announcements]
+      operationId: listAnnouncementResponses
+      summary: Every recipient with their answer (sender or System Admin)
+      description: Every recipient with their answer (sender or System Admin)
+      parameters:
+        - { name: decision, in: query, schema: { type: string, enum: [agree, disagree, pending] } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Responses.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/AnnouncementResponse' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 521
+  /announcements/{announcement_id}/responses/export:
+    parameters:
+      - { name: announcement_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [announcements]
+      operationId: exportAnnouncementResponses
+      summary: All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
+      description: All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
+      responses:
+        '200':
+          description: 'CSV file (`Content-Disposition: attachment`).'
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 522
+  /announcements/{announcement_id}/respond:
+    parameters:
+      - { name: announcement_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [announcements]
+      operationId: respondToAnnouncement
+      summary: Answer an announcement addressed to me (once)
+      description: '`disagree` needs a `note` of at least 3 characters (422 `note_required`). A second answer is 409 `duplicate`. Not addressed to me: 404.'
+      x-db-path: ann_respond
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [agree, disagree] }
+                note: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '204': { description: 'Recorded.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
