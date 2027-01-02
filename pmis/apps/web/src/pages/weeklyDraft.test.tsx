@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
@@ -44,5 +44,23 @@ describe('B5: the weekly status draft of the site', () => {
     await u.click(screen.getByTestId('weekly-draft-copy'));
     await waitFor(() => expect(write).toHaveBeenCalled());
     expect(write.mock.calls[0]?.[0]).toContain('Civil works');
+  });
+
+  it('shows the milestone, progress, open issues and the stopped-at task as links above the text (AT-01)', async () => {
+    await signIn('pm');
+    renderApp(<SiteWeeklyDraft siteId={siteIdOf(0)} />);
+    await screen.findByTestId('weekly-draft-links');
+    const sid = siteIdOf(0);
+    expect(screen.getByTestId('weekly-link-milestone').getAttribute('href')).toMatch(new RegExp(`^/sites/${sid}\\?tab=stages&stage=[A-Za-z0-9_.-]+$`));
+    expect(screen.getByTestId('weekly-link-progress').getAttribute('href')).toBe(`/sites/${sid}`);
+    expect(within(screen.getByTestId(/^weekly-link-issue-/)).getByRole('link').getAttribute('href')).toMatch(/^\/registers\/issues\?record=[0-9a-f-]{36}$/);
+    expect(screen.getByTestId('weekly-link-stopped').getAttribute('href')).toMatch(new RegExp(`^/sites/${sid}\\?task=[0-9a-f-]{36}$`));
+  });
+
+  it('shows no stopped-at link when the site is not stopped', async () => {
+    await signIn('pm');
+    renderApp(<SiteWeeklyDraft siteId={siteIdOf(1)} />);
+    await screen.findByTestId('weekly-draft-links');
+    expect(screen.queryByTestId('weekly-link-stopped')).toBeNull();
   });
 });

@@ -26,7 +26,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   const { t } = useTranslation();
   const vr = useVirtualRows(rows.length);   // N-022: a long register renders only the rows near the viewport
   return (
-    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid} onScroll={vr.onScroll}>
+    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} onScroll={vr.onScroll} tabIndex={0} aria-label={t('viewMode.grid')}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('viewMode.grid')}</caption>
         <thead className="sticky top-0 z-10 bg-card">

@@ -11,6 +11,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // A heavy page (Register) needs ~1.5s just for its first server count on a quiet VM and ~4s under load; the 5000ms default kills the
+    // whole test before its waitFors finish ("Test timed out in 5000ms"). Pairs with #2950's asyncUtilTimeout 5000: the waitFor budget
+    // is useless if the test budget is the same size. No assertion is touched.
+    testTimeout: 30_000,
     env: { VITE_API_BASE_URL: 'http://localhost/api/v1' },
     setupFiles: ['src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],

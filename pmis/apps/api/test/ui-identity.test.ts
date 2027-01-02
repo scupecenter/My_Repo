@@ -33,6 +33,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '{"default_brand": "current", "allow_user_choice": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.identity'`);
+  await db.query(`UPDATE settings SET value = '{"name": "Telecom Site Delivery Workspace"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
   try {
     await db.query('SET ROLE pmis_migrator');
     await db.query(`DELETE FROM ui_assets WHERE key = 'logo'`);
@@ -506,5 +507,55 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
     expect(stored[0]!.ui_prefs.sidebar).toMatchObject({ badge_style: 'none' });
     expect(stored[0]!.ui_prefs.density).toBeUndefined();
     await put(admin, { default_brand: 'current', allow_user_choice: true, defaults: {}, reason: REASON }, etag(await read(admin)));
+  });
+});
+
+describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/public/product-name and /ui/public/manifest', () => {
+  const NAME = 'Telecom Site Delivery Workspace';
+  const anon = () => new Api(app);
+  const pub = () => anon().call('get', '/ui/public/product-name');
+  const putName = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/identity/product-name', body, tag === undefined ? {} : { 'If-Match': tag });
+
+  it('starts at the default name, readable without a session; the manifest carries the name and a short name', async () => {
+    const r = await pub();
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ name: NAME, is_default: true });
+    expect(typeof r.body.version).toBe('number');
+    const m = await anon().call('get', '/ui/public/manifest');
+    expect(m.status).toBe(200);
+    expect(String(m.headers['content-type'])).toContain('application/manifest+json');
+    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'TSDW', start_url: '/field', display: 'standalone' });
+  });
+
+  it('a System Admin changes it with a reason, a step-up and If-Match; audited; the manifest follows', async () => {
+    const tag = String((await pub()).body.version);
+    const res = await putName(admin, { name: '  Acme Delivery  ', reason: 'Rename for the pilot' }, tag);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ name: 'Acme Delivery', is_default: false });
+    expect(JSON.parse((await anon().call('get', '/ui/public/manifest')).text)).toMatchObject({ name: 'Acme Delivery', short_name: 'AD' });
+    const a = await q<{ before: any; after: any; reason: string }>(db, `SELECT before, after, reason FROM audit_log WHERE action = 'ui_product_name_update' AND entity_id = 'ui.product_name' ORDER BY id DESC LIMIT 1`);
+    expect(a[0]).toMatchObject({ before: { name: NAME }, after: { name: 'Acme Delivery' }, reason: 'Rename for the pilot' });
+  });
+
+  it('refuses a stale version, a repeat, a bad name, a missing reason, a missing step-up and a user without the right', async () => {
+    const cur = await pub();
+    const tag = String(cur.body.version);
+    expect((await putName(admin, { name: 'Acme Two', reason: 'Stale copy' }, String(Number(tag) + 5))).status).toBe(412);
+    expect((await putName(admin, { name: 'Acme Two', reason: 'No version' })).status).toBe(428);
+    expect((await putName(admin, { name: 'Acme Delivery', reason: 'Same again' }, tag)).status).toBe(409);
+    expect((await putName(admin, { name: 'X', reason: 'Too short' }, tag)).status).toBe(422);
+    expect((await putName(admin, { name: 'Y'.repeat(61), reason: 'Too long' }, tag)).status).toBe(422);
+    expect((await putName(admin, { name: 'Acme Two', reason: 'ab' }, tag)).status).toBe(422);
+    expect((await putName(admin, { name: 'Acme Two', reason: 'Extra field', extra: 1 }, tag)).status).toBe(422);
+    expect((await putName(noStep, { name: 'Acme Two', reason: 'No step up' }, tag)).status).toBe(401);
+    expect((await putName(plain, { name: 'Acme Two', reason: 'Not mine to change' }, tag)).status).toBe(403);
+    expect((await putName(regDelegate, { name: 'Acme Two', reason: 'One region only' }, tag)).status).toBe(403);
+    expect((await pub()).body.name).toBe('Acme Delivery');
+  });
+
+  it('an all-regions delegate of settings edit may change it', async () => {
+    const tag = String((await pub()).body.version);
+    expect((await putName(allDelegate, { name: NAME, reason: 'Back to the default' }, tag)).status).toBe(200);
+    expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
   });
 });

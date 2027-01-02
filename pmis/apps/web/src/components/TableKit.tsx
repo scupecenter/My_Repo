@@ -95,6 +95,9 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     move: (id: string, d: -1 | 1) => set((p) => moveCol(p, p.unpinned ? eff : defs, id, d)),
     drop: (id: string, onto: string) => set((p) => dropCol(p, p.unpinned ? eff : defs, id, onto)),
     toggle: (id: string) => set((p) => toggleCol(p, p.unpinned ? eff : defs, id)),
+    /** Column chooser: every column shown, or only the pinned ones (TA-1) */
+    showAll: () => set((p) => ({ ...p, hidden: [] })),
+    hideAll: () => set((p) => ({ ...p, hidden: eff.filter((d) => !d.pinned && !d.forbidden).map((d) => d.id) })),
     /** Display > Freeze the first columns */
     setPinned: (on: boolean) => set((p) => { const rest: Prefs = { ...p }; delete rest.unpinned; return on ? rest : { ...rest, unpinned: true }; }),
     resize: (id: string, px: number) => set((p) => resizeCol(p, defs, id, px)),
@@ -462,8 +465,12 @@ export function ColumnMenu({
 }) {
   const { t } = useTranslation();
   const ico = "btn px-1.5 py-1";
+  const [find, setFind] = useState("");
+  const [drag, setDrag] = useState<string | null>(null);
+  const q = find.trim().toLowerCase();
+  const shownCount = api.menuCols.filter((d) => d.pinned || !api.prefs.hidden.includes(d.id)).length;
   return (
-    <Popover.Root>
+    <Popover.Root onOpenChange={(o) => { if (!o) setFind(""); }}>
       <Tip text={t("table.columns")}>
         <Popover.Trigger asChild>
           <button
@@ -483,12 +490,35 @@ export function ColumnMenu({
           className="card z-50 w-80 p-3 text-sm shadow-lg"
           data-testid="cols-panel"
         >
+          <div className="mb-2 flex items-center gap-2">
+            <input
+              type="search"
+              className="input min-w-0 flex-1"
+              placeholder={t("table.cols_search")}
+              aria-label={t("table.cols_search")}
+              data-testid="cols-search"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+            <button type="button" className="btn" data-testid="cols-all" onClick={api.showAll}>{t("table.cols_all")}</button>
+            <button type="button" className="btn" data-testid="cols-none" onClick={api.hideAll}>{t("table.cols_none")}</button>
+          </div>
+          <p className="mb-1 text-xs text-mute" data-testid="cols-count">{t("table.cols_count", { shown: shownCount, total: api.menuCols.length })}</p>
           <ul className="max-h-72 space-y-1 overflow-y-auto">
             {api.menuCols.map((d, i) => {
+              if (q && !label(d.id).toLowerCase().includes(q)) return null;
               const shown = d.pinned || !api.prefs.hidden.includes(d.id),
                 px = api.prefs.width[d.id] ?? d.w;
               return (
-                <li key={d.id} className="flex items-center gap-1">
+                <li
+                  key={d.id}
+                  className="flex items-center gap-1"
+                  draggable={!d.pinned}
+                  data-testid={`col-row-${d.id}`}
+                  onDragStart={() => setDrag(d.id)}
+                  onDragOver={(e) => { if (drag && !d.pinned) e.preventDefault(); }}
+                  onDrop={(e) => { e.preventDefault(); if (drag && drag !== d.id && !d.pinned) api.drop(drag, d.id); setDrag(null); }}
+                >
                   <label className="flex flex-1 items-center gap-2 truncate">
                     <input
                       type="checkbox"

@@ -357,6 +357,22 @@ describe('delegation targets', () => {
     expect(row).toHaveTextContent('may re-delegate');
   });
 
+  it('a full delegation limited to modules: the picker shows with Full, and the row lists the module', async () => {
+    await signIn('pm'); await stepUpDone();
+    const u = userEvent.setup();
+    renderApp(<Delegation />);
+    await u.click(await screen.findByTestId('deleg-new'));
+    expect(screen.queryByTestId('deleg-modules')).toBeNull();
+    await u.click(screen.getByTestId('deleg-kind-role'));
+    await waitFor(() => expect(within(screen.getByTestId('deleg-target')).getAllByRole('option').length).toBeGreaterThan(2));
+    await u.selectOptions(screen.getByTestId('deleg-target'), within(screen.getByTestId('deleg-target')).getAllByRole('option')[1] as HTMLOptionElement);
+    await u.click(screen.getByTestId('deleg-scope-full'));
+    await u.click(await screen.findByTestId('deleg-module-sites'));
+    await reasonAndSave(u, 'delegation-dialog', 'Cover for sites only');
+    const row = await screen.findByTestId(/^deleg-row-/);
+    expect(row).toHaveTextContent('sites');
+  });
+
   it('refuses giving both, or neither, target shape', async () => {
     await signIn('pm'); await stepUpDone();
     const base = { scope: 'full', valid_from: '2026-10-25T00:00:00Z', reason: 'because', region_codes: [], module_codes: [], allow_redelegate: false };

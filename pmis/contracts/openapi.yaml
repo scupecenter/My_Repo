@@ -1265,7 +1265,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -5626,7 +5625,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -6166,7 +6164,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -7318,7 +7315,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -7392,7 +7388,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -17568,7 +17563,7 @@ paths:
     get:
       tags: [registers]
       operationId: getRegisterColumnImpact
-      summary: The preview of a change or a delete (nothing is written)
+      summary: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
       x-db-path: admin_reg_field_impact
       parameters:
         - { name: field_type, in: query, required: false, schema: { $ref: '#/components/schemas/RegisterColumnType' } }
@@ -24464,7 +24459,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -25810,6 +25804,840 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /bi/datasets:
+    get:
+      tags: [reports]
+      operationId: getBiDatasets
+      summary: The datasets of the BI feed (0.15.1702)
+      description: 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      responses:
+        '200':
+          description: The datasets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datasets, row_cap]
+                properties:
+                  row_cap: {type: integer}
+                  datasets:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, group, title_en, title_ar]
+                      properties:
+                        key: {type: string}
+                        group: {type: string}
+                        title_en: {type: string}
+                        title_ar: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/datasets/{key}:
+    get:
+      tags: [reports]
+      operationId: getBiDatasetRows
+      summary: One page of a BI dataset (0.15.1702)
+      description: 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+      - {name: page_size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 5000}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dataset, as_of, page, page_size, row_cap, total_rows, truncated, has_more, columns, rows]
+                properties:
+                  dataset: {type: string}
+                  as_of: {type: string}
+                  page: {type: integer}
+                  page_size: {type: integer}
+                  row_cap: {type: integer}
+                  total_rows: {type: integer}
+                  truncated: {type: boolean}
+                  has_more: {type: boolean}
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, label_en]
+                      properties:
+                        code: {type: string}
+                        label_en: {type: string}
+                  rows:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/bi-feed:
+    get:
+      tags: [settings]
+      operationId: getBiFeedSetting
+      summary: The BI feed setting (0.15.1702)
+      description: 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+      responses:
+        '200':
+          description: The setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BiFeedSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putBiFeedSetting
+      summary: Change the BI feed setting (0.15.1702)
+      description: 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, row_cap, owner_ids, reason]
+              properties:
+                enabled: {type: boolean}
+                row_cap: {type: integer, minimum: 100, maximum: 5000}
+                owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                reason: {type: string, minLength: 3, maxLength: 900}
+      responses:
+        '200':
+          description: The setting now in force.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BiFeedSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/notifications-module:
+    get:
+      tags: [settings]
+      operationId: getNotificationsModule
+      summary: The unified notifications switch (ENG-24, off by default)
+      description: Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
+      responses:
+        '200':
+          description: The module state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setNotificationsModule
+      summary: Turn the unified notifications module on or off (System Admin only)
+      description: 'Off by default; while off every notification path behaves exactly as before. A reason, a step-up and If-Match; the database audits (`notifications_module_update`). Closed schema: only `enabled` (boolean) and `reason`.'
+      x-step-up: always
+      x-db-path: admin_set_notifications_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/identity/product-name:
+    put:
+      tags: [settings]
+      operationId: setUiProductName
+      summary: Change the product name shown in the browser tab title and the app manifest (reason, step-up, If-Match, audited) (0.15.920)
+      description: |
+        System Admin or a delegate of `settings` edit for all regions. A name of 2 to 60 characters without control characters (422 `errors[0]` `{path: /name, code: invalid}`),
+        a reason of 3+ characters, a step-up and If-Match (412 `precondition_failed`). Saving the name in force is 409 `invalid_transition`. Audited `ui_product_name_update`
+        with before and after.
+      x-step-up: true
+      x-db-path: admin_set_ui_product_name
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UiProductNameInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProductName'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /ui/public/product-name:
+    get:
+      tags: [settings]
+      operationId: getUiPublicProductName
+      summary: The product name (no session) (0.15.920)
+      description: |
+        No session. The organization product name with its version; an organization label only, nothing about people. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+      x-db-path: ui_product_name_public
+      responses:
+        '200':
+          description: The product name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProductName'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /ui/public/manifest:
+    get:
+      tags: [settings]
+      operationId: getUiPublicManifest
+      summary: The web app manifest with the product name (no session) (0.15.920)
+      description: |
+        No session. The installed-app manifest (`application/manifest+json`); `name` is the product name and `short_name` is the name itself when it has 12 characters or fewer,
+        else the initials of its words. The rest is the fixed field-mode manifest. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+      x-db-path: ui_product_name_public
+      responses:
+        '200':
+          description: The manifest.
+          content:
+            application/manifest+json:
+              schema: {type: object, additionalProperties: true}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/signin-block:
+    get:
+      tags: [settings]
+      operationId: getSigninBlock
+      summary: The sign-in block (System Admin only) (0.15.1631)
+      description: System Admin only (403 `action_forbidden` otherwise). `enabled` is false until a System Admin turns it on. N-108, block part (migration 0904).
+      x-db-path: signin_block_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SigninBlock'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSigninBlock
+      summary: Turn the sign-in block on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1631)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Texts are 200 characters at most. Saving the block already in force is 409 `invalid_transition`. Audited `signin_block_update` with before and after.
+        While the block is on, new local sign-ins are refused for everyone except a System Admin (403 `sign_in_paused`); active sessions are untouched.
+      x-step-up: true
+      x-db-path: admin_set_signin_block
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SigninBlockInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SigninBlock'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/signin-block/public:
+    get:
+      tags: [settings]
+      operationId: getSigninBlockPublic
+      summary: The public sign-in block state (no session) (0.15.1631)
+      description: |
+        No session: what the sign-in page shows while the block is on, and nothing else - `enabled` and the message in English and Arabic.
+        No version, no audit data, nothing about users. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address
+        (429 `rate_limited` with `Retry-After`).
+      x-db-path: signin_block_public
+      responses:
+        '200':
+          description: The public sign-in block state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SigninBlockPublic'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /registers/risks/{entity_id}/create-issues:
+    post:
+      tags: [registers]
+      operationId: createRiskIssues
+      summary: Create issue on a Materialized risk (5139)
+      description: |
+        5139. Needs the Risks and Issue log modules and the Issues create right. The risk must have Status = Materialized (`risk_not_materialized`) and name at least one affected site (`no_affected_site`; the picker `affected_site_list`, else the site codes of `affected_site_ids`). One Issue draft (state entry) is created per site that has no issue for this risk yet; the issue names the risk (`risk_entity_id`). Sites that already have one are returned in `existing` and nothing is created for them, so a second call is safe.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: The issues created and the sites that already had one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, existing]
+                properties:
+                  created:
+                    type: array
+                    items: { type: object, required: [entity_id, record_id, site_id, site_code], properties: { entity_id: {type: string, format: uuid}, record_id: {type: string, format: uuid}, site_id: {type: string, format: uuid}, site_code: {type: string} } }
+                  existing:
+                    type: array
+                    items: { type: object, required: [site_id, site_code], properties: { entity_id: {type: [string, 'null'], format: uuid}, site_id: {type: string, format: uuid}, site_code: {type: string} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound:
+    get:
+      tags: [settings]
+      operationId: getInbound
+      summary: Inbound sources, keys and today counts (0.15.4084)
+      description: 0.15.4084. `admin.settings` view. A secret is never returned.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources:
+    post:
+      tags: [settings]
+      operationId: createInboundSource
+      summary: Add an inbound source (off and in dry run)
+      description: "0.15.4084. `admin.settings` edit. Audited `inbound_source_save`. Body: code, label, register_key, record_type, site_id, field_map [{from,to}], enabled, dry_run, daily_cap, rate_per_min, ip_allowlist, reason."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}:
+    put:
+      tags: [settings]
+      operationId: updateInboundSource
+      summary: Change an inbound source (If-Match is the rev)
+      description: 0.15.4084. `admin.settings` edit. Switching on needs a key and a field map. Audited `inbound_source_save`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/archive:
+    post:
+      tags: [settings]
+      operationId: archiveInboundSource
+      summary: Archive a source (hidden, never deleted, switched off)
+      description: 0.15.4084. `admin.settings` edit.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/keys:
+    post:
+      tags: [settings]
+      operationId: addInboundKey
+      summary: Create a signing key (the secret is shown once)
+      description: "0.15.4084. `admin.settings` edit. Returns key_id and secret ONCE (never again). At most 3 active keys per source: add the new key, switch the sender, revoke the old one."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/keys/{keyId}/revoke:
+    post:
+      tags: [settings]
+      operationId: revokeInboundKey
+      summary: Revoke a signing key (a source left without a key is switched off)
+      description: 0.15.4084. `admin.settings` edit. Audited `inbound_key_revoke`.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/requests:
+    get:
+      tags: [settings]
+      operationId: listInboundRequests
+      summary: The request log of a source (accepted and rejected, latest 100)
+      description: 0.15.4084. `admin.settings` view. Never the secret or the signature.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/requests/{id}/retry:
+    post:
+      tags: [settings]
+      operationId: retryInboundRequest
+      summary: Retry a failed request by hand
+      description: 0.15.4084. `admin.settings` edit. Only retry or dead requests that still hold their body.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/preview:
+    post:
+      tags: [settings]
+      operationId: previewInboundSource
+      summary: "Test button: map a sample body, write nothing"
+      description: "0.15.4084. `admin.settings` view. Body `{body: {...}}`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /inbound/{code}:
+    post:
+      tags: [settings]
+      operationId: receiveInbound
+      summary: Signed inbound push that opens one entry draft (public, signed)
+      description: |
+        0.15.4084. No session: the caller signs the exact body. Headers `X-GSDN-Key` (key id), `X-GSDN-Timestamp` (unix seconds, within 5 minutes), `X-GSDN-Nonce` (8 to 64 URL-safe characters, once per source),
+        `X-GSDN-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<raw body>` with the key secret. 401 for any failed check (the reason is logged, not told),
+        409 replay, 422 nothing or a bad value mapped, 429 rate or daily cap. A source in dry run answers 202 `dry_run` and makes no draft.
+      security: []
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '202': {description: 'Accepted (a draft was opened, or the dry run was logged).'}
+        '401': {description: Not accepted.}
+        '409': {description: Replay.}
+        '422': {description: Not mappable.}
+        '429': {description: Rate limited.}
+  /registers/{register_key}/fields/{code}/warn-duplicates:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldWarnDuplicates
+      summary: Switch the duplicate-number warning of a register text column
+      description: |
+        0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version, warn_duplicates]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  warn_duplicates: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/warehouse-lots:
+    get:
+      tags: [settings]
+      operationId: getWarehouseLots
+      summary: The warehouse lots option (0.15.3822)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. `enabled` is `false` until a System Admin turns it on.
+      x-db-path: wh_lots_state
+      responses:
+        '200':
+          description: The option.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLots'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setWarehouseLots
+      summary: Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.3822)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Saving the value already in force is 409 `invalid_transition`. Audited `wh_lots_update`. Turning it off keeps the lots already recorded; they are hidden until it is on again.
+      x-step-up: true
+      x-db-path: admin_set_wh_lots
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseLotsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLots'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/stock/lots:
+    get:
+      tags: [warehouse]
+      operationId: listStockLots
+      summary: Stock per lot, oldest expiry first (0.15.3822)
+      description: 'Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.'
+      parameters:
+      - name: item_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: include_empty
+        in: query
+        schema: {type: boolean}
+      responses:
+        '200':
+          description: Lots.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, items]
+                properties:
+                  enabled: { type: boolean }
+                  items: { type: array, items: { $ref: '#/components/schemas/LotLevel' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/lots/suggest:
+    get:
+      tags: [warehouse]
+      operationId: suggestStockLots
+      summary: First-expiry-first suggestion for a quantity (0.15.3822)
+      description: 'Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.'
+      parameters:
+      - name: item_id
+        in: query
+        required: true
+        schema: {type: string, format: uuid}
+      - name: qty
+        in: query
+        required: true
+        schema: {type: number, exclusiveMinimum: 0}
+      responses:
+        '200':
+          description: The suggestion.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, allocations, short]
+                properties:
+                  enabled: { type: boolean }
+                  allocations: { type: array, items: { $ref: '#/components/schemas/StockMovementLot' } }
+                  short: { type: number }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /knowledge/lessons:
+    get:
+      tags: [insights]
+      operationId: listKnowledgeLessons
+      summary: The knowledge base, the lessons of the project (0.15.8603)
+      description: 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, required: false, description: 'A code of the list LessonCategory.', schema: { type: string, maxLength: 60 } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5000, default: 0 } }
+        - { name: limit, in: query, required: false, description: 'Default: the page size of Settings.', schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200':
+          description: One page of lessons.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeLessons'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki:
+    get:
+      tags: [wiki]
+      operationId: listWikiPages
+      summary: The wiki pages, by team (0.15.8066)
+      parameters:
+        - {name: q, in: query, required: false, description: 'Search the title and the text (0.15.8066; 100 characters at most).', schema: {type: string, maxLength: 100}}
+        - {name: site_id, in: query, required: false, description: 'Only the pages linked to this site (0.15.8066).', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: All pages with their computed verification state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [wiki]
+      operationId: createWikiPage
+      summary: Create a wiki page (0.15.8066)
+      description: Writing needs `documents.edit` for all regions; 409 while the section is switched off (0.15.8066).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki/stale:
+    get:
+      tags: [wiki]
+      operationId: listStaleWikiPages
+      summary: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+      responses:
+        '200':
+          description: Due and overdue pages, soonest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /wiki/{id}:
+    get:
+      tags: [wiki]
+      operationId: getWikiPage
+      summary: One wiki page (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [wiki]
+      operationId: saveWikiPage
+      summary: Save a wiki page (0.15.8066)
+      description: If-Match carries the version read; a stale version is 412. Writing needs `documents.edit` for all regions; 409 while the section is switched off; the site links the caller cannot see survive the save (0.15.8066).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /wiki/{id}/verify:
+    post:
+      tags: [wiki]
+      operationId: verifyWikiPage
+      summary: Stamp a wiki page verified (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reverify_days: {type: integer, minimum: 30, maximum: 365}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki/{id}/hide:
+    post:
+      tags: [wiki]
+      operationId: hideWikiPage
+      summary: Hide a wiki page, never delete it (0.15.8066)
+      description: Needs `documents.edit` for all regions. A hidden page is 404 on every read and keeps its row, its history and its site links.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page is hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/wiki-pages:
+    get:
+      tags: [settings]
+      operationId: getWikiPagesSettings
+      summary: The wiki section switch (0.15.8066, migration 8066)
+      description: Anyone signed in reads it. The ETag is the settings version. `can_edit` says the caller is a System Admin, `can_write` that they may write pages.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setWikiPagesSettings
+      summary: Switch the wiki section (reason, If-Match, audited, step-up)
+      description: 0.15.8066. System Admin with a step-up. Audited as `wiki_pages_update` on `wiki.pages`. `enabled` false stops every write with 409; reading stays.
+      x-db-path: admin_set_wiki_pages
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPagesSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 components:
   securitySchemes:
     cookieAuth:

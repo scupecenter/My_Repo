@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REDACTED, redact, redactString } from '../src/common/redact';
+import { REDACTED, redact, redactPathForLog, redactString } from '../src/common/redact';
 
 /** S-6 (security review): log hygiene. Nothing enforces "no secrets in the journal" by convention alone, so this test does. */
 const SRC = join(__dirname, '..', 'src');
@@ -42,10 +42,11 @@ describe('log hygiene (S-6)', () => {
     expect(hits).toEqual([]);
   });
 
-  it('request and error logging never include the query string (reset links and tokens travel in query/body)', () => {
+  it('request and error logging never include the query string or a path secret (reset links travel in query/body, the calendar-feed secret travels in the path)', () => {
     for (const f of ['app.factory.ts', 'common/problem.filter.ts']) {
       const s = readFileSync(join(SRC, f), 'utf8');
-      expect(s).toContain("originalUrl.split('?')[0]");
+      expect(s).toContain('redactPathForLog(req.originalUrl)');
+      expect(s).not.toContain("originalUrl.split('?')[0]");
       expect(s).not.toMatch(/log(?:ger)?\.(?:log|error)\(`\$\{req\.method\} \$\{req\.originalUrl\}/);
     }
   });
@@ -73,5 +74,24 @@ describe('redact (S-6)', () => {
     expect(redactString('sign-in failed for 1001: bad_password')).toBe('sign-in failed for 1001: bad_password');
     expect(redactString('body {"password":"S3cret!","user":"1001"}')).toBe(`body {"password":"${REDACTED}","user":"1001"}`);
     expect(redactString('headers token=abcd1234 ok')).toBe(`headers token=${REDACTED} ok`);
+  });
+});
+
+describe('redactPathForLog (calendar-feed secret)', () => {
+  const secret = 'AbCdEf0123456789-_AbCdEf0123456789-_AbCdEf0';
+  it('masks the calendar-feed secret segment, with or without the API prefix and query', () => {
+    expect(redactPathForLog(`/api/v1/me/calendar-feed/${secret}.ics`)).toBe(`/api/v1/me/calendar-feed/${REDACTED}`);
+    expect(redactPathForLog(`/me/calendar-feed/${secret}.ics?x=1`)).toBe(`/me/calendar-feed/${REDACTED}`);
+    expect(redactPathForLog(`/api/v1/me/calendar-feed/${secret}.ics`)).not.toContain(secret);
+  });
+  it('keeps the feed status route and ordinary paths readable, and drops the query', () => {
+    expect(redactPathForLog('/api/v1/me/calendar-feed')).toBe('/api/v1/me/calendar-feed');
+    expect(redactPathForLog('/api/v1/tasks?token=abc')).toBe('/api/v1/tasks');
+    expect(redactPathForLog(undefined)).toBe('');
+  });
+  it('masks a calendar-feed secret quoted inside a free-text error line', () => {
+    const line = redactString(`GET /api/v1/me/calendar-feed/${secret}.ics failed`);
+    expect(line).toBe(`GET /api/v1/me/calendar-feed/${REDACTED} failed`);
+    expect(line).not.toContain(secret);
   });
 });
