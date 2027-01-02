@@ -1,0 +1,1 @@
+- Final-tests umbrella: visual inspection Level 3 (HOLD-VISUAL-L3) worksheet and checklist automation - a generated screen/state/language/theme/viewport matrix from the web app's routes with a defect register and a scripted sign-off gate (zero open critical/high; medium/low fixed or formally accepted). End-phase review on the merged candidate; no CI and no deploy.
