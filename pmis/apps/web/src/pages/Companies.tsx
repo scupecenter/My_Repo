@@ -6,7 +6,7 @@ import { CompaniesOnboarding } from './CompaniesOnboarding';
 import { RegisterPage } from './Register';
 
 const TABS = ['list', 'onboarding', 'ranking', 'complete', 'match'] as const;
-export type CompanyTab = (typeof TABS)[number];
+type CompanyTab = (typeof TABS)[number];
 const SECTION: Record<Exclude<CompanyTab, 'list' | 'onboarding'>, CompanySection> = { ranking: 'ranking', complete: 'complete', match: 'match' };
 
 /**

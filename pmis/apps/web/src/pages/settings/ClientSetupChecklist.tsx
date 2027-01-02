@@ -9,7 +9,9 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Table, TBody, Th, THead, Tr } from '@/components/ui/Table';
+import { safeHref } from '@/lib/markdown';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const P = 'client-setup-checklist';
 const STATUSES: ChecklistStatus[] = ['pending', 'in_progress', 'done', 'blocked', 'not_applicable'];
@@ -99,10 +101,10 @@ function StepRow({ item }: { item: ChecklistItem }) {
         {link && <Link className="btn mt-1 px-2 py-0.5 text-xs" to={link} data-testid={`${P}-open-${item.step_key}`}>{t('clientSetup.open_screen')}</Link>}
       </td>
       <td className="p-2">
-        <select className="input w-40 py-1" data-testid={`${P}-status-${item.step_key}`} value={status} aria-label={t('clientSetup.status')}
+        <Select className="input w-40 py-1" data-testid={`${P}-status-${item.step_key}`} value={status} aria-label={t('clientSetup.status')}
           onChange={(e) => setStatus(e.target.value as ChecklistStatus)}>
           {STATUSES.map((s) => <option key={s} value={s}>{t(`clientSetup.status_${s}`)}</option>)}
-        </select>
+        </Select>
       </td>
       <td className="p-2">
         <input className="input w-44 py-1" data-testid={`${P}-owner-${item.step_key}`} value={ownerId} aria-label={t('clientSetup.owner_id')}
@@ -116,7 +118,7 @@ function StepRow({ item }: { item: ChecklistItem }) {
       <td className="p-2">
         <input className="input w-48 py-1" data-testid={`${P}-evidence-${item.step_key}`} value={evidence} aria-label={t('clientSetup.evidence')}
           placeholder={t('clientSetup.evidence')} onChange={(e) => setEvidence(e.target.value)} />
-        {item.evidence_link && <a className="block text-xs underline" href={item.evidence_link} target="_blank" rel="noreferrer">{t('clientSetup.evidence')}</a>}
+        {item.evidence_link && safeHref(item.evidence_link) && <a className="block text-xs underline" href={item.evidence_link} target="_blank" rel="noreferrer">{t('clientSetup.evidence')}</a>}
       </td>
       <td className="p-2">
         <input className="input w-48 py-1" data-testid={`${P}-notes-${item.step_key}`} value={notes} aria-label={t('clientSetup.notes')}
@@ -228,7 +230,7 @@ export function ClientSetupChecklist() {
       </section>
       <SettingsCard key={`${cur.version}-${cur.updated_at ?? ''}`} cur={cur} />
       <section className="card overflow-x-auto p-4" data-testid={`${P}-steps`}>
-        <Table className="w-full text-sm">
+        <Table className="w-full text-sm" caption={t('clientSetup.checklist_title')}>
           <THead><Tr className="text-mute">
             <Th className="p-2 text-start">{t('clientSetup.step')}</Th><Th className="p-2 text-start">{t('clientSetup.status')}</Th>
             <Th className="p-2 text-start">{t('clientSetup.owner')}</Th><Th className="p-2 text-start">{t('clientSetup.due_date')}</Th>

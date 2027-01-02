@@ -1,0 +1,18 @@
+{
+  "fieldTypes": {
+    "remove": "Remove {{name}}",
+    "project_wide": "No site: a project-wide record",
+    "file_none": "Upload the file in the Documents tab, then choose it here.",
+    "file_missing": "A file that is not uploaded to this record",
+    "person": "Person",
+    "task_hint": "Task id",
+    "issue_hint": "Issue id",
+    "risk_hint": "Risk id",
+    "remove_row": "Remove the row",
+    "no_rows": "No row yet.",
+    "add_row": "Add a row",
+    "item_code": "Warehouse item code",
+    "rows_one": "{{count}} row",
+    "rows_other": "{{count}} rows"
+  }
+}

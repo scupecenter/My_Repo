@@ -85,7 +85,7 @@ describe('passkey doors', () => {
   });
 
   it('both tables are in the data reset plan and the reset role can read them', async () => {
-    const r = await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`);
+    const r = await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS d FROM data_reset_plan()`);
     expect(r.rows[0].d).toContain('auth_passkey_challenge');
     const g = await db.query(`SELECT has_table_privilege('sham_reset_owner', 'public.auth_passkey', 'SELECT') AS a, has_table_privilege('sham_reset_owner', 'public.auth_passkey_challenge', 'UPDATE') AS b`);
     expect(g.rows[0]).toEqual({ a: true, b: true });

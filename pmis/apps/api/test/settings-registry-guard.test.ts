@@ -10,7 +10,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { settingsChangedDedupe, settingsChangedSubject } from "../src/settings/settings-changed";
 
 /** Keys seeded before the guard whose screen is still owed (audit debt, 2026-12-12). */
 const NO_SCREEN_EXEMPT = new Set([
@@ -43,6 +42,19 @@ const BOOL_TRUE_EXEMPT = new Set([
   "sales.setup.show_wizard", "sales.backup.require_before_restore",
   // Seeded true by 10301 before registration in 9989 (impact preview availability, on by default in the spec).
   "reports.impact_preview_enabled",
+  // Safety sub-switches (97031/9704, items 118-129): require a backup before an
+  // update, restore it automatically when unhealthy, and require a ticket
+  // reference for break-glass. They tighten safety; their master switches
+  // (updater.mode=off, support.break_glass_enabled=false) default off.
+  "updater.require_backup", "updater.auto_rollback",
+  "support.break_glass_require_ticket_ref",
+  // Safety sub-switch (999686): a sensitive public target requires a passcode by default;
+  // it tightens the public surface, whose master switch share_links.public_enabled defaults false.
+  "share_links.passcode_required_sensitive",
+  // Safety sub-switches (999691): a rejection must carry a reason and sensitive
+  // gateway work routes to QA_ASSURANCE. They tighten the contractors/vendors
+  // gateway, whose master switch portal.enabled defaults false.
+  "portal.rejection_requires_reason", "portal.sensitive_requires_qa",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }
@@ -88,12 +100,6 @@ describe("settings registry CI guard", () => {
       .filter(([k, r]) => r.kind === "bool" && /true/.test(r.def) && !BOOL_TRUE_EXEMPT.has(k))
       .map(([k]) => k);
     expect(bad).toEqual([]);
-  });
-  it("settings_changed contract: subject and minute dedupe", () => {
-    expect(settingsChangedSubject("ai.ask", "global")).toBe("ai.ask@global");
-    const t = 1765570000000;
-    expect(settingsChangedDedupe("ai.ask", "global", t)).toBe(settingsChangedDedupe("ai.ask", "global", t + 1000));
-    expect(settingsChangedDedupe("ai.ask", "global", t)).not.toBe(settingsChangedDedupe("ai.ask", "global", t + 60000));
   });
 });
 

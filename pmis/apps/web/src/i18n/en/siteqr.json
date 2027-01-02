@@ -1,0 +1,16 @@
+{
+  "siteqr": {
+    "title": "QR code of site {{code}}",
+    "note": "Print this sheet and put it on the site cabinet or gate. Scanning opens the site page; anyone who is not signed in is asked to sign in first, and sees only what their rights allow.",
+    "qr_label": "QR code that opens site {{code}}",
+    "scan": "Scan to open this site",
+    "button_hint": "QR code of this site (print or copy the link)",
+    "close": "Close",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "copy_hint": "Copy the site address",
+    "copy_failed": "The link could not be copied. Select and copy it from the sheet.",
+    "print": "Print",
+    "print_hint": "Print the sheet (A4)"
+  }
+}

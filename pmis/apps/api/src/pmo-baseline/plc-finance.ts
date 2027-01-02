@@ -30,7 +30,7 @@
  * in the following waves; no migration is added here, so the 11720
  * numbering collision between #3916 and #4015 is untouched by this slice.
  */
-import { evmAnalysis, varianceBreach, type EacMethod, type EvmInput } from './pmo-evm.rules';
+import { evmAnalysis, varianceBreach, type EacMethod, type EvmInput } from '../common/pmo-evm.rules';
 
 function fail(message: string): never {
   throw new Error(`plc finance: ${message}`);

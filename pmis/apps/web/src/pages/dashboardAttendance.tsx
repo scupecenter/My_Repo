@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useAttendanceDaily } from "@/api/attendance";
+import { useAttendanceDaily, useAttendanceRegister } from "@/api/attendance";
 import { Card } from "./dashboardBits";
 
 /**
@@ -12,6 +12,7 @@ export function AttendanceCard() {
   const { t } = useTranslation();
   const [day] = useState(() => new Date().toISOString().slice(0, 10));
   const q = useAttendanceDaily(day);
+  const register = useAttendanceRegister("pmo", undefined, day, day);
   if (!q.data) return null;
   const rows = q.data.rows;
   const onSite = rows.filter((r) => r.in_on_site).length;
@@ -26,6 +27,11 @@ export function AttendanceCard() {
           <div key={k} data-testid={`dash-att-${k}`}><dt className="text-xs text-mute">{t(`dash.att.${k}`)}</dt><dd className="text-2xl font-bold">{v}</dd></div>
         ))}
       </dl>
+      {register.data && (
+        <p className="mt-3 text-sm text-mute" data-testid="dash-att-register">
+          {t("att.register_pmo")}: {t("att.register_entries", { n: register.data.totals.entries })} · {t("att.register_linked", { n: register.data.totals.linked })}
+        </p>
+      )}
       <Link className="mt-3 inline-block text-sm underline" to="/admin/settings/screens/attendance">{t("dash.att.open_link")}</Link>
     </Card>
   );

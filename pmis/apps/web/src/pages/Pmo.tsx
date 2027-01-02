@@ -33,6 +33,8 @@ import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/compone
 import { RAG_CLASS } from '@/lib/progressRag';
 import { useDashPrefs } from '@/lib/dashPrefs';
 import { DashboardDensityToggle } from './dashboardDensity';
+import { Select } from '@/components/ui/Select';
+import { PmoPortfolioManager } from '@/components/PmoPortfolioManager';
 
 const pct = (v: number | null) => (v == null ? '–' : `${v.toFixed(1)}%`);
 const idx = (v: number | null) => (v == null ? '–' : v.toFixed(3));
@@ -86,6 +88,7 @@ function PmoFoundationSection() {
           <PmoFoundation />
         </Suspense>
       </PmoFoundationBoundary>
+      <PmoPortfolioManager />
     </section>
   );
 }
@@ -663,7 +666,7 @@ function PmoLevelView({ compact, projects, selected, projectCode, portfolioName,
     <div className={compact ? 'space-y-2.5' : 'space-y-3.5'} data-testid="pmo-level-pmo">
       <div className="card flex flex-wrap items-center gap-2 px-3 py-2" data-testid="pmo-filter-bar">
         <label className="text-sm font-semibold" htmlFor="pmo-picker">{t('pmo.picker_label')}</label>
-        <select
+        <Select
           id="pmo-picker"
           className="input w-auto min-w-56 py-1.5"
           data-testid="pmo-picker"
@@ -676,7 +679,7 @@ function PmoLevelView({ compact, projects, selected, projectCode, portfolioName,
               {p.project ? ((lang === 'ar' && p.project.name_ar) || p.project.name_en) : t('pmo.unassigned')}
             </option>
           ))}
-        </select>
+        </Select>
         {portfolioName && <span className="chip" data-testid="pmo-portfolio-filter">{portfolioName}</span>}
       </div>
       {selected ? (

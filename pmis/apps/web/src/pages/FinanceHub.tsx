@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
+import { PaymentMilestonesPanel, RetentionPanel } from '@/pages/PmoTailPages';
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
   return (
@@ -30,6 +31,7 @@ function BudgetCard() {
       <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="fh-budget-table">
+          <caption className="sr-only">{t('fhub.budget_title')}</caption>
           <thead><tr className="text-start text-xs text-mute">
             <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
             <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
@@ -196,6 +198,13 @@ export function FinanceHubPage() {
       {anyCard && !summary.isError && !s && (w.advances || w.invoices) && <LoadingSkeleton rows={3} />}
       <HubGrid defs={hubDefs} className="grid gap-3 md:grid-cols-2" />
 
+      {/* PMO-21: payment milestones + FAC retention live with finance, not Settings. */}
+      <section className="card space-y-3 p-4" data-testid="finance-milestones-retention">
+        <PaymentMilestonesPanel />
+        <RetentionPanel />
+        <h3 className="font-semibold">{t('pmoTail.retention')}</h3>
+        <p className="text-sm text-mute">{t('pmoTail.milestones')} · FAC</p>
+      </section>
       {noAccess && <EmptyState title={t('fhub.no_access')} />}
     </div>
   );

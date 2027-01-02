@@ -48,7 +48,7 @@ function decodeEntities(v: string): string {
 const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 /** Text: `<` and `>` escaped; a `&` that does not start a character reference becomes `&amp;`. */
 const escText = (t: string) => t.replace(/&(?!(#[0-9]{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- control characters are the point of this check
 const squash = (v: string) => v.replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\u200b-\u200f\u2028\u2029\ufeff]/g, '');
 
 export interface SanitizeResult {
@@ -97,7 +97,7 @@ function nextDelimiter(s: string): (from: number) => number {
 /** CSS of a style element or attribute: no comments, no `<`, no escapes, no @import, no expression or binding, url() only to embedded fonts and images. */
 function sanitizeCss(css: string, removed: string[], template = false): string {
   // the marker of a kept url() (below) never comes from the input
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- control characters are the point of this check
   let out = css.replace(/\u0001/g, '').replace(/\/\*[\s\S]*?(\*\/|$)/g, ' ');
   if (out.includes('\\')) { removed.push('css: escape'); out = out.replace(/\\/g, ''); }
   if (out.includes('<')) { removed.push('css: <'); out = out.replace(/</g, ''); }
@@ -113,7 +113,7 @@ function sanitizeCss(css: string, removed: string[], template = false): string {
   out = out.replace(/url\s*\(/gi, () => { removed.push('css: url()'); return 'none('; });
   out = out.replace(/(image-set|src)\s*\(/gi, (m) => { removed.push(`css: ${m.toLowerCase()}`); return 'none('; });
   // the url() kept above carry a marker until here, so the second pass does not meet them
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- control characters are the point of this check
   return out.replace(/\u0001\(/g, 'url(');
 }
 

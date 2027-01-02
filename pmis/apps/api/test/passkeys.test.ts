@@ -16,8 +16,8 @@ import { authenticator } from './webauthn-authenticator';
  * of the code; the code path, replay, counter rollback, revoke and the admin recovery all hold; turning the setting off changes nothing for the code path.
  * The public address is a setting too (migration 9634, contract 0.15.9634): the stored address first, APP_BASE_URL second.
  */
-const BASE = 'https://sham.example.test';
-const rp = { rpId: 'sham.example.test', rpName: 'Sham EPM', origins: [BASE] };
+const BASE = 'https://workspace.example.test';
+const rp = { rpId: 'workspace.example.test', rpName: 'Workspace', origins: [BASE] };
 const REASON = 'Owner decision for the test';
 let app: NestExpressApplication;
 let db: Pg;

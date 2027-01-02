@@ -1,5 +1,5 @@
-## الفحص النهائي للروابط
+## Final link check
 
-### إضافة
-- سكربت للقراءة فقط `tools/final-check.mjs` يفحص: الروابط المكسورة، والحقول النصية التي تشبه الروابط، والسجلات بلا ربط، وتوافق تشغيل الفحص عند الحفظ مع حالة البيانات، وحارس الرؤية عند وجوده. لا يغيّر أي بيانات.
-- صفحة جديدة: الإعدادات > السجلات > الفحص النهائي (لمدير النظام) تعرض الأعداد الحية وتشير إلى السكربت.
+### Added
+- A read-only script, `tools/final-check.mjs`, checks: broken links, text fields that look like links, records with no link, whether the save-time check setting matches the data state, and the visibility guard when present. It changes no data.
+- A new page: Settings > Registers > Final check (for the system admin) shows the live counts and points to the script.

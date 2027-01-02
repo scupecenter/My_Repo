@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { IssueStoppedService } from './issue-stopped.service';
@@ -13,13 +13,4 @@ export class IssueStoppedController {
     return this.svc.rows(auth);
   }
 
-  @Get('settings/issue-task-map')
-  map(@Auth() auth: AuthContext) {
-    return this.svc.map(auth);
-  }
-
-  @Put('settings/issue-task-map/:task_code')
-  save(@Auth() auth: AuthContext, @Param('task_code') taskCode: string, @Body() body: unknown) {
-    return this.svc.save(auth, taskCode, body);
-  }
 }

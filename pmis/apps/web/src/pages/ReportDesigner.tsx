@@ -7,6 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const KINDS: DesignElementKind[] = ['header', 'logo', 'text', 'image', 'table', 'chart', 'footer'];
 const EMPTY: DesignElement = { kind: 'text', grid_row: 1, grid_col: 1, col_span: 12, row_span: 1, z_index: 0, text: '' };
@@ -82,15 +83,15 @@ export function ReportDesignerPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-bold">{t('reportDesigner.elements')}</h2>
             {!narrow && <>
-              <select className="input" value={kind} onChange={(e) => setKind(e.target.value as DesignElementKind)} aria-label={t('reportDesigner.kind')} data-testid="report-designer-kind">
+              <Select className="input" value={kind} onChange={(e) => setKind(e.target.value as DesignElementKind)} aria-label={t('reportDesigner.kind')} data-testid="report-designer-kind">
                 {KINDS.map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
-              </select>
+              </Select>
               <button type="button" className="btn" onClick={() => setElements((c) => [...c, { ...EMPTY, kind, grid_row: c.length + 1 }])} data-testid="report-designer-add"><Plus size={14} aria-hidden /> {t('reportDesigner.add')}</button>
             </>}
-            {templates.length > 0 && <select className="input ms-auto" value="" onChange={(e) => e.target.value && applyTemplate(e.target.value)} aria-label={t('reportDesigner.template')} data-testid="report-designer-template">
+            {templates.length > 0 && <Select className="input ms-auto" value="" onChange={(e) => e.target.value && applyTemplate(e.target.value)} aria-label={t('reportDesigner.template')} data-testid="report-designer-template">
               <option value="">{t('reportDesigner.template_pick')}</option>
               {templates.map((x) => <option key={x.key} value={x.key}>{ar && x.name_ar ? x.name_ar : x.name_en}</option>)}
-            </select>}
+            </Select>}
           </div>
           {elements.length === 0 ? <p className="text-sm text-mute" data-testid="report-designer-empty">{t('reportDesigner.empty')}</p> : (
             <ol className="space-y-2" data-testid="report-designer-list">
@@ -133,14 +134,14 @@ export function ReportDesignerPage() {
         <aside className="card space-y-3 p-4" aria-label={t('reportDesigner.print')}>
           <h2 className="text-sm font-bold">{t('reportDesigner.print')}</h2>
           <label className="block text-sm">{t('reportDesigner.page')}
-            <select className="input mt-1 w-full" value={layout.page ?? 'A4'} disabled={narrow} onChange={(e) => setLayout((l) => ({ ...l, page: e.target.value as PrintLayout['page'] }))} data-testid="report-designer-page">
+            <Select className="input mt-1 w-full" value={layout.page ?? 'A4'} disabled={narrow} onChange={(e) => setLayout((l) => ({ ...l, page: e.target.value as PrintLayout['page'] }))} data-testid="report-designer-page">
               <option value="A4">A4</option><option value="A3">A3</option><option value="Letter">Letter</option>
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">{t('reportDesigner.orientation')}
-            <select className="input mt-1 w-full" value={layout.orientation ?? 'portrait'} disabled={narrow} onChange={(e) => setLayout((l) => ({ ...l, orientation: e.target.value as PrintLayout['orientation'] }))} data-testid="report-designer-orientation">
+            <Select className="input mt-1 w-full" value={layout.orientation ?? 'portrait'} disabled={narrow} onChange={(e) => setLayout((l) => ({ ...l, orientation: e.target.value as PrintLayout['orientation'] }))} data-testid="report-designer-orientation">
               <option value="portrait">{t('reportDesigner.portrait')}</option><option value="landscape">{t('reportDesigner.landscape')}</option>
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">{t('reportDesigner.margins')}
             <input type="number" className="input mt-1 w-full" value={layout.margins_mm ?? 15} disabled={narrow} min={0} max={50} onChange={(e) => setLayout((l) => ({ ...l, margins_mm: num(e.target.value) }))} data-testid="report-designer-margins" />
