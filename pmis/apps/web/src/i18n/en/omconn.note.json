@@ -1,0 +1,3 @@
+{
+  "omconn.note": "Off by default. Enter data in Settings, run Test Connection, then enable; secrets are sealed and never shown. Syslog/SNMP require allowed_sources; an MQTT password requires mqtt_tls."
+}

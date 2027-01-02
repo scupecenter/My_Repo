@@ -146,9 +146,9 @@ describe('BOM and min/max/reorder', () => {
 });
 
 describe('999729 wiring (no parallel spare-parts surface)', () => {
-  const migration = read('apps/api/prisma/migrations/999729_om_operations_warehouse/migration.sql');
+  const migration = read('apps/api/prisma/migrations/202701021348_om_operations_warehouse/migration.sql');
   it('migration and mirror are byte-identical and no om_spare_parts table exists', () => {
-    expect(read('db/sql/999729_om_operations_warehouse.sql')).toBe(migration);
+    expect(read('db/sql/202701021348_om_operations_warehouse.sql')).toBe(migration);
     expect(migration).not.toMatch(/CREATE TABLE[^;]*om_spare_parts/i);
     expect(migration).toContain('is_spare boolean');
     expect(migration).not.toContain('is_spare_part boolean');

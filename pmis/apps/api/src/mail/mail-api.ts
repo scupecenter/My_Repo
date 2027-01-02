@@ -137,16 +137,3 @@ export async function mailApiSend(cfg: MailApiConfig,
   } catch { return { messageId: null }; }
 }
 
-/** Real key check against the provider door; never sends mail. */
-export async function mailApiTest(cfg: MailApiConfig): Promise<{ ok: boolean; detail: string }> {
-  const problem = mailApiHostProblem(cfg);
-  if (problem) return { ok: false, detail: problem };
-  try {
-    const r = await call(cfg, mailApiProbeCall(cfg), 'GET');
-    return r.status >= 200 && r.status < 300
-      ? { ok: true, detail: `${cfg.provider} answered ${r.status}; the key works.` }
-      : { ok: false, detail: `${cfg.provider} answered ${r.status}; check the key${cfg.provider === 'mailgun' ? ' and domain' : ''}.` };
-  } catch (e) {
-    return { ok: false, detail: `Could not reach ${cfg.provider}: ${(e as Error).message.slice(0, 200)}` };
-  }
-}

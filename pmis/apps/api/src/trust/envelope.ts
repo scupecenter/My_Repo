@@ -111,22 +111,33 @@ export function envelopeMetadata(stored: string): { kind: string; provider: stri
   return { kind: env.kind, provider: env.kek.provider, key_id: env.kek.key_id, kek_version: env.kek.kek_version };
 }
 
-export async function decryptSecretEnvelope(
+/** Parse, unwrap and hand the DEK to `run`; the DEK buffer is zeroed on every path. */
+async function withDek<T>(
   stored: string,
   unwrapDek: (env: SecretEnvelope) => Promise<Buffer | null>,
-): Promise<string | null> {
+  run: (env: SecretEnvelope, dek: Buffer) => Promise<T | null>,
+): Promise<T | null> {
   const env = parseSecretEnvelope(stored);
   if (!env) return null;
   const dek = await unwrapDek(env);
   if (!dek || dek.length !== 32) return null;
   try {
+    return await run(env, dek);
+  } finally {
+    dek.fill(0);
+  }
+}
+
+export async function decryptSecretEnvelope(
+  stored: string,
+  unwrapDek: (env: SecretEnvelope) => Promise<Buffer | null>,
+): Promise<string | null> {
+  return withDek(stored, unwrapDek, async (env, dek) => {
     const plain = gcmDecrypt(
       dek, Buffer.from(env.iv, 'base64'), Buffer.from(env.ct, 'base64'),
       Buffer.from(env.tag, 'base64'), aad(env.kind, env.kek));
     return plain ? plain.toString('utf8') : null;
-  } finally {
-    dek.fill(0);
-  }
+  });
 }
 
 /**
@@ -142,11 +153,7 @@ export async function rewrapSecretEnvelope(
   unwrapDek: (env: SecretEnvelope) => Promise<Buffer | null>,
   wrapDek: (dek: Buffer, ref: KekRef) => Promise<string>,
 ): Promise<string | null> {
-  const env = parseSecretEnvelope(stored);
-  if (!env) return null;
-  const dek = await unwrapDek(env);
-  if (!dek || dek.length !== 32) return null;
-  try {
+  return withDek(stored, unwrapDek, async (env, dek) => {
     // The ciphertext AAD binds kind+KEK ref, so a re-wrap to a new KEK
     // version must re-encrypt under the same DEK with the new AAD. The
     // plaintext exists only inside this call frame, never stored/logged.
@@ -162,7 +169,5 @@ export async function rewrapSecretEnvelope(
       iv: iv.toString('base64'), ct: ct.toString('base64'), tag: tag.toString('base64'),
     };
     return PREFIX + Buffer.from(JSON.stringify(next), 'utf8').toString('base64url');
-  } finally {
-    dek.fill(0);
-  }
+  });
 }

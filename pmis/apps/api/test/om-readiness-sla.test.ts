@@ -17,8 +17,8 @@ import { loggedIn, makeAdmin, startApp, superDb, type Api } from './helpers';
  * door tables refuse a direct application read.
  */
 const sql = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999728_om_readiness_sla/migration.sql'), 'utf8');
-const mirror = readFileSync(resolve(__dirname, '../../../db/sql/999728_om_readiness_sla.sql'), 'utf8');
+  resolve(__dirname, '../prisma/migrations/202701021347_om_readiness_sla/migration.sql'), 'utf8');
+const mirror = readFileSync(resolve(__dirname, '../../../db/sql/202701021347_om_readiness_sla.sql'), 'utf8');
 
 describe('om readiness gate (pure rules)', () => {
   it('the Prisma copy is the same file as the db/sql mirror', () => {

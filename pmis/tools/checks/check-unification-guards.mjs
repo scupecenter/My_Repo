@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unification guards (decision 520, GEMINI-UNIFY-20261223-03/04/06/07/08/09/10).
+ * Unification guards (decision 520, UNIFY-20261223-03/04/06/07/08/09/10).
  *
  * The eight fragmentation areas and the three anti-duplication guardrails of
  * decision 520, enforced on every pull request inside the mandatory

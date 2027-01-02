@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
-import { evaluatePlan, rankCandidates, type ReallocationCandidate } from './reallocation';
+import { evaluatePlan, rankCandidates, type ReallocationCandidate } from '../common/reallocation';
 import {
   compareScenarios, contractorCapBreaches, successionThinSpots, workforceGaps,
   type WorkforceRow,

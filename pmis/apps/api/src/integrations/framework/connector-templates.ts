@@ -38,6 +38,8 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  /** INT-05: a tile is visible/available only when this runtime resolves. */
+  runtime?: { settings_route: string; test_route: string; job_code: string | null };
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -272,6 +274,22 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete'],
   }),
   T({
+    key: 'servicenow', provider: 'servicenow', display_name: 'ServiceNow', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { direction: 'two_way', sync_interval_minutes: 15, table: 'incident' },
+    required_config: ['base_url'], secret_fields: ['secret'],
+    scopes: [{ name: 'incident:read', purpose: 'Read incidents for two-way sync.' }, { name: 'incident:write', purpose: 'Create and update incidents.' }],
+    webhook_events: ['incident.created', 'incident.updated'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+    runtime: { settings_route: '/settings/integrations/connections/servicenow', test_route: '/settings/integrations/connections/servicenow/test', job_code: 'itsm_sync' },
+  }),
+    key: 'zendesk', provider: 'zendesk', display_name: 'Zendesk', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { direction: 'two_way', sync_interval_minutes: 15 },
+    scopes: [{ name: 'tickets:read', purpose: 'Read tickets for two-way sync.' }, { name: 'tickets:write', purpose: 'Create and update tickets.' }],
+    webhook_events: ['ticket.created', 'ticket.updated'], expiry_fields: ['secret_expires_at'],
+    runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
+
     key: 'oss_nms', provider: 'oss-nms', display_name: 'OSS/NMS + Telemetry', auth_type: 'api_key',
     deployment_modes: ['self_hosted', 'cloud'],
     config_defaults: { protocol: 'rest_webhook', storm_window_minutes: 15, rate_limit_per_minute: 600 },
@@ -279,8 +297,6 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     scopes: [{ name: 'alarms:ingest', purpose: 'TMF642/JSON/CSV alarm ingestion into om_noc_events.' }],
     webhook_events: ['alarm.raised', 'alarm.cleared'], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'machine_signature', 'scope:alarms:ingest'],
-  }),
-  T({
     key: 'snmp_syslog', provider: 'snmp-syslog', display_name: 'SNMP / Syslog collector', auth_type: 'api_key',
     deployment_modes: ['self_hosted'],
     config_defaults: { snmp_version: 'v3', syslog_port: 514, allowed_sources: [] },
@@ -288,20 +304,24 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     scopes: [{ name: 'traps:receive', purpose: 'SNMP traps/polling and Syslog into om_noc_events.' }],
     webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete', 'collector_listening'],
-  }),
-  T({
     key: 'kafka_mqtt', provider: 'kafka-mqtt', display_name: 'Kafka / MQTT bridge', auth_type: 'api_key',
-    deployment_modes: ['self_hosted', 'cloud'],
     config_defaults: { protocol: 'kafka', topic: 'om.alarms', qos: 1, mqtt_tls: false, kafka_tls: false, kafka_acks: 1, auto_offset_reset: 'latest' },
     required_config: ['kafka_brokers', 'mqtt_host'], secret_fields: ['kafka_password', 'mqtt_password'],
     scopes: [{ name: 'bridge:publish', purpose: 'Native Kafka produce/consume + MQTT bridge; outbox stays the system queue.' }],
     webhook_events: [], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'bridge_reachable'],
-  }),
 ];
 
+for (const t of CONNECTOR_TEMPLATES) {
+  t.runtime ??= { settings_route: `/settings/integrations/connections/${t.key}`,
+    test_route: `/settings/integrations/connections/${t.key}/test`,
+    job_code: ({ teams: 'teams_dispatch', slack: 'slack_dispatch', jira: 'jira_sync', erp: 'ext_sync', push: 'mobile_push', background_jobs: 'durable_jobs' } as Record<string, string>)[t.key] ?? null };
+}
 export const connectorTemplate = (key: string): ConnectorTemplate | null =>
   CONNECTOR_TEMPLATES.find((t) => t.key === key) ?? null;
+/** INT-05: only entries whose runtime resolves are shown; no disabled tiles. */
+export const visibleConnectorTemplates = (): ConnectorTemplate[] =>
+  CONNECTOR_TEMPLATES.filter((t) => Boolean(t.runtime?.settings_route && t.runtime?.test_route));
 
 export interface SmokeCheck { name: string; ok: boolean; detail: string }
 export interface SmokeResult {

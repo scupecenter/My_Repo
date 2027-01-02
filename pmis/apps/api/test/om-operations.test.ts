@@ -96,8 +96,8 @@ describe("O&M operations (999724, carrier 5/8)", () => {
   });
 
   it("migration: FORCE RLS doors, Outbox BREACHED, no tenant column, mirror identical", () => {
-    const sql = readFileSync(join(__dirname, "../prisma/migrations/999724_om_operations/migration.sql"), "utf8");
-    const mirror = readFileSync(join(__dirname, "../../../db/sql/999724_om_operations.sql"), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/202701021346_om_operations/migration.sql"), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/202701021346_om_operations.sql"), "utf8");
     expect(mirror).toBe(sql);
     expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("automation_event_outbox");
@@ -116,8 +116,8 @@ describe("O&M operations (999724, carrier 5/8)", () => {
   });
 
   it("AUTO-08/09 migration 12840: jobs seeded, doors wired, mirror identical", () => {
-    const sql = readFileSync(join(__dirname, "../prisma/migrations/12840_om_auto_loops/migration.sql"), "utf8");
-    const mirror = readFileSync(join(__dirname, "../../../db/sql/12840_om_auto_loops.sql"), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/202701021342_om_auto_loops/migration.sql"), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/202701021342_om_auto_loops.sql"), "utf8");
     expect(mirror).toBe(sql);
     for (const code of ["om_sla", "om_pm_generate", "om_permits_expiry", "om_telemetry"]) {
       expect(sql).toContain(`'${code}'`);
@@ -137,8 +137,8 @@ describe("O&M operations (999724, carrier 5/8)", () => {
   });
 
   it("REL-04/06/13 tail 12890: activation gate, critical event, register migration", () => {
-    const sql = readFileSync(join(__dirname, "../prisma/migrations/12890_om_rel_tail/migration.sql"), "utf8");
-    const mirror = readFileSync(join(__dirname, "../../../db/sql/12890_om_rel_tail.sql"), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/202701021343_om_rel_tail/migration.sql"), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/202701021343_om_rel_tail.sql"), "utf8");
     expect(mirror).toBe(sql);
     expect(sql).toContain("om_ptw_activation_guard");
     expect(sql).toContain("break_glass_approved_by");

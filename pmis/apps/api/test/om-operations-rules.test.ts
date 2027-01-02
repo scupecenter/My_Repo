@@ -96,8 +96,8 @@ describe("O&M operations (999724, carrier 5/8)", () => {
   });
 
   it("migration: FORCE RLS doors, Outbox BREACHED, no tenant column, mirror identical", () => {
-    const sql = readFileSync(join(__dirname, "../prisma/migrations/999724_om_operations/migration.sql"), "utf8");
-    const mirror = readFileSync(join(__dirname, "../../../db/sql/999724_om_operations.sql"), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/202701021346_om_operations/migration.sql"), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/202701021346_om_operations.sql"), "utf8");
     expect(mirror).toBe(sql);
     expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("automation_event_outbox");

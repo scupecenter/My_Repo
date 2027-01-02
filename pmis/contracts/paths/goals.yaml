@@ -1,0 +1,24 @@
+# arc20-order: 1499
+  /goals/progress:
+    get:
+      tags: [dashboard]
+      operationId: getGoalsProgress
+      summary: Progress of every active goal (0.15.160)
+      description: |
+        0.15.160. Counted from approved milestone tasks (actual date in the period; active, not cancelled sites; distinct sites), as the caller: row-level security limits the sites to the regions the caller may read.
+        `status`: achieved (100% or more), on_track (at or above the share of the period that has passed), at_risk (within 15 points below), behind. Needs `dashboard.view`.
+      responses:
+        '200':
+          description: The progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [goals]
+                additionalProperties: false
+                properties:
+                  goals:
+                    type: array
+                    items: {$ref: '#/components/schemas/GoalProgress'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
