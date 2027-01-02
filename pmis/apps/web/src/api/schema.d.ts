@@ -23890,7 +23890,7 @@ export interface paths {
         put?: never;
         /**
          * Export a selection of gallery items as a zip with an index (0.15.532)
-         * @description Each chosen item must be in the caller's gallery (422 `not_visible`), the total size must be within `export_max_mb` (422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester's own rights; files that wait for the virus scan are left out and listed in `index.csv`.
+         * @description Each chosen item must be in the caller's gallery (422 `not_visible`), the total size must be within `export_max_mb` when an admin set one (0 = unlimited; 422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester's own rights; files that wait for the virus scan are left out and listed in `index.csv`.
          */
         post: operations["startMediaExport"];
         delete?: never;
@@ -23933,6 +23933,26 @@ export interface paths {
         get: operations["downloadMediaExport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/exports/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel one media export (BUILD-B3)
+         * @description Only the person who started the export can cancel it (404 otherwise). A queued job never starts; a running job stops at its next batch update. The cancelled state is terminal (409 `invalid_transition` for a done, failed or already cancelled job). Audited `document_zip_cancel` with entity `media_export`.
+         */
+        post: operations["cancelMediaExport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26151,7 +26171,7 @@ export interface paths {
         };
         /**
          * The files and exports limits (0.15.2771)
-         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
+         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (0 = unlimited, the default; a positive value is an admin protection only, no hard ceiling), `presence_minutes` (1 to 60, default 5) and
          *     `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
          *     (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
          */
@@ -63436,7 +63456,7 @@ export interface components {
             /** @enum {string} */
             kind: "zip_export" | "audit_export" | "workflow_migration" | "import_parse" | "import_apply" | "sla_recalculation" | "pdf_generate" | "master_export" | "security_export" | "progress_recalculation";
             /** @enum {string} */
-            status: "queued" | "running" | "done" | "failed";
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
             progress?: number;
             /** Format: uuid */
             result_file_id?: string | null;
@@ -75128,7 +75148,7 @@ export interface components {
             /** @enum {string} */
             kind: "media_export";
             /** @enum {string} */
-            status: "queued" | "running" | "done" | "failed";
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
             progress: number;
             result?: {
                 /** Format: uuid */
@@ -131338,6 +131358,31 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    cancelMediaExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     putUiLogo: {

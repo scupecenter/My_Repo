@@ -44,12 +44,18 @@ export class MediaController {
     return r.file;
   }
 
-  /** Export of a selection (zip with index.csv): audited, step-up protected, capped by Settings > Documents > Media. */
+  /** Export of a selection (zip with index.csv): audited, step-up protected, size protection only when an admin sets one in Settings > Documents > Media (0 = unlimited). */
   @ExportAction()
   @Post('exports')
   @HttpCode(202)
   startExport(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
     return this.exports.start(auth, body, key, afterFinish(res));
+  }
+
+  @Post('exports/:id/cancel')
+  @HttpCode(200)
+  cancelExport(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.exports.cancel(auth, id);
   }
 
   @Get('exports/:id')

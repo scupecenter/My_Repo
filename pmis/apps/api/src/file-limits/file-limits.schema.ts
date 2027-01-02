@@ -8,7 +8,7 @@ export const fileLimitsPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),
     company_file_max_mb: n('company_file_max_mb'),
-    media_export_max_items: n('media_export_max_items'),
+    media_export_max_items: z.number().int().min(0), // 0 = unlimited; no hard ceiling, an admin protection only
     presence_minutes: n('presence_minutes'),
     finance_scan_max_rows: n('finance_scan_max_rows'),
   })

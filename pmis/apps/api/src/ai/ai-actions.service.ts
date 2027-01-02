@@ -114,6 +114,18 @@ export class AiActionsService {
     const deny = aiActionHardDeny({ capability: b.capability, payload: b.payload, roles, guest });
     if (deny) await this.hardDeny(b.capability, b.project_id, deny.reason);
     const capability = b.capability as AiActionCapability;
+    // BUILD-B3: the advisory media-export proposal needs explicit ai.view,
+    // on top of the ai.write right the propose door checks in the database.
+    // Refusal is the same audited 403 hard-deny path; disabling AI never
+    // stops the media export engine itself (POST /media/exports is separate).
+    if (capability === "media.export_proposal") {
+      const can = await this.door.result<boolean>(Prisma.sql`
+        SELECT public.app_has_permission(public.app_actor(), 'ai', 'view') AS r`);
+      if (can !== true) {
+        await this.hardDeny(capability, b.project_id,
+          "Media export proposals need the explicit ai.view permission");
+      }
+    }
     // 2. Restricted material stays local-only (on-prem, no external users).
     if (b.sensitivity === "restricted" && b.provider === "external") {
       await this.hardDeny(capability, b.project_id,

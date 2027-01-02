@@ -12,7 +12,7 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * Export of a selection from the Media gallery: POST /media/exports (zip with index.csv, audited, step-up protected, size cap from the
- * setting media.gallery.export_max_mb), GET /media/exports/{id} and /download. The job is a row of document_export_jobs (scope.kind = media_export).
+ * setting media.gallery.export_max_mb, 0 = unlimited by default, no hard ceiling), GET /media/exports/{id} and /download. The job is a row of document_export_jobs (scope.kind = media_export).
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -61,7 +61,7 @@ beforeAll(async () => {
     [sg.rows[0].id, await putImage(), png.length, 'b'.repeat(64), admin.user.id])).rows[0].id;
 });
 afterAll(async () => {
-  await setCap(500).catch(() => undefined);
+  await setCap(0).catch(() => undefined);
   await db.end();
   await app.close();
 });
@@ -71,7 +71,7 @@ const both = () => sel(['document_file', ids.file!], ['snag_photo', ids.photo!])
 
 describe('Media export', () => {
   it('zips the chosen images with an index.csv, audits start and download, and keeps the cap setting readable', async () => {
-    expect((await settings()).export_max_mb).toBe(500);
+    expect((await settings()).export_max_mb).toBe(0); // unlimited by default
     const s = await docsQuality.api.call('post', '/media/exports', both());
     expect(s.status, JSON.stringify(s.body)).toBe(202);
     await app.get(MediaExportService).idle();
@@ -112,6 +112,10 @@ describe('Media export', () => {
     expect(big.status).toBe(422);
     expect(JSON.stringify(big.body)).toContain('export_too_large');
     await db.query('UPDATE document_files SET is_current = false, withdrawn_at = now() WHERE id = $1', [bigFile]);
+    await setCap(6000); // above the former hard ceiling of 5000: accepted, an admin protection only
+    expect((await settings()).export_max_mb).toBe(6000);
+    await setCap(0); // restore the unlimited default
+    expect((await settings()).export_max_mb).toBe(0);
     await app.get(MediaExportService).idle();
   });
 
@@ -120,5 +124,30 @@ describe('Media export', () => {
     await app.get(MediaExportService).idle();
     expect((await admin.api.call('get', `/media/exports/${s.body.id}`)).status).toBe(404);
     expect((await admin.api.call('get', `/media/exports/${s.body.id}/download`)).status).toBe(404);
+  });
+
+  it('cancels only the requester own queued job and refuses a finished one', async () => {
+    const queued = (await db.query(
+      `INSERT INTO document_export_jobs (requested_by, scope, status, created_at)
+       VALUES ($1, $2::jsonb, 'queued', now() - interval '10 minutes') RETURNING id`,
+      [docsQuality.user.id, JSON.stringify({ kind: 'media_export', items: [{ kind: 'document_file', id: ids.file }] })])).rows[0].id as string;
+    expect((await admin.api.call('post', `/media/exports/${queued}/cancel`)).status).toBe(404);
+    const c = await docsQuality.api.call('post', `/media/exports/${queued}/cancel`);
+    expect(c.status, JSON.stringify(c.body)).toBe(200);
+    expect(c.body).toMatchObject({ kind: 'media_export', status: 'cancelled' });
+    expect((await docsQuality.api.call('post', `/media/exports/${queued}/cancel`)).status).toBe(409);
+    const audit = await db.query(`SELECT action FROM audit_log WHERE entity_type = 'media_export' AND entity_id = $1`, [queued]);
+    expect(audit.rows.map((r) => r.action)).toEqual(['document_zip_cancel']);
+  });
+
+  it('resumes a stale queued job left by a stopped process', async () => {
+    const stale = (await db.query(
+      `INSERT INTO document_export_jobs (requested_by, scope, status, created_at)
+       VALUES ($1, $2::jsonb, 'queued', now() - interval '10 minutes') RETURNING id`,
+      [docsQuality.user.id, JSON.stringify({ kind: 'media_export', items: [{ kind: 'document_file', id: ids.file }, { kind: 'snag_photo', id: ids.photo }] })])).rows[0].id as string;
+    expect(await app.get(MediaExportService).resumePending()).toBeGreaterThanOrEqual(1);
+    await app.get(MediaExportService).idle();
+    const j = await docsQuality.api.call('get', `/media/exports/${stale}`);
+    expect(j.body).toMatchObject({ kind: 'media_export', status: 'done', result: { file_count: 2 } });
   });
 });

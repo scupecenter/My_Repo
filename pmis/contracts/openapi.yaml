@@ -4,6 +4,7 @@ info:
   version: 0.15.9999999
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - BUILD-B3 (2027-01-02, migration 202701021315, mirror `db/sql/202701021315_build_b3_media_export_no_caps.sql`): media export hard ceilings removed. `POST /media/exports` items have no maximum; `media.gallery.export_max_mb` and `files.limits.media_export_max_items` are admin protections only, 0 = unlimited and 0 by default, with no hard maximum; stored values reset to 0. The background job resolves and streams the selection in internal batches, is cancellable by its requester (`POST /media/exports/{id}/cancel`, terminal `cancelled`) and resumable after a stopped API process (stale queued/running media jobs resume under the requester's own context). Advisory AI: governed-action capability `media.export_proposal` (proposal-only hard, can_execute=false, explicit ai.view, citations mandatory, suggest_only ceiling; confirm/execute refused at API, executor and DB layers; a human starts any export via POST /media/exports, HITL; disabling AI never stops the export engine). One new path (`POST /media/exports/{id}/cancel`); no new table, permission or role.
     - 0.15.9999999 (2026-12-28, migration 9999999, mirror `db/sql/9999999_orphan_settings_wired.sql`, items 334+335): orphan settings wired to production readers and env closure. New paths: `GET /engines/switches` (kill-switch, dry-run, background-tick and AI operator-lock state from settings_registry, all off by default), `GET /engines/search/coverage` and `POST /engines/search/expand` (the stored `search.unified_completion` applied: required-corpus coverage and admin synonym expansion; identity while off), `POST /engines/platform/test-matrix/evaluate` (the stored `platform.integration_test_matrix` entry/exit decision over a reported run and its exact head; runs nothing). The three stored-setting doors require `admin.settings` view. Additive.
     - 0.15.12524 (2026-12-21, migration 12524, carrier #4051): conditional trust slices, each settings-gated and fail-closed: key registry/rotation by purpose, optional HSM/KMS/PKCS11 provider with no silent local fallback, verifiable credentials only for a named external consumer, licence/update vendor-key separation, Excel legacy-template deadline under the signed-template identity policy, mobile device revocation with sealed-queue wipe report, and OAuth client-credentials with scopes/quota. Additive: 16 trust paths/operations (including key rotation by key_version); no private key material and no client secret or hash is ever returned.
     - 0.15.202612310901 (2026-12-31, migration 202612310901, mirror `db/sql/202612310901_project_initiation_orchestration.sql`; renumbered from 999715 on the union with main b8159965, legacy 999997 byte-identical to main): project founding orchestration (Master decision 585, items 162-169). Creating a project by any door (direct PMO door included) or approving an initiation package founds in the same transaction, on existing tables only: the PLC initiation package (12083), the four initiation plan drafts risk/resource/quality/communications (12221-12224, drafts only), the root WBS package + first stage records, the bound stage gates (9795, no fabricated decision) and the Steering Committee shell (12083, forming, stored-policy snapshot). Idempotent re-runs create nothing twice; while the orchestration settings are enabled, activation requires the approved package + plans + WBS + steering chain (settings off by default: the existing activation contract is unchanged). Folded from duplicate #4451: pmo.project_orchestration settings (default OFF, can_execute hard false), readiness door naming missing links, stricter activation readiness while enabled, emit-once chain events, steering_committees formation with members carried, WBS dictionary guard. No new table, engine or committee. Additive.
@@ -32110,7 +32111,7 @@ paths:
       tags: [media]
       operationId: startMediaExport
       summary: Export a selection of gallery items as a zip with an index (0.15.532)
-      description: 'Each chosen item must be in the caller''s gallery (422 `not_visible`), the total size must be within `export_max_mb` (422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester''s own rights; files that wait for the virus scan are left out and listed in `index.csv`.'
+      description: 'Each chosen item must be in the caller''s gallery (422 `not_visible`), the total size must be within `export_max_mb` when an admin set one (0 = unlimited; 422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester''s own rights; files that wait for the virus scan are left out and listed in `index.csv`.'
       x-step-up: true
       requestBody:
         required: true
@@ -32159,6 +32160,23 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '410': {$ref: '#/components/responses/Gone'}
+  /media/exports/{id}/cancel:
+    post:
+      tags: [media]
+      operationId: cancelMediaExport
+      summary: Cancel one media export (BUILD-B3)
+      description: Only the person who started the export can cancel it (404 otherwise). A queued job never starts; a running job stops at its next batch update. The cancelled state is terminal (409 `invalid_transition` for a done, failed or already cancelled job). Audited `document_zip_cancel` with entity `media_export`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The cancelled job.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaExportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /settings/identity/logo:
     put:
       tags:
@@ -35452,7 +35470,7 @@ paths:
       operationId: getFileLimits
       summary: The files and exports limits (0.15.2771)
       description: |
-        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
+        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (0 = unlimited, the default; a positive value is an admin protection only, no hard ceiling), `presence_minutes` (1 to 60, default 5) and
         `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
         (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
       responses:
@@ -82434,7 +82452,7 @@ components:
       properties:
         id: { type: string }
         kind: { type: string, enum: [zip_export, audit_export, workflow_migration, import_parse, import_apply, sla_recalculation, pdf_generate, master_export, security_export, progress_recalculation] }
-        status: { type: string, enum: [queued, running, done, failed] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled] }
         progress: { type: number, minimum: 0, maximum: 1 }
         result_file_id: { type: [string, 'null'], format: uuid }
         result: { type: object, additionalProperties: true }
@@ -93710,7 +93728,7 @@ components:
         image_only: { type: boolean }
         show_withdrawn: { type: boolean, description: 'Whether withdrawn and rejected items can be listed (they are never deleted).' }
         page_size: { type: integer, minimum: 12, maximum: 200 }
-        export_max_mb: { type: integer, minimum: 10, maximum: 5000, description: 'Size cap of an export of a selection (0.15.532).' }
+        export_max_mb: { type: integer, minimum: 0, description: 'Size protection of an export of a selection in MB; 0 = unlimited (default), a positive value is an admin protection only, no hard ceiling (BUILD-B3).' }
         notify_new_photo: { type: boolean, description: 'On: followers of a site are told of a new photo (0.15.534).' }
         notify_min_photos: { type: boolean, description: 'On: the record owner and the Team Leads are told of photo slots below their minimum (0.15.534).' }
         notify_export_ready: { type: boolean, description: 'On: the person who asked is told when a media export is ready (0.15.534).' }
@@ -93737,7 +93755,7 @@ components:
             image_only: { type: boolean }
             show_withdrawn: { type: boolean }
             page_size: { type: integer }
-            export_max_mb: { type: integer, minimum: 10, maximum: 5000 }
+            export_max_mb: { type: integer, minimum: 0 }
             notify_new_photo: { type: boolean }
             notify_min_photos: { type: boolean }
             notify_export_ready: { type: boolean }
@@ -93751,7 +93769,6 @@ components:
         items:
           type: array
           minItems: 1
-          maxItems: 1000
           items:
             type: object
             required: [kind, id]
@@ -93764,7 +93781,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [media_export] }
-        status: { type: string, enum: [queued, running, done, failed] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled] }
         progress: { type: number }
         result:
           type: object
@@ -96013,7 +96030,7 @@ components:
       additionalProperties: false
       properties:
         company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
-        media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
+        media_export_max_items: {type: integer, minimum: 0}
         presence_minutes: {type: integer, minimum: 1, maximum: 60}
         finance_scan_max_rows: {type: integer, minimum: 50, maximum: 5000}
     FileLimitRange:

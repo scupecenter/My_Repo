@@ -53,7 +53,7 @@ export function MediaSettingsScreen() {
         <label className="block text-xs font-semibold text-mute">{t('mediaSet.exclude')}<input dir="ltr" className="input mt-1 w-full" data-testid="ms-exclude" disabled={ro} value={excl ?? v.exclude_doc_codes.join(', ')} onChange={(e) => setExcl(e.target.value)} /><span className="font-normal">{t('mediaSet.exclude_note')}</span></label>
       </div>
       {num('ms-page-size', t('mediaSet.page_size'), v.page_size, (n) => patch({ page_size: n }), 12, 200)}
-      <div>{num('ms-export-max', t('mediaSet.export_max'), v.export_max_mb, (n) => patch({ export_max_mb: n }), 10, 5000)}<p className="mt-1 text-xs text-mute">{t('mediaSet.export_max_note')}</p></div>
+      <div>{num('ms-export-max', t('mediaSet.export_max'), v.export_max_mb, (n) => patch({ export_max_mb: n }), 0, Number.MAX_SAFE_INTEGER)}<button type="button" className="btn mt-2 px-2 py-1 text-xs" data-testid="ms-export-max-reset" disabled={ro || v.export_max_mb === 0} onClick={() => patch({ export_max_mb: 0 })}>{t('mediaSet.export_max_reset')}</button><p className="mt-1 text-xs text-mute">{t('mediaSet.export_max_note')}</p></div>
       <fieldset className="space-y-3"><legend className="mb-1 text-sm font-semibold">{t('mediaSet.notify')}</legend>
         <p className="text-xs text-mute">{t('mediaSet.notify_note')}</p>
         {bool('ms-n-new', t('mediaSet.n_new'), t('mediaSet.n_new_note'), v.notify_new_photo, (b) => patch({ notify_new_photo: b }))}
