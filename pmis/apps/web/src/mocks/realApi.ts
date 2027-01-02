@@ -1014,6 +1014,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/login-page'],
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
+  ['get', '/settings/history'],
+  ['get', '/settings/setting-history'],
+  ['put', '/settings/setting-history'],
+  // SET-PROP-6 (apps/api: settings/installation): the installation values, read-only, System Admin only.
+  ['get', '/settings/installation'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
   ['get', '/settings/connect-mobile-features'],
@@ -2265,6 +2270,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/dashboard/custom-widgets'],
   ['put', '/settings/dashboard/custom-widgets'],
   ['get', '/dashboard/custom-widgets/:code'],
+  // Contract 0.15.940 (migration 0940, SL-4): the restore read of the pipeline variant, next to its save.
+  ['get', '/dashboard/pipeline-variant'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],
@@ -2550,6 +2557,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/notify-admins'],
   ['post', '/auth/employee-id'],
   ['get', '/settings/data-reset'],
+  // Contract 0.15.940 (migration 0940, SL-4): the restore read of the data-reset settings, next to its save.
+  ['get', '/settings/data-reset/settings'],
   ['put', '/settings/data-reset/settings'],
   ['post', '/settings/data-reset/requests'],
   ['get', '/settings/data-reset/plan'],

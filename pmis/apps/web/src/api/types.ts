@@ -611,6 +611,9 @@ export interface AiCallRow {
   prompt_version?: string | null; agent_version?: string | null; routing_reason?: string | null;
   language?: string | null; sensitivity?: string | null;
 }
+export type SettingHistory = S['SettingHistory'];
+export type SettingHistoryItem = S['SettingHistoryItem'];
+export type SettingHistorySettings = S['SettingHistorySettings'];
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];

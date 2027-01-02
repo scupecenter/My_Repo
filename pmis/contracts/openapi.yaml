@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -29911,6 +29891,28 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+    get:
+      tags: [settings]
+      operationId: getDataResetSettings
+      summary: The guarded settings of the data reset on their own
+      description: '0.15.62 (guarded setting `data_reset.settings`): the request expiry and the backup window, the same object `GET /settings/data-reset` nests under `settings`. Read by the restore of `data_reset.settings` (0.15.940). The server returns `request_expiry_minutes`, `backup_max_age_hours` and `version` only (not `cooloff_minutes`: the schema `DataResetSettings` wrongly requires it; the server never returns it).'
+      x-db-path: data_reset_cfg
+      responses:
+        '200':
+          description: The guarded settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_expiry_minutes, backup_max_age_hours, version]
+                properties:
+                  request_expiry_minutes: {type: integer, minimum: 5, maximum: 240}
+                  backup_max_age_hours: {type: integer, minimum: 1, maximum: 72}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/data-reset/requests:
     post:
       tags: [settings]
@@ -45742,7 +45744,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -53824,6 +53825,24 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [dashboard]
+      operationId: getDashboardPipelineVariant
+      summary: The pipeline style of the dashboard (0.12.7, Q116)
+      description: 'The same value `GET /dashboard` carries in `meta.pipeline_variant`: A = progress rings (the default), B = flat segmented track. Read by the restore of `dashboard.pipeline_variant` (0.15.940): the PUT takes the variant, this GET returns it on its own.'
+      x-db-path: dash_pipeline_variant
+      responses:
+        '200':
+          description: The style in force.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [variant]
+                properties:
+                  variant: {$ref: '#/components/schemas/PipelineVariant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /portfolios:
     get:
       tags: [portfolios]
@@ -73649,7 +73668,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76671,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76733,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76743,124 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/history:
+    get:
+      tags: [settings]
+      operationId: getSettingHistory
+      summary: The history of one setting, newest first (0.15.940)
+      description: |
+        0.15.940 (SL-4). Read only. The audit rows the saves of that setting already wrote: who, when, the reason, the value before and after and the fields that changed. Needs `admin.settings` view
+        (403 `module_forbidden` otherwise). A key that names a secret (secret, token, password) returns no rows. With the history switched off the list is empty (`enabled` false). A restore is not an
+        endpoint: the screen sends the old value through the setting's own save, so its reason, step-up and If-Match apply.
+      x-db-path: setting_history
+      parameters:
+        - {name: key, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 120}, description: 'The setting key, for example `ui.training_mode`.'}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}, description: Rows; the default is the `rows` of the history settings.}
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingHistory'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/installation:
+    get:
+      tags: [settings]
+      operationId: getInstallation
+      summary: The installation values of this server, read only (SET-PROP-6)
+      description: 'SET-PROP-6 (0.15.9600). System Admin only. The instance values the environment owns: server version, node environment, host and port, database pool size, cookie Secure flag, jobs switch, app base URL, the storage driver (with endpoint, bucket and region for s3), the malware scan mode and on-failure policy, the mail integration shape (host, port, TLS, from; never the password) and whether web push is on. The environment is the only writer: no save, no reason, no audit.'
+      responses:
+        '200':
+          description: The installation values.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server_version, node_env, host, port, db_pool_size, cookie_secure, jobs_enabled, app_base_url, storage, scan, mail, web_push]
+                properties:
+                  server_version: {type: string}
+                  node_env: {type: string}
+                  host: {type: string}
+                  port: {type: integer}
+                  db_pool_size: {type: [integer, 'null']}
+                  cookie_secure: {type: boolean}
+                  jobs_enabled: {type: boolean}
+                  app_base_url: {type: [string, 'null']}
+                  storage:
+                    type: object
+                    required: [driver]
+                    properties:
+                      driver: {type: string, enum: [s3, local]}
+                      endpoint: {type: string}
+                      bucket: {type: string}
+                      region: {type: string}
+                  scan:
+                    type: object
+                    required: [mode, on_failure]
+                    properties:
+                      mode: {type: string, enum: [off, clamd]}
+                      on_failure: {type: string, enum: [fail_closed, fail_open]}
+                  mail:
+                    type: object
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+                      host: {type: string}
+                      port: {type: integer}
+                      tls: {type: string, enum: [starttls, tls, none]}
+                      from: {type: string}
+                  web_push:
+                    type: object
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/setting-history:
+    get:
+      tags: [settings]
+      operationId: getSettingHistorySettings
+      summary: The history settings (0.15.940)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only.
+      x-db-path: setting_history_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingHistorySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setSettingHistorySettings
+      summary: Change the history settings (System Admin, reason, step-up, If-Match, audited) (0.15.940)
+      description: System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `setting_history_update`.
+      x-step-up: true
+      x-db-path: admin_set_setting_history
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingHistorySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingHistorySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112485,56 @@ components:
         recipe:
           type: array
           items: {type: string}
+    SettingHistory:
+      type: object
+      description: '0.15.940. The audit rows of one setting (migration 0940).'
+      required: [key, enabled, restore, items]
+      properties:
+        key: {type: string}
+        enabled: {type: boolean, description: False when a System Admin switched the history off; the list is then empty.}
+        restore: {type: boolean, description: Whether the screen offers a restore (the Security tab never does).}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SettingHistoryItem'}
+    SettingHistoryItem:
+      type: object
+      required: [id, at, action, setting, reason, actor, before, after, changes]
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        action: {type: string}
+        setting: {type: string}
+        reason: {type: [string, 'null']}
+        actor: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        before: {type: [object, 'null'], additionalProperties: true}
+        after: {type: [object, 'null'], additionalProperties: true}
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field]
+            properties:
+              field: {type: string}
+              before: {}
+              after: {}
+    SettingHistorySettings:
+      type: object
+      description: '0.15.940. The setting `settings.history` (migration 0940).'
+      required: [enabled, restore, rows, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        restore: {type: boolean}
+        rows: {type: integer, minimum: 5, maximum: 200}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean, description: A System Admin only.}
+    SettingHistorySettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, restore, rows]
+          properties:
+            enabled: {type: boolean}
+            restore: {type: boolean}
+            rows: {type: integer, minimum: 5, maximum: 200}

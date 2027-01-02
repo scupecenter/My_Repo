@@ -1,4 +1,5 @@
 import { voiceHandlers } from './handlers.voice';
+import { settingHistoryHandlers } from './handlers.settingHistory';
 import { setupServer } from 'msw/node';
 import { handlers, pendingDecisionsHandlers, reportsHandlers } from './handlers';
 import { advancedOpsHandlers } from './handlers.advancedOps';
@@ -52,6 +53,7 @@ import { mailboxHandlers } from './handlers.mailbox';
 import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
 import { pmoHandlers } from './handlers.pmo';
+export const server = setupServer(...settingHistoryHandlers, ...advancedOpsHandlers, ...intakeHandlers, ...mailboxHandlers, ...wikiHandlers, ...siteMasterWideHandlers, ...dailyPlanHandlers, ...timeTrackingHandlers, ...libraryHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...settingsHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers);
 import { wikiHandlers } from './handlers.wiki';
 import { aiHandlers } from './handlers.ai';
 import { constructionPackHandlers } from './handlers.constructionPack';

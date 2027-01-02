@@ -1,0 +1,25 @@
+{
+  "installation": {
+    "title": "Installation",
+    "note": "How this installation is set up. The environment owns these values; they are read-only here, and secrets are never shown.",
+    "server_version": "Server version",
+    "node_env": "Environment",
+    "listen": "Listens on",
+    "db_pool": "Database connections",
+    "default_pool": "driver default",
+    "cookie_secure": "Secure cookies",
+    "jobs": "Daily job",
+    "app_base_url": "Link base",
+    "relative_links": "relative links",
+    "storage": "Document storage",
+    "storage_local": "local disk",
+    "scan": "Virus scan",
+    "scan_fail_closed": "refuse on scanner outage",
+    "scan_fail_open": "store and flag on scanner outage",
+    "mail": "Outbound mail",
+    "mail_logged": "off (mails are logged)",
+    "web_push": "Web push",
+    "on": "on",
+    "off": "off"
+  }
+}

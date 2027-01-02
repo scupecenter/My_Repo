@@ -93,6 +93,11 @@ describe('Q116: the pipeline style is a setting, A by default', () => {
     expect(audit).toEqual([{ before: { value: 'A' }, after: { value: 'B' }, reason: 'the owner picked the flat track' }]);
     expect((await admin.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'A', reason: 'back to the default' })).status).toBe(200);
   });
+  it('the variant reads on its own GET, the same value the dashboard carries in meta (restore of dashboard.pipeline_variant)', async () => {
+    const g = await tripoli.api.call('get', `${DASH}/pipeline-variant`);
+    expect(g.status, JSON.stringify(g.body)).toBe(200);
+    expect(g.body).toEqual({ variant: (await get(tripoli)).meta.pipeline_variant });
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------- Q349

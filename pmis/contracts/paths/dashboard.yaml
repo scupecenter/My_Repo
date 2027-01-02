@@ -571,6 +571,24 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [dashboard]
+      operationId: getDashboardPipelineVariant
+      summary: The pipeline style of the dashboard (0.12.7, Q116)
+      description: 'The same value `GET /dashboard` carries in `meta.pipeline_variant`: A = progress rings (the default), B = flat segmented track. Read by the restore of `dashboard.pipeline_variant` (0.15.940): the PUT takes the variant, this GET returns it on its own.'
+      x-db-path: dash_pipeline_variant
+      responses:
+        '200':
+          description: The style in force.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [variant]
+                properties:
+                  variant: {$ref: '#/components/schemas/PipelineVariant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 # arc20-order: 2279
   /dashboard/ehs-ptw:
     get:

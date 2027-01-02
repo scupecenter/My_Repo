@@ -31,6 +31,7 @@ export const SCREEN_SETTINGS = {
   'mobile.features': { tab: 'connect', section: 'mobile' },
 
   capacity: { tab: 'screens', section: 'capacity' },
+  report_builder: { tab: 'data', section: 'export' },
 
   time_tracking: { tab: 'screens', section: 'time-tracking' },
 
