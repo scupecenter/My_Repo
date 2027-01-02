@@ -65,8 +65,8 @@ describe('installed quantity of a site', () => {
     });
   });
 
-  it('pmis_app cannot run the sync functions', async () => {
-    const r = await db.query(`SELECT has_function_privilege('pmis_app', 'wh_sync_site_installed(uuid)', 'EXECUTE') AS a, has_function_privilege('pmis_app', 'wh_sync_all_installed()', 'EXECUTE') AS b`);
+  it('sham_app cannot run the sync functions', async () => {
+    const r = await db.query(`SELECT has_function_privilege('sham_app', 'wh_sync_site_installed(uuid)', 'EXECUTE') AS a, has_function_privilege('sham_app', 'wh_sync_all_installed()', 'EXECUTE') AS b`);
     expect(r.rows[0]).toEqual({ a: false, b: false });
   });
 });

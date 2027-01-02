@@ -1,7 +1,7 @@
 -- Switchable UI designs (migration 0130, owner decision 2026-11-19, contract 0.15.41). The setting ui.identity (the organization default design and whether users
 -- may choose their own) changes only through admin_set_ui_identity (a System Admin or a delegate of settings edit for all regions, a reason, the version, audited);
 -- a direct write, a delete and a rename are refused for every session (settings_guarded_keys of 0072). users.ui_brand is written only by idm_update_own_profile
--- (no column right for pmis_app; the users backstop of 0009), which refuses a personal design while the admin does not allow one. The helpers ui_brands and
+-- (no column right for sham_app; the users backstop of 0009), which refuses a personal design while the admin does not allow one. The helpers ui_brands and
 -- ui_identity_cfg are internal. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case UB-01
@@ -96,16 +96,16 @@ SELECT concat_ws('|', s ->> 'default_brand', s ->> 'allow_user_choice', s ->> 'c
 -- @end
 
 -- @case UB-11
--- @title Control: the shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked) and the doors of pmis_app
+-- @title Control: the shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked) and the doors of sham_app
 -- @category ui-brand
 -- @actor ALICE
 -- @region 1
 -- @expect output 5|3|0
 SELECT concat_ws('|',
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('ui_brands', 'ui_identity_cfg', 'ui_effective_brand', 'ui_identity_state', 'admin_set_ui_identity')
-     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer' AND p.proconfig::text LIKE '%pg_temp%'
+     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer' AND p.proconfig::text LIKE '%pg_temp%'
      AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('ui_brands', 'ui_identity_cfg', 'ui_effective_brand', 'ui_identity_state', 'admin_set_ui_identity')
-     AND has_function_privilege('pmis_app', p.oid, 'EXECUTE')),
-  (SELECT count(*) FROM information_schema.column_privileges WHERE grantee = 'pmis_app' AND table_name = 'users' AND column_name = 'ui_brand' AND privilege_type <> 'SELECT'));
+     AND has_function_privilege('sham_app', p.oid, 'EXECUTE')),
+  (SELECT count(*) FROM information_schema.column_privileges WHERE grantee = 'sham_app' AND table_name = 'users' AND column_name = 'ui_brand' AND privilege_type <> 'SELECT'));
 -- @end

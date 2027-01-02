@@ -57,7 +57,7 @@ const patchBody = z
 
 /**
  * Staff registry (B13; migration 0142, contract 0.15.56): the hover card for any signed-in employee, the field-visibility settings of email and phone, and the
- * edit of a row (including hiding a field for one employee). The database decides everything (people_* doors, owner pmis_definer): who may administer (System
+ * edit of a row (including hiding a field for one employee). The database decides everything (people_* doors, owner sham_definer): who may administer (System
  * Admin or an all-regions holder of users.edit), the visibility of each field for the caller, the version, the uniqueness and the audit row. Nothing here logs
  * a phone or an email.
  */

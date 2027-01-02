@@ -9,7 +9,7 @@ import { beginAs, ensureRole, makeAdmin, makeUser, superDb, type TestUser } from
 /**
  * The helper that builds, signs and starts the verified session context (migration 0069), and what the database does with it.
  * The database-only attacks (forged settings, tampered MAC, replay) are in tests/db-security/cases/C3_session_context.sql; here the API helper itself
- * is exercised against the real database as pmis_app.
+ * is exercised against the real database as sham_app.
  */
 describe('session context helper (app_begin, migration 0069)', () => {
   let sup: Client;
@@ -41,7 +41,7 @@ describe('session context helper (app_begin, migration 0069)', () => {
     await sup.end();
   });
 
-  /** A transaction on the pmis_app connection; always rolled back. */
+  /** A transaction on the sham_app connection; always rolled back. */
   async function inTx<T>(fn: () => Promise<T>): Promise<T> {
     await app.query('BEGIN');
     try {
@@ -197,7 +197,7 @@ describe('session context helper (app_begin, migration 0069)', () => {
   });
 
   it('the application role cannot read the keys or install one', async () => {
-    await expect(app.query('SELECT count(*) FROM pmis_context_keys')).rejects.toThrow(/permission denied/);
+    await expect(app.query('SELECT count(*) FROM sham_context_keys')).rejects.toThrow(/permission denied/);
     await expect(app.query(`SELECT app_ctx_key_install($1)`, [randomBytes(32).toString('hex')])).rejects.toThrow(/permission denied/);
   });
 
@@ -212,7 +212,7 @@ describe('session context helper (app_begin, migration 0069)', () => {
         expect((await app.query('SELECT app_actor() AS a')).rows[0].a).toBe(tripoli.id);
       });
       // retire the second key at once
-      await sup.query(`UPDATE pmis_context_keys SET expires_at = now() - interval '1 second' WHERE key = $1`, [second]);
+      await sup.query(`UPDATE sham_context_keys SET expires_at = now() - interval '1 second' WHERE key = $1`, [second]);
       await inTx(async () => {
         const tx = (await app.query('SELECT txid_current()::text AS t')).rows[0].t as string;
         const w = toWire({ userId: tripoli.id });
@@ -223,7 +223,7 @@ describe('session context helper (app_begin, migration 0069)', () => {
         expect((await beginAs(app, tripoli.id)).regions).toBe('1');
       });
     } finally {
-      await sup.query('DELETE FROM pmis_context_keys WHERE key = $1', [second]);
+      await sup.query('DELETE FROM sham_context_keys WHERE key = $1', [second]);
     }
   });
 });

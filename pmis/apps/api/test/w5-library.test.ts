@@ -112,11 +112,11 @@ describe('W5: form templates (Settings > Documents > Form templates)', () => {
 
   it('the tables are written only through their doors', async () => {
     let refused = false;
-    try { await db.query(`SET ROLE pmis_app; UPDATE library_form_templates SET html = 'x'`); } catch { refused = true; }
+    try { await db.query(`SET ROLE sham_app; UPDATE library_form_templates SET html = 'x'`); } catch { refused = true; }
     await db.query('RESET ROLE');
     expect(refused).toBe(true);
     refused = false;
-    try { await db.query(`SET ROLE pmis_app; SELECT html FROM library_generated_docs LIMIT 1`); } catch { refused = true; }
+    try { await db.query(`SET ROLE sham_app; SELECT html FROM library_generated_docs LIMIT 1`); } catch { refused = true; }
     await db.query('RESET ROLE');
     expect(refused).toBe(true);
   });
