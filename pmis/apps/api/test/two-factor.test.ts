@@ -6,7 +6,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf, totpCode } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf, totpCode } from '../src/common/totp';
 import { API, Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 let app: NestExpressApplication;
@@ -219,11 +219,11 @@ describe('enrolment is forced at the next sign-in', () => {
     expect(login.body).toMatchObject({ authenticated: false, next: 'enrol' });
     expect(login.body.csrf_token).toBeUndefined();
     const cookies = (login.headers['set-cookie'] as unknown as string[]).join('\n');
-    expect(cookies).toMatch(/sham_2fa=/);
+    expect(cookies).toMatch(/workspace_2fa=/);
     expect(cookies).toMatch(/HttpOnly/);
     expect(cookies).toMatch(/SameSite=Strict/);
     expect(cookies).toMatch(/Path=\/api\/v1\/auth\/local\/2fa/);
-    expect(cookies).not.toMatch(/sham_session=/);
+    expect(cookies).not.toMatch(/workspace_session=/);
     const noSession = await db.query('SELECT 1 FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL', [u.id]);
     expect(noSession.rowCount).toBe(0);
   });
@@ -360,7 +360,7 @@ describe('sign-in with a code', () => {
     const res = await api.pendingCall('/auth/local/2fa', { code });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ authenticated: true, mfa: true, auth_method: 'local', two_factor: { enabled: true, recovery_codes_remaining: 10 } });
-    expect(res.headers['set-cookie'] as unknown as string[]).toEqual(expect.arrayContaining([expect.stringMatching(/^sham_session=/), expect.stringMatching(/^sham_2fa=;/)]));
+    expect(res.headers['set-cookie'] as unknown as string[]).toEqual(expect.arrayContaining([expect.stringMatching(/^workspace_session=/), expect.stringMatching(/^workspace_2fa=;/)]));
     api.adopt(res, res.body);
     expect((await api.call('get', '/me')).status).toBe(200);
     const sess = await db.query('SELECT two_factor FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1', [e.user.id]);

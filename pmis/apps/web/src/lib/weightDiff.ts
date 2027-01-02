@@ -1,7 +1,7 @@
 import type { WeightSet } from "@/api/types";
 
 /** Settings review gap 7 (contract 0.15.434): the item level difference between the draft and the set in force, worked out from the two sets. Read only. */
-export type DiffKind = "added" | "removed" | "changed";
+type DiffKind = "added" | "removed" | "changed";
 export interface DiffRow {
   kind: DiffKind;
   level: "activity" | "item";

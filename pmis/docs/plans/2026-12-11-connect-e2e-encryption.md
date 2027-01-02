@@ -53,7 +53,7 @@ from scratch. Migration **9631** (verified free: main max 9611, no open PR uses 
 
 ## Files
 
-- Migration `9631_connect_e2e` (prisma + `db/sql` mirror, byte-identical) + Prisma models (`E2eIdentityKey`,
+- Migration `202701021454_connect_e2e` (prisma + `db/sql` mirror, byte-identical) + Prisma models (`E2eIdentityKey`,
   `E2eDevice`, `E2eChannelKey`, `E2eDirectoryLog`; `message_threads.e2e`, `messages.e2e`, `messages.key_version`).
 - API: `e2e-encryption.service.ts`, `e2e-encryption.controller.ts`, `e2e-settings.controller.ts`; `messages.service.ts`
   (DTOs carry `e2e`/`key_version`; previews empty for encrypted threads); `app.module.ts` registration;
