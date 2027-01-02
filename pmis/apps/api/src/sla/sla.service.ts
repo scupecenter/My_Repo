@@ -32,7 +32,7 @@ const ruleSchema = z.object({
   max_working_days: days,
   start_event: z.string().min(1).max(60),
   calendar_code: z.string().min(1).max(60),
-  overrides: z.array(overrideSchema).max(47).optional(),
+  overrides: z.array(overrideSchema).optional(),
   /** 0052 (Q13, Q136): the end event; null = the actual date of the task; omitted = kept as it is in the draft. */
   end_event: z.enum(END_EVENTS).nullable().optional(),
   /** 0052 (Q135): an inherited value waiting for the owner's confirmation; omitted = kept as it is in the draft. */
@@ -40,7 +40,7 @@ const ruleSchema = z.object({
 }).strict();
 
 const draftSchema = z.object({ reason }).strict();
-const patchSchema = z.object({ reason, rules: z.array(ruleSchema).min(1).max(500) }).strict();
+const patchSchema = z.object({ reason, rules: z.array(ruleSchema).min(1) }).strict();
 const noSlaSchema = z.object({ no_sla: z.boolean(), reason }).strict();
 const taskCodeSchema = z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/, 'Not a task code.');
 const previewSchema = z.object({ effective_date: isoDate }).strict();

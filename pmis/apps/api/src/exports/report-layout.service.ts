@@ -10,8 +10,8 @@ import { DbDoorService } from "../platform/db-door";
 
 const columnSchema = z.object({ code: z.string().min(1).max(80), width: z.number().int().min(40).max(600) }).strict();
 const layoutSchema = z.object({
-  columns: z.array(columnSchema).max(400).default([]),
-  print_columns: z.array(columnSchema).max(400).nullable().optional(),
+  columns: z.array(columnSchema).default([]),
+  print_columns: z.array(columnSchema).nullable().optional(),
 }).strict();
 
 interface ReportLayoutColumn { code: string; width: number }

@@ -31,7 +31,7 @@ const CODE = /^(cf:)?[a-z][a-z0-9_]{1,60}$/;
 const viewSchema = z.object({
   source: z.enum(PART_KEYS),
   filters: z.record(z.string(), z.unknown()),
-  columns: z.array(z.string().regex(CODE)).min(1).max(400),
+  columns: z.array(z.string().regex(CODE)).min(1),
   sort: z.string().max(100).optional(),
   /** C3-4 (0.15.10425): append the totals block (scope line + sum/average/count/min/max) under the exported rows. */
   include_totals: z.boolean().optional(),

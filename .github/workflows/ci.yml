@@ -712,6 +712,8 @@ jobs:
           node tools/checks/check-rls-signed-in-read.mjs
           node --test tools/checks/check-rls-signed-in-read.test.mjs
           node tools/checks/gen-manifests.mjs --check
+          node tools/checks/check-no-limit.mjs
+          node --test tools/checks/check-no-limit.test.mjs
           node --test tools/checks/gen-manifests.test.mjs
           node tools/checks/check-import-cycles.mjs
           node --test tools/checks/check-import-cycles.test.mjs

@@ -395,7 +395,7 @@ const plcToleranceSettingsSchema = z
     enabled: z.boolean(),
     escalate_to: z.string().trim().min(1).max(200),
     splitting_window_days: z.number().int().min(1).max(365),
-    caps: z.array(plcToleranceCapSchema).max(100),
+    caps: z.array(plcToleranceCapSchema),
   })
   .strict();
 
@@ -458,8 +458,8 @@ const plcResponsibilityRowSchema = z
     executor: z.string().trim().min(1).max(200),
     reviewer: z.string().trim().min(1).max(200),
     approver: z.string().trim().min(1).max(200),
-    consultant: z.array(z.string().trim().min(1).max(200)).max(50),
-    informed: z.array(z.string().trim().min(1).max(200)).max(50),
+    consultant: z.array(z.string().trim().min(1).max(200)),
+    informed: z.array(z.string().trim().min(1).max(200)),
     locked: z.boolean().optional(),
   })
   .strict();
@@ -467,12 +467,12 @@ const plcResponsibilityRowSchema = z
 const plcGovernanceSettingsSchema = z
   .object({
     enabled: z.boolean(),
-    matrix: z.array(plcResponsibilityRowSchema).max(200),
+    matrix: z.array(plcResponsibilityRowSchema),
     decision: z
       .object({
         quorum_min: z.number().int().min(1).max(50),
         majority_pct: z.number().min(1).max(100),
-        veto_roles: z.array(z.string().trim().min(1).max(100)).max(20),
+        veto_roles: z.array(z.string().trim().min(1).max(100)),
         abstain_counts_toward_quorum: z.boolean(),
         absence_effect: z.enum(["escalate", "alternate", "block"]),
       })
@@ -488,7 +488,7 @@ const plcGovernanceSettingsSchema = z
     delegation: z
       .object({
         allow_subdelegation: z.boolean(),
-        max_days: z.number().int().min(1).max(365),
+        max_days: z.number().int().min(1),
         max_amount: z.number().min(0).nullable(),
       })
       .strict(),
@@ -544,7 +544,7 @@ const plcId = z.string().trim().min(1).max(200);
 const plcDelegationSchema = z
   .object({
     scope_ref: plcId,
-    decision_types: z.array(plcId).max(50),
+    decision_types: z.array(plcId),
     valid_from: z.string().trim().min(1).max(60),
     valid_to: z.string().trim().min(1).max(60),
     amount_ceiling: z.number().min(0).nullable(),
@@ -590,9 +590,9 @@ export const plcGovernanceAssessSchema = z
           .strict(),
       )
       .max(100),
-    absent_ids: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
-    revoked_ids: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
-    snapshot_voter_ids: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+    absent_ids: z.array(z.string().trim().min(1).max(200)).optional(),
+    revoked_ids: z.array(z.string().trim().min(1).max(200)).optional(),
+    snapshot_voter_ids: z.array(z.string().trim().min(1).max(200)).optional(),
     elapsed_hours: z.number().min(0).max(87600),
   })
   .strict();
@@ -625,7 +625,7 @@ export const plcDecisionVoteSchema = z
     delegation: plcDelegationSchema,
     alternate_for: plcId.nullable().optional(),
     alternate: plcAlternateSchema,
-    absent_ids: z.array(plcId).max(100).optional(),
+    absent_ids: z.array(plcId).optional(),
   })
   .strict();
 export const plcDelegationCreateSchema = z
@@ -633,7 +633,7 @@ export const plcDelegationCreateSchema = z
     delegator_id: plcId,
     delegate_id: plcId,
     scope_ref: plcId,
-    decision_types: z.array(plcId).min(1).max(50),
+    decision_types: z.array(plcId).min(1),
     valid_from: z.string().trim().min(1).max(60),
     valid_to: z.string().trim().min(1).max(60),
     amount_ceiling: z.number().min(0).nullable().optional(),

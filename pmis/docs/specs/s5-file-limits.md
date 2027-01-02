@@ -8,9 +8,7 @@ Settings > Data > Files and exports limits (admin only) edits four numbers that 
 | Key | Default | Range | Used by |
 | --- | --- | --- | --- |
 | company_file_max_mb | 25 | 1-200 | company document upload |
-| media_export_max_items | 1000 | 10-5000 | media export selection |
 | presence_minutes | 5 | 1-60 | online status in the session log |
-| finance_scan_max_rows | 200 | 50-5000 | 3-way match and duplicate invoice lists |
 
 The page also lists the import limits read from the server environment (PMIS_IMPORT_MAX_BYTES, PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES, PMIS_IMPORT_MAX_ROWS), read-only.
 

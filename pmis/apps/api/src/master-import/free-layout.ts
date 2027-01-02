@@ -32,7 +32,7 @@ export interface FreeTable {
   notes: string[];
 }
 export interface FreeLayoutLimits { maxTables: number; maxRows: number; headerLookAhead: number; maxGapRows: number }
-const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: 20, maxRows: 5000, headerLookAhead: 3, maxGapRows: 2 };
+const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: Number.POSITIVE_INFINITY, maxRows: 1_048_576, headerLookAhead: 3, maxGapRows: 2 }; // any number of tables; rows bounded only by the .xlsx sheet itself
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOTAL = /^\s*(grand\s+total|sub\s*total|total|sum|المجموع|الاجمالي|الإجمالي|إجمالي)\b/i;

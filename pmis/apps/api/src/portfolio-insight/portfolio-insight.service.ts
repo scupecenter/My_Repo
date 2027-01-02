@@ -145,7 +145,7 @@ export class PortfolioInsightService {
       stakeholder: z.object({ influence: z.number().min(0).max(5).nullable(),
         interest: z.number().min(0).max(5).nullable() }).strict().optional(),
       benchmark: z.object({ rows: z.array(z.object({ scopeRef: z.string().min(1).max(120),
-        value: z.number().finite() }).strict()).max(1000), higher_is_better: z.boolean() }).strict().optional(),
+        value: z.number().finite() }).strict()), higher_is_better: z.boolean() }).strict().optional(),
       capability: z.object({ maturity: z.number().min(0).max(5),
         target: z.number().min(0).max(5).nullable() }).strict().optional(),
       contractor360: z.object({ qualityTotal: z.number().int().min(0), qualityFailed: z.number().int().min(0),

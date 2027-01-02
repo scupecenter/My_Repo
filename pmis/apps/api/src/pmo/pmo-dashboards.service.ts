@@ -23,11 +23,11 @@ const templateSchema = z.object({
   title_ar: z.string().trim().min(1).max(80).optional(),
   base_board: z.enum(['portfolio', 'intelligence', 'project']),
   enabled: z.boolean(),
-  scopes: z.array(z.string().trim().min(1).max(120)).max(40),
-  tiles: z.array(tileSchema).max(40),
+  scopes: z.array(z.string().trim().min(1).max(120)),
+  tiles: z.array(tileSchema),
 }).strict();
 
-const templatesSchema = z.object({ templates: z.array(templateSchema).max(20), reason: z.string().trim().min(3).max(1000) }).strict();
+const templatesSchema = z.object({ templates: z.array(templateSchema), reason: z.string().trim().min(3).max(1000) }).strict();
 const defaultsSchema = z.object({
   executive: boardSchema.optional(),
   pmo: boardSchema.optional(),
@@ -36,7 +36,7 @@ const defaultsSchema = z.object({
 }).strict();
 const crossFilterSchema = z.object({
   enabled: z.boolean(),
-  boards: z.array(boardSchema).max(40),
+  boards: z.array(boardSchema),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 const prefsSchema = z.object({
@@ -46,7 +46,7 @@ const prefsSchema = z.object({
 }).strict();
 const hubTabSchema = z.object({
   enabled: z.boolean(),
-  positions: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{1,59}$/)).max(40),
+  positions: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{1,59}$/)),
 }).strict();
 const hubSettingsSchema = z.object({
   settle_warn_days: z.number().int().min(1).max(365),

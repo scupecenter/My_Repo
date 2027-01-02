@@ -2,7 +2,7 @@ import { CalendarRange } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useSiteMasterRows, useSiteMasterSections } from '@/api/siteMaster';
+import { useSiteMasterRowsAll, useSiteMasterSections } from '@/api/siteMaster';
 import { useChartTones } from '@/lib/chartTones';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
@@ -28,7 +28,7 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
     const want = (sp.get('tl') ?? '').split(',').map(Number).filter((n) => dateCols.some((c) => c.ord === n));
     return (want.length ? want : dateCols.slice(0, DEFAULT_COLS).map((c) => c.ord)).slice(0, MAX_COLS);
   }, [sp, dateCols]);
-  const q = useSiteMasterRows(master ? 'master' : undefined, { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)), limit: 100 });
+  const q = useSiteMasterRowsAll(master ? 'master' : undefined, { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)) });
   const today = new Date().toISOString().slice(0, 10);
   const model = useMemo(() => buildTimeline((q.data?.rows ?? []).map((r) => ({ id: r.site_id, code: r.site_code, values: r.values })), chosen.map(String), today), [q.data, chosen, today]);
   const name = (ord: number) => { const c = dateCols.find((x) => x.ord === ord); return (ar && c?.name_ar) || c?.header || String(ord); };

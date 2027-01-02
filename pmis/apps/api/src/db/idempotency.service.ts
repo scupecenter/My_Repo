@@ -96,6 +96,6 @@ export class IdempotencyService {
   private async sweep(now: number): Promise<void> {
     if (now - this.lastSweep < 60_000) return;
     this.lastSweep = now;
-    await this.db.client.$queryRaw`SELECT idem_sweep(${now}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint, ${limit('idempotency.max_entries')}::int)`;
+    await this.db.client.$queryRaw`SELECT idem_sweep(${now}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint, ${limit('idempotency.max_entries') > 0 ? limit('idempotency.max_entries') : 2_147_483_647}::int)`;
   }
 }

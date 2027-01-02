@@ -517,7 +517,7 @@ export const plcChangeAssessSchema = z
         updated_rationale: z.string().trim().min(1).max(4000),
         initial_rationale: z.string().trim().min(1).max(4000),
         reviewed_by: z.string().trim().min(1).max(100),
-        evidence_refs: z.array(z.string().trim().min(1).max(200)).max(50),
+        evidence_refs: z.array(z.string().trim().min(1).max(200)),
       })
       .strict()
       .nullable(),
@@ -530,9 +530,9 @@ export const plcChangeAssessSchema = z
           kind: z.enum(["scope", "wbs", "task", "milestone", "sequence", "workflow", "baseline"]),
           id: z.string().trim().min(1).max(200),
           owner_id: z.string().trim().min(1).max(100),
-        }).strict()).min(1).max(500),
-        stakeholder_user_ids: z.array(z.string().trim().min(1).max(100)).max(500),
-        assignments: z.array(z.object(roleAssignmentShape).strict()).max(200),
+        }).strict()).min(1),
+        stakeholder_user_ids: z.array(z.string().trim().min(1).max(100)),
+        assignments: z.array(z.object(roleAssignmentShape).strict()),
         schedule_shift_days: z.number().min(-3650).max(3650),
         cost_shift_pct: z.number().min(-1000).max(1000),
         touches_frozen_baseline: z.boolean(),
@@ -547,7 +547,7 @@ export const plcChangeAssessSchema = z
 
 // --- Initiation stakeholder/configuration context assess (compute-only) ---
 const initiationText = z.string().trim().min(1).max(200);
-const initiationList = z.array(z.string().trim().min(1).max(200)).max(100);
+const initiationList = z.array(z.string().trim().min(1).max(200));
 export const initiationContextAssessSchema = z
   .object({
     // AI may draft the proposal for the signed-in user, within that
@@ -565,7 +565,7 @@ export const initiationContextAssessSchema = z
       existing_id: uuidSchema.optional(),
       row_version: z.number().int().min(1).optional(),
       user_id: uuidSchema.optional(),
-    }).strict()).max(200),
+    }).strict()),
     communications: z.array(z.object({
       id: initiationText, project_code: initiationText,
       stakeholder_ids: initiationList, subject: initiationText,
@@ -573,7 +573,7 @@ export const initiationContextAssessSchema = z
       state: z.enum(["planned", "released"]),
       released_by: initiationText.optional(),
       cadence: z.enum(["daily", "weekly", "monthly", "on_event"]).optional(),
-    }).strict()).max(200),
+    }).strict()),
     configuration_items: z.array(z.object({
       id: initiationText, project_code: initiationText, name: initiationText,
       kind: initiationText, version: z.number().int().min(1),
@@ -581,7 +581,7 @@ export const initiationContextAssessSchema = z
       owner_id: initiationText, baseline_version: z.number().int().min(1),
       relations: initiationList, approved_by: initiationText.optional(),
       record_id: uuidSchema.optional(),
-    }).strict()).max(500),
+    }).strict()),
     change: z.object({
       id: initiationText, project_code: initiationText, title: initiationText,
       justification: z.string().trim().min(1).max(2000),

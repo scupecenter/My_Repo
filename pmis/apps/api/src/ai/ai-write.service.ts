@@ -28,25 +28,25 @@ export type WriteScope = (typeof WRITE_SCOPES)[number];
 const scopeBody = z.object({
   enabled: z.boolean(), approval_required: z.boolean(),
   phase: z.enum(["off", "pilot", "general"]).optional(),
-  pilot_users: z.array(z.string().uuid()).max(200).optional(),
-  providers: z.array(z.enum(["local", "external"])).max(2).optional(),
-  models: z.array(z.string().min(1).max(120)).max(50).optional(),
+  pilot_users: z.array(z.string().uuid()).optional(),
+  providers: z.array(z.enum(["local", "external"])).optional(),
+  models: z.array(z.string().min(1).max(120)).optional(),
 }).strict();
 const anomalyBody = z.object({
   enabled: z.boolean(), refusals_per_hour: z.number().int().min(1).max(1000),
   user_share_pct: z.number().int().min(1).max(100),
   off_hours: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$/),
-  off_hours_max: z.number().int().min(1).max(1000), provider_error_burst: z.number().int().min(1).max(100),
+  off_hours_max: z.number().int().min(1), provider_error_burst: z.number().int().min(1).max(100),
 }).strict();
 const qcBody = z.object({
   enabled: z.boolean(), evidence_required: z.boolean().optional(), quarantine_on_blocker: z.boolean().optional(),
-  anomaly_z: z.number().min(1).max(10).optional(), max_age_hours: z.number().int().min(1).max(8760).nullable().optional(),
-  required_fields: z.array(z.string().min(1).max(80)).max(50).optional(),
-  duplicate_keys: z.array(z.string().min(1).max(80)).max(20).optional(),
+  anomaly_z: z.number().min(1).max(10).optional(), max_age_hours: z.number().int().min(1).nullable().optional(),
+  required_fields: z.array(z.string().min(1).max(80)).optional(),
+  duplicate_keys: z.array(z.string().min(1).max(80)).optional(),
 }).strict();
 const opsBody = z.object({
   enabled: z.boolean(), mode: z.literal("simulate_only").optional(),
-  max_records: z.number().int().min(1).max(1000).optional(), history_days: z.number().int().min(1).max(365).optional(),
+  max_records: z.number().int().min(1).optional(), history_days: z.number().int().min(1).max(365).optional(),
 }).strict();
 const plcDataClass = z.enum(["public", "internal", "confidential", "personal", "financial", "sensitive_location"]);
 const plcConnectorBody = z.object({
@@ -54,22 +54,22 @@ const plcConnectorBody = z.object({
   owner: z.string().trim().min(1).max(120), environment: z.string().trim().min(1).max(40),
   tenant_id: z.string().trim().min(1).max(120), enabled: z.boolean(),
   sources: z.record(z.string().min(1).max(80), z.boolean()),
-  read_scope: z.array(z.string().min(1).max(80)).min(1).max(50),
-  destination_allowlist: z.array(z.string().min(1).max(253).regex(/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i)).min(1).max(50),
+  read_scope: z.array(z.string().min(1).max(80)).min(1),
+  destination_allowlist: z.array(z.string().min(1).max(253).regex(/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i)).min(1),
   classification: plcDataClass, retention_hours: z.number().int().min(1).max(720),
 }).strict();
 const plcExternalBody = z.object({
   enabled: z.boolean(),
-  connectors: z.array(plcConnectorBody).max(50).optional(),
+  connectors: z.array(plcConnectorBody).optional(),
   allowances: z.object({ public: z.boolean().optional(), internal: z.boolean().optional(),
     confidential: z.boolean().optional(), personal: z.boolean().optional(),
     financial: z.boolean().optional(), sensitive_location: z.boolean().optional() }).strict().optional(),
   kill_switches: z.object({ global: z.boolean().optional(), tenant: z.boolean().optional(),
     project: z.boolean().optional(), connector: z.boolean().optional(),
     model: z.boolean().optional(), capability: z.boolean().optional() }).strict().optional(),
-  rate_limit_per_hour: z.number().int().min(1).max(100000).optional(),
+  rate_limit_per_hour: z.number().int().min(1).optional(),
   timeout_seconds: z.number().int().min(1).max(600).optional(),
-  cost_cap_per_day: z.number().min(0).max(1000000).optional(),
+  cost_cap_per_day: z.number().min(0).optional(),
 }).strict().refine((b) => new Set((b.connectors ?? []).map((x) => x.key)).size === (b.connectors ?? []).length,
   { message: "connector keys must be unique" });
 const configBody = z.object({
@@ -80,7 +80,7 @@ const configBody = z.object({
   second_approver: z.boolean().optional(),
   emergency_stop: z.boolean().optional(),
   proposal_ttl_hours: z.number().int().min(1).max(168).optional(),
-  maker_checker_scopes: z.array(z.enum(WRITE_SCOPES)).max(4).optional(),
+  maker_checker_scopes: z.array(z.enum(WRITE_SCOPES)).optional(),
   require_reason: z.boolean().optional(),
   qc: qcBody.optional(),
   ops: opsBody.optional(),
@@ -215,7 +215,7 @@ export class AiWriteService {
 
   /** Monthly governance review mark (9661). */
   async reviewMark(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(z.object({ checked: z.array(z.string().min(1).max(200)).max(50), findings: z.string().trim().min(1).max(4000), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const b = parse(z.object({ checked: z.array(z.string().min(1).max(200)), findings: z.string().trim().min(1).max(4000), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     return this.one(Prisma.sql`SELECT governance_review_mark(${JSON.stringify(b.checked)}::jsonb, ${b.findings}::text, ${b.reason}::text) AS r`);
@@ -230,9 +230,9 @@ export class AiWriteService {
     const b = parse(z.object({
       instruction: z.string().trim().min(3).max(4000),
       history: z.array(z.object({ at: z.string().max(60), kind: z.string().min(1).max(80),
-        record_id: z.string().max(120).optional(), detail: z.string().max(500).optional() }).strict()).max(1000).optional(),
+        record_id: z.string().max(120).optional(), detail: z.string().max(500).optional() }).strict()).optional(),
       existing: z.array(z.object({ id: z.string().min(1).max(120), trigger: z.string().min(1).max(80),
-        action: z.string().min(1).max(80), target: z.string().max(120).optional() }).strict()).max(200).optional(),
+        action: z.string().min(1).max(80), target: z.string().max(120).optional() }).strict()).optional(),
     }).strict(), raw);
     const state = await this.state();
     const w = (state.write ?? {}) as Record<string, unknown>;
@@ -273,11 +273,11 @@ export class AiWriteService {
       connector_key: z.string().min(1).max(80), source: z.string().min(1).max(80),
       destination: z.string().min(1).max(253),
       fields: z.array(z.object({ name: z.string().min(1).max(120), value: z.string().max(4000),
-        class: plcDataClass, needed: z.boolean() }).strict()).max(100),
+        class: plcDataClass, needed: z.boolean() }).strict()),
       facts: z.array(z.object({ value: z.unknown(), source: z.string().min(1).max(120),
         ref: z.string().max(500).nullable(), retrieved_at: z.string().max(60), valid_until: z.string().max(60),
-        freshness_limit_hours: z.number().min(0).max(8760),
-        source_confidence: z.number().min(0).max(1), extraction_confidence: z.number().min(0).max(1) }).strict()).max(50),
+        freshness_limit_hours: z.number().min(0),
+        source_confidence: z.number().min(0).max(1), extraction_confidence: z.number().min(0).max(1) }).strict()),
       cache: z.object({ project_id: z.string().min(1).max(120), permission_fingerprint: z.string().min(1).max(200),
         version: z.string().min(1).max(120), stored_at: z.string().max(60),
         ttl_hours: z.number().min(0).max(8760), revoked: z.boolean().optional() }).strict().optional(),
@@ -301,12 +301,12 @@ export class AiWriteService {
   async qc(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(z.object({
       records: z.array(z.object({ id: z.string().min(1).max(120), fields: z.record(z.string(), z.unknown()),
-        evidence: z.array(z.string().min(1).max(300)).max(50).optional(), updated_at: z.string().max(60).optional() }).strict()).max(500),
-      required_fields: z.array(z.string().min(1).max(80)).max(50).optional(),
-      duplicate_keys: z.array(z.string().min(1).max(80)).max(20).optional(),
-      sum_checks: z.array(z.object({ total: z.string().min(1).max(80), parts: z.array(z.string().min(1).max(80)).min(1).max(20) }).strict()).max(20).optional(),
-      output: z.object({ total: z.number(), parts: z.array(z.number()).max(200),
-        numbers: z.array(z.object({ value: z.number(), citation: z.string().max(300).optional() }).strict()).max(200) }).strict().optional(),
+        evidence: z.array(z.string().min(1).max(300)).optional(), updated_at: z.string().max(60).optional() }).strict()),
+      required_fields: z.array(z.string().min(1).max(80)).optional(),
+      duplicate_keys: z.array(z.string().min(1).max(80)).optional(),
+      sum_checks: z.array(z.object({ total: z.string().min(1).max(80), parts: z.array(z.string().min(1).max(80)).min(1) }).strict()).optional(),
+      output: z.object({ total: z.number(), parts: z.array(z.number()),
+        numbers: z.array(z.object({ value: z.number(), citation: z.string().max(300).optional() }).strict()) }).strict().optional(),
     }).strict(), raw);
     const state = await this.state();
     const cfg = this.qcConfig(state);
@@ -325,18 +325,18 @@ export class AiWriteService {
     const b = parse(z.object({
       transcription: z.object({
         settings: z.object({ transcriptionEnabled: z.boolean(), mode: z.enum(["notice", "consent"]) }).strict(),
-        participantIds: z.array(z.string().min(1).max(120)).max(500),
-        notifiedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
-        consentedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
+        participantIds: z.array(z.string().min(1).max(120)),
+        notifiedParticipantIds: z.array(z.string().min(1).max(120)),
+        consentedParticipantIds: z.array(z.string().min(1).max(120)),
       }).strict().optional(),
       segments: z.array(z.object({ segmentId: z.string().min(1).max(120), speakerId: z.string().min(1).max(120),
-        startSeconds: z.number().min(0), text: z.string().max(8000) }).strict()).max(2000).optional(),
+        startSeconds: z.number().min(0), text: z.string().max(8000) }).strict()).optional(),
       proposals: z.array(z.object({ kind: z.enum(["decision", "task"]), text: z.string().min(1).max(2000),
         citationSegmentId: z.string().max(120), ownerId: z.string().min(1).max(120).optional(),
-        dueDate: z.string().max(40).optional() }).strict()).max(500).optional(),
+        dueDate: z.string().max(40).optional() }).strict()).optional(),
       inbox: z.object({ item: z.object({ id: z.string().min(1).max(120), subject: z.string().max(500),
         body: z.string().max(20000), senderDomain: z.string().max(253) }).strict(),
-        knownProjectCodes: z.array(z.string().min(1).max(60)).max(500) }).strict().optional(),
+        knownProjectCodes: z.array(z.string().min(1).max(60)) }).strict().optional(),
       mail_text: z.string().max(50000).optional(),
     }).strict(), raw);
     const state = await this.state();
@@ -359,9 +359,9 @@ export class AiWriteService {
       source: z.string().min(1).max(50000),
       translated: z.string().min(1).max(50000),
       glossary: z.array(z.object({ sourceTerm: z.string().min(1).max(200), approvedTarget: z.string().min(1).max(200),
-        forbiddenTargets: z.array(z.string().min(1).max(200)).max(50).optional() }).strict()).max(1000).optional(),
+        forbiddenTargets: z.array(z.string().min(1).max(200)).optional() }).strict()).optional(),
       ambiguities: z.array(z.object({ span: z.string().min(1).max(500),
-        alternatives: z.array(z.string().min(1).max(500)).min(1).max(20) }).strict()).max(200).optional(),
+        alternatives: z.array(z.string().min(1).max(500)).min(1) }).strict()).optional(),
       tone_profile: z.enum(["formal", "executive", "friendly", "firm", "concise", "technical"]).optional(),
       impersonation: z.object({ signAsPersonId: z.string().min(1).max(120).nullable(),
         authorId: z.string().min(1).max(120),

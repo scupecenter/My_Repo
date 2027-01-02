@@ -11,6 +11,10 @@ export { colIndex, colLetter };
  * class never touches the uploaded bytes, so nothing is re-parsed in the API process.
  */
 
+/** The size of a worksheet in the .xlsx format itself (rows 1 048 576, columns 16 384): the reader has no smaller limit. */
+export const XLSX_MAX_ROW = 1_048_576;
+export const XLSX_MAX_COL = 16_384;
+
 export interface SheetCell {
   /** The value: a string, a number, a boolean, or an ISO date (yyyy-mm-dd) for a number in a date format. */
   v: string | number | boolean | null;
@@ -38,7 +42,7 @@ export class OoxmlWorkbook {
   }
 
   /** The cells of one extracted sheet, rows 1 to maxRow, columns 1 to maxCol. Missing sheet: null. */
-  sheet(name: string, maxRow = 6000, maxCol = 400): SheetData | null {
+  sheet(name: string, maxRow = 1_048_576, maxCol = 16_384): SheetData | null { // the .xlsx format limits themselves
     if (!this.sheetNames.includes(name)) return null;
     const key = `${name}:${maxRow}:${maxCol}`;
     const cached = this.cache.get(key);
@@ -73,7 +77,7 @@ const text = (c: SheetCell | undefined): string | null => (c && c.v !== null && 
  * group) alone when the column has no name, as master_columns stores them. A merged sub-group cell only fills its first column: it is carried to the right
  * until the next one.
  */
-export function masterHeaders(sheet: SheetData, width = 260): { col: string; header: string }[] {
+export function masterHeaders(sheet: SheetData, width = XLSX_MAX_COL): { col: string; header: string }[] {
   const r1 = sheet.rows.get(1) ?? new Map<string, SheetCell>();
   const r2 = sheet.rows.get(2) ?? new Map<string, SheetCell>();
   const r3 = sheet.rows.get(3) ?? new Map<string, SheetCell>();

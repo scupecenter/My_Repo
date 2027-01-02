@@ -14,7 +14,7 @@ import type { Tx } from '../db/db.service';
 export const commentSchema = z
   .object({
     body: z.string().trim().min(1).max(4000),
-    mention_user_ids: z.array(z.guid()).max(20).optional(),
+    mention_user_ids: z.array(z.guid()).optional(),
     /** N-062 (0833): the top level comment this one answers, and the field it is about */
     parent_id: z.guid().optional(),
     cell_key: z.string().trim().min(1).max(80).optional(),

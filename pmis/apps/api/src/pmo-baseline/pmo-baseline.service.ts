@@ -571,9 +571,9 @@ export class PmoBaselineService extends DoorService {
       settings: z.object({
         enabled: z.boolean(),
         default_iterations: z.number().int().min(100).max(20000),
-        max_iterations: z.number().int().min(100).max(100000),
-        max_drivers: z.number().int().min(1).max(1000),
-        confidence_levels: z.array(z.number().min(1).max(99)).min(1).max(10),
+        max_iterations: z.number().int().min(100),
+        max_drivers: z.number().int().min(1),
+        confidence_levels: z.array(z.number().min(1).max(99)).min(1),
         default_confidence: z.number().int().min(1).max(99),
         distribution: z.enum(["triangular", "beta_pert"]),
         sensitivity_enabled: z.boolean(),
@@ -610,7 +610,7 @@ export class PmoBaselineService extends DoorService {
         change_ref: z.string().max(200).optional(),
         risk_ref: z.string().max(200).optional(),
         correlation_group: z.string().max(120).optional(),
-      }).strict()).min(1).max(1000),
+      }).strict()).min(1),
       iterations: z.number().int().min(100).max(100000).optional(),
       seed: z.number().int().optional(),
       confidence: z.number().min(1).max(99).optional(),
@@ -990,7 +990,7 @@ export class PmoBaselineService extends DoorService {
       purchase_order: doc,
       goods_receipt: doc.nullable().optional(),
       invoice: doc,
-      invoices: z.array(doc).max(1000).optional(),
+      invoices: z.array(doc).optional(),
       tolerance_percent: z.number().finite().min(0).max(100).optional(),
     }).strict(), raw);
     return {

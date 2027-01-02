@@ -14,7 +14,7 @@ const saveBody = z.object({
   moves: z.array(z.object({
     stage_code: z.string().trim().min(1).max(100),
     delta_days: z.number().int().min(-3650).max(3650),
-  }).strict()).min(1).max(500),
+  }).strict()).min(1),
   reason,
 }).strict();
 const decideBody = z.object({

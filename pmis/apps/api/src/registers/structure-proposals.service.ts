@@ -22,13 +22,13 @@ import type { UploadedFile } from '../imports/upload.interceptor';
 type Json = Record<string, unknown>;
 
 const reason = z.string().trim().min(3).max(1000);
-const createBody = z.object({ register_key: z.string().min(1).max(60), rows: z.array(z.record(z.string(), z.unknown())).min(1).max(2000), reason }).strict();
+const createBody = z.object({ register_key: z.string().min(1).max(60), rows: z.array(z.record(z.string(), z.unknown())).min(1), reason }).strict();
 const uploadBody = z.object({ reason }).strict();
 const decideBody = z.object({ action: z.enum(['approve', 'reject']), note: z.string().trim().max(1000).optional() }).strict();
 const revertBody = z.object({ reason }).strict();
 const policyBody = z.object({
   reason, who_proposes: z.enum(['fields_editors', 'admins']).optional(), who_approves: z.enum(['admins', 'fields_editors']).optional(), two_person: z.enum(['risky_only', 'always']).optional(),
-  max_items: z.number().int().min(1).max(500).optional(), notify_approvers: z.boolean().optional(), notify_proposer: z.boolean().optional(),
+  max_items: z.number().int().min(1).optional(), notify_approvers: z.boolean().optional(), notify_proposer: z.boolean().optional(),
 }).strict();
 
 /**

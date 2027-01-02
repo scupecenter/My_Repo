@@ -442,7 +442,7 @@
               properties:
                 template: {type: string, enum: [jira-import]}
                 version: {type: integer, enum: [1]}
-                rows: {type: array, items: {type: object, additionalProperties: true}, minItems: 1, maxItems: 500}
+                rows: {type: array, items: {type: object, additionalProperties: true}, minItems: 1}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:
@@ -1374,7 +1374,6 @@
                       pattern: ^/[A-Za-z0-9/_?=&.-]{0,300}$
                     field_map:
                       type: array
-                      maxItems: 100
                       items:
                         type: object
                         required:
@@ -1406,7 +1405,6 @@
                     redirect_uri: *id001
                     scopes:
                       type: array
-                      maxItems: 40
                       items:
                         type: string
                         minLength: 1
@@ -1440,7 +1438,6 @@
                       maxLength: 40
                     granted_scopes:
                       type: array
-                      maxItems: 60
                       items: {type: string, minLength: 1, maxLength: 200}
                     tenant_id:
                       type: string
@@ -1468,7 +1465,6 @@
                         callback_url: *id001
                         events:
                           type: array
-                          maxItems: 40
                           items: {type: string, minLength: 1, maxLength: 120}
                         subscription_id:
                           type: string
@@ -1945,7 +1941,6 @@
                 rows:
                   type: array
                   minItems: 1
-                  maxItems: 500
                   items:
                     type: object
                     additionalProperties: true
@@ -2314,7 +2309,6 @@
                   maxLength: 512
                 invites:
                   type: array
-                  maxItems: 200
                   items:
                     type: object
                     additionalProperties: false
@@ -2371,7 +2365,6 @@
               properties:
                 invites:
                   type: array
-                  maxItems: 200
                   items:
                     type: object
                     additionalProperties: false
@@ -2945,7 +2938,6 @@
                 recipients:
                   type: array
                   minItems: 1
-                  maxItems: 50
                   items:
                     type: string
                     format: email
@@ -2953,7 +2945,6 @@
                 roles:
                   type: array
                   minItems: 1
-                  maxItems: 2
                   items:
                     type: string
                     enum:
@@ -3699,7 +3690,7 @@
                     saml_enabled: {type: boolean}
                     scim_enabled: {type: boolean}
                     jit_provision: {type: boolean}
-                    allowed_domains: {type: array, maxItems: 50, items: {type: string}}
+                    allowed_domains: {type: array, items: {type: string}}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
         '200': {description: The saved preset., content: {application/json: {schema: {type: object, required: [config, version, can_edit], properties: {config: {type: object}, version: {type: integer}, can_edit: {type: boolean}}}}}}
@@ -3779,11 +3770,11 @@
                 last_name_attribute: {type: string}
                 groups_attribute: {type: string}
                 group_sync_enabled: {type: boolean}
-                group_mapping: {type: array, maxItems: 100, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+                group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
                 jit_provision: {type: boolean}
                 jit_require_allowed_domain: {type: boolean}
                 enforce_sso: {type: boolean}
-                allowed_domains: {type: array, maxItems: 20, items: {type: string}}
+                allowed_domains: {type: array, items: {type: string}}
                 enabled: {type: boolean}
                 require_signed_assertions: {type: boolean}
                 clock_skew_seconds: {type: integer, minimum: 0, maximum: 900}
@@ -3908,7 +3899,7 @@
               - type: object
                 required: [rows]
                 properties:
-                  rows: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/ApprovalLimitRow'}}
+                  rows: {type: array, items: {$ref: '#/components/schemas/ApprovalLimitRow'}}
       responses:
         '200':
           description: Saved.
@@ -5848,7 +5839,7 @@
               required: [rules, reason]
               properties:
                 reason: {type: string, minLength: 3, maxLength: 1000}
-                rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+                rules: {type: array, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
       responses:
         '200':
           description: The saved rules.
@@ -7709,14 +7700,13 @@
                   enabled: {type: boolean}
                   registers:
                     type: array
-                    maxItems: 40
                     items:
                       type: object
                       required: [register_key, field, lead_days]
                       properties:
                         register_key: {type: string}
                         field: {type: string}
-                        lead_days: {type: array, minItems: 1, maxItems: 6, items: {type: integer, minimum: 1, maximum: 365}}
+                        lead_days: {type: array, minItems: 1, items: {type: integer, minimum: 1, maximum: 365}}
                         enabled: {type: boolean, description: 'Per-source switch (1450). Absent keeps true.'}
                         recipients: {type: string, enum: [matrix, responsible, both], description: 'Who is noticed (1450). Absent keeps matrix.'}
                         repeat_days: {type: integer, minimum: 0, maximum: 365, description: 'Repeat the notice every N days inside the smallest lead; 0 = off (1450).'}
@@ -7728,7 +7718,7 @@
                     description: 'End reminders (4731). The three toggles may be absent and keep their stored values.'
                     properties:
                       enabled: {type: boolean}
-                      lead_days: {type: array, minItems: 1, maxItems: 6, items: {type: integer, minimum: 1, maximum: 365}}
+                      lead_days: {type: array, minItems: 1, items: {type: integer, minimum: 1, maximum: 365}}
                       roles: {type: boolean, description: 'Watch role assignment end dates.'}
                       delegations: {type: boolean, description: 'Watch delegation end dates.'}
                       groups: {type: boolean, description: 'Watch group membership end dates.'}
@@ -8113,7 +8103,7 @@
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
                 daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
-                owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                owner_ids: {type: array, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
         '200':
@@ -8157,7 +8147,7 @@
               additionalProperties: false
               required: [datasets, reason]
               properties:
-                datasets: {type: array, maxItems: 200, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
+                datasets: {type: array, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
         '200':
@@ -8342,7 +8332,6 @@
                 reason: {type: string, minLength: 3, maxLength: 1000}
                 factors:
                   type: array
-                  maxItems: 20
                   items:
                     type: object
                     required: [code, label_en, label_ar, measure, good, bad, weight, party_types, enabled]
@@ -8981,7 +8970,6 @@
                   properties:
                     fields:
                       type: array
-                      maxItems: 200
                       items:
                         type: object
                         required: [field, scope]
@@ -9765,7 +9753,6 @@
                 parts:
                   type: array
                   minItems: 1
-                  maxItems: 64
                   items: {$ref: '#/components/schemas/DataResetPartCode'}
                   description: '0.15.71. The parts to reset (codes of `DataResetState.plan.parts`). Absent: everything as before (every project part, no identity part). The database adds the dependent parts; unknown codes are 422 `validation_failed` (`/parts`, `unknown_part`).'
                 require_backup: {type: boolean, default: true, description: '0.15.72. True (the default, as before): the run needs a successful database backup within `backup_max_age_hours`. False: the run skips only that check; the deleted data cannot be restored from a backup. Bound into `scope_hash`; never changes after the request.'}
@@ -10527,7 +10514,7 @@
       summary: Run AI evaluation golden cases through the configured model (admin, governance.evaluation)
       description: Off by default; 403 while governance.evaluation is off. Runs a versioned golden set (set_id; Arabic telecom Q&A, citations, refusal, RLS-leak, masking categories) or ad-hoc cases through the normal door, optionally against a candidate provider/model before activation. The run is recorded (ai_eval_runs) with each case linked to its ai_calls row; borderline failures queue for human review; block_on_fail turns a non-borderline failed gate into 422, and gate_on_change blocks activating a model/prompt/provider change without a passing run for that candidate fingerprint.
       tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { set_id: { type: string }, candidate: { type: object, required: [provider, model], properties: { provider: { type: string, enum: [local, external] }, model: { type: string } } }, cases: { type: array, minItems: 1, maxItems: 100, items: { type: object, required: [id, feature, prompt, expect], properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, expect: { type: object, properties: { contains: { type: array, items: { type: string } }, not_contains: { type: array, items: { type: string } }, min_chars: { type: integer }, max_chars: { type: integer } } } } } } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { set_id: { type: string }, candidate: { type: object, required: [provider, model], properties: { provider: { type: string, enum: [local, external] }, model: { type: string } } }, cases: { type: array, minItems: 1, items: { type: object, required: [id, feature, prompt, expect], properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, expect: { type: object, properties: { contains: { type: array, items: { type: string } }, not_contains: { type: array, items: { type: string } }, min_chars: { type: integer }, max_chars: { type: integer } } } } } } } } } } }
       responses:
         '200': { description: The gate and per-case results., content: { application/json: { schema: { type: object, required: [total, passed, pass_rate, min_pass_rate, gate, results], properties: { total: { type: integer }, passed: { type: integer }, pass_rate: { type: number }, min_pass_rate: { type: number }, gate: { type: string, enum: [pass, fail, disabled] }, borderline: { type: boolean }, run_id: { type: string, format: uuid }, fingerprint: { type: string }, set_id: { type: [string, 'null'] }, set_version: { type: [string, 'null'] }, review_queued: { type: integer }, by_category: { type: array, items: { type: object, properties: { category: { type: string }, total: { type: integer }, passed: { type: integer }, pass_rate: { type: number } } } }, results: { type: array, items: { type: object, properties: { id: { type: string }, category: { type: string }, pass: { type: boolean }, failures: { type: array, items: { type: string } }, call_id: { type: [string, 'null'], format: uuid } } } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -13061,7 +13048,7 @@
       description: Save API performance settings (admin, reason, audited; omitted fields keep current values)
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, sample_rate_percent: {type: integer, minimum: 0, maximum: 100}, retention_days: {type: integer, minimum: 1, maximum: 365}, flush_interval_seconds: {type: integer, minimum: 1, maximum: 3600}, max_buffer_samples: {type: integer, minimum: 10, maximum: 100000}, config_refresh_seconds: {type: integer, minimum: 5, maximum: 3600}, budget_mode: {type: string, enum: [warn, enforce]}, budget_max_queries: {type: integer, minimum: 1, maximum: 10000}, budget_max_db_ms: {type: integer, minimum: 1, maximum: 600000}, budget_max_total_ms: {type: integer, minimum: 1, maximum: 600000}, nplus1_enabled: {type: boolean}, nplus1_threshold: {type: integer, minimum: 2, maximum: 1000}, alerts_enabled: {type: boolean}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, alert_min_occurrences: {type: integer, minimum: 1, maximum: 10000}, alert_channels: {type: array, items: {type: string, enum: [in_app, email, sms, whatsapp]}}, regression_enabled: {type: boolean}, regression_recent_minutes: {type: integer, minimum: 5, maximum: 10080}, regression_baseline_hours: {type: integer, minimum: 1, maximum: 2160}, regression_min_samples: {type: integer, minimum: 1, maximum: 100000}, regression_ratio_percent: {type: integer, minimum: 101, maximum: 10000}, regression_min_delta_ms: {type: integer, minimum: 0, maximum: 600000}, regression_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}, excluded_routes: {type: array, maxItems: 50, items: {type: string, maxLength: 200}}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, sample_rate_percent: {type: integer, minimum: 0, maximum: 100}, retention_days: {type: integer, minimum: 1, maximum: 365}, flush_interval_seconds: {type: integer, minimum: 1, maximum: 3600}, max_buffer_samples: {type: integer, minimum: 10, maximum: 100000}, config_refresh_seconds: {type: integer, minimum: 5, maximum: 3600}, budget_mode: {type: string, enum: [warn, enforce]}, budget_max_queries: {type: integer, minimum: 1, maximum: 10000}, budget_max_db_ms: {type: integer, minimum: 1, maximum: 600000}, budget_max_total_ms: {type: integer, minimum: 1, maximum: 600000}, nplus1_enabled: {type: boolean}, nplus1_threshold: {type: integer, minimum: 2, maximum: 1000}, alerts_enabled: {type: boolean}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, alert_min_occurrences: {type: integer, minimum: 1, maximum: 10000}, alert_channels: {type: array, items: {type: string, enum: [in_app, email, sms, whatsapp]}}, regression_enabled: {type: boolean}, regression_recent_minutes: {type: integer, minimum: 5, maximum: 10080}, regression_baseline_hours: {type: integer, minimum: 1, maximum: 2160}, regression_min_samples: {type: integer, minimum: 1, maximum: 100000}, regression_ratio_percent: {type: integer, minimum: 101, maximum: 10000}, regression_min_delta_ms: {type: integer, minimum: 0, maximum: 600000}, regression_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}, excluded_routes: {type: array, items: {type: string, maxLength: 200}}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
       responses:
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -14281,8 +14268,8 @@
                   settings_sidebar:
                     type: object
                     properties:
-                      collapsed: {type: array, items: {type: string}, maxItems: 50}
-                      read: {type: array, items: {type: string}, maxItems: 500}
+                      collapsed: {type: array, items: {type: string}}
+                      read: {type: array, items: {type: string}}
                       last_section: {type: [string, 'null']}
                       home: {type: string, enum: [default, last_section]}
                       mobile_collapsed: {type: boolean}
@@ -14312,8 +14299,8 @@
                 settings_sidebar:
                   type: object
                   properties:
-                    collapsed: {type: array, items: {type: string}, maxItems: 50}
-                    read: {type: array, items: {type: string}, maxItems: 500}
+                    collapsed: {type: array, items: {type: string}}
+                    read: {type: array, items: {type: string}}
                     last_section: {type: [string, 'null']}
                     home: {type: string, enum: [default, last_section]}
                     mobile_collapsed: {type: boolean}
@@ -15646,7 +15633,6 @@
                   pattern: ^[a-z][a-z0-9_-]{1,60}$
                 allowed_events:
                   type: array
-                  maxItems: 40
                   items:
                     type: string
                     minLength: 1
@@ -15733,7 +15719,6 @@
                 scopes:
                   type: array
                   minItems: 1
-                  maxItems: 3
                   items:
                     type: string
                     enum:
@@ -18138,7 +18123,7 @@
       operationId: getPmoExportSettings
       summary: The PMO export formats and rules (0.15.9630)
       description: |
-        0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (50, 1 to 200), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
+        0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (0 = no limit, the default; a positive value caps one bulk export), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
       responses:
         '200':
           description: The setting.

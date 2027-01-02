@@ -13,7 +13,7 @@ import { aiDraftErrors, rolloutLineErrors } from "./rollout-plan.rules";
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
 const code = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/);
-const refs = z.array(z.string().trim().min(1).max(200)).max(100).default([]);
+const refs = z.array(z.string().trim().min(1).max(200)).default([]);
 const lineBody = z.object({
   site_code: z.string().trim().min(1).max(80),
   activity_code: code,
@@ -29,7 +29,7 @@ const lineBody = z.object({
   effort_days: z.number().int().min(0).max(36500).default(0),
   skill_code: z.string().trim().max(60).nullable().optional(),
   sequence_no: z.number().int().min(0).nullable().optional(),
-  predecessor_activity_codes: z.array(code).max(50).default([]),
+  predecessor_activity_codes: z.array(code).default([]),
   resource_refs: refs, material_refs: refs, quality_refs: refs, safety_refs: refs,
   contractor_id: uuid.nullable().optional(),
   assignee_user_id: uuid.nullable().optional(),
@@ -48,15 +48,15 @@ const importBody = z.object({
   ai_rationale: z.object({
     summary: z.string().trim().min(1).max(4000),
     confidence: z.number().min(0).max(1),
-    sources: z.array(z.string().trim().min(1).max(500)).max(50).default([]),
+    sources: z.array(z.string().trim().min(1).max(500)).default([]),
   }).strict().nullable().optional(),
-  lines: z.array(lineBody).min(1).max(50000),
+  lines: z.array(lineBody).min(1),
 }).strict();
 const settingsBody = z.object({
   reason,
   enabled: z.boolean().optional(),
   import: z.object({
-    max_lines: z.number().int().min(1).max(50000).optional(),
+    max_lines: z.number().int().min(1).optional(),
     require_source_hash: z.boolean().optional(),
     allow_unmatched_sites: z.boolean().optional(),
     duplicate_policy: z.enum(["reject", "skip"]).optional(),

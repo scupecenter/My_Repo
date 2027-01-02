@@ -365,7 +365,6 @@
               properties:
                 assurance:
                   type: array
-                  maxItems: 1000
                   items:
                     type: object
                     additionalProperties: false
@@ -380,7 +379,6 @@
                       conditions: {type: [string, 'null'], maxLength: 2000}
                 decisions:
                   type: array
-                  maxItems: 1000
                   items:
                     type: object
                     additionalProperties: false
@@ -393,11 +391,10 @@
                       decided_at: {type: string, maxLength: 40}
                       outcome: {type: string, enum: [approved, approved_with_conditions, rejected, deferred]}
                       rationale: {type: string, maxLength: 4000}
-                      evidence_links: {type: array, maxItems: 100, items: {type: string, minLength: 1, maxLength: 500}}
+                      evidence_links: {type: array, items: {type: string, minLength: 1, maxLength: 500}}
                       conditions: {type: [string, 'null'], maxLength: 2000}
                 evidence:
                   type: array
-                  maxItems: 1000
                   items:
                     type: object
                     additionalProperties: false
@@ -1486,7 +1483,7 @@
               properties:
                 operation: {type: string, enum: [assess_trace, version_change, generated_charter, handover_closure]}
                 trace: {$ref: '#/components/schemas/PlcRequirementTraceInput'}
-                traces: {type: array, maxItems: 512, items: {$ref: '#/components/schemas/PlcRequirementTraceInput'}}
+                traces: {type: array, items: {$ref: '#/components/schemas/PlcRequirementTraceInput'}}
                 newVersion: {type: integer, minimum: 1, maximum: 100000}
                 changeRequestId: {type: string}
                 changeApproved: {type: boolean}
@@ -1529,7 +1526,6 @@
                     decisionId: {type: string}
                 openConditions:
                   type: array
-                  maxItems: 512
                   items:
                     type: object
                     additionalProperties: false
@@ -1540,7 +1536,6 @@
                       dueAt: {type: string}
                 liveExceptions:
                   type: array
-                  maxItems: 512
                   items:
                     type: object
                     additionalProperties: false
@@ -1931,7 +1926,6 @@
                 payload: {type: object, additionalProperties: true}
                 links:
                   type: array
-                  maxItems: 50
                   items:
                     type: object
                     additionalProperties: false

@@ -27,7 +27,7 @@ const pmoGovernanceLimitsSchema = z
     }).strict(),
     compliance: z.object({
       enabled: z.boolean(),
-      required_checks: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,60}$/)).max(50),
+      required_checks: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,60}$/)),
     }).strict().optional(),
     risk: z.object({
       enabled: z.boolean(),

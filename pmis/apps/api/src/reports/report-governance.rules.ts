@@ -34,7 +34,7 @@ export const governanceSettingsSchema = z.object({
   approval_required: z.boolean(),
   separation_of_duties: z.boolean(),
   require_approved_for_certification: z.boolean(),
-  max_versions_per_report: z.number().int().min(1).max(500),
+  max_versions_per_report: z.number().int().min(1),
   quality_monitor_enabled: z.boolean(),
   quality_history_days: z.number().int().min(7).max(3650),
   quality_flap_changes: z.number().int().min(2).max(100),

@@ -59,7 +59,7 @@ export const REPORT_SETTINGS: ReportSettingDef[] = [
   {
     key: 'reports.hidden',
     label: 'Hidden reports',
-    valueSchema: z.array(z.string().trim().min(1).max(120)).max(500),
+    valueSchema: z.array(z.string().trim().min(1).max(120)),
     defaultValue: [],
     scheduleKinds: ['view'],
     impacts: (current, proposed, counts) => {
@@ -109,7 +109,7 @@ export const REPORT_SETTINGS: ReportSettingDef[] = [
   {
     key: 'reports.default_recipients_per_team',
     label: 'Default recipients per team',
-    valueSchema: z.record(z.string(), z.array(z.string().max(200)).max(50)),
+    valueSchema: z.record(z.string(), z.array(z.string().max(200))),
     defaultValue: {},
     scheduleKinds: ['mail'],
     impacts: (current, proposed, counts) => {

@@ -150,7 +150,7 @@ export class PmoTailService {
       kind: z.enum(['prompt', 'letter', 'minutes', 'report_text', 'mistakes_guide']),
       title_en: z.string().trim().min(1).max(200), title_ar: z.string().trim().min(1).max(200),
       body_en: z.string().max(20000), body_ar: z.string().max(20000),
-      variables: z.array(z.string().max(40)).max(20).default([]),
+      variables: z.array(z.string().max(40)).default([]),
       is_archived: z.boolean().default(false), reason,
     }).strict(), raw);
     void auth;

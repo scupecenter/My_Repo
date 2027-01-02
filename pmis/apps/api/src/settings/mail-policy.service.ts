@@ -14,7 +14,7 @@ const putSchema = z.object({
   reason: settingReason,
   enabled: z.boolean(),
   mode: z.enum(['internal_only', 'internal_external']),
-  internal_domains: z.array(z.string().trim().toLowerCase().max(253)).max(50),
+  internal_domains: z.array(z.string().trim().toLowerCase().max(253)),
   kinds: z.record(z.string().max(60), kindCfg),
 }).strict();
 

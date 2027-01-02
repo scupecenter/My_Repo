@@ -63,16 +63,16 @@ const columnSchema = z.object({
   code: z.string().trim().min(1).max(120),
   header: z.string().trim().min(1).max(300),
   type: z.string().trim().min(1).max(60).default('text'),
-  options: z.array(z.string().max(300)).max(500).optional(),
+  options: z.array(z.string().max(300)).optional(),
 }).strict();
 const mappingSchema = z.object({
-  columns: z.array(columnSchema).min(1).max(400),
-  source_headers: z.array(z.string().max(300)).min(1).max(400),
-  aliases: z.record(z.string(), z.array(z.string().max(300)).max(50)).default({}),
+  columns: z.array(columnSchema).min(1),
+  source_headers: z.array(z.string().max(300)).min(1),
+  aliases: z.record(z.string(), z.array(z.string().max(300))).default({}),
 }).strict();
 const cleanupSchema = z.object({
-  columns: z.array(columnSchema).min(1).max(400),
-  rows: z.array(z.array(z.unknown()).max(400)).max(1000),
+  columns: z.array(columnSchema).min(1),
+  rows: z.array(z.array(z.unknown())),
 }).strict();
 
 /** FR-16 wizard form fields: mode, the person's edited mapping (JSON) and the fix kinds selected for the cleaned file. */
@@ -388,7 +388,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
       for (let r = headerAt + 2; r <= ws.rowCount; r += 1) {
         const cells = read(r);
         if (cells.every((c) => c === null || String(c).trim() === '')) continue;
-        if (rows.length >= maxRows) {
+        if (maxRows > 0 && rows.length >= maxRows) {
           throw problems.validation([{ path: '/file', code: 'too_many_rows', message: `The file has more than ${maxRows} data rows.` }]);
         }
         rows.push(cells);

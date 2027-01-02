@@ -27,13 +27,13 @@ const requestBody = z.object({
   quality_ref: z.string().trim().min(1).max(200).optional(),
   kcp_code: z.string().trim().min(1).max(120).optional(),
   region_id: z.number().int().min(1).max(1000).optional(),
-  checklist: z.array(checklistItem).min(1).max(100),
+  checklist: z.array(checklistItem).min(1),
   instruction: z.string().trim().max(500).optional(),
-  images: z.array(imageBody).min(1).max(4),
+  images: z.array(imageBody).min(1),
 }).strict();
 const runBody = z.object({
   instruction: z.string().trim().max(500).optional(),
-  images: z.array(imageBody).min(1).max(4),
+  images: z.array(imageBody).min(1),
 }).strict();
 const decideBody = z.object({
   decision: z.enum(["approved", "rejected"]),

@@ -7,6 +7,6 @@ export const siteComplexityPutSchema = z
     enabled: z.boolean(),
     /** 0.15.9371: the bounds of the derived coefficient; left out keeps the current bound. */
     min_coefficient: z.number().min(0.05).max(1).optional(),
-    max_coefficient: z.number().min(1).max(20).optional(),
+    max_coefficient: z.number().min(1).optional(),
   })
   .strict();

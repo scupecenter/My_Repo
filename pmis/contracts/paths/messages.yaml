@@ -186,9 +186,9 @@
                 to_user_id: { type: string, format: uuid }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
-                attachment_ids: { type: array, maxItems: 10, description: 'Files staged by POST /messages/attachments, linked to the first message.', items: { type: string, format: uuid } }
-                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
+                mention_user_ids: { type: array, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, description: 'Files staged by POST /messages/attachments, linked to the first message.', items: { type: string, format: uuid } }
+                links: { type: array, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
           description: Created.
@@ -261,9 +261,9 @@
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
-                attachment_ids: { type: array, maxItems: 10, description: 'Files uploaded by POST .../attachments, linked to this reply.', items: { type: string, format: uuid } }
-                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
+                mention_user_ids: { type: array, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, description: 'Files uploaded by POST .../attachments, linked to this reply.', items: { type: string, format: uuid } }
+                links: { type: array, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
           description: The thread with the new reply first among the replies.
@@ -408,12 +408,12 @@
               additionalProperties: false
               required: [member_ids, subject, body]
               properties:
-                member_ids: { type: array, minItems: 2, maxItems: 500, items: { type: string, format: uuid } }
+                member_ids: { type: array, minItems: 2, items: { type: string, format: uuid } }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
                 external: { type: boolean, description: '0.15.9879. True opens an external channel (guests by email invite), irreversible; needs `connect.features.external_channels` and the inviter right. Guests join later, by invite.' }
-                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
-                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' } }
+                attachment_ids: { type: array, items: { type: string, format: uuid } }
+                links: { type: array, items: { $ref: '#/components/schemas/MessageLinkInput' } }
       responses:
         '201':
           description: Created.
@@ -605,7 +605,7 @@
               required: [body]
               properties:
                 body: { type: string, maxLength: 50000, description: 'The draft text; an empty string clears the draft.' }
-                attachment_ids: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: 'Files staged for the draft (FT-10 uploads).' }
+                attachment_ids: { type: array, items: { type: string, format: uuid }, description: 'Files staged for the draft (FT-10 uploads).' }
       responses:
         '200':
           description: The thread with my draft state.
@@ -1125,9 +1125,9 @@
               additionalProperties: false
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
-                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
-                links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/MessageLinkInput' } }
+                mention_user_ids: { type: array, items: { type: string, format: uuid } }
+                attachment_ids: { type: array, items: { type: string, format: uuid } }
+                links: { type: array, items: { $ref: '#/components/schemas/MessageLinkInput' } }
       responses:
         '200':
           description: The thread (parent message on top, its replies below).

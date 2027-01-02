@@ -94,7 +94,7 @@ export function WeatherPanel({ sites, onOpen }: { sites: { id: string; site_code
       </p>
       {rows.length === 0 ? <p className="text-mute" data-testid="weather-panel-clear">{covered === 0 ? t("weather.none_yet") : t("weather.all_clear", { days: q.data.days })}</p> : (
         <ul className="flex max-h-28 flex-wrap gap-1 overflow-auto">
-          {rows.slice(0, 60).map((r) => (
+          {rows.map((r) => (
             <li key={r.id}>
               <button type="button" className="chip gap-1 border border-late bg-lateBg text-lateInk" data-testid={`weather-site-${r.site_code}`} onClick={() => onOpen(r.id)} aria-label={`${r.site_code}: ${r.risks.map((x) => t(`weather.risk.${x}`)).join(", ")}`}>
                 <span className="mono font-semibold">{r.site_code}</span>
@@ -104,7 +104,6 @@ export function WeatherPanel({ sites, onOpen }: { sites: { id: string; site_code
           ))}
         </ul>
       )}
-      {rows.length > 60 && <p className="mt-1 text-xs text-mute">{t("weather.more", { n: rows.length - 60 })}</p>}
     </section>
   );
 }

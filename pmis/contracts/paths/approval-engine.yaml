@@ -33,7 +33,7 @@
               properties:
                 enabled: {type: boolean}
                 escalate_workdays: {type: integer, minimum: 1, maximum: 365, description: 'Working days a decision may wait before the holder is notified once per day; kept when omitted.'}
-                stages: {type: array, maxItems: 200, items: {type: object, additionalProperties: true, description: 'Stage {area, register_key (null = every register), seq, name_en, name_ar, rule, is_active}.'}}
+                stages: {type: array, items: {type: object, additionalProperties: true, description: 'Stage {area, register_key (null = every register), seq, name_en, name_ar, rule, is_active}.'}}
                 separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:

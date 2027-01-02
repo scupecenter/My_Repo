@@ -22,8 +22,8 @@ const customBody = z.object({
   factors: z.array(z.object({
     code: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/), label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().min(1).max(80),
     measure: z.enum(MEASURES), good: z.number().min(-100000).max(100000), bad: z.number().min(-100000).max(100000),
-    weight: z.number().int().min(1).max(50), party_types: z.array(z.string().regex(/^[a-z_]{2,30}$/)).max(10), enabled: z.boolean(),
-  }).strict()).max(20),
+    weight: z.number().int().min(1).max(50), party_types: z.array(z.string().regex(/^[a-z_]{2,30}$/)), enabled: z.boolean(),
+  }).strict()),
 }).strict();
 const freezeBody = z.object({ period: z.string().refine((v) => monthStart(v) !== null, 'YYYY-MM'), reason: z.string().trim().min(3).max(1000) }).strict();
 const adjustBody = z.object({ points: z.number().int().min(-100).max(100), reason: z.string().trim().min(3).max(1000) }).strict();

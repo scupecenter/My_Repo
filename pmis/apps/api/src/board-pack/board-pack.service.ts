@@ -11,12 +11,12 @@ import { boardPackDue, nextBoardPackRun, renderBoardPack, TELECOM_COMPUTE_KEYS }
 const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({ reason, enabled: z.boolean(), cadence: z.enum(["weekly", "monthly"]),
   day_of_month: z.number().int().min(1).max(28), hour_utc: z.number().int().min(0).max(23),
-  format: z.enum(["markdown", "html"]), sections: z.array(z.string().trim().min(1).max(60)).max(20),
-  recipients: z.array(z.string().trim().min(1).max(200)).max(100) }).strict();
+  format: z.enum(["markdown", "html"]), sections: z.array(z.string().trim().min(1).max(60)),
+  recipients: z.array(z.string().trim().min(1).max(200)) }).strict();
 const packBody = z.object({ reason, code: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),
   title_ar: z.string().trim().max(200).nullable().optional(), period: z.string().trim().min(1).max(40),
   sections: z.array(z.object({ key: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),
-    title_ar: z.string().trim().max(200).nullable().optional(), lines: z.array(z.string().max(1000)).max(200) }).strict()).max(30) }).strict();
+    title_ar: z.string().trim().max(200).nullable().optional(), lines: z.array(z.string().max(1000)) }).strict()) }).strict();
 const computeBody = z.object({ scope_key: z.string().trim().min(1).max(100).default("all"), ref_date: z.string().date().optional() }).strict();
 interface BoardPackSettingsConfig { enabled: boolean; cadence: "weekly" | "monthly"; day_of_month: number;
   hour_utc: number; format: "markdown" | "html"; sections: string[]; recipients: string[] }

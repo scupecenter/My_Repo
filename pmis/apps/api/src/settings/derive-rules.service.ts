@@ -15,7 +15,7 @@ const rule = z.object({
   link_field: code.nullable(),
   site_fallback: z.boolean().optional(),
 }).strict();
-const putSchema = z.object({ reason: settingReason, rules: z.array(rule).max(60) }).strict();
+const putSchema = z.object({ reason: settingReason, rules: z.array(rule) }).strict();
 
 interface CfgJson {
   rules: unknown[];

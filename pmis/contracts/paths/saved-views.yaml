@@ -122,7 +122,6 @@
                 screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
                 items:
                   type: array
-                  maxItems: 50
                   items:
                     type: object
                     additionalProperties: false
@@ -132,7 +131,7 @@
                       name: {type: string, minLength: 1, maxLength: 120}
                       filters: {type: object, additionalProperties: true}
                       columns: {$ref: '#/components/schemas/SavedViewColumns'}
-                      sort: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/SavedViewSort'}}
+                      sort: {type: array, items: {$ref: '#/components/schemas/SavedViewSort'}}
       responses:
         '200':
           description: What was imported.

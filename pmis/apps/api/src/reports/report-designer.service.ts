@@ -32,14 +32,14 @@ const printLayoutSchema = z.object({
 }).strict();
 
 const saveSchema = z.object({
-  elements: z.array(elementSchema).max(200),
+  elements: z.array(elementSchema),
   print_layout: printLayoutSchema.optional(),
   shared: z.boolean().optional(),
 }).strict();
 
 const settingsSchema = z.object({
   enabled: z.boolean(),
-  enabled_roles: z.array(z.string().trim().min(1).max(80)).max(100),
+  enabled_roles: z.array(z.string().trim().min(1).max(80)),
   default_template: z.string().trim().min(1).max(80).optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();

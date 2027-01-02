@@ -31,9 +31,9 @@ export const HUB_OPS: Ai48Op[] = [
 const entry = z.object({
   concern: z.enum(['calendar', 'comments', 'data_quality']),
   sharedDoor: z.string().trim().min(1).max(120),
-  legacyDoors: z.array(z.string().trim().min(1).max(120)).max(10).default([]),
+  legacyDoors: z.array(z.string().trim().min(1).max(120)).default([]),
   switchEnabled: z.boolean().default(false),
-  consumers: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  consumers: z.array(z.string().trim().min(1).max(80)).default([]),
 }).strict();
 
 const sample = z.object({
@@ -60,7 +60,7 @@ export function runHub(op: string, raw: Record<string, unknown>, settings: Recor
   const num = (k: string, d: number) => (typeof settings[k] === 'number' ? (settings[k] as number) : d);
   switch (op) {
     case 'engine_registry': {
-      const b = parse(z.object({ entries: z.array(entry).max(12) }).strict(), raw);
+      const b = parse(z.object({ entries: z.array(entry) }).strict(), raw);
       return { item: 'APPROVED-12', ...assessRegistry(b.entries) };
     }
     case 'door_migration_plan': {
@@ -69,15 +69,15 @@ export function runHub(op: string, raw: Record<string, unknown>, settings: Recor
     }
     case 'quality_gate': {
       const b = parse(z.object({
-        enabledChecks: z.array(z.string().max(60)).max(20).default([]),
-        requiredChecks: z.array(z.string().max(60)).max(20).default([]),
+        enabledChecks: z.array(z.string().max(60)).default([]),
+        requiredChecks: z.array(z.string().max(60)).default([]),
         openFindings: z.number().int().min(0).default(0),
         maxOpenFindings: z.number().int().min(0).default(0),
       }).strict(), raw);
       return { item: 'APPROVED-12', ...qualityGate(b.enabledChecks, b.requiredChecks, b.openFindings, b.maxOpenFindings) };
     }
     case 'hub_health': {
-      const b = parse(z.object({ samples: z.array(sample).max(50) }).strict(), raw);
+      const b = parse(z.object({ samples: z.array(sample) }).strict(), raw);
       return { item: 'PLATREV-26', ...hubHealth(b.samples, thresholds(settings)) };
     }
     case 'retry_plan': {

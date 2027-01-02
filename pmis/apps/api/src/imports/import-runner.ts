@@ -203,7 +203,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   for (let r = 2; r <= data.rowCount; r++) {
     const cells = Array.from({ length: width }, (_, i) => text(data.getRow(r).getCell(i + 1)));
     if (cells.every((v) => v === '')) continue;
-    if (rows.length >= max) return reject('size_or_rows_exceeded', profile.messages.tooManyRows(max));
+    if (max > 0 && rows.length >= max) return reject('size_or_rows_exceeded', profile.messages.tooManyRows(max));
     const row = profile.parseRow(cells, r, columns, templateId);
     if (row === null) continue;
     if (profile.validateRow) errors.push(...profile.validateRow(row, r));
@@ -361,7 +361,7 @@ export function parsePastedRows(
   }
   const rows: Record<string, string>[] = [];
   for (let i = start; i < lines.length; i++) {
-    if (rows.length >= maxRows) {
+    if (maxRows > 0 && rows.length >= maxRows) {
       errors.push({ path: '/paste', code: 'size_or_rows_exceeded', message: `At most ${maxRows} rows per paste.` });
       break;
     }

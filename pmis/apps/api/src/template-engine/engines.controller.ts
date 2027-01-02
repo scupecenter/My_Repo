@@ -22,23 +22,23 @@ const renderBody = z.object({
 
 const pasteBody = z.object({
   text: z.string().max(2000000),
-  fields: z.array(z.string().trim().min(1).max(60)).min(1).max(100),
+  fields: z.array(z.string().trim().min(1).max(60)).min(1),
   delimiter: z.enum(['\t', ',', ';']).optional(),
   header: z.boolean().optional(),
 }).strict();
 
 const mappingLearnBody = z.object({
   profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
-  mappings: z.array(z.object({ source_header: z.string().trim().min(1).max(200), target_field: z.string().trim().min(1).max(120) }).strict()).min(1).max(200),
+  mappings: z.array(z.object({ source_header: z.string().trim().min(1).max(200), target_field: z.string().trim().min(1).max(120) }).strict()).min(1),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 const mappingSuggestBody = z.object({
   profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
-  headers: z.array(z.string().max(200)).max(200),
+  headers: z.array(z.string().max(200)),
 }).strict();
 const settingsBody = z.object({
   reason: z.string().trim().min(3).max(1000),
-  import: z.object({ enabled: z.boolean(), paste_max_rows: z.number().int().min(1).max(50000), inbox_enabled: z.boolean() }).strict(),
+  import: z.object({ enabled: z.boolean(), paste_max_rows: z.number().int().min(1), inbox_enabled: z.boolean() }).strict(),
   export: z.object({ enabled: z.boolean(), notify_on_done: z.boolean(), retention_days: z.number().int().min(1).max(90) }).strict(),
   templates: z.object({ enabled: z.boolean(), render_preview: z.boolean(), sanitize_html: z.boolean() }).strict(),
 }).strict();

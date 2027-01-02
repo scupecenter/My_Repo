@@ -41,7 +41,6 @@
                     additionalProperties: { type: boolean }
                 channel_optout:
                   type: array
-                  maxItems: 4
                   items: { type: string, enum: [whatsapp, sms, telegram, web_push] }
                   description: Channels the person does not want on their own phone (0.15.4039).
                 dnd:
@@ -51,7 +50,7 @@
                     enabled: { type: boolean }
                     start: { type: integer, minimum: 0, maximum: 1439 }
                     end: { type: integer, minimum: 0, maximum: 1439 }
-                    days: { type: array, maxItems: 7, items: { type: integer, minimum: 0, maximum: 6 } }
+                    days: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
                     timezone: { type: [string, 'null'], maxLength: 64 }
       responses:
         '200':
@@ -876,7 +875,7 @@
                 type: object
                 required: [recovery_codes, two_factor, other_sessions_ended]
                 properties:
-                  recovery_codes: { type: array, minItems: 10, maxItems: 10, items: { type: string } }
+                  recovery_codes: { type: array, minItems: 10, items: { type: string } }
                   two_factor: { $ref: '#/components/schemas/MyTwoFactor' }
                   other_sessions_ended: { type: integer, minimum: 0 }
         '401': { $ref: '#/components/responses/Unauthorized' }

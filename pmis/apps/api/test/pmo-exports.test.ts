@@ -55,18 +55,18 @@ async function finished(api: Api, id: string): Promise<Record<string, any>> {
 
 const settingsBody = (over: Record<string, unknown> = {}) => ({
   reason: 'PMO export rules for the test',
-  default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, ...over,
+  default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 0, include_cover: true, notify_on_done: false, ...over,
 });
 
 describe('GET /settings/pmo-exports', () => {
-  it('returns the defaults (pdf, portrait, 1500 rows per part, 50 sites per bulk export, cover on, no mail)', async () => {
+  it('returns the defaults (pdf, portrait, 1500 rows per part, no bulk site limit, cover on, no mail)', async () => {
     const a = await plainAdmin(app, db);
     const res = await a.api.call('get', '/settings/pmo-exports');
     expect(res.status).toBe(200);
     expect(res.body.default_format).toBe('pdf');
     expect(res.body.pdf_orientation).toBe('portrait');
     expect(res.body.site_row_cap).toBe(1500);
-    expect(res.body.bulk_max_sites).toBe(50);
+    expect(res.body.bulk_max_sites).toBe(0); // 0 = no limit (202701021237)
     expect(res.body.include_cover).toBe(true);
     expect(res.body.notify_on_done).toBe(false);
     expect(typeof res.body.version).toBe('number');
@@ -81,7 +81,7 @@ describe('PUT /settings/pmo-exports', () => {
     const put = (body: unknown, headers: Record<string, string> = {}) => a.api.call('put', '/settings/pmo-exports', body, headers);
     expect((await put({ ...settingsBody(), default_format: 'zip' }, { 'If-Match': `"${v}"` })).status).toBe(422);
     expect((await put({ ...settingsBody(), site_row_cap: 50 }, { 'If-Match': `"${v}"` })).status).toBe(422);
-    expect((await put({ ...settingsBody(), bulk_max_sites: 0 }, { 'If-Match': `"${v}"` })).status).toBe(422);
+    expect((await put({ ...settingsBody(), bulk_max_sites: -1 }, { 'If-Match': `"${v}"` })).status).toBe(422);
     expect((await put({ ...settingsBody(), reason: 'x' }, { 'If-Match': `"${v}"` })).status).toBe(422);
     expect((await put(settingsBody())).status).toBe(428); // If-Match is required
     expect((await put(settingsBody(), { 'If-Match': '"999999999"' })).status).toBe(412); // stale version

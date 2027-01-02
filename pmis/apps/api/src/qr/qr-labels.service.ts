@@ -14,7 +14,7 @@ const entityType = z.enum(QR_ENTITY_TYPES);
 const putSettings = z.object({
   reason: z.string().trim().min(3).max(1000),
   enabled: z.boolean(),
-  entities: z.array(entityType).max(8),
+  entities: z.array(entityType),
   label_size: z.enum(QR_LABEL_SIZES),
   include_name: z.boolean(),
   allow_offline_scan_cache: z.boolean(),
@@ -22,7 +22,7 @@ const putSettings = z.object({
 const ensureBody = z.object({ entity_type: entityType, entity_id: uuidSchema }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 const printBody = z.object({
-  items: z.array(ensureBody).min(1).max(200),
+  items: z.array(ensureBody).min(1),
   format: z.enum(QR_PRINT_FORMATS).default('sheet'),
 }).strict();
 const resolveBody = z.object({

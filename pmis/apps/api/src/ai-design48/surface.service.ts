@@ -66,7 +66,7 @@ const settingsRollback = z.object({ scope: z.enum(['global','tenant','project','
 const recordSave = (itemMax: number) => z.object({ item: z.string().min(3).max(itemMax), kind: z.string().trim().min(1).max(64),
   id: z.string().uuid().optional(), title: z.string().max(300).default(''),
   payload: z.record(z.string(), z.unknown()).default({}),
-  links: z.array(z.object({ type: z.string().min(1).max(64), id: z.string().min(1).max(128) }).strict()).max(50).default([]),
+  links: z.array(z.object({ type: z.string().min(1).max(64), id: z.string().min(1).max(128) }).strict()).default([]),
   project: z.string().trim().min(2).max(32).optional(), region: z.number().int().positive().optional(),
   status: z.string().max(32).default('open'), idempotencyKey: z.string().max(128).optional(),
   dueAt: z.string().datetime().optional() }).strict();

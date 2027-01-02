@@ -28,11 +28,11 @@ const settingsBody = z.object({
   emergency_note: z.string().trim().max(1000),
   ticketing_enabled: z.boolean(), delivery_mode: z.enum(DELIVERY_MODES),
   webhook_url: z.string().trim().max(500), webhook_secret: z.string().max(500).optional(),
-  allowed_roles_to_open_ticket: z.array(z.string().trim().min(1).max(64)).max(50),
-  include_diagnostics_default: z.boolean(), max_attachment_mb: z.number().int().min(1).max(100),
-  redact_extra_patterns: z.array(z.string().max(500)).max(50),
-  break_glass_enabled: z.boolean(), break_glass_max_ttl_hours: z.number().int().min(1).max(168),
-  break_glass_require_ticket_ref: z.boolean(), break_glass_allowed_rights: z.array(z.string().trim().min(1).max(64)).max(50).optional(), reason,
+  allowed_roles_to_open_ticket: z.array(z.string().trim().min(1).max(64)),
+  include_diagnostics_default: z.boolean(), max_attachment_mb: z.number().int().min(1),
+  redact_extra_patterns: z.array(z.string().max(500)),
+  break_glass_enabled: z.boolean(), break_glass_max_ttl_hours: z.number().int().min(1),
+  break_glass_require_ticket_ref: z.boolean(), break_glass_allowed_rights: z.array(z.string().trim().min(1).max(64)).optional(), reason,
 }).strict();
 const ticketBody = z.object({
   title: z.string().trim().min(3).max(300), body: z.string().trim().min(3).max(20000),
@@ -46,7 +46,7 @@ const attachBody = z.object({
 }).strict();
 const transitionBody = z.object({ to: z.enum(['sent', 'acknowledged', 'in_progress', 'resolved', 'closed']), reason }).strict();
 const breakGlassBody = z.object({
-  to_user_id: z.guid(), rights: z.array(z.string()).min(1).max(10), hours: z.number().int().min(1).max(168),
+  to_user_id: z.guid(), rights: z.array(z.string()).min(1), hours: z.number().int().min(1).max(168),
   ticket_ref: z.string().trim().max(32).optional(), reason,
 }).strict();
 

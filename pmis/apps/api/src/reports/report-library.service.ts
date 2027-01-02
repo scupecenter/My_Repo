@@ -22,7 +22,7 @@ const folderSchema = z.object({
 const tagSchema = z.object({ id: uuidSchema.optional(), name: z.string().trim().min(1).max(80), reason }).strict();
 const mergeSchema = z.object({ keep_id: uuidSchema, drop_id: uuidSchema, reason }).strict();
 const assignFolderSchema = z.object({ report_id: uuidSchema, folder_id: uuidSchema.nullable(), reason }).strict();
-const assignTagsSchema = z.object({ report_id: uuidSchema, tag_ids: z.array(uuidSchema).max(50), reason }).strict();
+const assignTagsSchema = z.object({ report_id: uuidSchema, tag_ids: z.array(uuidSchema), reason }).strict();
 const deleteSchema = z.object({ reason }).strict();
 
 export interface LibraryDto {

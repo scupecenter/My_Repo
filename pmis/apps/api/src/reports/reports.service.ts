@@ -16,7 +16,7 @@ import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIA
 import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
-const MAX_ROWS = 5000;
+const MAX_ROWS = 2_147_483_646; // no row cap on reports (no-limit carrier); paging/streaming is internal only
 const PAGE = 200;
 
 const catalogueBody = z.object({
@@ -154,12 +154,12 @@ export class ReportsService {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({
       enabled: z.boolean(),
-      templates_enabled: z.array(z.string().max(60)).max(30),
+      templates_enabled: z.array(z.string().max(60)),
       checkpoint_cadence: z.enum(['weekly', 'monthly', 'stage_gate']),
       exception_requires_decision: z.boolean(),
       sustainability_requires_factor_ref: z.boolean(),
       dedupe_window_hours: z.number().int().min(1).max(720),
-      notify_channels: z.array(z.string().max(40)).min(1).max(8),
+      notify_channels: z.array(z.string().max(40)).min(1),
       ask_context_enabled: z.boolean(),
       mobile_enabled: z.boolean(),
       initiation_requires_quorum: z.boolean(),
@@ -203,12 +203,12 @@ export class ReportsService {
         unit: z.string().trim().min(1).max(40), source_ref: z.string().trim().min(1).max(200),
         factor_ref: z.string().trim().max(200).optional(),
         baseline: z.number().optional(), target: z.number().optional(),
-      }).strict()).max(100).optional(),
+      }).strict()).optional(),
       initiation: z.object({
         next_gate_ref: z.string().trim().max(200).optional(),
         next_gate_due: z.string().trim().max(60).optional(),
         gate_readiness_pct: z.number().min(0).max(100).optional(),
-        committee_decision_refs: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+        committee_decision_refs: z.array(z.string().trim().min(1).max(200)).optional(),
         quorum_required: z.number().int().min(0).max(1000).optional(),
         quorum_present: z.number().int().min(0).max(1000).optional(),
         benefit_planned: z.number().optional(), benefit_actual: z.number().optional(),
@@ -224,7 +224,7 @@ export class ReportsService {
       }).strict().optional(),
       handover: z.object({
         receiver: z.string().trim().max(200).optional(),
-        asset_refs: z.array(z.string().trim().min(1).max(300)).max(500).optional(),
+        asset_refs: z.array(z.string().trim().min(1).max(300)).optional(),
         follow_on: z.string().trim().max(8000).optional(),
       }).strict().optional(),
       benefits: z.array(z.object({
@@ -232,12 +232,12 @@ export class ReportsService {
         planned: z.number(), actual: z.number(),
         unit: z.string().trim().min(1).max(40),
         source_ref: z.string().trim().min(1).max(200),
-      }).strict()).max(200).optional(),
+      }).strict()).optional(),
       ethics: z.object({
         source_ref: z.string().trim().min(1).max(300),
         declarations_total: z.number().int().min(0).max(1000000),
         declarations_complete: z.number().int().min(0).max(1000000),
-        declarations_overdue_refs: z.array(z.string().max(200)).max(1000).optional(),
+        declarations_overdue_refs: z.array(z.string().max(200)).optional(),
         conflicts_undeclared: z.number().int().min(0).max(1000000),
         conflicts_escalated: z.number().int().min(0).max(1000000),
         supplier_assessed: z.number().int().min(0).max(1000000),
@@ -255,7 +255,7 @@ export class ReportsService {
         pm_within_stage_tolerance: z.boolean().optional(),
       }).strict().optional(),
       business_case_ref: z.string().uuid().optional(),
-      issued_keys: z.array(z.string().max(300)).max(500).optional(),
+      issued_keys: z.array(z.string().max(300)).optional(),
     }).strict(), raw);
     const tpl = officialTemplate(b.template_key);
     const runs: Record<string, LiveSectionRun> = {};
@@ -309,7 +309,7 @@ export class ReportsService {
   async saveBoardPackSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({
-      enabled: z.boolean(), max_sections: z.number().int().min(1).max(50),
+      enabled: z.boolean(), max_sections: z.number().int().min(1),
       require_decisions_section: z.boolean(), require_exceptions_section: z.boolean(),
       reason: z.string().trim().min(3).max(1000),
     }).strict(), raw);

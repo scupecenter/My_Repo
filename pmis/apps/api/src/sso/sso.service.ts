@@ -62,7 +62,7 @@ const putBody = z.object({
   oidc_enabled: z.boolean(),
   saml_enabled: z.boolean(),
   jit_provision: z.boolean(),
-  allowed_domains: z.array(domain).max(20),
+  allowed_domains: z.array(domain),
   oidc_client_id: clientId,
   oidc_scopes: z.string().trim().min(1).max(200),
   client_secret: z.string().min(16).max(500).optional(),
@@ -86,11 +86,11 @@ const putBody = z.object({
   saml_group_sync_enabled: z.boolean().optional(),
   saml_group_mapping: z.array(z.object({
     idp_group: z.string().trim().min(1).max(200), local_group: z.string().trim().min(1).max(200),
-  }).strict()).max(100).optional(),
+  }).strict()).optional(),
   oidc_group_sync_enabled: z.boolean().optional(),
   oidc_group_mapping: z.array(z.object({
     idp_group: z.string().trim().min(1).max(200), local_group: z.string().trim().min(1).max(200),
-  }).strict()).max(100).optional(),
+  }).strict()).optional(),
   oidc_client_secret_expires_at: z.string().trim().max(10).optional(),
   oidc_issuer_url: httpsUrl.optional(),
   saml_idp_slo_url: httpsUrl.optional(),
@@ -1379,7 +1379,7 @@ export class SsoService {
       config: z.object({
         enabled: z.boolean(), tenant_id: tenantId, issuer_template: z.string().trim().max(300),
         oidc_enabled: z.boolean(), saml_enabled: z.boolean(), scim_enabled: z.boolean(),
-        jit_provision: z.boolean(), allowed_domains: z.array(domain).max(50),
+        jit_provision: z.boolean(), allowed_domains: z.array(domain),
       }).strict(),
       reason,
     }).strict(), raw);
@@ -1426,9 +1426,9 @@ export class SsoService {
       group_sync_enabled: z.boolean().optional(),
       group_mapping: z.array(z.object({
         idp_group: z.string().trim().min(1).max(200), local_group: z.string().trim().min(1).max(200),
-      }).strict()).max(100).optional(),
+      }).strict()).optional(),
       jit_provision: z.boolean(), jit_require_allowed_domain: z.boolean().optional(),
-      enforce_sso: z.boolean(), allowed_domains: z.array(domain).max(20), enabled: z.boolean(),
+      enforce_sso: z.boolean(), allowed_domains: z.array(domain), enabled: z.boolean(),
       require_signed_assertions: z.boolean().optional(),
       clock_skew_seconds: z.number().int().min(0).max(900).optional(),
       metadata_url: httpsUrl.optional(), metadata_xml: z.string().max(200_000).optional(),

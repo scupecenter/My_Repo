@@ -18,7 +18,7 @@ export const joinSchema = z.object({
   left: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
   right: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
   // ISO-DEEP-E-PROB-04: optional extra key pairs (multi-column join); left/right stay the first pair.
-  keys: z.array(joinKey).max(4).optional(),
+  keys: z.array(joinKey).optional(),
   type: z.enum(['inner', 'left']).default('left'),
 }).strict();
 export type JoinSpec = z.infer<typeof joinSchema>;

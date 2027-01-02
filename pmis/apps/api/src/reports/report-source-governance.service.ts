@@ -46,9 +46,9 @@ const snapshotBody = z.object({
       source_key: z.string().regex(/^src_[a-z][a-z0-9_]{1,60}$/),
       source_column: z.string().trim().min(1).max(120),
       transform: z.string().trim().max(200).optional(),
-    }).strict()).min(1).max(400),
+    }).strict()).min(1),
   }).strict(),
-  visible_sources: z.array(z.string().regex(/^src_[a-z][a-z0-9_]{1,60}$/)).max(100).optional(),
+  visible_sources: z.array(z.string().regex(/^src_[a-z][a-z0-9_]{1,60}$/)).optional(),
 }).strict();
 
 @Injectable()

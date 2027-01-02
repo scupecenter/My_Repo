@@ -289,7 +289,7 @@ export class ContractLifecycleService {
 
   private async eventsOf(contractId: string): Promise<EventRow[]> {
     return this.door.queryRows<EventRow[]>(Prisma.sql`
-      SELECT ${EVENT_COLS} FROM pmo_contract_events e WHERE e.contract_id = ${contractId}::uuid ORDER BY e.created_at DESC, e.id DESC LIMIT 50`);
+      SELECT ${EVENT_COLS} FROM pmo_contract_events e WHERE e.contract_id = ${contractId}::uuid ORDER BY e.created_at DESC, e.id DESC`);
   }
 
   private async detail(auth: AuthContext, row: ContractRow): Promise<Record<string, unknown>> {

@@ -126,7 +126,6 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       <p className="text-sm text-mute">{t('assign.projects_hint')}</p>
       {proj !== 'all' && !proj.length && <p className="text-sm text-lateInk" role="alert" data-testid="assign-projects-needed">{t('assign.projects_needed')}</p>}
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}
-      {tooMany && <p className="text-sm text-lateInk" role="alert" data-testid="assign-too-many">{t('assign.too_many_people')}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn" data-testid="assign-preview" disabled={bad || assign.isPending} onClick={() => run('dry run', true)}>{t('assign.preview')}</button>
         {people.length > 1 && <span className="text-sm text-mute" data-testid="assign-people-count">{t('assign.people_n', { count: people.length })}</span>}

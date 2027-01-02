@@ -18,7 +18,7 @@ const MODEL_SCREENS = ['sites'] as const;
 const generatedSchema = z
   .object({
     screen: z.enum(MODEL_SCREENS),
-    filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(),
+    filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1) }).strict(),
     note: z.string().max(300).optional(),
   })
   .strict();

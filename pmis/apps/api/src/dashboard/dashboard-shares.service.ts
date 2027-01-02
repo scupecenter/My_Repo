@@ -30,8 +30,8 @@ const createBody = z
     project_id: z.string().uuid().optional(),
     passcode: z.string().min(4).max(128).optional(),
     sensitive: z.boolean().optional(),
-    max_views: z.number().int().min(1).max(100000).optional(),
-    rate_limit_per_min: z.number().int().min(1).max(600).optional(),
+    max_views: z.number().int().min(1).optional(),
+    rate_limit_per_min: z.number().int().min(1).optional(),
     allow_contacts: z.boolean().optional(),
     allow_prices: z.boolean().optional(),
     report_params: z
@@ -50,13 +50,13 @@ const revokeBody = z.object({ reason }).strict();
 const settingsBody = z
   .object({
     public_enabled: z.boolean(),
-    allowed_targets: z.array(targetKind).max(4),
-    max_ttl_days: z.number().int().min(1).max(365),
+    allowed_targets: z.array(targetKind),
+    max_ttl_days: z.number().int().min(1),
     kill_switch: z.boolean(),
     allow_contacts: z.boolean(),
     allow_prices: z.boolean(),
     passcode_required_sensitive: z.boolean(),
-    rate_limit_per_min: z.number().int().min(1).max(600),
+    rate_limit_per_min: z.number().int().min(1),
     expiry_warning_days: z.number().int().min(0).max(30),
     reason: z.string().trim().min(3).max(1000),
   })

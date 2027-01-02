@@ -33,3 +33,19 @@
 # migration would fork them. Remove when those branches read catalogue
 # rows.
 202612311245_wave0_phase2_link12_asset_disposal
+# 202701021237_user_site_no_caps: the user/site caps live inside the final
+# bodies of existing doors (presence_of, wh_site_need_lines_batch and the
+# other named doors); each cap is removed in place from the live definition
+# with one strict anchor each (fail-closed on drift), because copying those
+# bodies into a new migration would fork them and no cat_* catalogue row
+# holds a door's validation cap. Remove when the doors read their limits
+# from catalogue rows.
+202701021237_user_site_no_caps
+# 202701021500_no_limit_universal: the count caps live inside the final
+# bodies of existing doors (list-length validations and LIMIT ceilings);
+# each cap is lifted in place from the live definition, because copying
+# those bodies into a new migration would fork them and no cat_* catalogue
+# row holds a door's validation cap. The count settings themselves are
+# catalogue/registry rows updated as data. Remove when the doors read
+# their limits from catalogue rows.
+202701021500_no_limit_universal

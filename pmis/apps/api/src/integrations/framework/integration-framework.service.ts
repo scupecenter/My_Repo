@@ -43,7 +43,7 @@ export const adoptedConfigShape = {
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins', 'newest_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
-  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
+  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).optional(),
   message_format: z.enum(['card', 'text']).optional(),
 };
 /** Property names that must never be written through a field map: assigning
@@ -130,31 +130,31 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
 
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
-  field_map: z.array(fieldMapEntry).max(100).optional(),
+  field_map: z.array(fieldMapEntry).optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   auth_header: z.string().trim().regex(/^[A-Za-z0-9-]{1,60}$/).optional(),
   client_id: z.string().trim().min(1).max(300).optional(),
   authorize_url: httpsUrl.optional(),
   token_url: httpsUrl.optional(),
   redirect_uri: httpsUrl.optional(),
-  scopes: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
+  scopes: z.array(z.string().trim().min(1).max(120)).optional(),
   tenant: z.string().trim().min(1).max(200).optional(),
   // Unified activation contract (points 11-12): template, hosting mode,
   // smoke gate, expiry alerts and the auto-renewed webhook subscription.
   template: z.string().trim().regex(/^[a-z][a-z0-9-]{1,60}$/).optional(),
   hosting_mode: z.enum(['embedded', 'self_hosted', 'cloud']).optional(),
   smoke_gate: z.enum(['enforce', 'off']).optional(),
-  smoke_max_age_hours: z.number().int().min(1).max(720).optional(),
+  smoke_max_age_hours: z.number().int().min(1).optional(),
   expiry_alert_days: z.number().int().min(0).max(365).optional(),
   secret_expires_at: z.string().trim().max(40).optional(),
   subscription_expires_at: z.string().trim().max(40).optional(),
-  granted_scopes: z.array(z.string().trim().min(1).max(200)).max(60).optional(),
+  granted_scopes: z.array(z.string().trim().min(1).max(200)).optional(),
   cloud_type: z.enum(['global', 'us_gov', 'china']).optional(),
   model: z.string().trim().min(1).max(200).optional(),
   from_address: z.string().trim().min(3).max(320).optional(),
   webhook: z.object({
     callback_url: httpsUrl.optional(),
-    events: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
+    events: z.array(z.string().trim().min(1).max(120)).optional(),
     subscription_id: z.string().trim().min(1).max(300).optional(),
     expires_at: z.string().trim().max(40).optional(),
     renew_before_hours: z.number().int().min(1).max(720).optional(),
@@ -205,8 +205,8 @@ const configSchema = z.object({
     next_link_path: z.string().trim().max(200).optional(),
   }).strict().optional(),
   retry: z.object({
-    max_attempts: z.number().int().min(1).max(20),
-    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(10),
+    max_attempts: z.number().int().min(1),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1),
   }).strict().optional(),
   dead_letter: z.boolean().optional(),
   outbox: z.literal('automation_event_outbox').optional(),
@@ -227,7 +227,7 @@ const saveBody = z.object({
 const reasonBody = z.object({ reason }).strict();
 const webhookRenewBody = z.object({ reason, force: z.boolean().default(false) }).strict();
 const previewBody = z.object({
-  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(500),
+  rows: z.array(z.record(z.string(), z.unknown())).min(1),
   reason,
 }).strict();
 const callbackBody = z.object({
@@ -524,7 +524,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     const b = parse(previewBody, raw);
     const c = await this.connectionFor(key);
     const cfg = (c.config as Json | null) ?? {};
-    const fieldMap = parse(z.array(fieldMapEntry).min(1).max(100), cfg.field_map ?? []);
+    const fieldMap = parse(z.array(fieldMapEntry).min(1), cfg.field_map ?? []);
     const result = previewFieldMap(fieldMap, b.rows);
     return {
       source: key,

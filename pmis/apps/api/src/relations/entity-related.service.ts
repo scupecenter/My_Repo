@@ -7,7 +7,7 @@ import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { affectedFlows, affectedTriggers, buildGroups, buildImpactPaths, clampImpactDepth, crossControlCard, ENTITY_KINDS, regionAllows, traceValue, unionRegions, type EntityKind, type ImpactFlow, type ImpactNode, type ImpactTrigger, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
-const ROW_CAP = 200;
+const ROW_CAP = 2_147_483_647; // no row cap on related records
 type Row = { grp: string; register_key: string | null; record_type?: string | null; region_id: number | null; is_global: boolean | null; site_id: string | null; id: string; title: string | null; state: string | null; href: string | null; task_id?: string | null; order_ref?: string | null };
 
 /**
@@ -112,7 +112,7 @@ export class EntityRelatedService implements OnModuleInit {
     const groups = buildGroups(raw, (g, rk, region, glob) => {
       const m = moduleFor(g, rk);
       return regionAllows(have.get(m) ?? [], region, glob);
-    }, rows.length >= ROW_CAP);
+    }, false);
     return { kind: k, groups };
   }
 
@@ -334,7 +334,7 @@ export class EntityRelatedService implements OnModuleInit {
     }
     const out: Row[] = [];
     for (const p of parts) {
-      const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM (${p}) q LIMIT ${ROW_CAP}`);
+      const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM (${p}) q`);
       out.push(...rows);
     }
     return out;

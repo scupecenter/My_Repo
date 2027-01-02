@@ -13,7 +13,7 @@ const rule = z.object({
   target_register: code,
   message_key: z.enum(['hlc_ready', 'generic']),
 }).strict();
-const putSchema = z.object({ reason: settingReason, rules: z.array(rule).max(40) }).strict();
+const putSchema = z.object({ reason: settingReason, rules: z.array(rule) }).strict();
 
 interface CfgJson {
   rules: unknown[];

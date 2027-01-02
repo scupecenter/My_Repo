@@ -24,14 +24,14 @@ const formBody = z.object({
   register_key: z.string().min(1).max(60),
   site_id: z.guid(),
   record_type: z.string().min(1).max(40).nullable().optional(),
-  field_codes: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,40}$/)).min(1).max(20),
+  field_codes: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,40}$/)).min(1),
   fixed: z.record(z.string(), z.union([z.string().max(2000), z.number(), z.boolean()])).optional(),
   intro_en: z.string().trim().max(600).nullable().optional(),
   intro_ar: z.string().trim().max(600).nullable().optional(),
   thanks_en: z.string().trim().max(300).nullable().optional(),
   thanks_ar: z.string().trim().max(300).nullable().optional(),
   expires_at: z.iso.datetime({ offset: true }).nullable().optional(),
-  max_per_hour: z.number().int().min(1).max(500).optional(),
+  max_per_hour: z.number().int().min(1).optional(),
   ask_contact: z.boolean().optional(),
 }).strict();
 const patchBody = formBody.omit({ register_key: true, site_id: true }).partial().extend({ is_active: z.boolean().optional() }).strict();

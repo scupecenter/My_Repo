@@ -17,6 +17,6 @@ const goal = z
 export const goalsPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),
-    goals: z.array(goal).max(50),
+    goals: z.array(goal),
   })
   .strict();

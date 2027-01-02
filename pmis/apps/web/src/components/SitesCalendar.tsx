@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useSiteMasterRows, useSiteMasterSections } from '@/api/siteMaster';
+import { useSiteMasterRowsAll, useSiteMasterSections } from '@/api/siteMaster';
 import { useTeamCalendar } from '@/api/x';
 import { CalendarGrid } from './CalendarGrid';
 import { ErrorState, LoadingSkeleton } from './States';
@@ -24,7 +24,7 @@ export function SitesCalendar({ query }: { query: Record<string, string | undefi
   // N-087: optional team overlay, the open planned tasks of the caller's own regions, coloured by the person they are pinned to
   const [team, setTeam] = useState(false);
   const tq = useTeamCalendar(team);
-  const q = useSiteMasterRows(master ? 'master' : undefined, { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)), limit: 100 });
+  const q = useSiteMasterRowsAll(master ? 'master' : undefined, { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)) });
   const items = useMemo(() => (q.data?.rows ?? []).map((r) => {
     const v = field === null ? null : r.values[String(field)];
     return { id: r.site_id, label: r.site_code, date: (v ?? '').slice(0, 10), late: false };

@@ -146,14 +146,15 @@ describe('POST /assignments/bulk-assign', () => {
     expect((await s.api.call('post', '/assignments/bulk-assign', assignBody(s, [person], { valid_from: '2030-01-02T00:00:00Z', valid_to: '2030-01-01T00:00:00Z' }))).status).toBe(422);
   });
 
-  it('refuses more than 2000 rows (users x roles) in one request before anything is written (422 too_many_rows)', async () => {
+  it('takes more than 2000 rows (users x roles) in one request (9585: no volume limit)', async () => {
     const s = await setup();
     const res = await s.api.call('post', '/assignments/bulk-assign', {
       user_ids: Array.from({ length: 500 }, () => randomUUID()), role_ids: Array.from({ length: 5 }, () => randomUUID()),
-      defaults: { permission_level: 'view', region_ids: [1], module_keys: ['sites'], profile_ids: [s.profile] }, reason: 'too many',
+      defaults: { permission_level: 'view', region_ids: [1], module_keys: ['sites'], profile_ids: [s.profile] }, reason: 'many rows',
     });
-    expect(res.status).toBe(422);
-    expect(res.body.errors[0].code).toBe('too_many_rows');
+    expect(res.status).toBe(200);
+    expect(res.body.failed).toHaveLength(2500);
+    expect(res.body.failed[0].code).toBe('not_found');
   });
 
   it('refuses a caller without the right (403 action_forbidden), without step-up (401) and without a session (401)', async () => {

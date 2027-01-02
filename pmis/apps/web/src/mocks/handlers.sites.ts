@@ -53,7 +53,6 @@ export const siteHandlers = [
     const u = new URL(request.url).searchParams;
     // W8 item 5 (0.15.64): one token = contains on code and name; two or more tokens (spaces, new lines, tabs, commas, semicolons) = each Site ID exactly
     const tokens = [...new Set((u.get('q') ?? '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
-    if (tokens.length > 1000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/q', code: 'too_many_codes' }] });
     const list = tokens.length > 1 ? tokens : null;
     const q = list ? '' : (u.get('q') ?? '').trim().toLowerCase(), regions = u.getAll('region_id').map(Number), limit = Math.min(Number(u.get('limit') ?? 50), 200), start = Number(u.get('cursor') ?? 0);
     const sc = u.get('scenario'), st = u.get('overall_status'), stage = u.get('stage_code'), stream = u.get('stream');

@@ -93,7 +93,7 @@ export const LISTS_SHEET = '_lists';
 /** Rows below the pre-filled ones that are formatted and validated for typing. */
 const BLANK_ROWS = 300;
 const maxPrefillRows = (): number => limit('prefill.max_rows');
-/** The most sites a filter-based pre-fill reads (one row per site in a stream template). */
+/** Sites a filter-based pre-fill reads (one row per site); prefill.max_sites 0 = no limit. */
 const maxPrefillSites = (): number => limit('prefill.max_sites');
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -354,7 +354,7 @@ export class TemplatesService {
       const vals = await this.door.queryRows<{ code: string; label_en: string; label_ar: string | null; aliases: string[]; colour: string | null; parent_code: string | null; sort_order: number }[]>(Prisma.sql`
         SELECT v.code, v.label_en, v.label_ar, v.aliases, v.colour, p.code AS parent_code, v.sort_order
         FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id
-        WHERE v.catalogue_code = ${list} AND v.is_active ORDER BY v.sort_order, v.code COLLATE "C" LIMIT 5000`);
+        WHERE v.catalogue_code = ${list} AND v.is_active ORDER BY v.sort_order, v.code COLLATE "C"`);
       rows = vals.map((v) => ({ code: v.code, label_en: v.label_en, label_ar: v.label_ar, aliases: (v.aliases ?? []).join(';'), colour: v.colour, parent_code: v.parent_code, sort_order: v.sort_order }));
     }
     return this.finishDownload(t, rows, { prefill: list !== undefined, employeeId: null },
@@ -377,7 +377,7 @@ export class TemplatesService {
       if (rid !== undefined && !/^[1-9][0-9]{0,2}$/.test(rid)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a region number.' }]);
       const day = await this.door.queryRows<{ j: { rows: { site_code: string; values: Record<string, string | null>; reason: string | null; remark: string | null; frozen: boolean }[] } }[]>(Prisma.sql`
         SELECT daily_plan_json(${date}::date, ${rid === undefined ? null : [Number(rid)]}::integer[]) AS j`);
-      rows = (day[0]?.j.rows ?? []).slice(0, importMaxRows()).map((r) => ({
+      rows = (importMaxRows() > 0 ? (day[0]?.j.rows ?? []).slice(0, importMaxRows()) : (day[0]?.j.rows ?? [])).map((r) => ({
         plan_date: date, site_code: r.site_code, site_name: r.values.site_name, region: r.values.region,
         tower_owner: r.values.tower_owner, owner_id: r.values.owner_id, latitude: r.values.latitude, longitude: r.values.longitude, site_type: r.values.site_type,
         sow: r.values.sow, contractor: r.values.contractor, aat_se: r.values.aat_se, access_valid: r.values.access_valid, planned_work: r.values.planned_work,
@@ -398,14 +398,13 @@ export class TemplatesService {
     await authorizeExcelSurface(this.access, auth, 'templates');
     const raw = q.party_ids ?? q['party_ids[]'];
     const parties = raw === undefined ? [] : (Array.isArray(raw) ? raw : [raw]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
-    if (parties.length > 200) throw problems.validation([{ path: '/party_ids', code: 'too_many', message: 'At most 200 companies.' }]);
     for (const s of parties) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/party_ids', code: 'invalid', message: 'party_ids are uuids.' }]);
     const prefill = boolParam(q, 'prefill') === true || parties.length > 0;
     let rows: Record<string, unknown>[] = [];
     if (prefill) {
       const r = await this.door.queryRows<{ r: Record<string, unknown>[] | null }[]>(Prisma.sql`
         SELECT company_export_rows(${t.kind}::text, ${parties.length ? parties : null}::uuid[]) AS r`);
-      rows = (r[0]?.r ?? []).slice(0, importMaxRows());
+      rows = importMaxRows() > 0 ? (r[0]?.r ?? []).slice(0, importMaxRows()) : (r[0]?.r ?? []);
     }
     return this.finishDownload(t, rows, { prefill, employeeId: null },
       { version: t.current_version, prefill, rows: rows.length, kind: t.kind, companies: parties.length },
@@ -421,7 +420,7 @@ export class TemplatesService {
       (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
-  /** The ids of the sites the Sites list shows for these filters (JSON object of the list's query), at most the prefill.max_sites limit. */
+  /** The ids of the sites the Sites list shows for these filters (JSON object of the list's query); prefill.max_sites 0 = every matching site. */
   private async siteIdsFromFilters(auth: AuthContext, raw: string): Promise<string[]> {
     let parsed: unknown;
     try { parsed = JSON.parse(raw); } catch { throw problems.validation([{ path: '/filters', code: 'invalid', message: 'filters is a JSON object.' }]); }
@@ -437,16 +436,15 @@ export class TemplatesService {
       const r = (await this.sitesSvc.list(auth, { ...base, limit: '200', ...(cursor ? { cursor } : {}) })) as { items: { id: string }[]; page: { next_cursor: string | null } };
       for (const it of r.items) if (typeof it.id === 'string') ids.push(it.id);
       cursor = r.page.next_cursor;
-      if (!cursor || ids.length >= maxPrefillSites()) break;
+      if (!cursor || (maxPrefillSites() > 0 && ids.length >= maxPrefillSites())) break;
     }
-    return ids.slice(0, maxPrefillSites());
+    return maxPrefillSites() > 0 ? ids.slice(0, maxPrefillSites()) : ids;
   }
 
   private siteIds(q: Record<string, unknown>): string[] {
     const v = q.site_ids ?? q['site_ids[]'];
     if (v === undefined) return [];
     const list = (Array.isArray(v) ? v : [v]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
-    if (list.length > 500) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: 'At most 500 sites.' }]);
     return list;
   }
 
@@ -462,7 +460,7 @@ export class TemplatesService {
         ${region !== null ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}
       ORDER BY r.entity_id, r.is_current DESC, r.version_no DESC`);
     rows.sort((a, b) => (a.site_code ?? '').localeCompare(b.site_code ?? '', 'en') || a.entity_id.localeCompare(b.entity_id));
-    const page = rows.slice(0, maxPrefillRows());
+    const page = maxPrefillRows() > 0 ? rows.slice(0, maxPrefillRows()) : rows; // 0 = no limit
 
     // ids that the file shows as names / employee IDs
     const teamIds = new Set<string>(), userIds = new Set<string>();
@@ -612,7 +610,7 @@ export class TemplatesService {
         ${region !== null ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
         AND EXISTS (SELECT 1 FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id
                     WHERE ti.site_id = s.id AND td.workflow_id = s.workflow_version_id AND td.code = ANY(${codes}::text[]) AND NOT ti.is_na)
-      ORDER BY s.site_code COLLATE "C" LIMIT ${maxPrefillRows()}`);
+      ORDER BY s.site_code COLLATE "C" LIMIT ${maxPrefillRows() > 0 ? maxPrefillRows() : 2147483647}`);
     if (sites.length === 0) return [];
     const ids = sites.map((s) => s.id);
     const tasks = await this.door.queryRows<TaskCell[]>(Prisma.sql`

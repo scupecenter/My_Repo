@@ -287,7 +287,7 @@
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 4000 }
-                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                mention_user_ids: { type: array, items: { type: string, format: uuid } }
                 parent_id: { type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).' }
                 cell_key: { type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the task this comment is about.' }
       responses:
@@ -439,7 +439,7 @@
               type: object
               required: [file_names]
               properties:
-                file_names: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 255 } }
+                file_names: { type: array, minItems: 1, items: { type: string, maxLength: 255 } }
       responses:
         '200':
           description: One entry per file name, in order.

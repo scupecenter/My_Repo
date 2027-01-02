@@ -14,7 +14,7 @@ import type { AiSource } from "./ai-features.service";
 export const askContextBody = z
   .object({
     surface: z.enum(["record", "register", "task", "document", "company", "warehouse", "dashboard", "report", "connect", "mobile", "global"]).default("global"),
-    selection: z.array(z.object({ kind: kindParam, id: z.string().uuid() }).strict()).max(500).default([]),
+    selection: z.array(z.object({ kind: kindParam, id: z.string().uuid() }).strict()).default([]),
     filters: z.object({ state: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), status: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), region: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), site_code: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), register_key: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), record_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), doc_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), doc_type_code: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), company_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), item_group: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), q: z.union([z.string().max(120), z.number(), z.boolean()]).optional() }).strict().default({}),
     period: z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().optional(),
     language: z.enum(["ar", "en"]).optional(),

@@ -147,7 +147,6 @@
                 points:
                   type: array
                   minItems: 1
-                  maxItems: 120
                   items: {$ref: '#/components/schemas/ManualPlanPoint'}
                 target_date: {type: string, format: date}
                 start_date: {type: string, format: date, description: 'Only with target_date, before it.'}

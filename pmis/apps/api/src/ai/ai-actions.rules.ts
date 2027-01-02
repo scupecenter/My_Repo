@@ -98,7 +98,7 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
       text: shortText,
       owner_hint: z.string().trim().max(200).optional(),
       due_at: z.string().datetime({ offset: true }).optional(),
-    }).strict()).min(1).max(50),
+    }).strict()).min(1),
   }).strict(),
   // Medium, confirm-only: an internal notification DRAFT. Sending is a
   // separate human act through the existing notification door; this
@@ -110,11 +110,11 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
     change_record_id: uuid,
     title: shortText,
     summary: longText,
-    impact_areas: z.array(z.enum(["scope", "schedule", "cost", "quality", "risk", "resources", "stakeholders"])).min(1).max(7),
+    impact_areas: z.array(z.enum(["scope", "schedule", "cost", "quality", "risk", "resources", "stakeholders"])).min(1),
     deterministic_inputs: z.array(z.object({
       source: shortText,
       value: z.string().trim().min(1).max(500),
-    }).strict()).max(50).optional(),
+    }).strict()).optional(),
   }).strict(),
   // Proposal-only (hard): Risk Review of one change_control record, cited
   // from the risks/change_control registers and the deterministic engine.
@@ -122,11 +122,11 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
     change_record_id: uuid,
     title: shortText,
     summary: longText,
-    risk_record_ids: z.array(uuid).max(50).optional(),
+    risk_record_ids: z.array(uuid).optional(),
     deterministic_inputs: z.array(z.object({
       source: shortText,
       value: z.string().trim().min(1).max(500),
-    }).strict()).max(50).optional(),
+    }).strict()).optional(),
   }).strict(),
   // Proposal-only (hard): Governance Memo for one change_control record,
   // addressed to the human governance body; never a decision, never sent.
@@ -138,12 +138,12 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
     deterministic_inputs: z.array(z.object({
       source: shortText,
       value: z.string().trim().min(1).max(500),
-    }).strict()).max(50).optional(),
+    }).strict()).optional(),
   }).strict(),
   "notification.send_internal_draft": z.object({
     title: shortText,
     body: longText,
-    recipient_user_ids: z.array(uuid).min(1).max(200),
+    recipient_user_ids: z.array(uuid).min(1),
   }).strict(),
 } as const;
 
@@ -445,7 +445,7 @@ export const aiActionProposalBody = z.object({
     display: z.string().trim().min(1).max(300),
     href: z.string().trim().max(500).regex(/^\//).optional(),
     excerpt: z.string().trim().max(1000).optional(),
-  }).strict()).max(50).optional(),
+  }).strict()).optional(),
 }).strict();
 
 /**
@@ -483,7 +483,7 @@ export function aiActionModeFromUi(mode: string): AiActionExecutionMode | null {
 export const aiActionsSettingsPutBody = z.object({
   enabled: z.boolean(),
   modes: z.record(z.string().min(1).max(80), z.string().min(1).max(40)),
-  auto_allowlist: z.array(z.string().min(1).max(80)).max(50),
+  auto_allowlist: z.array(z.string().min(1).max(80)),
   caps: z.object({
     per_user_daily: z.number().int().min(1).max(500),
     global_daily: z.number().int().min(1).max(50000),
@@ -491,8 +491,8 @@ export const aiActionsSettingsPutBody = z.object({
   }).strict(),
   proposal_ttl_hours: z.number().int().min(1).max(168),
   undo_window_minutes: z.number().int().min(0).max(1440),
-  max_auto_per_user_hour: z.number().int().min(0).max(10000).optional(),
-  capabilities: z.array(z.unknown()).max(100).optional(),
+  max_auto_per_user_hour: z.number().int().min(0).optional(),
+  capabilities: z.array(z.unknown()).optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 

@@ -45,7 +45,7 @@ const requestSchema = z.object({
 }).strict().refine((p) => (p.mode === 'hours' ? p.hours !== undefined && p.hours !== null : p.pct !== undefined && p.pct !== null), {
   message: 'hours mode needs hours, percentages mode needs pct.',
 });
-const proposals = z.array(requestSchema).max(20);
+const proposals = z.array(requestSchema);
 const decisionSchema = z.object({ version: z.number().int().min(1), reason: z.string().trim().min(3).max(1000) }).strict();
 const resolveSchema = z.object({
   version: z.number().int().min(1),
@@ -72,18 +72,18 @@ const reprioritizationSettingsBody = z.object({
   risk_weight: z.number().min(0).max(100),
   strategy_weight: z.number().min(0).max(100),
   min_change_score: z.number().min(0).max(100),
-  max_rank_move: z.number().int().min(1).max(50),
+  max_rank_move: z.number().int().min(1),
   reason: z.string().trim().min(3).max(1000),
 }).strict().refine((b) => b.funding_weight + b.risk_weight + b.strategy_weight > 0, {
   message: 'At least one signal weight is above zero.',
 });
 const reprioritizationPreviewSchema = z.object({
-  items: z.array(reprioritizationItem).min(1).max(500),
+  items: z.array(reprioritizationItem).min(1),
 }).strict();
 const reprioritizationDecisionSchema = reprioritizationPreviewSchema.extend({
   proposer_id: z.string().trim().min(1).max(120),
   reason: z.string().trim().min(3).max(1000),
-  approved_ids: z.array(z.string().trim().min(1).max(120)).max(500),
+  approved_ids: z.array(z.string().trim().min(1).max(120)),
 }).strict();
 const simulateSchema = z.object({
   region_id: z.number().int().min(1).max(999999).nullable().optional(),
@@ -106,7 +106,7 @@ const candidate = z.object({
 });
 const previewSchema = z.object({
   region_id: z.number().int().min(1).max(999999).nullable().optional(),
-  candidates: z.array(candidate).min(1).max(20),
+  candidates: z.array(candidate).min(1),
 }).strict();
 const saveSchema = z.object({
   name: z.string(),
@@ -121,7 +121,7 @@ const workforceSettingsBody = z.object({
   horizon_periods: z.number().int().min(1).max(36),
   target_utilisation_pct: z.number().int().min(1).max(100),
   overload_pct: z.number().int().min(50).max(300),
-  contractor_share_cap_pct: z.number().int().min(0).max(100),
+  contractor_share_cap_pct: z.number().int().min(0),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 const workforcePlanBody = z.object({
@@ -172,16 +172,16 @@ const settingsBody = z.object({
   notify_decisions: z.boolean(),
   reallocation_enabled: z.boolean(),
   reallocation_go_live_weight: z.number().int().min(0).max(100),
-  reallocation_capacity_weight: z.number().int().min(0).max(100),
+  reallocation_capacity_weight: z.number().int().min(0),
   reallocation_min_score: z.number().int().min(0).max(100),
   reallocation_horizon_weeks: z.number().int().min(1).max(26),
   qualification_guard_enabled: z.boolean().optional(),
   qualification_warn_only: z.boolean().optional(),
-  critical_skill_codes: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).max(100).optional(),
+  critical_skill_codes: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).optional(),
   qualification_warn_days: z.number().int().min(0).max(365).optional(),
   qualification_min_levels: z.record(z.string().regex(/^[a-z0-9_]{2,30}$/),
     z.enum(['Awareness', 'Practitioner', 'Advanced', 'Trainer'])).optional(),
-  qualification_proof_required_skills: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).max(100).optional(),
+  qualification_proof_required_skills: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).optional(),
   qualification_mode: z.enum(['off', 'warn', 'block']).optional(),
   critical_skill_requirements: z.array(z.object({
     skill_code: z.string().regex(/^[a-z0-9_]{2,30}$/),
@@ -190,11 +190,11 @@ const settingsBody = z.object({
     certificate_code: z.string().regex(/^[a-z0-9_]{2,60}$/).nullable().optional(),
     require_evidence: z.boolean().optional(),
     require_expiry: z.boolean().optional(),
-  }).strict()).max(100).optional(),
+  }).strict()).optional(),
   qualification_certificate_codes: z.record(z.string().regex(/^[a-z0-9_]{2,30}$/),
     z.string().regex(/^[a-z0-9_]{2,60}$/)).optional(),
   qualification_waiver_enabled: z.boolean().optional(),
-  qualification_waiver_max_days: z.number().int().min(1).max(730).optional(),
+  qualification_waiver_max_days: z.number().int().min(1).optional(),
   qualification_notify_enabled: z.boolean().optional(),
   initiation_ai_draft_enabled: z.boolean().optional(),
   initiation: z.object({

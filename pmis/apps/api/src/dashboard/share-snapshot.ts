@@ -17,7 +17,7 @@ const CONTACT_KEY = /(contact|email|phone|mobile|address|iban|bank|passport|nati
 const ALWAYS_DROP = /(password|secret|token|api_?key|authorization|cookie|session|private_?key|user_id|actor_id|internal_url|edit_url|delete_url|ask|ai_|search_url)/i;
 
 const MAX_DEPTH = 12;
-const MAX_ARRAY = 2000;
+const MAX_ARRAY = 2_147_483_647; // no array count cap in a share snapshot
 const MAX_STRING = 20000;
 
 function scrubShareSnapshot(value: unknown, opts: ShareScrubOptions, depth = 0): unknown {

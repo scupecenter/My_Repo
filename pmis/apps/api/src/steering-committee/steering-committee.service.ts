@@ -31,7 +31,7 @@ const member = z.object({
   delegate_user_id: uuid.nullable().optional(),
   delegate_from: z.string().date().nullable().optional(), delegate_to: z.string().date().nullable().optional(),
   delegate_max_amount: z.number().nonnegative().nullable().optional(),
-  delegate_kinds: z.array(z.enum(SUBMISSION_KINDS)).max(20).optional(),
+  delegate_kinds: z.array(z.enum(SUBMISSION_KINDS)).optional(),
   delegation_revoked_at: z.string().datetime().nullable().optional(),
   coi_declared_at: z.string().datetime().nullable().optional(),
   coi_note: z.string().trim().max(1000).nullable().optional(),
@@ -45,9 +45,9 @@ const committeeBody = z.object({
   portfolio_id: uuid.nullable().optional(),
   project_id: uuid.nullable().optional(),
   parent_committee_id: uuid.nullable().optional(),
-  enabled: z.boolean().default(true), members: z.array(member).min(1).max(200),
+  enabled: z.boolean().default(true), members: z.array(member).min(1),
 }).strict();
-const channelList = z.array(z.enum(["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "webhook", "chat"])).max(8);
+const channelList = z.array(z.enum(["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "webhook", "chat"]));
 const configShape = z.object({
   // Resolved settings echo the global version stamp back from the screen;
   // accepted here and stripped in saveSettings, never stored as a setting.
@@ -59,7 +59,7 @@ const configShape = z.object({
   require_sponsor_review: z.boolean().optional(), require_coi_declaration: z.boolean().optional(),
   allow_delegation: z.boolean().optional(), allow_alternate: z.boolean().optional(),
   veto_enabled: z.boolean().optional(),
-  veto_roles: z.array(z.enum(MEMBER_ROLES)).max(7).optional(),
+  veto_roles: z.array(z.enum(MEMBER_ROLES)).optional(),
   veto_delegable: z.boolean().optional(), veto_requires_note: z.boolean().optional(),
   veto_override_pct: z.number().min(51).max(100).nullable().optional(),
   decision_due_days: z.number().int().min(1).max(365).optional(),
@@ -81,10 +81,10 @@ const configShape = z.object({
   nonbinding_requires_quorum: z.boolean().optional(),
   nonbinding_min_represented: z.number().int().min(1).max(100).optional(),
   on_undecided: z.enum(["re_present", "escalate", "close_undecided"]).optional(),
-  max_voting_rounds: z.number().int().min(1).max(20).optional(),
+  max_voting_rounds: z.number().int().min(1).optional(),
   require_evidence_acceptance: z.boolean().optional(),
   baseline_effect_required: z.boolean().optional(),
-  effect_max_attempts: z.number().int().min(1).max(50).optional(),
+  effect_max_attempts: z.number().int().min(1).optional(),
   effect_retry_minutes: z.number().int().min(1).max(10080).optional(),
   condition_task_def_id: uuid.nullable().optional(),
   condition_task_def_code: z.string().trim().max(80).nullable().optional(),
@@ -92,7 +92,7 @@ const configShape = z.object({
     pmo_max_amount: z.number().nonnegative().nullable().optional(),
     pmo_max_schedule_days: z.number().nonnegative().nullable().optional(),
     currency: z.string().trim().regex(/^[A-Z]{3}$/).nullable().optional(),
-    kinds_always_committee: z.array(z.enum(SUBMISSION_KINDS)).max(20).optional(),
+    kinds_always_committee: z.array(z.enum(SUBMISSION_KINDS)).optional(),
     tolerance_pct: z.number().min(0).max(100).optional(),
   }).strict().optional(),
   channels: z.record(z.string().max(60), z.union([channelList, z.record(z.string().max(40), channelList)])).optional(),
@@ -118,8 +118,8 @@ const configShape = z.object({
     decision_alert_enabled: z.boolean().optional(), external_alert_enabled: z.boolean().optional(),
     alert_payload: z.literal("alert_link_only").optional(),
     alert_retry_days: z.number().int().min(0).max(90).optional(),
-    alert_channels: z.array(z.enum(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "custom"])).max(7).optional(),
-    alert_events: z.array(z.enum(["steering_decision", "steering_decision_suspended"])).max(2).optional(),
+    alert_channels: z.array(z.enum(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "custom"])).optional(),
+    alert_events: z.array(z.enum(["steering_decision", "steering_decision_suspended"])).optional(),
   }).strict().optional(),
   notify_members: z.boolean().optional(), show_on_mobile: z.boolean().optional(),
   // Completeness keys (act25): one switch per mandatory file field.
@@ -171,11 +171,11 @@ const submitBody = z.object({
   parent_submission_id: uuid.nullable().optional(),
   gate_ref: z.string().trim().max(500).nullable().optional(),
   meeting_mode: z.enum(["async", "virtual", "hybrid", "physical"]).optional(),
-  evidence: z.array(evidence).min(1).max(100),
+  evidence: z.array(evidence).min(1),
 }).strict();
 const reviewBody = z.object({
   reason, outcome: z.enum(["pass", "return", "advice"]), note: z.string().trim().max(4000).default(""),
-  deficiencies: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
+  deficiencies: z.array(z.string().trim().min(1).max(200)).default([]),
 }).strict();
 const voteBody = z.object({
   reason, choice: z.enum(VOTE_CHOICES), coi_declared: z.boolean().default(false),
@@ -198,7 +198,7 @@ const decideBody = z.object({
   trust_proof: z.object({
     esign_verify_valid: z.boolean(), evidence_pack_sha256: sha256,
   }).strict().optional(),
-  actions: z.array(actionBody).max(100).default([]),
+  actions: z.array(actionBody).default([]),
 }).strict();
 const evidenceChangeBody = z.object({
   reason, action: z.enum(["replace", "revoke"]), evidence_id: uuid,
@@ -478,7 +478,7 @@ export class SteeringCommitteeService {
         sha256: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
         content_text: z.string().max(20000).optional(),
         title: z.string().trim().max(300).optional(),
-      }).strict()).min(1).max(100),
+      }).strict()).min(1),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_route_proposal(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
@@ -494,7 +494,7 @@ export class SteeringCommitteeService {
       trust_proof: z.object({
         esign_verify_valid: z.boolean(), evidence_pack_sha256: sha256,
       }).strict().optional(),
-      actions: z.array(actionBody).max(100).default([]),
+      actions: z.array(actionBody).default([]),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_route_decision(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }

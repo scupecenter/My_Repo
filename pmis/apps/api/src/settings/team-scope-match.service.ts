@@ -12,15 +12,15 @@ const label = z.string().trim().min(1).max(60);
 const group = z.enum(['CW', 'TE']);
 const putSchema = z.object({
   reason,
-  specializations: z.array(label).max(30),
+  specializations: z.array(label),
   scopes: z.array(z.object({
-    scope: label, exempt: z.boolean().default(false), allowed: z.array(label).max(30), allowed_groups: z.array(group).max(2).optional(),
-  }).strict()).max(60),
+    scope: label, exempt: z.boolean().default(false), allowed: z.array(label), allowed_groups: z.array(group).optional(),
+  }).strict()),
   catalogue: z.array(z.object({
     code: z.string().trim().min(1).max(30), label_en: label, label_ar: z.string().trim().max(60).nullable().optional(), group: group.nullable().optional(),
-    groups: z.array(group).max(2).optional(),
-    aliases: z.array(label).max(20).optional(),
-  }).strict()).max(60).optional(),
+    groups: z.array(group).optional(),
+    aliases: z.array(label).optional(),
+  }).strict()).optional(),
 }).strict();
 
 interface CatalogueEntry { code: string; label_en: string; label_ar: string | null; group: 'CW' | 'TE' | null; groups: ('CW' | 'TE')[]; aliases: string[]; is_active: boolean }

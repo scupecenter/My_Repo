@@ -30,10 +30,10 @@ const assignmentSchema = z
     permission_level: z.enum(["view", "entry", "review", "approve", "admin"]),
     team: z.enum(["cw", "te", "both", "none"]).optional(),
     all_regions: z.boolean().optional(),
-    region_ids: z.array(z.number().int().min(1).max(99)).max(99).optional(),
+    region_ids: z.array(z.number().int().min(1).max(99)).optional(),
     all_modules: z.boolean().optional(),
-    module_keys: z.array(z.string().min(1).max(100)).max(100).optional(),
-    profile_ids: z.array(z.guid()).max(50).optional(),
+    module_keys: z.array(z.string().min(1).max(100)).optional(),
+    profile_ids: z.array(z.guid()).optional(),
     valid_from: isoDateTime.nullish(),
     valid_to: isoDateTime.nullish(),
   })
@@ -51,10 +51,10 @@ const createSchema = z
       .string()
       .regex(/^\+[1-9][0-9]{7,14}$/)
       .nullish(),
-    assignments: z.array(assignmentSchema).max(20).default([]),
+    assignments: z.array(assignmentSchema).default([]),
     department_id: z.guid().nullish(),
     manager_id: z.guid().nullish(),
-    group_ids: z.array(z.guid()).max(50).default([]),
+    group_ids: z.array(z.guid()).default([]),
     require_two_factor: z.boolean().default(false),
     reason,
   })
@@ -71,7 +71,7 @@ const domainAllowed = (email: string, domains: string[]): boolean => {
   return domains.some((d) => host === d || host.endsWith("." + d));
 };
 const domainsSchema = z.object({
-  domains: z.array(z.string().trim().toLowerCase().max(253).regex(DOMAIN_RE, "Use a domain such as example.com.")).max(50),
+  domains: z.array(z.string().trim().toLowerCase().max(253).regex(DOMAIN_RE, "Use a domain such as example.com.")),
   reason,
 }).strict();
 const domainTestSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254) }).strict();

@@ -49,13 +49,13 @@ export const attendanceConfigSchema = z
     off_site_reason_required: z.boolean().optional(),
     accuracy_floor_m: z.number().int().min(5).max(1000).optional(),
     offline_queue_enabled: z.boolean().optional(),
-    offline_max_age_hours: z.number().int().min(1).max(168).optional(),
-    captured_at_future_tolerance_min: z.number().int().min(0).max(60).optional(),
+    offline_max_age_hours: z.number().int().min(1).optional(),
+    captured_at_future_tolerance_min: z.number().int().min(0).optional(),
     notifications_enabled: z.boolean().optional(),
     notify_approver_on_off_site: z.boolean().optional(),
     notify_employee_on_decision: z.boolean().optional(),
     audit_enabled: z.literal(true).optional(),
-    shifts: z.array(shift).min(1).max(6).optional(),
+    shifts: z.array(shift).min(1).optional(),
     shift_assign: z.record(z.string().uuid(), z.string().regex(/^[a-z][a-z0-9_]{0,23}$/)).optional(),
     holiday_clock_in: z.enum(['allow', 'flag']).optional(),
     approval_sla_hours: z.number().int().min(1).max(720).optional(),
@@ -68,7 +68,7 @@ const adjustSchema = z
   .object({ in_at: z.string().datetime({ offset: true }).optional(), out_at: z.string().datetime({ offset: true }).optional(), reason: z.string().min(3).max(500) })
   .strict()
   .refine((b) => b.in_at !== undefined || b.out_at !== undefined, { message: 'in_at or out_at is required' });
-const decideManySchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(50), approve: z.boolean(), note: z.string().min(3).max(500) }).strict();
+const decideManySchema = z.object({ ids: z.array(z.string().uuid()).min(1), approve: z.boolean(), note: z.string().min(3).max(500) }).strict();
 const statusSchema = z.enum(['pending', 'decided', 'all']);
 const perspectiveSchema = z.enum(['pmo', 'project']);
 // PMO register linkage (9490): all-or-none is enforced again in the database door and by CHECK;

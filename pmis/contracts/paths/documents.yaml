@@ -156,7 +156,7 @@
               required: [columns]
               additionalProperties: false
               properties:
-                columns: { type: array, maxItems: 300, items: { type: string, maxLength: 40 } }
+                columns: { type: array, items: { type: string, maxLength: 40 } }
       responses:
         '204': { description: Saved. }
         '401': { $ref: '#/components/responses/Unauthorized' }

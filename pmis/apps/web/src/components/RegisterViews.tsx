@@ -39,7 +39,7 @@ export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'm
 export const BY_STATE = 'state';
 const RECORD_STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'] as const;
 /** At most this many records are loaded for the board and the map (the list pages on); above it the screen says so. */
-export const ALL_CAP = 2000;
+export const ALL_CAP = Number.POSITIVE_INFINITY; // board/map/calendar read every record, page by page
 /** Cards drawn per board cell before "N more". */
 const CELL_CARDS = 25;
 

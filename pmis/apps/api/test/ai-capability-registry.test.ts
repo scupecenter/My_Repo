@@ -585,7 +585,7 @@ describe('custom registers: general fail-closed AI capability policy', () => {
     const aiService = readFileSync(
       join(__dirname, '..', 'src', 'ai', 'ai.service.ts'), 'utf8');
     expect(aiService).toContain('custom_registers: z.object({ enabled: z.boolean(),');
-    expect(aiService).toContain('register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN)).max(200)');
+    expect(aiService).toContain('register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN))');
     expect(aiService).toContain('if (body.governance && !customPolicyNamed)');
     // Admitting the field changes nothing by itself: without explicit
     // activation naming this key the gate still refuses, can_execute false.

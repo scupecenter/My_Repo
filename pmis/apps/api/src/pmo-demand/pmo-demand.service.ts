@@ -22,7 +22,7 @@ const criterionSchema = z.object({
 }).strict();
 const settingsSchema = z.object({
   pmo_type: z.enum(PMO_TYPES),
-  scoring_criteria: z.array(criterionSchema).min(1).max(12),
+  scoring_criteria: z.array(criterionSchema).min(1),
   funding_ceiling: z.number().min(0).nullable(),
   min_total_score: z.number().min(0).max(5).optional(),
   reason,
@@ -34,7 +34,7 @@ const submitSchema = z.object({
   requested_amount: z.number().positive().max(1_000_000_000_000),
 }).strict();
 const scoreSchema = z.object({
-  scores: z.array(z.object({ criterion_code: z.string().regex(CRITERION_CODE), score: z.number().int().min(0).max(5) }).strict()).min(1).max(12),
+  scores: z.array(z.object({ criterion_code: z.string().regex(CRITERION_CODE), score: z.number().int().min(0).max(5) }).strict()).min(1),
   reason,
 }).strict();
 const decideSchema = z.object({

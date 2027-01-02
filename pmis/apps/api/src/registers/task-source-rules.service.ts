@@ -8,7 +8,7 @@ import { registerCode, registerKey, rowOrder, rowsBody, RowsSettingsService } fr
 const body = rowsBody(z.object({
   register_key: registerKey, task_code: z.string().trim().min(1).max(20), date_field: registerCode,
   data_eq: z.record(registerCode, z.string().max(200)).optional(),
-  data_in: z.record(registerCode, z.array(z.string().max(200)).max(40)).optional(), ...rowOrder,
+  data_in: z.record(registerCode, z.array(z.string().max(200))).optional(), ...rowOrder,
 }).strict());
 
 /**
