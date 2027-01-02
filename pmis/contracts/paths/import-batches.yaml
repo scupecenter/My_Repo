@@ -342,3 +342,34 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2681
+  /import-batches/{batch_id}/rows/{row_id}:
+    parameters:
+    - {$ref: '#/components/parameters/BatchId'}
+    - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [templates]
+      operationId: fixImportBatchRow
+      summary: 'Correct the cells of one refused row of an upload that was not sent (DI-11)'
+      description: |
+        Only the person who uploaded the file, only while the batch is `validated` (not sent), only a register upload and only a row whose action is `error`. The corrected cells
+        replace the values of the row and the row is checked again by the same function as the file (the same lists, links, keys, duplicate rule and regions the uploader holds now);
+        the answer is the row as it is now, with its remaining errors. Nothing is sent, decided or created. Audited as `import_batch.row_fix` with the cell codes (never the values)
+        and the reason. A cell the file had and that was refused is not kept, so every cell that still shows an error is typed again.
+      x-db-path: imp_fix_batch_row
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportRowFixInput'}
+      responses:
+        '200':
+          description: The row after the check.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportRowFixResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
