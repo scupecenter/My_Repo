@@ -441,6 +441,8 @@ let mpReadOnly = false;
 export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
 let mpExternalSuspended = { suspended: false, version: 0 };
 let updFeedSecretConfigured = false;
+const RD = { max_copies: 10, version: 1, updated_at: null as string | null };
+const recDupView = () => ({ max_copies: RD.max_copies, updated_at: RD.updated_at, updated_by: null, version: RD.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -747,6 +749,20 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
     const j = maskView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/record-duplicate`, () => { const g = guard(); if (g) return g; return HttpResponse.json(recDupView(), tag(RD.version)); }),
+  http.put(`${B}/settings/record-duplicate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RD.version); if (p) return p;
+    const b = await body<{ max_copies?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.max_copies) || (b.max_copies as number) < 1 || (b.max_copies as number) > 50) errs.push({ path: '/max_copies', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (RD.max_copies === b.max_copies) return problem(409, 'invalid_transition', 'This value is already set.');
+    Object.assign(RD, { max_copies: b.max_copies as number, version: RD.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(recDupView(), tag(RD.version));
   }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.get(`${B}/recycle-bin/documents`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ retention_days: BIN.retention_days, items: [{ id: '00000000-0000-4000-8000-0000000000d1', slot_id: '00000000-0000-4000-8000-0000000000d2', original_name: 'site-survey-v2.pdf', version: 2, size_bytes: 120400, site_id: '00000000-0000-4000-8000-0000000000d3', site_code: 'TR101', doc_type_code: 'A1', doc_type_name_en: 'Site survey', doc_type_name_ar: 'مسح الموقع', withdrawn_at: '2026-11-28T10:00:00.000Z', withdrawn_by: null, withdrawn_by_name: 'Demo user', restorable_until: '2027-02-26T10:00:00.000Z' }] }); }),
