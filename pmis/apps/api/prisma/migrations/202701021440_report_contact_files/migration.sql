@@ -166,16 +166,14 @@ BEGIN
 END $$;
 
 -- 4. the mail kind -------------------------------------------------------------------------------------------------------------------------------------------------
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
-  IF position('''report_company_contact''' IN def) = 0 THEN
-    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''report_company_contact''\\1]) WITH ORDINALITY');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: mail kind as a catalogue row (mail_kind_catalogue reads cat_enum_item).
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'mail_kind_catalogue', 'report_company_contact',
+       jsonb_build_object('kind', 'report_company_contact', 'recommended', false),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'mail_kind_catalogue' AND key <> '__shape'), 0) + 1,
+       '202701021440_report_contact_files'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
 
 DO $$
 DECLARE def text;
@@ -246,17 +244,10 @@ END $$;
 
 GRANT SELECT ON public.mail_outbox, public.report_delivery_contacts, public.report_deliveries TO sham_definer;
 -- data reset: KEEP (the one file stored with a queued report mail; follows mail_outbox), patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''mail_attachments''' IN def) = 0 THEN
-    IF position('''report_delivery_contacts''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_delivery_contacts anchor was not found (8404 first)'; END IF;
-    EXECUTE replace(def, '''report_delivery_contacts''', '''report_delivery_contacts'', ''mail_attachments''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021440_report_contact_files).
+SELECT public.cat_reset_table_upsert('mail_attachments', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021440_report_contact_files)');
 
-GRANT SELECT, UPDATE ON public.mail_attachments TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.mail_attachments TO sham_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
