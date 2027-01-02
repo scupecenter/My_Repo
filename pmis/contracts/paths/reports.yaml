@@ -2109,7 +2109,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1953 blank-after: 1
+# arc20-order: 1953
   /reports/visibility/metrics/{key}/value:
     get:
       summary: One metric's value through the single engine
@@ -2434,5 +2434,102 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /reports/company-contacts/options:
+    get:
+      tags: [reports]
+      operationId: listReportContactOptions
+      summary: The contacts of a company that can receive a report (m166)
+      description: '0.15.903. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.'
+      parameters:
+      - {name: party_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The picker.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2683
+  /reports/company-contacts/preview:
+    post:
+      tags: [reports]
+      operationId: previewReportToContacts
+      summary: The exact text and addresses a send would use (sends nothing)
+      description: '0.15.903. 409 `feature_off` while the switch is off; 422 `not_allowed` for a report that is not listed in the setting, `contact_not_allowed` for a contact that is not an active contact of the company with an email.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportContactSend'}
+          multipart/form-data:
+            schema: {type: object, required: [party_id, report, contact_ids], properties: {party_id: {type: string}, report: {type: string}, contact_ids: {type: string, description: 'A JSON list of contact ids.'}, format: {type: string}, file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /reports/company-contacts/preview-file:
+    post:
+      tags: [reports]
+      operationId: previewReportFileToContacts
+      summary: The PDF a send would attach (sends nothing)
+      description: '0.15.903. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportContactSend'}
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /reports/company-contacts/send:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a report to contacts of a company
+      description: |
+        0.15.903. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
+        One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.903) one file is attached, checked against the Settings.
+      x-db-path: report_contact_send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/ReportContactSend'}
+              - type: object
+                required: [confirm]
+                properties:
+                  confirm: {type: boolean, enum: [true]}
+          multipart/form-data:
+            schema: {type: object, required: [party_id, report, contact_ids, confirm], properties: {party_id: {type: string}, report: {type: string}, contact_ids: {type: string, description: 'A JSON list of contact ids.'}, format: {type: string}, confirm: {type: string, enum: ['true']}, file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: The result per recipient.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
