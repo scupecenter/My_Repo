@@ -298,16 +298,27 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 
 | Table | Decision | Reason |
 |---|---|---|
+| m365_file_links, m365_file_events, m365_connection_tests, m365_decision_queue, m365_oauth_states, m365_sync_state | KEEP | SharePoint/OneDrive file links, operation history, connection tests, decision queue, OAuth states and two-way synchronization state (migration 99966): organisation records, never deleted by a reset. |
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
+| google_meet_meeting_links | KEEP | Google Meet link per Connect meeting (migration 99989): status, Google event id, Meet code and join link, error. Organisation record, never deleted by a reset. |
+| google_meet_connection_tests | KEEP | Recorded Google Meet connection tests (migration 99989): ok flag and detail. Evidence, never deleted by a reset. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| ext_integration_kinds | KEEP | External integration kind catalogue (migration 99999980): the governed kind list ext_integration_settings references. Organisation configuration, kept like ext_integration_settings. |
+| intfw_connections | KEEP | Generic integration connections (migration 9991): provider config and vault-encrypted secrets. Organisation configuration, off by default, like `ext_integration_settings`. |
+| intfw_events | LOG | Integration framework event journal (migration 9991): connection test, rotation and enable/disable outcomes. |
+| intfw_oauth_states | DELETE | Single-use OAuth state rows (migration 9991): transient, hashed, short-lived; wiped with a reset. |
 | map_google_key | KEEP | The Google Maps API key, encrypted, one row (migration 9635): a service credential with no site data, kept like the other integration secrets so the map keeps working after a reset. |
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
+| jira_sync_runs | KEEP | External tracker sync runs (migration 9625): scheduled and manual sync passes with counts. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
+| teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
+| teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
+| slack_messages | KEEP | Channel chat messages (migrations 9986 + 99959): inbound and outbound channel messages, connection tests, OAuth state rows, delivery state and dedup keys. Integration history. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -317,6 +328,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| function_dedup_report | KEEP | Trigger/function dedup evidence (migration 99999982): duplicate-to-canonical function mapping and rewritten caller counts. Migration evidence, no site data, never deleted by a reset. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -339,6 +351,10 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | staff_registry_visibility_fields | KEEP | Staff registry per-field defaults (0142). |
 | staff_registry_visibility_entries | KEEP | Staff registry allow/deny entries (0142). |
 | sham_context_keys | KEEP | Session-context signing keys. |
+| trust_keys | KEEP | Key registry by purpose (migration 12524): purpose, key id, status, provider and rotation dates, never private material. Access configuration and evidence. |
+| trust_activation_secrets | KEEP | Sealed trust activation secrets (migration 12524): AES-GCM sealed HSM/KMS credential and VC signing key, definer doors only, wipe deletes the row. Access configuration. |
+| oauth_service_clients | KEEP | OAuth client-credentials service clients (migration 12524): name, secret hash, scopes, quota and revocation. Access control and evidence, like `api_tokens`; the hash is verified definer-only. |
+| mobile_device_revocations | KEEP | Revoked mobile devices and their sealed-queue wipe reports (migration 12524). Identity evidence. |
 
 ### Optional parts (KEEP unless chosen)
 
@@ -351,6 +367,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | user_role_assignment_regions | KEEP unless `roles` | Deleted. |
 | user_role_assignment_modules | KEEP unless `roles` | Deleted. |
 | user_role_assignment_profiles | KEEP unless `roles` | Deleted (the profiles themselves stay). |
+| user_role_assignment_projects | KEEP unless `roles` | Deleted (the assignment project scope, 12312). |
 | delegations | KEEP unless `roles` | Deleted. |
 | delegation_grants | KEEP unless `roles` | Deleted. |
 | delegation_regions | KEEP unless `roles` | Deleted. |
@@ -363,6 +380,25 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| ai_eval_schedule | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_bridge_subscriptions | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_agent_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_connector_sources | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| calendar_links | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| audit_anchor_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| itsm_sync_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| pmo_gate_presets | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| pmo_content_library | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| wbs_template_nodes | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| wbs_templates | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| activation_pack_items | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| activation_packs | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| entity_link_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| polymorphic_ref_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| register_field_targets | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| data_subject_requests | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
+| personal_data_map | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
+| siem_cursor | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
 | report_certifications | Certified reports and their terms (migration 10321); kept. |
 | report_certification_log | Certification history (migration 10321); kept. |
@@ -372,7 +408,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_source_quality_history | Source quality history for the monitor (migration 11711); kept. |
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| connect_mobile_build_files | KEEP | Mobile activation completion (9985): registered build files are release records, audit evidence like marketplace_releases. |
+| connect_mobile_build_tokens | KEEP | Mobile activation completion (9985): one-time build tokens, hash only, are access evidence; kept like api_tokens. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| marketplace_package_links | KEEP | Installed-package links (999506): package/register/installer/release linkage is configuration and audit evidence like marketplace_releases. |
 | field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
 | field_form_qc_points | KEEP | KCP/Smart QC control points of a filled field form (1510), one row per point with its result, decision and Snag/NCR links; kept in the keep list of data_reset_plan() by migration 1510. |
 | integration_links, integration_connectors | KEEP | ERP linkage (9569): the links and their policies are configuration. |
@@ -436,7 +475,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
 | ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12234, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| link_types | KEEP | The kinds of link between two records (0922, FR-2): configuration, edited in Settings through admin_save_link_type, with a reason and an audit row. |
+| record_links | KEEP | The record-to-record link mirror (0922, FR-2): derived from the declared register links and kept current by a trigger; a reset deletes register records and the trigger drops their links, so nothing is cleared here. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
+| pmo_dashboards | KEEP | Dashboards created from a PMO template (10285). |
+| pmo_user_prefs | KEEP | Per-user PMO prefs: favourite dashboard, PMO role, last filter (10286). |
 | initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12223); they follow their project/initiation card and are never official records. |
 | report_alert_hits | LOG | Report and PMO alert hits (migration 0900): one row per fired alert mode, rule, target and period, with its channels, recipients and status. |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
@@ -456,6 +499,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | list_catalogues | KEEP | Dropdown lists. |
 | bi_tombstones | KEEP | BI feed tombstones (1842): one row per deleted source row, so an incremental read can report deletions; written only by the bi_feed job. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| guarded_keys_registry | KEEP | Guarded settings keys inventory (9999991): configuration. |
+| polymorphic_ref_registry | KEEP | Polymorphic reference pairs registry (9999991/9999992): configuration. |
+| record_lineage_edges | KEEP | Record lineage edges (9999992): audit evidence, kept like record_links. |
+| fk_closure_report | KEEP | FK closure candidate report (99999983): configuration/report. |
+| entity_table_classification | KEEP | Table classification registry (99999983): configuration/report. |
+| entity_link_registry | KEEP | Entity link disposition registry (99999983): configuration/report. |
+| check_closure_report | KEEP | CHECK closure report (99999983): configuration/report. |
 | link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
 | record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
 | file_sources | KEEP | The owner tables of stored files (Settings > Registers > File sources). |
@@ -546,6 +596,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| settings_credential_rotations | KEEP | SET-05 credential rotation closure state (migration 12930): which settings keys were rotated and when, over the append-only audit rows; configuration, kept by a reset. |
 | pmo_financial_periods | KEEP | The financial periods (close freezes, never deletes). |
 | pmo_person_rates | KEEP | One hourly rate per person. |
 | search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
@@ -555,6 +606,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | contract_schema_versions | KEEP | Contract schema versions (engine package H): configuration history. |
 | label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
 | attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
+| attachment_owner_registry | KEEP | Attachment owner registry (9999995): the 9 owner patterns, storage prefix and retention per pattern; configuration, kept like attachment_profiles. |
+| attachment_records | KEEP | Unified attachment store (9999997): mirrors the owner tables through the sync trigger, so rows follow their owners; a reset keeps the store and deleted owners remove their rows through the trigger. |
+| escalation_events | KEEP | Escalation engine ledger (9999993): one row per ladder tick with outcome and dedupe key; log, archived/purged by its retention class, kept like job_runs. |
+| retention_policies | KEEP | Retention policies (9999993): per-table retention class and days; configuration. |
+| job_schedule_state | KEEP | Unified scheduler state (9999993): lease, next run and outcome per job code; kept like job_registry. |
 | settings_registry | KEEP | The central settings catalogue (group, kind, default, owner door, screen), migration 9639: configuration, kept by a reset. |
 | projects | KEEP | Projects (2640): reference data, the same kind as regions; written by the migration role and the seed path only; kept in the keep list of data_reset_plan(). |
 | project_members | KEEP | Project membership (7226): which user belongs to which project; kept with projects. |
@@ -572,6 +628,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | external_party_contracts | KEEP | Company contracts (see Open). |
 | external_teams | KEEP | Company and internal teams. |
 | external_team_specializations | KEEP | Team specializations. |
+| external_portal_members | KEEP | Portal workspace membership (12730): which external account is bound to which company; access control, never deleted by a reset. |
+| external_portal_companies | KEEP | Portal company suspension state (12730); access control evidence. |
+| external_portal_date_requests | KEEP | Portal date proposals and their approval state (12730); evidence kept with the assignments. |
+| external_portal_download_links | KEEP | Portal signed download links, hash only (12730); kept with the portal evidence. |
+| external_portal_audit | KEEP | Portal workspace audit trail (12730); append-only evidence. |
 | contractor_alerts_sent | KEEP | Dedup of contractor alerts (certificate expiry, order mismatch); harmless, see Open. |
 | task_sla_choices | KEEP | The explicit no-SLA choice per task code (configuration, 0170). |
 | issue_task_map | KEEP | The task to issue category and reason map (configuration, 0171). |
@@ -612,6 +673,19 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| governance_scope_policies | KEEP | Governance tailoring scope policies (configuration). |
+| agile_sprints | DELETE | Multi-methodology sprints (project delivery data). |
+| agile_releases | DELETE | Multi-methodology releases and handover links (project delivery data). |
+| agile_work_items | DELETE | Multi-methodology backlog/board work items (project delivery data). |
+| agile_work_item_events | DELETE | Immutable Agile work-item history (project delivery data). |
+| project_methodology_roles | DELETE | Per-project methodology role assignments (project delivery data). |
+| methodology_ceremony_links | DELETE | Ceremony links to Connect meetings (project delivery data). |
+| methodology_ceremony_outputs | DELETE | Ceremony outputs and conversions (project delivery data). |
+| handover_batches | DELETE | PAC/DLP/FAC handover batches (project delivery data). |
+| custody_transfers | DELETE | Custody transfers of handover batches (project delivery data). |
+| steering_methodology_ai_decisions | DELETE | Local AI suggestion decisions (project delivery data). |
+| report_layouts | KEEP | Per-user report layouts (10101, user preferences). |
+| report_external_sources | KEEP | Report Center external data sources (10102): organisation configuration and sealed secret, kept like ext_integration_settings. |
 | portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |
 | portfolio_sites | KEEP | FT-02 (migration 4253): the sites of a portfolio with their priority and owner; a row still goes with its site by the cascade. |
 | portfolio_status_updates | KEEP | FT-02 (migration 4253): weekly status updates posted on a portfolio (audit evidence). |
@@ -623,11 +697,24 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
+| report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
+
+| slack_workspaces | KEEP | Slack workspaces (4268): the connection configuration survives a data reset, like github_repos. |
+| slack_user_links | KEEP | Slack user links (4268): kept with slack_workspaces - a link is identity, not site data. |
+| slack_created_records | KEEP | Records created from Slack messages (4268): the audit trail of what a Slack message made. |
 
 ### Logs (KEEP, append-only)
 
 | Table | Decision | Reason |
 |---|---|---|
+| itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
+| engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
+| rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
+| perf_budget_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
+| retention_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
@@ -638,6 +725,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | system_log | KEEP | System/Error Log. |
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
+| automation_silent_alerts | KEEP | Silent-failure alert state and history (migration 99962): one row per kind and subject, open or resolved, like security_alerts; a reset never deletes it. |
+| automation_event_coverage_registry | KEEP | Event Coverage Registry (migration 99965): the seeded coverage contract naming every core unit, its events and its emitter, configuration like automation_flows; a reset never deletes it. |
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
@@ -657,6 +746,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
+| report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
 
 ### MIXED
 
@@ -685,6 +775,18 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| pmo_milestone_ledger_links | DELETE | Carrier #4542 table: project data, deleted with the sites part. |
+| engine_records | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
+| asset_disposal_requests | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_meter_readings | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| om_pm_plans | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_events | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| automation_chain_pack_state | KEEP | Carrier #4539 table: configuration/state, kept by a reset. |
+| automation_core_runs | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_flow_skips | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_link_rules | KEEP | Carrier #4540 table: configuration/state, kept by a reset. |
+| automation_flow_task_runs | LOG | Carrier #4540 table: append-only operational log, kept by a reset. |
+| worker_instances | DELETE | Carrier #4545 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |
@@ -709,7 +811,18 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
+| jira_issues | The issue-tracker sync mirror (migration 7230): a copy of external issue data, deleted with the sites part like the site_weather cache (5067). |
+| erp_items | The ERP sync item mirror (migration 99983): a copy of external ERP data, deleted with the sites part like the site_weather cache (5067). |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| saml_idps | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_auth_states | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_identities | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_ldap_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_oidc_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_saml_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_scim_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_signin_proofs | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_used_assertions | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
 | gis_networks | GIS networks of a project (migration 12308): project data, deleted with the sites part. |
 | gis_site_assignments | Sites assigned to a GIS network (migration 12308); they go with their network and their site (ON DELETE CASCADE). |
 | gis_field_collections | Field collection points captured on a site (migration 12308); they go with their site. |
@@ -756,6 +869,14 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | support_sla_policies | KEEP | The two SLA plans. |
 | support_cases | Deleted with the sites part | The support cases. |
 | support_case_events | Deleted with the sites part | The events of the support cases. |
+| support_tickets | Deleted with the sites part | The support tickets (9704). |
+| support_ticket_attachments | Deleted with the sites part | The scanned ticket attachments (9704). |
+| support_ticket_deliveries | Deleted with the sites part | The ticket delivery attempts and DLQ rows (9704). |
+| support_events | Deleted with the sites part | The support ticket and access events Outbox (9704). |
+| support_break_glass | KEEP | The break-glass grants: security evidence (9704). |
+| support_secrets | KEEP | The sealed support webhook secret: configuration (9704). |
+| updater_runs | Deleted with the sites part | The on-prem updater run journal (97031). |
+| updater_events | Deleted with the sites part | The updater events Outbox (97031). |
 | pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
 | pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
 | pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |
@@ -820,6 +941,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | rollout_plan_events | Rollout transactional outbox (9799); deleted with the sites part, before the plans. |
 | rollout_setting_overrides | Scoped rollout settings layers (9799); configuration, kept. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
+| what_if_scenario_events | What-If scenario lifecycle events (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_adjustments | What-If scenario stage moves (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_scenarios | Saved What-If scenarios of the site Gantt (migration 9700); deleted with the sites part. |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
 | pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |
@@ -829,7 +953,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
 | gecol_records | GECOL register. |
-| hlc_records | HLC register. |
+| hlc_records | fiber register. |
 | hlc_pr_links | HLC PR links. |
 | hlc_legacy_migrations | HLC legacy moves. |
 | permit_records | Permits & HSE register. |
@@ -845,6 +969,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
+| qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |
@@ -875,6 +1001,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | pmo_report_runs | Runs of the scheduled PMO reports (migration 9649): report outputs, deleted with the sites part. |
+| pmo_pack_versions | Recorded versions and archive snapshots of the scheduled PMO packs (migration 10300, classified in 9983): project data, deleted with the sites part. |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
 | approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
@@ -904,6 +1031,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
 | pmo_ledger_entries | Ledger entries of PMO finance (migration 9613), deleted with the sites part. |
 | pmo_ledger_matches | The match of a ledger entry to an invoice (migration 9613), deleted with the sites part; it follows its entry (ON DELETE CASCADE). |
+| pmo_requests | Unified requests to the PMO (migration 12526), deleted with the sites part. |
+| pmo_request_events | The state history of a unified PMO request (migration 12526), deleted with the sites part. |
+| daily_plan_row_needs | What a Daily Plan row needs from the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_assignment_drafts | Assignment letter drafts of the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_request_escalations | The escalation link of a PMO assignment request to its one Issue (migration 12527), deleted with the sites part. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 
@@ -974,3 +1106,4 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
   project records: DELETE with project data, children before parents;
   initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.
+| settings_transfer_log | LOG | Carrier #4541 table: append-only operational log, kept by a reset. |

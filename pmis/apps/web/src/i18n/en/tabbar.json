@@ -1,0 +1,9 @@
+{
+  "tabbar": {
+    "label": "Main screens",
+    "more": "More",
+    "pull": "Pull to refresh",
+    "release": "Release to refresh",
+    "refreshing": "Refreshing"
+  }
+}

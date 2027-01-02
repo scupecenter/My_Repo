@@ -1,3 +1,3 @@
-## 2026-12-03: دالة إشعار مديري النظام
-**إضافة**
-- ترحيل 9486 (فوق ENG-24): الدالة `notify_admins()` ترسل عبر `notify()` إلى `notify_admin_ids()`؛ لا جدول ولا صلاحية جديدة، تنفيذ فقط لـ pmis_definer وpmis_app. تتحقق الدالة من المستدعي داخل قاعدة البيانات: مستخدم مسجّل الدخول أو مهمة موقّعة. تعتمد على ترحيل 4919.
+## 2026-12-03: System-admin notification function
+**Added**
+- Migration 9486 (above ENG-24): the `notify_admins()` function sends through `notify()` to `notify_admin_ids()`; no new table or permission, execution only for pmis_definer and pmis_app. The function verifies the caller inside the database: a signed-in user or a signed job. It depends on migration 4919.

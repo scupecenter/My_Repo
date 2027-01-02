@@ -7,7 +7,7 @@ python3 - "$here/../../infra/templates/nginx-site.conf.tpl" "$here" <<'PY'
 import re, sys
 site = open(sys.argv[1]).read()
 # the installer and the templates together carry the settings checked below
-s = ''.join(open(sys.argv[2] + '/' + n).read() for n in ('install-ubuntu.sh', '../../infra/templates/nginx-site.conf.tpl', '../../infra/templates/nginx-tiles.location.tpl'))
+s = ''.join(open(sys.argv[2] + '/' + n).read() for n in ('install-ubuntu.sh', 'lib-csp.sh', '../../infra/templates/nginx-site.conf.tpl', '../../infra/templates/nginx-tiles.location.tpl'))
 assert 'listen @@HTTPS_PORT@@ ssl;' in site, 'HTTPS server not found in the nginx site template'
 need = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Strict-Transport-Security']
 csp = '@@CSP_DIRECTIVE@@'  # SEC-3: the Content-Security-Policy line (empty when CSP_MODE=off)
@@ -42,7 +42,7 @@ checks = [
     ('add_header Strict-Transport-Security "max-age=31536000"' not in s, 'HSTS: every header uses $HSTS_VALUE'),
     ('deb.nodesource.com/setup_' not in s, 'Node: no curl-piped setup script'),
     ('node_24.x' in s and '6F71F525282841EEDAF851B42F59B5F99B1BE0B4' in s, 'Node: 24.x repository, pinned key fingerprint'),
-    ('PDF_CHROMIUM_NO_SANDBOX=0' in s, 'PDF: Chromium sandbox on by default'),
+    ('PDF_CHROMIUM' not in s, 'PDF: no server environment, activation in Settings > PMO export'),
 ]
 failed = [name for ok, name in checks if not ok]
 if failed:

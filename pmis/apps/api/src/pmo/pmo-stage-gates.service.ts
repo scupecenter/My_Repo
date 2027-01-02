@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { GATE_ASSURANCE_SETTINGS, assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from './gate-assurance.rules';
+import { GATE_ASSURANCE_SETTINGS, assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from '../pmo-governance/gate-assurance.rules';
 
 const uuid = z.string().uuid();
 const subjectKind = z.enum(['project', 'site']);
@@ -79,7 +79,18 @@ export class PmoStageGatesService {
    * The canonical pmo_settings_json() returns the union PMO document; this endpoint
    * serves only the stage-gate section, with maturity_version as its ETag version.
    */
-  private settingsView(j: unknown) {
+  /** PMO-05: stored pmo.gate_assurance merged over the constant defaults. */
+  async gateAssuranceSettings(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ value: Record<string, unknown> | null }[]>`
+      SELECT value FROM public.settings WHERE key = 'pmo.gate_assurance'`;
+    const stored = rows[0]?.value ?? {};
+    return { ...GATE_ASSURANCE_SETTINGS, ...stored,
+      decision_register: { ...GATE_ASSURANCE_SETTINGS.decision_register,
+        ...((stored.decision_register as Record<string, unknown> | undefined) ?? {}) } };
+  }
+
+  private settingsView(j: unknown, gateAssurance?: Record<string, unknown>) {
+    gateAssurance ??= { ...GATE_ASSURANCE_SETTINGS };
     const d = (j ?? {}) as Record<string, unknown>;
     return {
       type: d.type ?? null,
@@ -90,13 +101,14 @@ export class PmoStageGatesService {
       updated_at: d.maturity_updated_at ?? null,
       updated_by: d.maturity_updated_by ?? null,
       version: typeof d.maturity_version === 'number' ? d.maturity_version : 0,
-      gate_assurance: GATE_ASSURANCE_SETTINGS,
+      gate_assurance: gateAssurance,
     };
   }
 
   async getSettings(auth: AuthContext) {
     await this.access.requireModuleView(auth, 'dashboard');
-    return this.settingsView(await this.call(Prisma.sql`SELECT pmo_settings_json() AS j`));
+    return this.settingsView(await this.call(Prisma.sql`SELECT pmo_settings_json() AS j`),
+      await this.gateAssuranceSettings());
   }
 
   async setMaturity(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
@@ -156,7 +168,7 @@ export class PmoStageGatesService {
   /** Gate assurance / decision register / evidence pack assess (11620, compute-only):
    * independent-assurer checks, assurance coverage, unified decision shape errors, gate
    * analytics and evidence-pack completeness over caller-supplied records; writes nothing. */
-  gateAssuranceAssess(raw: unknown) {
+  async gateAssuranceAssess(raw: unknown) {
     const b = parse(z.object({
       assurance: z.array(z.object({ gate_key: z.string().min(1).max(80), criterion_key: z.string().min(1).max(80),
         submitted_by: z.string().min(1).max(120), assured_by: z.string().min(1).max(120).nullable(),
@@ -175,10 +187,11 @@ export class PmoStageGatesService {
       today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }).strict(), raw);
     const today = b.today ?? new Date().toISOString().slice(0, 10);
+    const cfg = await this.gateAssuranceSettings();
     return {
-      settings: GATE_ASSURANCE_SETTINGS,
-      ...(b.assurance ? { assurance_errors: b.assurance.map((r) => ({ criterion_key: r.criterion_key, errors: assuranceErrors(r) })),
-        assurance_coverage: assuranceCoverage(b.assurance, today) } : {}),
+      settings: cfg,
+      ...(b.assurance ? { assurance_errors: b.assurance.map((r) => ({ criterion_key: r.criterion_key, errors: assuranceErrors(r, cfg as { require_independent_assurer: boolean }) })),
+        assurance_coverage: assuranceCoverage(b.assurance, today, Number(cfg.assurance_expiry_days ?? 90)) } : {}),
       ...(b.decisions ? { decision_errors: b.decisions.map((d) => ({ id: d.id, errors: decisionErrors(d) })),
         gate_analytics: gateAnalytics(b.decisions) } : {}),
       ...(b.evidence ? { evidence_pack: evidencePackCheck(b.evidence) } : {}),

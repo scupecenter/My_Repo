@@ -1,0 +1,14 @@
+{
+  "phoneChange": {
+    "tab": "Phone changes",
+    "old": "Current phone",
+    "new": "Requested phone",
+    "empty": "No phone change is waiting.",
+    "approve_title": "Approve the phone change of {{name}}",
+    "reject_title": "Reject the phone change of {{name}}",
+    "dialog_body": "From {{old}} to {{new}}.",
+    "approve_note": "The phone is a sign-in identifier and changes at once. Check the new number with the person first.",
+    "done_approve": "Phone changed.",
+    "done_reject": "Request rejected."
+  }
+}

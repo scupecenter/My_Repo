@@ -1,6 +1,6 @@
 # Gap 6: What's new page and short guide (Sham EPM)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/content/whatsNew.ts`, route `/whats-new`, `/guide`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Two read-only screens in the user menu, no migration and no API:
 

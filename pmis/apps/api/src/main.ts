@@ -2,9 +2,11 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { createApp } from './app.factory';
 import { loadConfig } from './config/config';
+import { configureHostAllowlists } from './common/host-allowlist';
 
 async function main(): Promise<void> {
   const config = loadConfig();
+  configureHostAllowlists(config);
   const app = await createApp(config);
   app.enableShutdownHooks();
   if ((config.processRole ?? 'all') === 'worker') {
@@ -13,11 +15,11 @@ async function main(): Promise<void> {
     // keep-alive holds the process open until SIGTERM/SIGINT runs the shutdown hooks.
     await app.init();
     setInterval(() => undefined, 3_600_000);
-    new Logger('main').log('Sham EPM worker running (PROCESS_ROLE=worker, no HTTP port)');
+    new Logger('main').log('Workspace worker running (PROCESS_ROLE=worker, no HTTP port)');
     return;
   }
   await app.listen(config.port, config.host);
-  new Logger('main').log(`Sham EPM API listening on ${config.host}:${config.port} (PROCESS_ROLE=${config.processRole ?? 'all'})`);
+  new Logger('main').log(`Workspace API listening on ${config.host}:${config.port} (PROCESS_ROLE=${config.processRole ?? 'all'})`);
 }
 
 main().catch((e: unknown) => {

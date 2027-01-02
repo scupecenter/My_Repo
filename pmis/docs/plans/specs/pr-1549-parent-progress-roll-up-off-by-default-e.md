@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 30 files changed, 1406 insertions(+), 18 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1447_parent_progress_setting.sql, 625_sub_tasks.sql
+- Migration: 202701021557_parent_progress_setting.sql, 625_sub_tasks.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -48,8 +48,8 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `apps/api/prisma/migrations/0626_sub_tasks/migration.sql`
-- `apps/api/prisma/migrations/1447_parent_progress_setting/migration.sql`
+- `apps/api/prisma/migrations/202701021556_sub_tasks/migration.sql`
+- `apps/api/prisma/migrations/202701021557_parent_progress_setting/migration.sql`
 - `apps/api/src/workflow/tasks.controller.ts`
 - `apps/api/src/workflow/workflow.service.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -66,8 +66,8 @@ Code:
 - `apps/web/src/mocks/realApi.ts`
 - `apps/web/src/pages/settings/InterfaceSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1447_parent_progress_setting.sql`
-- `db/sql/0626_sub_tasks.sql`
+- `db/sql/202701021557_parent_progress_setting.sql`
+- `db/sql/202701021556_sub_tasks.sql`
 Tests:
 - `apps/api/test/sub-tasks.test.ts`
 - `apps/api/test/ui-features.test.ts`

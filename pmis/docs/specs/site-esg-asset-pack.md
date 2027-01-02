@@ -12,7 +12,7 @@ API and again in SQL, and every record is filtered in SQL (`site_esg_asset_scope
 caller's view regions and project memberships through its site; a record whose site reference does not
 resolve into that scope is visible only to a System Admin, and a record may only be written into a
 scope the caller holds.
-Titles are bilingual: English (title_en) and Arabic (title_ar) — الاستدامة للموقع، دورة حياة الأصل، الضمان، الصيانة.
+Titles are bilingual: English (title_en) and Arabic (title_ar) — Site sustainability, asset lifecycle, warranty, maintenance.
 
 - **34 Site ESG** (`site_esg_assessments`): per site and period — energy source, diesel litres, grid and
   solar kWh, waste and recycled kg, water, community incidents, permit status, assessor and status.

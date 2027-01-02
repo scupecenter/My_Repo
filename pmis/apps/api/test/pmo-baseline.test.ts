@@ -39,7 +39,9 @@ const settingsTsx = readFileSync(join(root, "apps", "web", "src", "pages", "sett
 const settingsTabs = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "settingsTabs.ts"), "utf8");
 const whereUsed = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "settingsWhereUsed.ts"), "utf8");
 const realApi = readFileSync(join(root, "apps", "web", "src", "mocks", "realApi.ts"), "utf8");
-const handlers = readFileSync(join(root, "apps", "web", "src", "mocks", "handlers.settings.ts"), "utf8");
+// The settings mock state split into handlers.settings.state.ts; the wiring lives across both files.
+const handlers = readFileSync(join(root, "apps", "web", "src", "mocks", "handlers.settings.ts"), "utf8")
+  + readFileSync(join(root, "apps", "web", "src", "mocks", "handlers.settings.state.ts"), "utf8");
 const en = readFileSync(join(root, "apps", "web", "src", "i18n", "en.json"), "utf8");
 const ar = readFileSync(join(root, "apps", "web", "src", "i18n", "ar.json"), "utf8");
 const handover = readFileSync(join(root, "HANDOVER.md"), "utf8");

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -83,9 +84,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const t = setInterval(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(IMPORT_RESUME_IDLE_S)), IMPORT_RESUME_EVERY_MS);
-    t.unref();
-    this.timers.push(t);
+    unifiedScheduler.register('import_batch_resume', IMPORT_RESUME_EVERY_MS, () => gated(this.db, 'import_batch_resume', () => this.resumeAll(IMPORT_RESUME_IDLE_S)));
     // after a restart: the runs this process was doing are idle now
     const s = setTimeout(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(0)), 10_000);
     s.unref();
@@ -94,6 +93,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onModuleDestroy(): void {
     this.stopped = true;
+    unifiedScheduler.unregister('import_batch_resume');
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
   }

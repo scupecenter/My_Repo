@@ -1,1 +1,1 @@
-- م208: صارت bi_feed_audit_read تتحقق من وجود مستخدم مسجّل الدخول داخل جسمها (ترحيل 9474)، فيُرفض الاستدعاء بلا مستخدم. تشديد فقط بلا جدول أو صلاحية جديدة.
+- M208: `bi_feed_audit_read` now checks for a signed-in user inside its body (migration 9474), so a call with no user is refused. Tightening only, with no new table or permission.

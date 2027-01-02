@@ -6,7 +6,7 @@ import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, P
 
 // ---------------------------------------------------------------------------------------------------------------- X1 inbox
 export type InboxFilter = { unread: boolean; snoozed: 'hide' | 'only' | 'include'; kind: string };
-export type InboxPage = Page<Notification> & { unread_count: number };
+type InboxPage = Page<Notification> & { unread_count: number };
 
 export const useInbox = (f: InboxFilter) =>
   useInfiniteQuery({
@@ -80,7 +80,7 @@ export function useCommentResolved(queryKey: unknown[]) {
 // ---------------------------------------------------------------------------------------------------------------- X4 to X6 insights
 export const useTimeInState = (taskId: string, enabled = true) => useQuery({ queryKey: ['time-in-state', taskId], enabled, queryFn: () => api.get<TaskTimeInState>(`/tasks/${taskId}/time-in-state`) });
 export const useBlockedBy = (taskId: string, enabled = true) => useQuery({ queryKey: ['blocked-by', taskId], enabled, queryFn: () => api.get<BlockedBy>(`/tasks/${taskId}/blocked-by`) });
-export type InsightFilter = { region_id: string; stage_code: string };
+type InsightFilter = { region_id: string; stage_code: string };
 export const useWorkload = (f: InsightFilter) => useQuery({ queryKey: ['workload', f], queryFn: () => api.get<Workload>('/reports/workload', { query: { region_id: f.region_id || undefined, stage_code: f.stage_code || undefined } }) });
 /** F1 (0.15.17): median and P85 working days per state, per stage (tasks) or register (records), per region. Completed stays only. */
 export const useStateDurations = (entity_type: 'task' | 'register_record', region_id: string) =>
@@ -125,8 +125,8 @@ export function useSaveSubTask(kind: SubTaskKind, parentId: string) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- frozen plans (0.15.480)
-export type PlanFreezeList = import('./schema').components['schemas']['PlanFreezeList'];
-export type PlanFreezeReport = import('./schema').components['schemas']['PlanFreezeReport'];
+type PlanFreezeList = import('./schema').components['schemas']['PlanFreezeList'];
+type PlanFreezeReport = import('./schema').components['schemas']['PlanFreezeReport'];
 export const usePlanFreezes = () => useQuery({ queryKey: ['plan-freezes'], queryFn: () => api.get<PlanFreezeList>('/plan-freezes') });
 export const usePlanFreezeReport = (id: string, region: string) =>
   useQuery({ queryKey: ['plan-freeze-report', id, region], enabled: !!id, queryFn: () => api.get<PlanFreezeReport>(`/plan-freezes/${id}/report`, { query: { region_id: region || undefined } }) });
@@ -148,7 +148,7 @@ export function useHidePlanFreeze() {
 export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
 export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });
 
-export interface TeamCalendarItem { task_id: string; site_id: string; site_code: string; name_en: string; date: string; late: boolean; holder: { id: string; display_name: string; employee_id: string | null } | null }
+interface TeamCalendarItem { task_id: string; site_id: string; site_code: string; name_en: string; date: string; late: boolean; holder: { id: string; display_name: string; employee_id: string | null } | null }
 /** N-087: open tasks with a planned date and the person each is pinned to, for the caller's own regions (read only). */
 export const useTeamCalendar = (enabled: boolean) => useQuery({ queryKey: ['team-calendar'], enabled, queryFn: () => api.get<{ items: TeamCalendarItem[] }>('/reports/team-calendar').then((r) => r.items) });
 export const useSiteCompare = (a: string, b: string) => useQuery({ queryKey: ['stage-times', 'compare', a, b], enabled: !!a && !!b && a !== b, queryFn: () => api.get<import('./types').SiteCompare>('/reports/site-compare', { query: { a, b } }) });

@@ -1,4 +1,4 @@
-## 2026-12-12: تسجيل الحضور من مكان آخر
-**جديد**
-- إعداد جديد في الحضور: «يُسمح بتسجيل الحضور من مكان آخر (بلا موقع)»، معطّل افتراضيًا. عند تفعيله يسجّل الشخص حضوره دون اختيار موقع، ويلزم السبب دائمًا وتنتظر التسجيلة قرار المشرف دائمًا، وتظهر في قائمة الاعتمادات والتقرير اليومي والاستثناءات والرواتب.
-- بلا تفعيل الإعداد يبقى تسجيل الحضور مرتبطًا بموقع كما كان.
+## 2026-12-12: Recording attendance from elsewhere
+**New**
+- A new attendance setting: "Attendance may be recorded from elsewhere (without a site)", disabled by default. When enabled, a person records attendance without choosing a site, the reason is always required and the punch always waits for the supervisor's decision, and it appears in the approvals list, the daily report, exceptions and payroll.
+- Without enabling the setting, attendance recording stays linked to a site as it was.
