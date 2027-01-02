@@ -232,6 +232,12 @@
     "t_approval_waiting": "Approval waiting",
     "p_expiry_approaching": "Expiry approaching: {{x}}",
     "t_hybrid_tolerance_exceeded": "Hybrid tolerance exceeded: escalate to ",
-    "t_service_class_sla_breached": "Service-class SLA breached"
+    "t_service_class_sla_breached": "Service-class SLA breached",
+    "t_a_scheduled_report_failed": "A scheduled report failed",
+    "t_a_report_alert_was_hit": "A report alert was hit",
+    "t_a_report_share_was_created": "A report share was created",
+    "t_a_report_share_was_opened": "A report share was opened",
+    "t_a_company_contact_notice_failed": "A company contact notice failed",
+    "t_a_report_delivery_failed": "A report delivery failed"
   }
 }

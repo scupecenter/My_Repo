@@ -18,6 +18,7 @@ import {
   CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, scheduleItemHead, subscriptionSchema,
   type CalendarItem, type CalendarSettings,
 } from './report-calendar.rules';
+import { ReportDeliveriesService, reportKeyOf } from './report-deliveries.service';
 
 const itemSchema = z.object({
   ...scheduleItemHead,
@@ -67,7 +68,33 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private readonly log = new Logger('ExportSchedules');
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
+  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, private readonly deliveries: ReportDeliveriesService) {}
+
+  /**
+   * Record a schedule run in the delivery register (10000, R1-1, 0813). The register never stops the run: a failure to
+   * record is logged and swallowed, inside its own savepoint so it cannot poison the request transaction.
+   */
+  private async recordDelivery(ownerId: string, s: { id: string; spec: ScheduleSpec; mail?: boolean }, status: 'sent' | 'failed', format: 'xlsx' | 'pdf' | null, jobId: string | null, error: string | null): Promise<void> {
+    await this.db.tx.$executeRaw`SAVEPOINT report_delivery`;
+    try {
+      await this.deliveries.record({
+        reportKey: reportKeyOf(s.spec),
+        scheduleId: s.id,
+        ownerId,
+        runKind: 'scheduled',
+        status,
+        format,
+        rowCount: null,
+        recipients: s.mail ? [ownerId] : [],
+        error,
+        snapshot: jobId ? { spec: s.spec, job_id: jobId } : null,
+      });
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_delivery`;
+    } catch (e) {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT report_delivery`;
+      this.log.warn(`delivery register ${s.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
@@ -179,11 +206,15 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
         const r = await this.exports.start(auth, body, key, onStarted, { name: s.name, scheduleId: s.id, mail: s.mail === true });
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
         await this.markAttempt(s.id, String(r.id), null, false);
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
+        await this.recordDelivery(auth.user.id, s, 'sent', s.spec.format ?? null, String(r.id), null);
       } catch (e) {
         await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched`;
         const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string; code?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
         // m-16: a first failure keeps the schedule due for one retry; the second failure advances it and notifies the owner.
         await this.markAttempt(s.id, null, String(msg).slice(0, 300), true);
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, NULL, ${String(msg).slice(0, 300)}::text)`);
+        await this.recordDelivery(auth.user.id, s, 'failed', null, null, String(msg).slice(0, 300));
       }
     }
   }
@@ -270,11 +301,15 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
               const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, { name: s.name, scheduleId: s.id, mail: s.mail === true });
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
               await this.markAttempt(s.id, String(r.id), null, false);
+              await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
+              await this.recordDelivery(s.owner_id, s, 'sent', s.spec.format ?? null, String(r.id), null);
             } catch (e) {
               await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched`;
               const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
               // m-16: a first failure keeps the schedule due for one retry; the second failure advances it and notifies the owner.
               await this.markAttempt(s.id, null, String(msg).slice(0, 300), true);
+              await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, NULL, ${String(msg).slice(0, 300)}::text)`);
+              await this.recordDelivery(s.owner_id, s, 'failed', null, null, String(msg).slice(0, 300));
               gos.length = 0;
             }
             return true;

@@ -117,6 +117,13 @@ const EXACT: Record<string, string> = {
   "Ceremony output due": "t_ceremony_output_due",
   "Handover batch due": "t_handover_batch_due",
   "Service-class SLA breached": "t_service_class_sla_breached"
+  // 10000 (R1-1, m-41): the Report Center kinds — the canonical English titles the producers write.
+  "A scheduled report failed": "t_a_scheduled_report_failed",
+  "A report alert was hit": "t_a_report_alert_was_hit",
+  "A report share was created": "t_a_report_share_was_created",
+  "A report share was opened": "t_a_report_share_was_opened",
+  "A company contact notice failed": "t_a_company_contact_notice_failed",
+  "A report delivery failed": "t_a_report_delivery_failed"
 };
 
 const PATTERNS: [RegExp, string][] = [

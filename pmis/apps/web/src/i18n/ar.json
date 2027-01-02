@@ -9783,7 +9783,13 @@
     "t_approval_waiting": "اعتماد بانتظار القرار",
     "p_expiry_approaching": "انتهاء يقترب: {{x}}",
     "t_hybrid_tolerance_exceeded": "تجاوز تسامح الهجين: صعّد إلى ",
-    "t_service_class_sla_breached": "تجاوز اتفاقية مستوى خدمة فئة الخدمة"
+    "t_service_class_sla_breached": "تجاوز اتفاقية مستوى خدمة فئة الخدمة",
+    "t_a_scheduled_report_failed": "فشل تقرير مجدول",
+    "t_a_report_alert_was_hit": "تم إطلاق تنبيه تقرير",
+    "t_a_report_share_was_created": "تم إنشاء رابط تقرير",
+    "t_a_report_share_was_opened": "تم فتح رابط تقرير",
+    "t_a_company_contact_notice_failed": "فشل إشعار جهة اتصال شركة",
+    "t_a_report_delivery_failed": "فشل تسليم تقرير"
   },
   "indexTexts": {
     "title": "صياغة SPI و CPI",

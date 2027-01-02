@@ -3,18 +3,20 @@ import { ExportAction } from '../security/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth } from '../auth/decorators';
+import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ExportSchedulesService } from './export-schedules.service';
 import { DrillDownService } from './drill-down.service';
 import { ReportLayoutService } from './report-layout.service';
 import { ReportExternalSourceService } from './report-external-source.service';
 import { MasterExportService } from './master-export.service';
+import { ReportDeliveriesService } from './report-deliveries.service';
 
 /** Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
 @Controller('exports')
 export class ExportsController {
   constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly drillSvc: DrillDownService, private readonly layouts: ReportLayoutService, private readonly externalSources: ReportExternalSourceService) {}
+  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly deliveries: ReportDeliveriesService) {}
 
   @Get('parts')
   parts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -156,7 +158,6 @@ export class ExportsController {
   @Put('calendar/settings')
   saveCalendarSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
     return this.schedules.saveCalendarSettings(ifMatch, body);
-  }
 
   /** Delivery subscriptions (11712): own cadence, format, channel, digest and saved layout. */
   @Get('subscriptions')
@@ -169,7 +170,31 @@ export class ExportsController {
   @HttpCode(204)
   async removeSubscription(@Param('id') id: string): Promise<void> {
     await this.schedules.removeSubscription(id);
-  }
+
+  /** The delivery register (10000, R1-1, 0813): the caller's own deliveries, newest first. */
+  @Get('deliveries')
+  listDeliveries(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.deliveries.list(auth, q);
+
+  /** One delivery of the caller, with its per-contact rows. */
+  @Get('deliveries/:id')
+  getDelivery(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.deliveries.get(auth, id);
+
+  /** Trust item 15: verify an issued report seal (signed-in door; public door is a per-report setting, off by default). */
+  @Get('seal/verify')
+  verifySeal(@Query('seal') seal: string) {
+    return this.deliveries.verifySeal(seal ?? '');
+
+  @Public()
+  @Get('seal/public-verify')
+  publicVerifySeal(@Query('seal') seal: string) {
+    return this.deliveries.verifySeal(seal ?? '', { publicDoor: true });
+
+  @Post('seal/:id/revoke')
+  @HttpCode(200)
+  revokeSeal(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.deliveries.revokeSeal(auth, id, body);
 
   @ExportAction()
   @Get('master/:id/download')
