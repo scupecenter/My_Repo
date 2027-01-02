@@ -1,26 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { DocBlock } from '@/components/RichDocEditor';
+import type { WikiHistoryRow, WikiPageDto } from '../../../../packages/contracts/src/shared/wiki.types';
 
-export type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
+/**
+ * One rich-doc block (heading, paragraph, quote, list, checklist): the shape
+ * the API stores in `body` and the editor renders. Owned here, in the api
+ * layer, so api and mocks never import from components.
+ */
+export type DocBlock =
+  | { type: 'h1' | 'h2' | 'p' | 'quote'; text: string }
+  | { type: 'ul' | 'ol'; items: string[] }
+  | { type: 'check'; items: string[]; done: boolean[] };
 
-export interface WikiSiteRef { id: string; site_code: string; name: string }
-export interface WikiHistoryRow {
-  version: number; title: string;
-  changed_by: { id: string; display_name: string; employee_id: string | null } | null;
-  changed_at: string;
-}
+export type { WikiHistoryRow };
 
-export interface WikiPage {
-  id: string; parent_id: string | null; team: string; title: string; slug: string;
-  body: DocBlock[]; body_text: string;
-  owner: { id: string; display_name: string } | null;
-  last_verified_at: string | null; verified_by: string | null; reverify_days: number;
-  verification_state: VerificationState; due_at: string;
-  version: number; created_by: string | null; created_at: string; updated_at: string;
-  sites: WikiSiteRef[];
-  history?: WikiHistoryRow[];
-}
+/** One owner (jscpd wave 3): the API DTO; the web narrows body to editor blocks. */
+export type WikiPage = Omit<WikiPageDto, 'body'> & { body: DocBlock[] };
 
 export interface WikiSaveInput {
   parent_id?: string | null; team: string; title: string; slug?: string | null; body: DocBlock[]; owner_id?: string | null; site_ids?: string[];
@@ -54,22 +49,6 @@ export const useSaveWikiPage = () => {
   const qc = useQueryClient();
   return useMutation<WikiPage, ApiError, { id?: string; version?: number; body: WikiSaveInput }>({
     mutationFn: ({ id, version, body }) => (id ? api.put(`/wiki/${id}`, { version, body }) : api.post('/wiki', { body })),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
-  });
-};
-
-export const useCreateWikiPage = () => {
-  const qc = useQueryClient();
-  return useMutation<WikiPage, ApiError, WikiSaveInput>({
-    mutationFn: (body) => api.post('/wiki', { body }),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
-  });
-};
-
-export const useUpdateWikiPage = () => {
-  const qc = useQueryClient();
-  return useMutation<WikiPage, ApiError, WikiSaveInput & { id: string; version: number }>({
-    mutationFn: ({ id, version, ...body }) => api.put(`/wiki/${id}`, { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
   });
 };

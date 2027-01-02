@@ -9,7 +9,7 @@ Extracted from the diff against `feat/report-calc-v2`. It adds no scope. Spec no
 4. Land through the final review only, in stacked order where the base is another branch (`feat/report-calc-v2`).
 
 ## Rollback
-Revert the PR. The migration 1670_report_designs.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021811_report_designs.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

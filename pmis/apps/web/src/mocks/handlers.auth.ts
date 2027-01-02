@@ -17,7 +17,7 @@ const compact = (s: string) => s.replace(/[\s-]/g, '');
 const COMMON = new Set(['password1234', 'password12345', 'passw0rd1234', 'qwertyuiop12', 'qwerty123456', '123456789012', '1234567890123', 'changeme1234', 'welcome12345', 'letmein12345', 'administrator']);
 
 /** Account key for an employee ID, email or phone. Demo accounts, created local users and registry staff alike. */
-export function findAccount(identifier: string): string | null {
+function findAccount(identifier: string): string | null {
   const id = identifier.trim(), low = id.toLowerCase(), ph = compact(id);
   if (!id) return null;
   for (const u of db().admin.users) {
@@ -46,7 +46,7 @@ export function passwordRules(pw: string, current: string | null, who: { email?:
 const weak = (path: string, rules: string[]) => problem(422, 'weak_password', 'The password does not meet the policy', { errors: rules.map((code) => ({ path, code })) });
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-export function generatePassword(n = 16) {
+function generatePassword(n = 16) {
   const b = new Uint32Array(n);
   crypto.getRandomValues(b);
   return Array.from(b, (x) => ALPHABET[x % ALPHABET.length]).join('');
@@ -128,7 +128,7 @@ const whoOf = (key: string) => {
 const TF_NOT_ON = () => problem(409, 'invalid_transition', 'Two-factor is not on for this user: there is nothing to reset');
 const userByParam = (id: string | readonly string[] | undefined) => db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === id);
 
-export { checkCode, codeProblem, recordFailure, GENERIC, whoOf, userByParam, needAdmin, isAdmin };
+export { checkCode, codeProblem, recordFailure, GENERIC, whoOf, userByParam, needAdmin };
 
 export const authHandlers = [
   http.post(`${B}/auth/local/login`, async ({ request }) => {
@@ -295,7 +295,7 @@ export const authHandlers = [
     const errors: { path: string; code: string }[] = [];
     const name = (b.display_name ?? '').trim(), email = (b.email ?? '').trim(), emp = b.employee_id ?? null, phone = b.phone ? compact(b.phone) : null;
     if (!name) errors.push({ path: '/display_name', code: 'required' });
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push({ path: '/email', code: 'invalid' });
+    if (!/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(email)) errors.push({ path: '/email', code: 'invalid' });
     if (emp !== null && !/^[0-9]{4}$/.test(emp)) errors.push({ path: '/employee_id', code: 'invalid' });
     if (phone !== null && !/^\+[1-9][0-9]{7,14}$/.test(phone)) errors.push({ path: '/phone', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errors.push({ path: '/reason', code: 'required' });

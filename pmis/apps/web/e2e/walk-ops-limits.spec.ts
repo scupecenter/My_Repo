@@ -21,7 +21,7 @@ async function save(page: Page, reason: string) {
   // the real door asks for the password again (step-up)
   const pw = page.getByTestId('stepup-password');
   if (await pw.isVisible({ timeout: 5000 }).catch(() => false)) {
-    await pw.fill('Walk-Admin-Pass-2026');
+    await pw.fill((process.env.WALK_ADMIN_PASSWORD ?? 'Walk-Fixture-Pass-Local-1'));
     await shot(page, 'stepup');
     await page.getByTestId('stepup-continue').click();
   }
@@ -29,7 +29,7 @@ async function save(page: Page, reason: string) {
 }
 
 test('admin: /settings index, limits page, change, Arabic, reset; staff: read-only', async ({ page, browser }) => {
-  await login(page, '9001', 'Walk-Admin-Pass-2026');
+  await login(page, '9001', (process.env.WALK_ADMIN_PASSWORD ?? 'Walk-Fixture-Pass-Local-1'));
   await page.goto('/settings');
   await expect(page.getByTestId('settings-index')).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/settings\/all$/);

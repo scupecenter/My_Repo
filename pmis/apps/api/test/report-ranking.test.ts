@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** Contract 0.15.604: the contractor and company ranking is a ready report on the scoring engine of K5. */
+/** Contract 0.15.10810: the contractor and company ranking is a ready report on the scoring engine of K5. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -20,11 +20,11 @@ afterAll(async () => {
 describe('contractor ranking report', () => {
   it('is offered only with the contractors view and answers the same order as the score ranking', async () => {
     const none = await actor(app, db, { grants: [['procurement', 'view']] });
-    expect((await none.api.call('get', '/reports/library')).body.items.map((i: { key: string }) => i.key)).not.toContain('contractor_ranking');
-    expect((await none.api.call('post', '/reports/contractor_ranking/run', {})).status).toBe(403);
+    expect((await none.api.call('get', '/reports/ready')).body.items.map((i: { key: string }) => i.key)).not.toContain('contractor_ranking');
+    expect((await none.api.call('post', '/reports/ready/contractor_ranking/run', {})).status).toBe(403);
     const u = await actor(app, db, { grants: [['contractors', 'view']] });
-    expect((await u.api.call('get', '/reports/library')).body.items.map((i: { key: string }) => i.key)).toContain('contractor_ranking');
-    const run = await u.api.call('post', '/reports/contractor_ranking/run', {});
+    expect((await u.api.call('get', '/reports/ready')).body.items.map((i: { key: string }) => i.key)).toContain('contractor_ranking');
+    const run = await u.api.call('post', '/reports/ready/contractor_ranking/run', {});
     expect(run.status).toBe(200);
     expect(run.body.key).toBe('contractor_ranking');
     expect(Number.isNaN(Date.parse(run.body.as_of))).toBe(false);

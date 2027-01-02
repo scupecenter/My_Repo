@@ -31,6 +31,10 @@ for (const c of CASES) {
     await expect(page.locator('[data-testid^="nav-sites-stream-"]')).toHaveCount(0);
     await expect(page.getByTestId('nav-dismantle')).toHaveText(c.dismantle);
 
+    // the all-sites total, read before the jump: the stream screen keeps the previous screen's list as a placeholder (keepPreviousData) until the stream's own page lands, so `before` below is read only after the total has flipped
+    await expect(page.getByTestId('site-row-TR101')).toBeVisible();
+    const allTotal = Number((await page.getByTestId('sites-count').textContent())?.match(/\d+/)?.[0]);
+
     // the old stream URL (typed or pushed inside the app) still opens the stream: the page is titled and the Site Register entry stays active
     const req = page.waitForRequest((r) => r.url().includes('/sites?') && r.url().includes('stream=CW'));
     await page.evaluate(() => { window.history.pushState({}, '', '/sites?stream=CW'); window.dispatchEvent(new PopStateEvent('popstate')); });
@@ -42,14 +46,22 @@ for (const c of CASES) {
     await expect(row).toBeVisible();
     await expect(page.getByTestId('stream-progress-TR101')).toHaveText(/^\d+\/\d+$/);
     await expect(page.getByTestId('stream-state-TR101')).toBeVisible();
+    await expect(async () => {
+      const shown = Number((await page.getByTestId('sites-count').textContent())?.match(/\d+/)?.[0]);
+      expect(Number.isFinite(shown)).toBe(true);
+      expect(shown).not.toBe(allTotal);
+    }).toPass({ timeout: 10_000 });
     const before = Number((await page.getByTestId('sites-count').textContent())?.match(/\d+/)?.[0]);
 
-    // N/A sites are hidden until the toggle is switched on
+    // N/A sites are hidden until the toggle is switched on; the label and the count read the same N/A rows (whose pages load one by one), so their agreement is retried as one assertion
     await expect(page.getByTestId('sites-show-na-label')).toHaveText(c.na);
-    const na = Number((await page.getByTestId('sites-show-na-label').textContent())?.match(/\((\d+)\)/)?.[1]);
-    expect(na).toBeGreaterThan(0);
     await page.getByTestId('sites-show-na').check();
-    await expect(page.getByTestId('sites-count')).toHaveText(new RegExp(String(before + na)));
+    await expect(async () => {
+      const na = Number((await page.getByTestId('sites-show-na-label').textContent())?.match(/\((\d+)\)/)?.[1]);
+      const shown = Number((await page.getByTestId('sites-count').textContent())?.match(/\d+/)?.[0]);
+      expect(na).toBeGreaterThan(0);
+      expect(shown).toBe(before + na);
+    }).toPass({ timeout: 10_000 });
 
     // the site page keeps the stream as its phase (one tab row, W1) and shows its grid and pipeline
     await row.click();

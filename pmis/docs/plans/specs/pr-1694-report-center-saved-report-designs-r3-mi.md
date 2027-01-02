@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/report-calc-v2`
 - Size: 21 files changed, 728 insertions(+), 10 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1670_report_designs.sql
+- Migration: 202701021811_report_designs.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -42,7 +42,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1670_report_designs/migration.sql`
+- `apps/api/prisma/migrations/202701021811_report_designs/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/reports/report-designs.service.ts`
 - `apps/api/src/reports/reports.controller.ts`
@@ -55,7 +55,7 @@ Code:
 - `apps/web/src/mocks/realApi.ts`
 - `apps/web/src/pages/ReportCenter.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1670_report_designs.sql`
+- `db/sql/202701021811_report_designs.sql`
 Tests:
 - `apps/api/test/report-designs.test.ts`
 - `apps/web/src/pages/ReportCenter.test.tsx`

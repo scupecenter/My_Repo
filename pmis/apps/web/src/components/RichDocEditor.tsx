@@ -6,21 +6,11 @@ import { useTranslation } from 'react-i18next';
  * A block is a heading, a paragraph, a quote, a bulleted or numbered list, or a checklist. The same block shape is what the
  * API stores (body) and what the read-only view renders, so a page written in the wiki reads the same in a doc.
  */
-export type DocBlock =
-  | { type: 'h1' | 'h2' | 'p' | 'quote'; text: string }
-  | { type: 'ul' | 'ol'; items: string[] }
-  | { type: 'check'; items: string[]; done: boolean[] };
+import type { DocBlock } from '@/api/wiki';
 
-export const EMPTY_BLOCKS: DocBlock[] = [{ type: 'p', text: '' }];
+export type { DocBlock };
 
-/** Plain text of the blocks, for search (body_text) and for "convert text into a task". */
-export function blocksToText(blocks: DocBlock[]): string {
-  return blocks
-    .map((b) => ('items' in b ? b.items.join('\n') : b.text))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
+const EMPTY_BLOCKS: DocBlock[] = [{ type: 'p', text: '' }];
 
 /** The blocks as the API accepts them: at most 200 blocks, text trimmed, empty trailing blocks dropped. */
 export function cleanBlocks(blocks: DocBlock[]): DocBlock[] {

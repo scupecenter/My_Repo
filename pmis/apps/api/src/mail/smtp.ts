@@ -50,10 +50,12 @@ export function encodeHeader(v: string): string {
 }
 
 function fromHeader(h: string): string {
-  const m = /^(.*?)\s*<([^<>]+)>$/.exec(h);
-  if (!m) return h;
-  const name = m[1] as string;
-  return `${/^[\x20-\x7e]*$/.test(name) ? `"${name.replace(/["\\]/g, '')}"` : encodeHeader(name)} <${m[2] as string}>`;
+  const lt = h.lastIndexOf('<');
+  if (lt < 0 || !h.endsWith('>')) return h;
+  const address = h.slice(lt + 1, -1);
+  if (!address || address.includes('<') || address.includes('>')) return h;
+  const name = h.slice(0, lt).trimEnd();
+  return `${/^[\x20-\x7e]*$/.test(name) ? `"${name.replace(/["\\]/g, '')}"` : encodeHeader(name)} <${address}>`;
 }
 
 /** The message as sent after DATA (CRLF line ends, without the final dot). */

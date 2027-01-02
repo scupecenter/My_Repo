@@ -25,7 +25,7 @@ export function MyDayStrip() {
       {items.map(({ icon: Icon, key, n, to, tone }) => (
         <Link key={key} to={to} data-testid={`my-day-${key}`} className="card flex items-center gap-2 p-3 hover:bg-hover">
           <Icon size={18} className={tone} aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-sm">{t(`myDay.${key}`, key === 'followed' ? { count: d.change_days } : undefined)}</span>
+          <span className="min-w-0 flex-1 truncate text-sm">{t(`myDay.${key}`, key === 'followed' ? { count: d.change_days } : {})}</span>
           <b className={`text-lg ${tone}`}>{n}</b>
         </Link>
       ))}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, stepUp } from './helpers';
+import { login, saveSettingsBar, stepUp } from './helpers';
 
 // Item 13: login card display settings. An admin hides parts of the card and sets a welcome text; the signed-out card follows. EN, AR, and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -12,9 +12,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('lp-show_help').uncheck();
     await page.getByTestId('lp-welcome-title-en').fill('Welcome back');
     await page.getByTestId('lp-welcome-title-ar').fill('أهلاً بعودتك');
-    await page.getByTestId('lp-save').click();
-    await page.getByTestId('lp-dialog-reason').fill('Login card display');
-    await page.getByTestId('lp-dialog-submit').click();
+    await saveSettingsBar(page, 'Login card display');
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
     // the signed-out card, reached in-app (the mock keeps its state until a reload)
