@@ -14,7 +14,7 @@ import { MyDayStrip } from '@/components/MyDayStrip';
 import { MyWorkCalendar } from '@/components/MyWorkCalendar';
 import { PersonTag } from '@/components/PersonTag';
 import { TaskDrawer } from '@/components/TaskDrawer';
-import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from '@/components/TaskTiming';
+import { BallSince, ExternalParty, SiteCancelledBadge, SlaOverrun, StaleBadge } from '@/components/TaskTiming';
 import { TasksBoard } from '@/components/TasksBoard';
 import { SavedViews } from '@/components/SavedViews';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
@@ -27,6 +27,26 @@ import type { ColDef } from '@/lib/tablePrefs';
 import { mobileDebounceMs, useDebouncedValue } from '@/lib/mobilePerf';
 
 const SLA_CHIP: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
+
+/** The card is a button: Enter or click opens the task drawer straight away (plan E1); the drawer returns focus to the card. */
+export function TaskCard({ task, onOpen }: { task: TaskSummary; onOpen?: (id: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const name = i18n.language === 'ar' && task.name_ar ? task.name_ar : task.name_en;
+  const claimed = task.ball_in_court?.claimed_by;
+  return (
+    <li data-kbrow className="cursor-pointer rounded-md border border-line bg-card p-3 hover:bg-hover" data-testid={`task-card-${task.id}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen?.(task.id); }}>
+      <div><button type="button" className="sr-only" data-testid={`task-card-open-${task.id}`} onClick={() => onOpen?.(task.id)}>{task.site_code} {task.task_code}</button><b className="mono">{task.site_code}</b> {task.task_code} · {name}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
+        {task.sla?.colour && <span className={`chip ${SLA_CHIP[task.sla.colour]}`}>{t('approvals.sla')} {task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span>}
+        <SlaOverrun task={task} />
+        {claimed ? <PersonTag name={claimed.display_name} employeeId={claimed.employee_id} />
+          : <Holders holders={task.ball_in_court?.holders ?? []} />}
+        <SiteCancelledBadge task={task} /><ExternalParty task={task} /><BallSince task={task} /><StaleBadge task={task} />
+      </div>
+      {task.last_return_note && <div className="mt-1 text-sm text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</div>}
+    </li>
+  );
+}
 
 // W8: My Work as a table like the Site Master lists: #, Site ID, Task, SLA, Ball in court, Since, grouped under the three buckets
 const DEFS: ColDef[] = [ROWNO_COL, { id: 'site', w: 110, min: 80, pinned: true }, { id: 'task', w: 300, min: 140 }, { id: 'sla', w: 220, min: 120 }, { id: 'ball', w: 220, min: 120 }, { id: 'since', w: 200, min: 120 }];
@@ -48,7 +68,7 @@ function Row({ task, n, tbl, onOpen, checked, onCheck }: { task: TaskSummary; n:
         {task.last_return_note && <span className="block truncate text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</span>}</span>;
       case 'sla': return <span className="flex flex-wrap items-center gap-1">{task.sla?.colour ? <span className={`chip ${SLA_CHIP[task.sla.colour]}`}>{task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span> : <Empty />}<SlaOverrun task={task} /></span>;
       case 'ball': return <span className="flex flex-wrap items-center gap-1">{claimed ? <PersonTag name={claimed.display_name} employeeId={claimed.employee_id} /> : <Holders holders={task.ball_in_court?.holders ?? []} />}<ExternalParty task={task} /></span>;
-      default: return <span className="flex flex-wrap items-center gap-1"><BallSince task={task} /><StaleBadge task={task} /></span>;
+      default: return <span className="flex flex-wrap items-center gap-1"><SiteCancelledBadge task={task} /><BallSince task={task} /><StaleBadge task={task} /></span>;
     }
   };
   return (

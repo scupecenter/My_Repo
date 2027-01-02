@@ -206,6 +206,9 @@ const RIGHT_GRANTS: Record<string, Grant[]> = {
   'views.manage': [['views', 'administer']],
   // 2020: ai.write = (ai, create), may ask the AI to propose a write (default: no role). The settings stay ai.edit.
   'ai.write': [['ai', 'create']],
+  // 0.15.4071: change the Site ID of a site. site_admin_change_code checks this grant directly, without the admin bypass, so a System Admin
+  // needs it too; granted to nobody by default.
+  'sites.edit_site_code': [['sites.edit_site_code', 'administer']],
 };
 
 export const DELEGABLE_RIGHTS = Object.keys(RIGHT_GRANTS);

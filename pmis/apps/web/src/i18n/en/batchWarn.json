@@ -9,6 +9,7 @@
     "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
     "outside_libya": "These coordinates are outside Libya. Check them.",
     "list_other": "This value is not in the list; the list allows another value.",
-    "historical_no_documents": "Missing documents: the task will be accepted without them under the historical load (its actual date is on or before the cutoff date) and flagged \"Admin override\"."
+    "historical_no_documents": "Missing documents: the task will be accepted without them under the historical load (its actual date is on or before the cutoff date) and flagged \"Admin override\".",
+    "duplicate_cancelled": "A cancelled site with this Site ID exists. The row is still added."
   }
 }

@@ -1,0 +1,10 @@
+{
+  "siteChangeCode": {
+    "title": "Change Site ID",
+    "open": "Change Site ID",
+    "new_code": "New Site ID",
+    "apply": "Change",
+    "applied": "The Site ID was changed.",
+    "note": "The Site ID changes at once, with your reason and a password confirmation, and is recorded as an admin override. Records, tasks and documents keep pointing to the site. To reverse it, change it back the same way."
+  }
+}

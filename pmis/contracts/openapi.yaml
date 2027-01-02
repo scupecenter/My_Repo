@@ -73751,7 +73751,6 @@ paths:
       responses:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
-
   /pmo/gate-executions:
     get:
       tags: [pmo]
@@ -76728,6 +76727,61 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /sites/{site_id}/cancel-impact:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSiteCancelImpact
+      summary: What cancelling the site touches (SC-1, 0.15.1591)
+      description: |
+        Read-only counts for the warning on the Cancellation approval screen: the site's open tasks and open snags, and the record count
+        of every register the caller can see (the same visibility as the Linked records view). Display only; no side effects.
+      responses:
+        '200':
+          description: The impact counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteCancelImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sites/{site_id}/change-code:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: changeSiteCode
+      summary: Change the Site ID (0.15.1591)
+      description: |
+        System Admin only, and only with the right `sites.edit_site_code` (administer), which is seeded granted to nobody; plus a reason and a
+        step-up (403 `action_forbidden` / `step_up_required`). Audited `site_code_changed` with before and after and flagged as an admin override
+        (kind `site_code_change`); reversing it is a second change. Records and tasks link by the site's id and are untouched. 409
+        `duplicate_active_site` when an active site holds the new Site ID (a Site ID held only by cancelled sites is allowed), with the active
+        site's id, code and names in `extra`. Restoring a cancelled site whose Site ID an active site took fails with the same error.
+      x-db-path: site_admin_change_code
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteChangeCodeRequest' }
+      responses:
+        '200':
+          description: The site after the change.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
 components:
   securitySchemes:
     cookieAuth:
@@ -81880,7 +81934,7 @@ components:
       type: object
       required: [type, title, status, code]
       properties:
-        type: { type: string, format: uri-reference, examples: ['https://workspace.example.internal/problems/note_required'] }
+        type: { type: string, format: uri-reference, examples: ['https://pmis.sham.internal/problems/note_required'] }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
@@ -81915,7 +81969,10 @@ components:
               region_id: { type: [integer, 'null'] }
         count: { type: integer, description: '0.4.2. With `open_snags`: the number of open snags of the stream that block the task.' }
         scope: { type: string, enum: [CW, TE], description: '0.4.2. With `open_snags`: the stream of the blocking snags.' }
-        existing_id: { type: string, format: uuid, description: '0.4.5. With `duplicate` on a register record: the record that exists already (power and fiber have one per site; make a new version of it).' }
+        existing_id: { type: string, format: uuid, description: '0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).' }
+        existing_code: { type: string, description: '0.15.1591. With `duplicate_active_site`: the Site ID of the active site that holds the code.' }
+        existing_name_en: { type: string, description: '0.15.1591. With `duplicate_active_site`: the English name of that site.' }
+        existing_name_ar: { type: [string, 'null'], description: '0.15.1591. With `duplicate_active_site`: the Arabic name of that site.' }
         upload_id: { type: [string, 'null'], format: uuid, description: '0.15.3. With `upload_processing`: the upload of the same file still being checked (open `GET /import-batches/{upload_id}`).' }
         run_id: { type: string, format: uuid, description: '0.15.3. With `upload_processing` on `POST /master-import/runs` or an apply: the run still being compared.' }
         already_applied: { type: boolean, description: '0.15.36. With `invalid_transition` on `POST /master-import/runs/{run_id}/apply`: another run already applied this file (`applied_run_id`); a System Admin may re-apply it with `historical_load.reapply`.' }
@@ -81927,8 +81984,6 @@ components:
       type: string
       enum:
         - validation_failed
-        - legal_hold
-        - restricted_document
         - gone
         - conflict
         - unauthenticated
@@ -81936,18 +81991,14 @@ components:
         - step_up_required
         - pending_assignment
         - module_forbidden
-        - license_module_not_licensed
         - action_forbidden
         - field_read_only
         - not_eligible_holder
         - self_beneficiary
         - delegate_forbidden
         - guest_read_only
-        - external_forbidden
-        - portal_only
         - last_admin
         - not_found
-        - method_not_allowed
         - already_claimed
         - already_assigned
         - invalid_transition
@@ -81957,6 +82008,7 @@ components:
         - open_snags
         - empty_cell
         - override_not_revertible
+        - duplicate_active_site
         - workflow_invalid
         - master_impact_unconfirmed
         - stale_preview
@@ -82000,6 +82052,9 @@ components:
         - procurement_pending
         - permit_missing
         - upload_processing
+        - workflow_invalid
+        - master_impact_unconfirmed
+        - stale_preview
         - invitation_invalid
         - system_field
         - conversion_unconfirmed
@@ -82022,13 +82077,9 @@ components:
         - quarantine_unavailable
         - maintenance
         - sign_in_paused
-        - trial_read_only
-        - trial_expired
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
-        - ask_model_unavailable
-        - service_unavailable
         - mail_off
     PageEnvelope:
       type: object
@@ -82590,7 +82641,7 @@ components:
     DelegableRight:
       type: string
       description: Closed list for partial delegation (ADR 0003 §5).
-      enum: [unlock, skip, mark_na, accept_without_document, accept_without_workflow, reopen, edit_date, reassign, users.edit, assignments.edit, groups.edit, matrix.edit, roles.edit, profiles.edit, settings.edit, integrations.view, settings.view, documents.edit, templates.edit, fields.edit, workflow.edit, workflow.publish, workflow.migrate, warehouse.items.edit, users.two_factor, views.share, views.manage]
+      enum: [unlock, skip, mark_na, accept_without_document, accept_without_workflow, reopen, edit_date, reassign, users.edit, assignments.edit, groups.edit, matrix.edit, roles.edit, profiles.edit, settings.edit, documents.edit, templates.edit, fields.edit, workflow.edit, workflow.publish, workflow.migrate, warehouse.items.edit, users.two_factor, views.share, views.manage, sites.edit_site_code]
     RegionId:
       type: integer
       minimum: 1
@@ -83879,11 +83930,12 @@ components:
         left_wd: { type: [integer, 'null'], minimum: 0, description: '0.15.30 (F2). Working days left to the SLA maximum of a running task ("N wd left"); 0 when late; null once approved or without a measured clock.' }
     TaskSummary:
       type: object
-      required: [id, site_id, site_code, task_code, name_en, stage_code, state, version]
+      required: [id, site_id, site_code, site_cancelled, task_code, name_en, stage_code, state, version]
       properties:
         id: { type: string, format: uuid }
         site_id: { type: string, format: uuid }
         site_code: { type: string }
+        site_cancelled: { type: boolean }
         region_id: { $ref: '#/components/schemas/RegionId' }
         task_code: { type: string }
         name_en: { type: string }
@@ -84981,8 +85033,6 @@ components:
       properties:
         active_count: { type: integer }
         items: { type: array, items: { $ref: '#/components/schemas/Override' } }
-
-    # ---------------------------------------------------------- approvals
     ApprovalItem:
       type: object
       required: [task, level_kind, waiting_since]
@@ -112352,3 +112402,32 @@ components:
         recipe:
           type: array
           items: {type: string}
+    SiteCancelImpact:
+      type: object
+      required: [site_id, site_code, overall_status, open_tasks, open_snags, registers]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        overall_status: { $ref: '#/components/schemas/OverallStatus' }
+        open_tasks: { type: integer, description: 'Open tasks of the site.' }
+        open_snags: { type: integer, description: 'Open snags of the site.' }
+        registers:
+          type: array
+          description: 'Record count of every register the caller can see (the Linked records visibility).'
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, count]
+            properties:
+              register_key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: string }
+              count: { type: integer }
+    SiteChangeCodeRequest:
+      type: object
+      required: [new_code, reason]
+      additionalProperties: false
+      properties:
+        new_code: { type: string, minLength: 1, description: 'The new Site ID. 409 `duplicate_active_site` when an active site holds it; a Site ID held only by cancelled sites is allowed.' }
+        reason: { type: string, minLength: 3, maxLength: 2000 }
+
+    # ---------------------------------------------------------- approvals
