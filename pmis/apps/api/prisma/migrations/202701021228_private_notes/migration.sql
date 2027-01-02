@@ -51,21 +51,14 @@ BEGIN
 END $$;
 
 -- data reset: personal text (KEEP), patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''private_notes''' IN def) = 0 THEN
-    IF position('''company_score_config''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    EXECUTE replace(def, '''company_score_config''', '''company_score_config'', ''private_notes''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021228_private_notes).
+SELECT public.cat_reset_table_upsert('private_notes', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021228_private_notes)');
 
 ALTER TABLE public.private_notes OWNER TO sham_definer;
 REVOKE ALL ON public.private_notes FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.private_notes TO sham_definer;
 GRANT SELECT ON public.task_instances, public.register_records TO sham_definer;
-GRANT SELECT, UPDATE ON public.private_notes TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.private_notes TO sham_reset_owner;
 
 DO $$
 DECLARE f text;

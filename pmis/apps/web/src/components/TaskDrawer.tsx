@@ -224,8 +224,6 @@ export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }
   const { t } = useTranslation();
   const q = useTask(taskId);
   return (
-    <DrawerFrame name="task" testid="task-drawer" link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
-      {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="sr-only">{t('common.loading')}</Dialog.Title><LoadingSkeleton rows={2} testid="task-drawer-loading" /></div>}
     <DrawerFrame name="task" testid="task-drawer" note={q.data ? { type: "task", id: q.data.id } : undefined} link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
       {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="font-bold">{t('common.loading')}</Dialog.Title></div>}
     </DrawerFrame>

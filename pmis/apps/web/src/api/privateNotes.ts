@@ -3,7 +3,7 @@ import { api, ApiError } from './client';
 import type { components } from './schema';
 
 /** Contract 0.15.1903 (migration 1903): my private note on a task or a register record. Nobody else can read it. */
-export type PrivateNote = components['schemas']['PrivateNote'];
+type PrivateNote = components['schemas']['PrivateNote'];
 export type NoteEntity = 'task' | 'register_record';
 const KEY = (t: NoteEntity, id: string) => ['private-note', t, id] as const;
 

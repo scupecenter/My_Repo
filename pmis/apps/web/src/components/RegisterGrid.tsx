@@ -10,7 +10,7 @@ import { useEngineVirtualizer } from './TableEngine';
 
 export interface GridColumn { id: string; label: string }
 /** Totals row (item 1): which columns are numeric, and the number a record has in one. `storeKey` keeps each person's choice of sum, average, count, min or max per column. */
-export interface GridTotals { numeric: (columnId: string) => boolean; value: (columnId: string, r: RegisterRecord) => number | null | undefined; storeKey: string }
+interface GridTotals { numeric: (columnId: string) => boolean; value: (columnId: string, r: RegisterRecord) => number | null | undefined; storeKey: string }
 
 function TotalCell({ col, label, rows, totals }: { col: string; label: string; rows: RegisterRecord[]; totals: GridTotals }) {
   const { t, i18n } = useTranslation();
