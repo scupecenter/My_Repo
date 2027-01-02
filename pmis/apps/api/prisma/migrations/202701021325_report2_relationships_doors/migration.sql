@@ -3,6 +3,7 @@ CREATE OR REPLACE FUNCTION register_links_seed_defaults() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer;
 BEGIN
+  PERFORM public.arc19_caller_check('register_links_seed_defaults');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   INSERT INTO public.register_links (register_key, field_code, target_register, target_record_type,
@@ -21,6 +22,7 @@ CREATE OR REPLACE FUNCTION admin_reassign_user_work_v2(p_from uuid, p_to uuid, p
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE nt integer; nr integer; nv integer; st integer := 0; sr integer := 0; sv integer := 0;
 BEGIN
+  PERFORM public.arc19_caller_check('admin_reassign_user_work_v2');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -68,6 +70,7 @@ CREATE OR REPLACE FUNCTION reciprocal_link_propose() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE k record; tgt record; rcpts uuid[];
 BEGIN
+  PERFORM public.arc19_caller_check('reciprocal_link_propose');
   IF NEW.state = 'voided' OR NOT NEW.is_current
      OR NOT public.relationships_setting('relationships.reciprocal_proposals', true) THEN RETURN NEW; END IF;
   FOR k IN SELECT * FROM public.register_links

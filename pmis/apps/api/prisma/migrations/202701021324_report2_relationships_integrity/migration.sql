@@ -67,6 +67,7 @@ CREATE OR REPLACE FUNCTION admin_set_contractor_active(p_party uuid, p_active bo
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur record; open_n integer;
 BEGIN
+  PERFORM public.arc19_caller_check('admin_set_contractor_active');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -128,6 +129,7 @@ CREATE OR REPLACE FUNCTION register_links_seed_defaults() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer;
 BEGIN
+  PERFORM public.arc19_caller_check('register_links_seed_defaults');
   INSERT INTO public.register_links (register_key, field_code, target_register, target_record_type,
     same_site, label_fields, enforce, sort_order)
   SELECT c.register_key, c.field_code, c.target_register, c.target_record_type, c.same_site,
@@ -157,6 +159,7 @@ CREATE OR REPLACE FUNCTION admin_declare_reciprocal_link(p_register text, p_fiel
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE k record;
 BEGIN
+  PERFORM public.arc19_caller_check('admin_declare_reciprocal_link');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -179,6 +182,7 @@ CREATE OR REPLACE FUNCTION record_cancel_notify() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rcpts uuid[];
 BEGIN
+  PERFORM public.arc19_caller_check('record_cancel_notify');
   IF NEW.state = 'voided' AND OLD.state <> 'voided' THEN
     IF coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'relationships.cancel_notify'), 'true') = 'true' THEN
       -- creator/ball holder plus owners of records linked to/from the cancelled record (declared links)
@@ -268,6 +272,7 @@ CREATE OR REPLACE FUNCTION admin_reassign_user_work(p_from uuid, p_to uuid, p_re
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE nt integer; nr integer;
 BEGIN
+  PERFORM public.arc19_caller_check('admin_reassign_user_work');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -303,8 +308,8 @@ BEGIN
       admin_declare_reciprocal_link(text, text, text, text), relationship_orphans_json(),
       admin_reassign_user_work(uuid, uuid, text) TO sham_app;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.register_link_catalogue TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.register_link_catalogue TO sham_reset_owner;
   END IF;
 END $$;
 
@@ -390,6 +395,7 @@ CREATE OR REPLACE FUNCTION admin_set_contractor_active_v2(p_party uuid, p_active
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur record; open_n integer; moved integer := 0; rcpts uuid[];
 BEGIN
+  PERFORM public.arc19_caller_check('admin_set_contractor_active_v2');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -440,6 +446,7 @@ CREATE OR REPLACE FUNCTION admin_reassign_user_work_v2(p_from uuid, p_to uuid, p
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE nt integer; nr integer; nv integer;
 BEGIN
+  PERFORM public.arc19_caller_check('admin_reassign_user_work_v2');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -526,6 +533,7 @@ CREATE OR REPLACE FUNCTION reciprocal_link_propose() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE k record; tgt record; rcpts uuid[];
 BEGIN
+  PERFORM public.arc19_caller_check('reciprocal_link_propose');
   IF NEW.state = 'voided' OR NOT NEW.is_current
      OR NOT public.relationships_setting('relationships.reciprocal_proposals', true) THEN RETURN NEW; END IF;
   FOR k IN SELECT * FROM public.register_links
@@ -648,8 +656,8 @@ ALTER TABLE reciprocal_link_proposals OWNER TO sham_definer;
       reciprocal_link_proposals_json(text), reciprocal_link_proposal_close(uuid, text, uuid),
       link_proposals_open_count() TO sham_app;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.reciprocal_link_proposals TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.reciprocal_link_proposals TO sham_reset_owner;
   END IF;
 END $$;
 
