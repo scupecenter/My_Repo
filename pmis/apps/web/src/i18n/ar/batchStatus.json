@@ -1,0 +1,16 @@
+{
+  "batchStatus": {
+    "parsing": "قيد الفحص",
+    "validated": "تم الفحص",
+    "in_review": "قيد المراجعة",
+    "in_approval": "قيد الاعتماد",
+    "partially_approved": "معتمد جزئياً",
+    "approved": "معتمد",
+    "rejected": "معاد",
+    "applied": "مطبّق",
+    "undone": "ملغى",
+    "failed": "فشل",
+    "discarded": "ملغاة",
+    "processing": "قيد المعالجة"
+  }
+}

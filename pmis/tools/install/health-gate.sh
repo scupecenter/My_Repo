@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: wait for the API to report a healthy installation, or fail. Used by install-ubuntu.sh and update.sh after the API restarts.
+# PMO/PMIS: wait for the API to report a healthy installation, or fail. Used by install-ubuntu.sh and update.sh after the API restarts.
 #   bash pmis/tools/install/health-gate.sh <api-port> [seconds]
 # Reads GET /api/v1/health from the API on 127.0.0.1 and requires: database ok, migrations ok, storage ok, pdf ok, status not down.
 # The PDF engine is required because the installer installs it; it is not required only when the operator turned it
@@ -8,6 +8,9 @@
 set -euo pipefail
 PORT=${1:?usage: health-gate.sh <api-port> [seconds]}
 WAIT=${2:-90}
+if [[ -n ${WORKER_UNIT:-} ]]; then
+  systemctl is-active -q "$WORKER_UNIT" || { echo "Health: worker unit $WORKER_UNIT is not active" >&2; exit 1; }
+fi
 body=''
 for _ in $(seq 1 "$WAIT"); do
   body=$(curl -s --max-time 5 "http://127.0.0.1:$PORT/api/v1/health" || true)
