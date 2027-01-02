@@ -41,6 +41,15 @@ COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files.
 ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+-- (admin_save_file_source); the data reset (app_is_seeding()) may write it. SELECT is granted to the app roles below; writes stay revoked.
+ALTER TABLE file_sources FORCE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON file_sources;
+    CREATE POLICY rls_definer ON file_sources FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
   ('document_file',    'Document file',    'ملف مستند',   'document_files',    'id', 'document', 'slot_id',  'storage_key', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_at', 't.withdrawn_at IS NULL AND t.is_current',        'sites',       10),
@@ -117,6 +126,13 @@ BEGIN
   REVOKE ALL ON FUNCTION files_of(text, uuid) FROM PUBLIC;
   REVOKE ALL ON file_sources FROM PUBLIC;
   GRANT SELECT ON file_sources TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.file_sources FROM sham_app, pmis_app;
+    GRANT SELECT ON public.file_sources TO sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.file_sources FROM sham_app;
+    GRANT SELECT ON file_sources TO sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT SELECT ON public.file_sources TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.file_sources_json() TO pmis_app;

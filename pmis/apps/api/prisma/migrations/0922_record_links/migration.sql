@@ -40,6 +40,7 @@ BEGIN
 END $$;
 CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+-- (admin_save_link_type); the data reset (app_is_seeding()) may write it. SELECT is granted to the app roles below; writes stay revoked.
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
   ('register_field', 'Register link field', 'حقل ربط سجل', 'register_record', 'register_record', 'register_field', 10);
 
@@ -188,8 +189,16 @@ BEGIN
   REVOKE ALL ON link_types, record_links FROM PUBLIC;
   GRANT SELECT ON link_types, record_links TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.link_types, public.record_links FROM sham_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.link_types, public.record_links FROM sham_app, pmis_app;
+    GRANT SELECT ON public.link_types, public.record_links TO sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.link_types, public.record_links FROM sham_app;
+    GRANT SELECT ON link_types, record_links TO sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.link_types, public.record_links FROM pmis_app;
+    GRANT SELECT ON public.link_types, public.record_links TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.link_types_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_link_type(text, jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.record_links_of(text, uuid) TO pmis_app;

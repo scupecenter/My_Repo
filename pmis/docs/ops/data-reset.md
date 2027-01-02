@@ -414,6 +414,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | record_locks | KEEP | Record edit locks (1116): short-lived, written by definer functions only. |
 | record_column_locks | KEEP | Column locks of a record (1117): written by definer functions only. |
 | entity_features | KEEP | The entity features catalogue (0924): configuration. |
+| link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
+| record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
+| file_sources | KEEP | The owner tables of stored files (Settings > Registers > File sources). |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
@@ -633,6 +636,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
+
+Outside the `public` schema nothing is touched (`pmis_admin.migrations`, the installer's record of applied migrations, stays).
 
 ## After a reset: recreating the sites from the Master (0155)
 After a reset of the sites part, the owner's Master cannot be applied as it was ("No typed task column of this file belongs to a site of Workspace"): every Site ID is "Not in Workspace". Upload the Master again and apply it with **"Create the sites that are not in Workspace from the Master"** (a System Admin, or the holder of both levels of `site_creation`): the sites are created first by the New sites path, then their task dates and register rows are entered in the same apply (in the background for a big file). The New sites batch of the run is classified like any batch its site drafts point at (the sites part); `import_batches.master_run_id` and the new columns of `mi_apply_jobs` have no foreign key, so a partial reset that keeps one side never fails on the other. No table was added.

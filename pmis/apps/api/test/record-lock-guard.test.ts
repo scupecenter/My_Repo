@@ -89,6 +89,14 @@ describe('record lock guard', () => {
     expect((await lock(s.id, false)).status).toBe(200);
     const grants = await db.query(`SELECT has_table_privilege('pmis_app', 'record_locks', 'SELECT') AS r, has_table_privilege('pmis_app', 'record_locks', 'INSERT') AS i, has_table_privilege('pmis_app', 'record_locks', 'UPDATE') AS u, has_table_privilege('pmis_app', 'record_locks', 'DELETE') AS d`);
     expect(grants.rows[0]).toEqual({ r: false, i: false, u: false, d: false });
+    // auditor (db-security): the settings reader exposes updated_by and is gated on a signed-in actor; so is every
+    // can_read branch (company/user carried no actor check). The guards keep working session-less through the worker.
+    await expect(db.query(`SELECT record_locks_json()`)).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT record_lock_state('site', $1)`, [s.id])).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT * FROM record_lock_events('site', $1)`, [s.id])).rejects.toMatchObject({ code: '42501' });
+    expect((await db.query(`SELECT record_locks_json_unchecked() IS NOT NULL AS r`)).rows[0].r).toBe(true);
+    expect((await db.query(`SELECT record_lock_can_read('site', $1) AS r`, [s.id])).rows[0].r).toBe(false);
+    expect((await db.query(`SELECT has_function_privilege('pmis_app', 'record_locks_json_unchecked()', 'EXECUTE') AS r`)).rows[0].r).toBe(false);
     const kinds = await admin.api.call('get', '/settings/record-locks');
     expect(kinds.body.kinds).not.toContain('user');
     expect((await admin.api.call('put', `/entities/user/${s.id}/lock`, { locked: true, reason: 'No users' })).status).toBe(404);

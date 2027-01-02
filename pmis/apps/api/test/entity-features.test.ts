@@ -47,6 +47,10 @@ describe('entity features', () => {
     await api.call('patch', '/settings/entity-features/site_labels', { reason: 'test restore', name_en: cur.name_en, name_ar: cur.name_ar }, { 'If-Match': `"${ok.body.version}"` });
   });
 
+  it('the catalogue reader needs a signed-in person or a signed job (auditor)', async () => {
+    await expect(db.query(`SELECT entity_features_json()`)).rejects.toMatchObject({ code: '42501' });
+  });
+
   it('a person without the admin right cannot edit', async () => {
     const a = await actor(app, db, { grants: [['sites', 'view']] });
     expect((await a.api.call('patch', '/settings/entity-features/site_labels', { reason: 'test no right', name_en: 'X1' }, { 'If-Match': '"1"' })).status).toBe(403);
