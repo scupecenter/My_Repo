@@ -57,10 +57,10 @@ describe('wave0 0B definer doors (sham_app evidence)', () => {
     });
   });
 
-  it('CORE-04: activation packs door returns 8 as System Admin, refuses a plain user, direct table closed', async () => {
+  it('CORE-04: activation packs door returns 14 as System Admin, refuses a plain user, direct table closed', async () => {
     const res = await adminApi.call('get', '/settings/activation-packs');
     expect(res.status).toBe(200);
-    expect(res.body.items).toHaveLength(8);
+    expect(res.body.items).toHaveLength(14);
     const denied = await plainApi.call('get', '/settings/activation-packs');
     expect(denied.status).toBe(403);
     await asApp(async (c) => {
@@ -69,7 +69,7 @@ describe('wave0 0B definer doors (sham_app evidence)', () => {
       await expect(c.query('SELECT * FROM activation_packs')).rejects.toThrow(/permission denied/);
       await c.query('ROLLBACK TO SAVEPOINT wave0_probe');
       const door = await c.query('SELECT activation_packs_json() AS j');
-      expect(door.rows[0].j.items).toHaveLength(8);
+      expect(door.rows[0].j.items).toHaveLength(14);
     });
     await asApp(async (c) => {
       await beginAs(c, plain.id);
