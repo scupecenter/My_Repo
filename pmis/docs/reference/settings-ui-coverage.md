@@ -1,14 +1,21 @@
 # Settings redesign: where each piece applies
 
-Status of the redesign on every Settings tab. Updated with each Settings UI PR.
+Status of the redesign on every Settings tab. Updated with each Settings UI PR (v2 wave: S2-2, S2-3, S2-4, S2-5).
 
 | Piece | Where | Status |
 |---|---|---|
-| Shared components (toast tones, banner, switch, changed badge, reset, save bar, countdown) | all | PR 1 |
-| Switch look for every setting checkbox | every tab except Security; table row pickers keep the square box | this PR |
-| Confirmation choices (show confirmations, countdown length), saved on the server | Screens > Interface | PR 2, 2b |
-| Countdown on high-risk dialogs | Data reset run, permanent user purge | PR 3 |
-| Changed badge and per-row reset, save bar with review list, section banners | one PR per tab, in this order: Screens, Alerts, Workflow, SLA, Registers, Documents, Data, Identity | Screens tab: done in this PR for all on/off rows (changed badge and reset). Save bar with review list and section banners: not yet. Alerts, Workflow, SLA, Registers, Documents, Data, Identity: switch rows (no badge where the default is server-side) |
+| Shared components (Toggle, SwitchRow, ChangedBadge, SettingRow, SaveModelNote) | all | S2-2 |
+| Switch look for every setting checkbox | every tab except Security; table row pickers keep the square box | S2-2 |
+| Changed badge and per-row reset | Screens, Alerts, Workflow, SLA, Registers, Documents, Data, Identity — on/off rows with a known default | S2-2 (Screens: all on/off rows; Alerts and the other tabs: switch rows, no badge where the default is server-side and not yet exposed to the web) |
+| Declared save model on every converted section (saves instantly / saves with the Save button) | every converted section | S2-2 |
+| Guard inventory: every Settings page that registers the unsaved-changes guard | see the inventory below | S2-2 |
+| Toast action slot (Undo) | already on main: the toast carries one action button | S2-2 verified, no change needed |
+| InfoBanner, label undo, change logging, stars, countdown confirm | outside Settings + high-risk dialogs | S2-3 |
+| SaveBar (presentational) + change recorder | every Settings page | S2-3 (SaveBar), S2-4 (wiring) |
+| Sidebar, start page, group pages, SaveBar wiring, default route becomes the start page | all | S2-4 |
+| Confirmation choices (show confirmations, countdown length), saved on the server | Screens > Interface | S2-5 |
+| Shipped-defaults endpoint GET /settings/defaults + central key registry | server + sidebar Changed dots | S2-5 |
+| Countdown on high-risk dialogs | Data reset run, permanent user purge | S2-3 (CountdownConfirm), wired to the server preference in S2-5 |
 
 ## Explicitly not suitable
 
@@ -20,25 +27,92 @@ Status of the redesign on every Settings tab. Updated with each Settings UI PR.
 | Workflow editor canvas (Studio) | It is an editor with its own undo and publish step, not a list of settings. |
 | Data reset and imports run buttons | They are actions, not settings. They get the countdown (high-risk) or a normal confirmation. |
 
-## Outside Settings (phase 5)
+## Guard inventory (must-have 6, live 2026-12-12)
 
-| Place | Status |
+Every Settings page that registers the unsaved-changes guard. Enforced by
+`pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
+unregisters without updating this table.
+
+### Registered with onSave (111)
+### Registered with onSave (112)
+
+AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
+CapacitySettings.tsx, CommentThreadsSettings.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
+DailyPlanSettings.tsx, DashboardSettings.tsx, DataQuality.tsx,
+DeriveRules.tsx, DisplaySettings.tsx, DocumentMarksSettings.tsx, EmailIn.tsx, EnginesSettings.tsx,
+FieldFormsSettings.tsx, FileLimitsSettings.tsx, FlowSettings.tsx, GecolOrderWarnings.tsx, GoalsSettings.tsx, GuestAccess.tsx,
+HealthBands.tsx, Identity.tsx, Imports.tsx, IntegrationFramework.tsx, InterfaceSettings.tsx, KanbanWip.tsx, KnowledgeBaseSettings.tsx,
+LinkFills.tsx, LoginPage.tsx, MailKinds.tsx, MailPolicy.tsx, MediaGeoSettings.tsx,
+MediaSettings.tsx, MeetingCarrySettings.tsx, NewDeviceCode.tsx, Notifications.tsx,
+OpsLimits.tsx, PartyTypeMap.tsx, Passkeys.tsx, PmSchedulesSettings.tsx,
+ReadyNotifyRules.tsx, SchedulesSettings.tsx, ScopeFlags.tsx,
+EmailChannelSettings.tsx, SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SiteHealthWeights.tsx, SlaE2eBounds.tsx, SsoSettings.tsx,
+SlaRules.tsx, StaffVisibility.tsx, SupportAccess.tsx,SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
+StateKindColours.tsx, ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,
+AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoIntegrationSettings.tsx, PmoMetricsSettings.tsx, PmoReportsSettings.tsx, PmoRiskSettings.tsx, PmoType.tsx, PortfolioSettings.tsx, RegistryKeyCards.tsx, ReportCatalogueSettings.tsx, Retention.tsx, StructurePolicyCard.tsx, ChannelsSettings.tsx, ConnectAdvancedSettings.tsx, ConnectAskSettings.tsx, ConnectChannelThreadsSettings.tsx, ConnectDraftsSettings.tsx, ConnectExternalSettings.tsx, ConnectLinkPreviewsSettings.tsx, ConnectPinsSettings.tsx, ConnectPresenceSettings.tsx, ConnectSearchSettings.tsx, MeetingsSettings.tsx, MessagingSettings.tsx, ReactionsSettings.tsx, StageGatesSettings.tsx, AskSettings.tsx, ReportCalendarPanel.tsx, PmoBenefitsSettings.tsx, ClientSetup.tsx, MilestoneWeightSuggestionSettings.tsx, CompanyCodeList.tsx, DashSwitchSettings.tsx,
+RagSettingsShell.tsx, VersionedSelectSetting.tsx, GlobalSettings.tsx, LinkPolicies.tsx,
+Ownership.tsx (shared shells registering the guard
+for the pages that use them).
+
+### Registered without onSave — dirty-only (14)
+
+AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
+ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
+ClientSetupMigrationImport.tsx, Identities.tsx, Templates.tsx, Mapping.tsx — each saves through its own dialog or button,
+RagSettingsShell.tsx, VersionedSelectSetting.tsx, AutomationCentre.tsx (shared shells registering the guard
+for the pages that use them).
+
+### Registered without onSave — dirty-only (13)
+
+AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
+ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
+ClientSetupMigrationImport.tsx, ApprovalEngineSettings.tsx, Day0Blueprints.tsx, ExternalIntegrations.tsx — each saves through its own dialog or button,
+never through the guard. The Settings save bar shows them as "cannot be saved from
+here" instead of skipping them silently.
+
+### Exempt — no guard needed (8)
+
+SiteMasterColumns.tsx (row selector for a FormDialog),
+RecycleBin.tsx (row selector for a FormDialog),
+FinanceReadersPanel.tsx (the draft seeds a FormDialog, which guards its own typed input),
+ScopedSettings.tsx (the edit state holds the row typed into a FormDialog, which guards
+its own typed input; nothing else is drafted on the page),
+EntityKindsSettings.tsx, FileSourcesSettings.tsx, LinkTypesSettings.tsx and
+SettingsRegistry.tsx (the edit state holds the row typed into a FormDialog, which
+guards its own typed input).
+
+All other Settings pages hold no local edit draft, so they need no registration.
+
+## Phase 5 — S2-3: label undo, banners, countdown confirm
+
+Shared components added by S2-3 (all live under `pmis/apps/web/src/`):
+
+| Piece | What it is |
 |---|---|
-| Label assign and unassign on a record | Toast with Undo (does the opposite change) |
-| My profile: fields owned by the administrator | Shared yellow banner |
-| Historical load: approve directly | Shared yellow banner |
-| Approve and reject on records | Not suitable: no reverse action on the server, and delaying the action would change what approval means |
-| Maintenance message and frozen screen | Not suitable: part of the sign-in screen, which this work does not touch |
+| `components/InfoBanner.tsx` | The one notice banner (notice / warning tones, inline or card). Used on Profile (the admin-owned-fields note) and Reconciliation (the approve-directly warning), with the same text as before. |
+| `components/CountdownConfirm.tsx` | Confirmation with a countdown before OK becomes available (default 5 seconds, max 30). Reads `show_confirmations` / `confirm_countdown` from `lib/confirmPrefs.ts`. |
+| `components/SaveBar.tsx` | The presentational save bar (pending changes, Save with reason, Discard). Its wiring (`SettingsSaveBar`) lands in S2-4. |
+| `lib/controlChanges.ts` | The change recorder: records `PendingChange` items (from `SaveBar`) for the save bar and the stars. |
+| `lib/settingsStars.ts` | The sidebar Changed dots: which settings areas hold unsaved changes. |
+| `lib/confirmPrefs.ts` | Reads `savedAppearance().show_confirmations` / `confirm_countdown` with a browser fallback (`pmis.showConfirmations` / `pmis.confirmCountdown`, default 5, max 30). The server values arrive with S2-5 (`GET /settings/defaults`); until then the local fallback is the source of truth. |
 
-## Layout (phase 6)
+Label undo: ticking or unticking a label in `LabelPicker` toasts what happened with an Undo action that does the opposite change on the same record. Label undo is on Profile and Reconciliation only (the two pages that render `LabelPicker`); the Toast action slot already exists on main, so no Toast change was needed. `appearance.ts` gains `show_confirmations` / `confirm_countdown` (server preference keys, defaults `on` / `5`).
 
-| Piece | Status |
-|---|---|
-| Grouped sidebar (Core, Experience, Administration) with section counts, search on top, key "/" | Done |
-| Start page (variant B): large search, starred sections, changed by others this week, recently changed | Done |
-| "What do you want to change?" strip (variant C) on the start page | Done |
-| Cards with live values (variant A) on a page per group | Done for sections whose value is a short fact (Field mode, Map, Data hub, Finance hub, Interface); the others show the where-used line |
-| Dot on a sidebar item and "Changed" badge on a card when the section differs from the shipped default | Done for the interface-seed sections (Dashboard, Field mode, Map, Data hub, Finance hub, Interface) and, through the read-only `GET /settings/defaults` (migration 9410, same permission as the existing settings reads, default = the first audit row's `before` per key), for every section whose save writes a keyed setting: Screens (dashboard, goals, tables, daily plan, pm-schedules, login page, interface), Alerts (policy, threads, mail, outbound, access requests), Workflow (freeze, idle, board), SLA (calendar), Registers (recycle, contractors, order warnings, derive, team scope), Documents (forms, archive, media), Data (imports, historical, export, structure, quality, reset, training), and the Identity tab. A setting never saved, or changed by a migration without an audit row, is not listed. The remaining sections show no dot, each for one of three reasons: they save to their own table with their own audit entity, not a keyed setting (Studio, register columns and lists and custom registers, SLA rule sets, weight sets, the issue-task map, number sequences, document types, template mappings, alert rules and the automation centre, link triggers); they only read (start checklist, counts, config changes, system health, matrix coverage and simulate, document search index); or they hold a personal choice with no organization default (records view, motion, push subscriptions). The Security tab stays out by decision |
-| Sticky save bar, Review list with the old and new value of each control, reason once, one "N settings saved" toast, unsaved banner, the page's own Save button hidden while the bar shows | Done on every Settings page that keeps a draft and saves it (they all register with the unsaved-changes guard; 11 pages were added to it in this change). Not on the Security tab. The review reads the page's controls (switches, radio groups, selects, inputs); rows added, removed or moved are listed as the page's name |
-| Not draft-and-save, so no bar (own dialog or own action, with reason): alert-rule editor, export schedules, issue-task map, SLA task exceptions, weight sets, Rules (two forms), Document marks (own reason box) | Unsuitable: each save is one dialog action, not a draft of the page |
-| Usage-count "popular" list | Not done on purpose (needs usage counting, not approved) |
+## S2-4 — layout, save bar, PMO group
+
+- The Settings home page (welcome, goals, stars, attention, recent) is the index route; "All settings" stays at `/admin/settings/all`.
+- Groups: core (workflow, sla, registers, documents), experience (screens, alerts, mail, connect), administration (client-setup, data, access, identity, security, ai), pmo (the pmo tab: overview, export, allocation, reports, advanced).
+- The save bar (`SettingsSaveBar`) lists every dirty Settings page and saves through each page's own `onSave`. The two dirty-only pages above (ExpiryRadar, WarehouseLots) are shown as "cannot be saved from here". The Security tab keeps its own controls and never gets the bar.
+- Every Settings page's Save button carries `data-sui-save`, hidden while the save bar is on screen (CSS rule in `styles/settingsUi.css`).
+- The star toggle (`settings-star`) on every section stores the starred sections in the person's server draft `form.viewpref.settings-stars` (max 12).
+
+- `ApiPerfSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
+- `ApprovalEngineSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+- `UpdaterRemote.tsx` — registered without onSave (dirty-only; saves through its own test-then-save buttons).
+
+- `ClientErrorSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
+- `SystemHealth.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
+- `SettingsCoverage.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).

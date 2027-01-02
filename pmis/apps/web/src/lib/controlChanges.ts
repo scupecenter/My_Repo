@@ -1,4 +1,4 @@
-import type { PendingChange } from '@/components/SaveBar';
+import type { PendingChange } from './pendingChange';
 
 /**
  * Records what a person changed in the controls of a Settings page (old and new value, with the name of the control) for the save bar's Review list.
@@ -11,7 +11,7 @@ const CONTROL = 'input:not([type=password]):not([type=file]):not([type=hidden]),
 
 const textOf = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-export function labelOf(el: Element): string {
+function labelOf(el: Element): string {
   const own = el.getAttribute('aria-label');
   if (own) return own;
   const by = el.getAttribute('aria-labelledby');
@@ -32,24 +32,33 @@ function reader(el: Element, onOff: [string, string]): () => string {
   if (el instanceof HTMLInputElement && el.type === 'checkbox') return () => (el.checked ? onOff[0] : onOff[1]);
   if (el instanceof HTMLSelectElement) return () => textOf(el.selectedOptions[0]) || el.value;
   const v = el as HTMLInputElement | HTMLTextAreaElement;
-  return () => (v.value === '' ? '-' : v.value.length > 60 ? `${v.value.slice(0, 57)}...` : v.value);
+  return () => (v.value === '' ? '-' : v.value.length > 60 ? `${v.value.slice(0, 59)}…` : v.value);
 }
 
 export function createRecorder(root: HTMLElement, onOff: [string, string], onChange: () => void) {
   const seen = new Map<Element, Entry>();
+  let stopped = false;
+  let scheduled = false;
+  // The old value is noted synchronously in the capture phase, but the owner is told only after the event has
+  // finished: telling it during capture re-renders the panel before the page's own handler reads the control,
+  // which resets a controlled field (the save bar's reason) back to its previous value and the typed text is lost.
+  const notify = () => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => { scheduled = false; if (!stopped) onChange(); });
+  };
   const note = (t: EventTarget | null) => {
     const hit = (t as Element | null)?.closest?.(CONTROL);
     if (!hit || !root.contains(hit) || hit.closest('[data-sui-skip]')) return;
     const target = hit.closest('[role=radiogroup]') ?? hit;
     if (!seen.has(target)) { const read = reader(target, onOff); seen.set(target, { label: labelOf(target), base: read(), read, el: target }); }
-    setTimeout(onChange, 0);
+    notify();
   };
   const evs = ['focusin', 'pointerdown', 'keydown'] as const;
   const h = (e: Event) => note(e.target);
   evs.forEach((n) => root.addEventListener(n, h, true));
-  // Never inside the event itself: a page render between the capture and the page's own handler puts the old value back into a controlled field
-  // (the save bar's own reason box), so the next keystroke is lost. The bar's own controls are not recorded at all.
-  const after = (e: Event) => { if ((e.target as Element | null)?.closest?.('[data-sui-skip]')) return; setTimeout(onChange, 0); };
+  // Controls marked data-sui-skip (the save bar itself, whose reason is not a setting change) never notify either.
+  const after = (e: Event) => { if (!(e.target as Element | null)?.closest?.('[data-sui-skip]')) notify(); };
   root.addEventListener('input', after, true); root.addEventListener('change', after, true); root.addEventListener('click', after, true);
   return {
     list(): PendingChange[] {
@@ -59,6 +68,6 @@ export function createRecorder(root: HTMLElement, onOff: [string, string], onCha
       return out;
     },
     clear() { seen.clear(); },
-    stop() { evs.forEach((n) => root.removeEventListener(n, h, true)); root.removeEventListener('input', after, true); root.removeEventListener('change', after, true); root.removeEventListener('click', after, true); },
+    stop() { stopped = true; evs.forEach((n) => root.removeEventListener(n, h, true)); root.removeEventListener('input', after, true); root.removeEventListener('change', after, true); root.removeEventListener('click', after, true); },
   };
 }

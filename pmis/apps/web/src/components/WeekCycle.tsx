@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
-import { ArrowRightLeft, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Circle, Lock, Triangle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useDailyPlan, useDailyPlanOps, type DailyPlanDay } from '@/api/dailyPlan';
@@ -8,8 +8,9 @@ import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
+import { LoadingSkeleton } from './States';
 
-const GLYPH: Record<CellState, string> = { none: '', planned: '●', below: '▲', done: '✓' };
+const GLYPH: Record<CellState, ReactNode> = { none: null, planned: <Circle size={10} fill="currentColor" aria-hidden />, below: <Triangle size={10} fill="currentColor" aria-hidden />, done: <Check size={12} aria-hidden /> };
 const TONE: Record<CellState, string> = { none: 'text-mute', planned: 'bg-accentSoft text-accentText', below: 'bg-lateBg text-lateInk', done: 'bg-doneBg text-doneInk' };
 
 /** The carry-over of one day: the rows below target that the next working day does not have yet, added there with the daily plan's own add-site call. */
@@ -83,6 +84,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
+          <caption className="sr-only">{t('week.title')}</caption>
           <thead>
             <tr className="text-mute">
               <th className="p-1 text-start">{t('week.site')}</th>
@@ -109,7 +111,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
                 })}
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? t('common.loading') : t('week.empty')}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? <LoadingSkeleton rows={1} testid="week-loading" /> : t('week.empty')}</td></tr>}
           </tbody>
         </table>
       </div>

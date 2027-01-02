@@ -1,0 +1,9 @@
+{
+  "snagState": {
+    "open": "Open",
+    "fix_submitted": "Fix uploaded",
+    "in_review": "Waiting for L2",
+    "closed": "Closed",
+    "cancelled": "Cancelled"
+  }
+}
