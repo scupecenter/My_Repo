@@ -174,6 +174,7 @@ import { DataHubSettings } from './DataHubSettings';
 import { ConnectMobileSettings } from './ConnectMobileSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
 import { AttendanceSettings } from './AttendanceSettings';
+import { ImportWizardSettings } from './ImportWizardSettings';
 import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { FieldFormsSettings } from './FieldFormsSettings';
 import { MapSettings } from './MapSettings';
@@ -782,6 +783,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="imports" replace />} />
           <Route path="imports" element={<><Imports /><DocumentEngineSettingsCard /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
+          <Route path="import_wizard" element={<ImportWizardSettings />} />
           <Route path="engines-hub" element={<Suspense fallback={null}><EnginesHubPage /></Suspense>} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />

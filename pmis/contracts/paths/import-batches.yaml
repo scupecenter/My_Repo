@@ -64,9 +64,17 @@
                 file: {type: string, format: binary}
                 template_id: {type: string, description: The template the user selected.}
                 task_id: {type: string, format: uuid, description: 'Set when uploading from beside a task (per-task template). The batch response then carries `task_id` and its `site_id`; the template must be one the task uses, else 422.'}
-                mode: {type: string, enum: [submit, draft], default: submit, description: 'Q206 (0.12.8): `draft` = Save Draft / Planning (stream templates and the Master sheet only; a register file is always submitted, 422 otherwise).'}
+                action: {type: string, enum: [wizard], description: 'FR-16 import wizard on this door: with template_id and mode analyse|file it proposes column mapping/cleanups (analyse, 200 ImportWizardAnalysis) or answers the cleaned .xlsx (file); stores nothing, starts no batch.'}
+                mapping: {type: string, maxLength: 4000, description: 'Wizard: JSON {template column code: source column index or null}.'}
+                fix_kinds: {type: string, maxLength: 100, description: 'Wizard file mode: comma-separated fix kinds; absent = every switched-on kind.'}
+                mode: {type: string, enum: [submit, draft, analyse, file], default: submit, description: 'Q206 (0.12.8): `draft` = Save Draft / Planning (stream templates and the Master sheet only; a register file is always submitted, 422 otherwise).'}
                 historical_load_reason: {type: string, minLength: 3, maxLength: 2000, description: 'Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader).'}
       responses:
+        '200':
+          description: 'Wizard analyse: the proposal (nothing stored). Wizard file: the cleaned .xlsx.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportWizardAnalysis'}
         '202':
           description: 'Accepted. A file up to 4 times `imports.async_rows` data rows (default 200) is staged in the request, so the batch is already `validated`. A bigger file (0.15.3) answers the upload in status `parsing` with its `progress`; its batches follow in the background. `job_id` stays null.'
           headers:

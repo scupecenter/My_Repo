@@ -71270,6 +71270,7 @@ export interface components {
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
             view_pills: components["schemas"]["UiViewPills"];
+            import_wizard: components["schemas"]["UiImportWizard"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -71285,6 +71286,52 @@ export interface components {
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
         };
+        ImportWizardAnalysis: {
+            template_id: string;
+            sheet: string;
+            header_row: number;
+            rows: number;
+            settings: components["schemas"]["UiImportWizard"];
+            mapping: {
+                code: string;
+                header: string;
+                source: number | null;
+                source_header: string | null;
+                /** @enum {string|null} */
+                how: "exact" | "alias" | "similar" | null;
+                score: number;
+            }[];
+            unmapped_source: {
+                index: number;
+                header: string;
+            }[];
+            fixes: {
+                /** @enum {string} */
+                kind: "whitespace" | "date" | "number" | "yes_no" | "list";
+                count: number;
+                examples: {
+                    kind: string;
+                    before: string;
+                    after: string;
+                }[];
+            }[];
+            unmatched_values: {
+                column: string;
+                value: string;
+                count: number;
+                suggestions: {
+                    option: string;
+                    score: number;
+                }[];
+            }[];
+        };
+        /** @description 0.15.1423: FR-16, the smart import wizard (Settings > Data > Import wizard). Each kind of proposal is off by default. */
+        UiImportWizard: {
+            auto_map?: boolean;
+            cleanup?: boolean;
+            match_lists?: boolean;
+        };
+        /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
             new_badge?: components["schemas"]["UiNewBadge"];
@@ -71309,6 +71356,7 @@ export interface components {
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
             view_pills?: components["schemas"]["UiViewPills"];
+            import_wizard?: components["schemas"]["UiImportWizard"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
@@ -152103,13 +152151,25 @@ export interface operations {
                      * @default submit
                      * @enum {string}
                      */
-                    mode?: "submit" | "draft";
+                    action?: "wizard";
+                    mapping?: string;
+                    fix_kinds?: string;
+                    mode?: "submit" | "draft" | "analyse" | "file";
                     /** @description Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader). */
                     historical_load_reason?: string;
                 };
             };
         };
         responses: {
+            /** @description Wizard analyse: the proposal (nothing stored). Wizard file: the cleaned .xlsx. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportWizardAnalysis"];
+                };
+            };
             /** @description Accepted. A file up to 4 times `imports.async_rows` data rows (default 200) is staged in the request, so the batch is already `validated`. A bigger file (0.15.3) answers the upload in status `parsing` with its `progress`; its batches follow in the background. `job_id` stays null. */
             202: {
                 headers: {

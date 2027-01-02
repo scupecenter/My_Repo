@@ -375,6 +375,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/custom-registers/:key'],
   ['post', '/custom-registers/:key/enable'],
   ['post', '/import-batches'],
+  // 0.15.1423 (migration 1423): the import wizard of a register template
   ['get', '/import-batches/:id'],
   ['get', '/import-batches/:id/rows'],
   ['get', '/import-batches/:id/error-report'],

@@ -66,6 +66,7 @@ export function TemplatesPage() {
             onClick={() => set('tab', k === 'templates' ? '' : k)}>{t(`tpl.tab_${k}`)}</button>
         ))}
         <Link to="/data-hub/document-engine" data-testid="tpl-tab-document-engine" className="px-3 py-2 text-sm font-semibold text-mute">{t('documentEngine.title')}</Link>
+        <Link to="/templates/wizard" data-testid="tpl-wizard-link" className="px-3 py-2 text-sm font-semibold text-mute">{t('wizard.title')}</Link>
       </div>
       {tab === 'templates' && <section aria-labelledby="tpl-cat" className="mb-6">
         <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>

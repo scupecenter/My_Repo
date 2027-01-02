@@ -9,6 +9,7 @@ import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
+import { ImportWizardService } from './import-wizard.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
 import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { downloadHeaders } from '../documents/naming';
@@ -39,6 +40,7 @@ export class TemplatesController {
     return this.templates.changes(auth, templateId, n(from), n(to));
   }
 
+
   @ExportAction({ category: 'templates' })
   @Get(':templateId/download')
   async download(
@@ -55,6 +57,7 @@ export class TemplatesController {
 @Controller('import-batches')
 export class ImportBatchesController {
   constructor(
+    private readonly wizard: ImportWizardService,
     private readonly imports: ImportService,
     private readonly idem: IdempotencyService,
     private readonly locks: SiteLocksService,
@@ -78,6 +81,19 @@ export class ImportBatchesController {
     @Auth() auth: AuthContext, @Upload() file: UploadedFile | undefined, @Body() body: unknown, @Req() req: Request & { id?: string },
     @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response,
   ) {
+    // FR-16 (register templates): the import wizard rides this door as {action: 'wizard', template_id, mode: 'analyse'|'file'}; it stores nothing and starts no batch.
+    const b = (typeof body === 'object' && body !== null ? body : {}) as { action?: unknown; template_id?: unknown; mode?: unknown };
+    if (b.action === 'wizard') {
+      const templateId = typeof b.template_id === 'string' ? b.template_id : '';
+      if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
+      res.status(200);
+      if (b.mode === 'file') {
+        const { buffer, fileName } = await this.wizard.file(auth, templateId, file, body);
+        downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
+        return new StreamableFile(buffer);
+      }
+      return this.wizard.analyse(auth, templateId, file, body);
+    }
     const fp = { sha: file ? createHash('sha256').update(file.buffer).digest('hex') : null, body };
     const dto = await this.idem.run(auth.user.id, 'uploadImportBatch', key, fp, () => this.imports.upload(auth, file, body, req.id));
     res.setHeader('ETag', etagHeader(dto.version as number));

@@ -391,5 +391,6 @@
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_pmo_methodology-agile": "المنهجية والأجايل",
-  "settings.section_security_trust": "الثقة والتوقيع"
+  "settings.section_security_trust": "الثقة والتوقيع",
+  "section_data_import_wizard": "معالج الاستيراد"
 }

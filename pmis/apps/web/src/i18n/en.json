@@ -10461,6 +10461,11 @@
     "type_bool": "Yes / no",
     "group": "Warehouse"
   },
+  "auto_map": "Propose a column for each template column (by name, alternative name or likeness)",
+  "cleanup": "Propose small fixes: spaces, dates and numbers",
+  "match_lists": "Propose the closest list value, and Yes or No for yes/no columns",
+  "note": "Proposals the import wizard makes for a register file. Off by default. The wizard only proposes and writes a cleaned file; you upload it through the normal upload, so every rule runs again.",
+  "title": "Smart import",
   "kb": {
     "title": "Knowledge Base",
     "subtitle": "Standard operating procedures: how work is done, each tied to its screen.",
@@ -19279,6 +19284,7 @@
     "next_help": "A whole number from 1. The database refuses a value that would repeat a number already issued.",
     "region_code": "Region code"
   },
+  "section_data_import_wizard": "Import wizard",
   "settings": {
     "home": "Settings",
     "group_core": "Core",
@@ -22200,9 +22206,6 @@
     "group_team": "Team",
     "average": "average"
   },
-  "title": {
-    "product": "Workspace"
-  },
   "tmap": {
     "title": "Template mapping",
     "subtitle": "Which task field each template column and Master column carries, and the values of other files that mean a role or a region. Every change needs a reason and issues the next template version.",
@@ -23196,16 +23199,7 @@
     "support_open": "Open support centre",
     "test_required": "Run Test on this exact feed config first; its fingerprint is binding on save."
   },
-  "upload": {
-    "title": "Checking the uploaded file",
-    "hint": "Big files are checked part by part. Nothing is sent into the flow until you open the batch and send it.",
-    "stop": "Stop checking",
-    "stopped": "The check of the file was stopped.",
-    "failed": "The file could not be checked.",
-    "failed_parts_one": "{{count}} part was staged before it stopped; it is listed in the batches.",
-    "failed_parts_other": "{{count}} parts were staged before it stopped; they are listed in the batches.",
-    "done": "The file was checked. Open the batch of each part."
-  },
+  "upload": "Upload a file",
   "userIdentity": {
     "open": "Edit name and ID",
     "title": "Edit {{name}}",
@@ -24182,6 +24176,43 @@
     "f_body_note": "A line starting with # is a heading and a line starting with - is a bullet.",
     "f_sites": "Sites this page is about"
   },
+  "analyse": "Check the file",
+  "choose": "Choose a template",
+  "download": "Download the cleaned file",
+  "error": "The file could not be checked.",
+  "fix_count": "{{n}} cells",
+  "fix_date": "Dates",
+  "fix_list": "List values",
+  "fix_number": "Numbers",
+  "fix_whitespace": "Spaces",
+  "fix_yes_no": "Yes / No",
+  "fixes_title": "Proposed fixes",
+  "map_title": "Column to column",
+  "no_match": "no close value",
+  "none_open": "No upload is waiting.",
+  "none_sent": "Nothing is waiting for approval.",
+  "not_mapped": "Not mapped",
+  "open_names": "Open the review queue",
+  "panel_note": "For a register template. Choose your own file; the wizard proposes which column goes where and what to fix, and gives you a cleaned file to upload in step 1.",
+  "panel_title": "Check a file first",
+  "pick_file": "File (.xlsx)",
+  "register_only": "The wizard works on register templates. The other kinds use the plain upload.",
+  "rows_found": "{{n}} data rows read from sheet {{sheet}}",
+  "step1": "Upload",
+  "step1_note": "Pick the approved template and upload the filled file. The same checks as the Templates page apply.",
+  "step2": "Names",
+  "step2_note": "Names a file wrote for a site, a contractor or a person wait here for a decision. Nothing is linked by itself.",
+  "step3": "Check and fix",
+  "step3_note": "Your uploads that were not sent. Open one to fix refused rows, approve the valid rows or download the error report.",
+  "step4": "Sent for approval",
+  "step4_note": "Uploads sent into the approval flow.",
+  "subtitle": "One place to walk an import: upload, names, fix, approve. Each step opens the screen that does the work.",
+  "switches_off": "No proposal is switched on. An administrator turns them on in Settings > Data > Import wizard; only columns with the same name are matched until then.",
+  "template": "Template",
+  "then_upload": "Then upload the cleaned file in step 1. Every rule runs again on it.",
+  "unmatched_hint": "{{value}} ({{n}} times): {{close}}",
+  "unmatched_title": "Values that are not in the list",
+  "unused_title": "Columns of your file that nothing uses",
   "workload": {
     "title": "Workload",
     "subtitle": "Open and late tasks per person, in the regions you can see.",

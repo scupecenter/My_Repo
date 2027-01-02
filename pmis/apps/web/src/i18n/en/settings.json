@@ -391,5 +391,6 @@
   },
   "settings.section_pmo_cycle": "PMO cycle",
   "settings.section_pmo_methodology-agile": "Methodology and Agile",
-  "settings.section_security_trust": "Trust and signing"
+  "settings.section_security_trust": "Trust and signing",
+  "section_data_import_wizard": "Import wizard"
 }
