@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useReportsSettings, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
+import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
+
+type Fmt = 'csv' | 'pdf' | 'email';
+const FORMATS: Fmt[] = ['csv', 'pdf', 'email'];
+interface Draft { logo: boolean; header_en: string; header_ar: string; formats: Record<string, Fmt[]>; row_limit: string; hidden: string[]; retention_days: string }
+const from = (c: Cfg): Draft => ({ logo: c.logo, header_en: c.header_en, header_ar: c.header_ar, formats: c.formats as Record<string, Fmt[]>, row_limit: String(c.row_limit), hidden: c.hidden, retention_days: String(c.retention_days) });
+const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
+
+/**
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1848): the logo and header of a report, the formats each role may use (a role not
+ * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
+ * signed in sees the values; a System Admin or an all-regions delegate of settings edit changes them with a reason (audited). The defaults are today's behaviour.
+ */
+export function ReportsSettingsScreen() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useReportsSettings(), set = useSetReportsSettings();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="rs-loading" />;
+  const cur = q.data;
+  const d = draft ?? from(cur);
+  const ar = i18n.language === 'ar';
+  const upd = (p: Partial<Draft>) => setDraft({ ...d, ...p });
+  const valid = whole(d.row_limit, 100, 5000) && whole(d.retention_days, 30, 3650) && d.header_en.length <= 120 && d.header_ar.length <= 120;
+  const body = { logo: d.logo, header_en: d.header_en.trim(), header_ar: d.header_ar.trim(), formats: d.formats, row_limit: Number(d.row_limit), hidden: d.hidden, retention_days: Number(d.retention_days) };
+  const dirty = draft !== null && valid && JSON.stringify(body) !== JSON.stringify({ ...from(cur), row_limit: cur.row_limit, retention_days: cur.retention_days, header_en: cur.header_en, header_ar: cur.header_ar });
+  const toggleFormat = (role: string, f: Fmt) => {
+    const now = d.formats[role] ?? FORMATS;
+    const next = now.includes(f) ? now.filter((x) => x !== f) : [...now, f];
+    const formats = { ...d.formats };
+    if (next.length === FORMATS.length) delete formats[role]; else formats[role] = FORMATS.filter((x) => next.includes(x));
+    upd({ formats });
+  };
+  const when = cur.updated_at ? new Date(cur.updated_at).toLocaleString(ar ? 'ar-LY-u-nu-latn' : 'en-GB') : null;
+  const off = !cur.can_edit;
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-reports-settings">
+      <h2 className="font-bold">{t('reportSettings.title')}</h2>
+      <p className="text-sm text-mute">{t('reportSettings.note')}</p>
+      <fieldset className="space-y-2" disabled={off}>
+        <legend className="font-semibold">{t('reportSettings.header')}</legend>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="rs-logo" checked={d.logo} onChange={(e) => upd({ logo: e.target.checked })} />{t('reportSettings.logo')}</label>
+        <label className="block text-sm">{t('reportSettings.header_en')}<input className="input block w-full" maxLength={120} data-testid="rs-header-en" value={d.header_en} onChange={(e) => upd({ header_en: e.target.value })} /></label>
+        <label className="block text-sm">{t('reportSettings.header_ar')}<input className="input block w-full" dir="rtl" maxLength={120} data-testid="rs-header-ar" value={d.header_ar} onChange={(e) => upd({ header_ar: e.target.value })} /></label>
+      </fieldset>
+      <fieldset className="space-y-2" disabled={off}>
+        <legend className="font-semibold">{t('reportSettings.formats')}</legend>
+        <p className="text-xs text-mute">{t('reportSettings.formats_note')}</p>
+        <table className="text-sm"><tbody>
+          {cur.roles.map((r) => (
+            <tr key={r.code} data-testid={`rs-role-${r.code}`}>
+              <td className="pe-4 py-1">{(ar && r.name_ar) || r.name_en}</td>
+              {FORMATS.map((f) => (
+                <td key={f} className="pe-3"><label className="flex items-center gap-1"><input type="checkbox" data-testid={`rs-fmt-${r.code}-${f}`} checked={(d.formats[r.code] ?? FORMATS).includes(f)} onChange={() => toggleFormat(r.code, f)} />{t(`reportSettings.fmt_${f}`)}</label></td>
+              ))}
+            </tr>))}
+        </tbody></table>
+      </fieldset>
+      <fieldset className="grid gap-3 sm:grid-cols-2" disabled={off}>
+        <label className="block text-sm">{t('reportSettings.row_limit')}<input className="input block w-full" type="number" min={100} max={5000} dir="ltr" data-testid="rs-row-limit" aria-invalid={!whole(d.row_limit, 100, 5000)} value={d.row_limit} onChange={(e) => upd({ row_limit: e.target.value })} /></label>
+        <label className="block text-sm">{t('reportSettings.retention')}<input className="input block w-full" type="number" min={30} max={3650} dir="ltr" data-testid="rs-retention" aria-invalid={!whole(d.retention_days, 30, 3650)} value={d.retention_days} onChange={(e) => upd({ retention_days: e.target.value })} /></label>
+      </fieldset>
+      <fieldset className="space-y-1" disabled={off}>
+        <legend className="font-semibold">{t('reportSettings.hidden')}</legend>
+        <p className="text-xs text-mute">{t('reportSettings.hidden_note')}</p>
+        {cur.reports.map((r) => (
+          <label key={r.key} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`rs-hide-${r.key}`} checked={d.hidden.includes(r.key)}
+            onChange={(e) => upd({ hidden: e.target.checked ? [...d.hidden, r.key] : d.hidden.filter((k) => k !== r.key) })} />{ar ? r.title_ar : r.title_en}</label>))}
+      </fieldset>
+      {!valid && <p role="alert" className="text-sm text-lateInk" data-testid="rs-error">{t('reportSettings.range')}</p>}
+      <p className="text-xs text-mute" data-testid="rs-updated">
+        {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
+      </p>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="rs-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="rs-readonly">{t('importsSettings.readonly')}</p>}
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, body: { ...body, reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="rs-dialog" title={t('reportSettings.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, body: { ...body, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('reportSettings.confirm')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
