@@ -843,6 +843,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/phone-change-requests'],
   ['post', '/phone-change-requests/:id/decide'],
   ['post', '/sites/:id/change-proposals'],
+  ['post', '/sites/:id/date-proposals'],
+  // Contract 0.12.12 (P10): saved views on the server and the caller's drafts (apps/api: views; migration 0065).
   ['get', '/saved-views'],
   ['post', '/saved-views'],
   ['post', '/saved-views/import'],
