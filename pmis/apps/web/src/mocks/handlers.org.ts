@@ -49,7 +49,7 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   thread_mark: cthMarkOf(t, x),
   system_kind: x.system_kind ?? null, system_message_id: x.system_message_id ?? null,
 });
-/** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
+/** M2 (0.15.8057): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
 const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as 'creator_admin' | 'any_member', allow_rename: true, allow_archive: true };
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated!.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
@@ -661,7 +661,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M2 (0.15.2110): channels
+  // ---- M2 (0.15.8057): channels
   http.get(`${B}/messages/channels/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(channelsFeaturesState());
@@ -682,7 +682,7 @@ export const orgHandlers = [
     O().channelsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(channelsFeaturesState());
   }),
-  // ---- M3 (0.15.2120): meetings
+  // ---- M3 (0.15.8059): meetings
   http.get(`${B}/meetings/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(meetingsFeaturesState());
@@ -944,7 +944,6 @@ export const orgHandlers = [
   // 8077: save (or, an empty body, clear) my draft. Mirrors the door: off 403, a stranger 404, archived/muted read-only
   // (a non-empty body 422; an empty still clears), over the character cap 422.
   http.put(`${B}/messages/threads/:id/draft`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
     if (!drOn()) return problem(403, 'action_forbidden', 'Drafts are off');
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
@@ -959,16 +958,11 @@ export const orgHandlers = [
     if (b.body.length > draftsFeaturesState().max_draft_chars) return problem(422, 'validation_failed', 'The draft is longer than the character limit');
     (O().messageDrafts[t.id] ??= {})[me] = { body: b.body, attachment_ids: b.attachment_ids ?? [], updated_at: now() }; save();
     return HttpResponse.json(threadBody(t, me));
-  }),
   http.get(`${B}/messages/link-previews/features`, () => {
-    const g = guard(); if (g) return g;
     const { enabled, max_previews_per_message, fetch_timeout_ms, cache_ttl_hours, allowed_schemes, blocked_domains, allowed_domains, show_images, previews_in_e2e_threads } = linkPreviewFeaturesState();
     return HttpResponse.json({ enabled, max_previews_per_message, fetch_timeout_ms, cache_ttl_hours, allowed_schemes, blocked_domains, allowed_domains, show_images, previews_in_e2e_threads });
-  }),
   http.get(`${B}/settings/connect-link-previews`, () => {
-    const g = guard(); if (g) return g;
     return HttpResponse.json(linkPreviewFeaturesState());
-  }),
   http.put(`${B}/settings/connect-link-previews`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
@@ -979,10 +973,7 @@ export const orgHandlers = [
     O().linkPreviewFeatures = { ...linkPreviewFeaturesDefault, ...(O().linkPreviewFeatures ?? {}), ...(b.value ?? {}) };
     O().linkPreviewFeaturesVersion = (O().linkPreviewFeaturesVersion ?? 1) + 1;
     O().linkPreviewFeaturesUpdated = { by: meId(), at: now() }; save();
-    return HttpResponse.json(linkPreviewFeaturesState());
-  }),
   http.post(`${B}/messages/:id/link-previews/hide`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
     if (!lpOn()) return problem(403, 'action_forbidden', 'Link previews are off');
     const me = meId(), found = findMsg(me, params.id as string);
     if (!found) return problem(404, 'not_found', 'The message is not available');
@@ -997,8 +988,8 @@ export const orgHandlers = [
     if (b.hidden) cur.add(hit); else cur.delete(hit);
     O().linkPreviewHides[found.x.id] = [...cur]; save();
     return HttpResponse.json(threadBody(found.t, me));
-  }),
   // 2121: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
+  // 8063: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
   // site's region against the session and write one audit row per read.
   http.get(`${B}/meetings/site/:siteId/minutes`, ({ params }) => {
     const g = guard(); if (g) return g;

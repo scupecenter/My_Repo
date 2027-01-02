@@ -440,7 +440,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
           {m.attachments!.map((a) => (
-            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
+            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch((err: unknown) => { console.warn('[p1] swallowed error in Messages.tsx:', err instanceof Error ? err.name : 'unknown'); return undefined; }); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
           ))}
         </ul>
       )}
@@ -510,7 +510,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   );
 }
 
-/** M2 (2110): the channel header - members, add/remove (channel admin), rename, archive, mute and leave. Server doors enforce the rights; a refusal shows inline. */
+/** M2 (8057): the channel header - members, add/remove (channel admin), rename, archive, mute and leave. Server doors enforce the rights; a refusal shows inline. */
 function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
@@ -589,7 +589,7 @@ function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
   );
 }
 
-/** M2 (2110): start a channel - at least two other people, a subject and the first message. */
+/** M2 (8057): start a channel - at least two other people, a subject and the first message. */
 function NewChannelDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const nav = useNavigate();

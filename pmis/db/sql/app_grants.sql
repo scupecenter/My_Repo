@@ -78,15 +78,17 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_sessions FROM sham_app, pmis_app
 GRANT UPDATE (last_activity_at, stepup_at, current_screen, revoked_at, revoked_by, revoke_reason) ON user_sessions TO sham_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON departments, message_threads, message_participants, messages, announcements,
   announcement_targets, announcement_recipients, announcement_responses FROM sham_app, pmis_app;  -- 010: only through idm_*, msg_*, ann_*
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 2100: only through msg_* functions
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 2110: only through msg_set_thread_pref
+<<<<<<< HEAD
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_reactions FROM sham_app, pmis_app;  -- 8067: only through msg_react / msg_unreact
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_pins FROM sham_app, pmis_app;  -- 8069: only through msg_pin
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_previews FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_store
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_link_hides FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_hide
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_drafts FROM sham_app, pmis_app;  -- 8077: only through msg_draft_put
+=======
+>>>>>>> a4b3aa40089fb0b1daee883bd92beb5904cdf46b
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM sham_app, pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_reactions FROM sham_app, pmis_app;  -- 8067: only through msg_react / msg_unreact
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM sham_app, pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON time_entries, timesheet_weeks FROM sham_app, pmis_app;  -- 1452: written only through time_entry_set / time_timer_start / time_timer_stop / time_week_submit / time_week_decide (read through the row-level policies)
 REVOKE ALL ON company_score_history FROM sham_app, pmis_app;  -- 1181: frozen company scores are written only through admin_company_score_freeze / company_score_freeze_write and read through company_score_history_json
@@ -410,7 +412,6 @@ DO $$ BEGIN
   END IF;
   IF to_regprocedure('public.app_ctx_key_purge(interval)') IS NOT NULL THEN
     REVOKE EXECUTE ON FUNCTION public.app_ctx_key_purge(interval) FROM PUBLIC, sham_app, pmis_app;
-  END IF;
 END $$;
 
 -- 9998 reader doors, re-tightened on every deployment: the 110 suspected reader SECURITY DEFINER functions
@@ -436,13 +437,11 @@ DO $reader_guard$ BEGIN
         ELSIF p_kind IN ('signed', 'internal', 'producer') THEN
           IF public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN
             RAISE EXCEPTION '%: signed context required', p_name USING ERRCODE = 'insufficient_privilege';
-          END IF;
         ELSE
           RAISE EXCEPTION 'definer_door_guard: unknown kind %', p_kind;
         END IF;
       END $body$
     $guard$;
-  END IF;
 END $reader_guard$;
 REVOKE EXECUTE ON FUNCTION public.definer_door_guard(text, text) FROM PUBLIC;
 DO $guard_grants$
@@ -467,7 +466,6 @@ DECLARE
   patched integer := 0;
   skipped integer := 0;
   locked integer := 0;
-BEGIN
   FOR tier IN
     SELECT * FROM (VALUES
       ('user', ARRAY[
@@ -490,7 +488,6 @@ BEGIN
     'msg_external_expire_due', 'my_day_push_due', 'push_due', 'qc_notify_level', 'reg_notify_admins',
     'sec_log_session_expired', 'sla_escalation_notify', 'task_due_notify', 'weekly_digest_notify',
     'wf_notify_admins'
-      ]),
       ('signed', ARRAY[
     'approval_limit_holder', 'automation_flow_action_errs', 'automation_flow_recipients',
     'automation_notify_targets', 'automation_rule_errs', 'calc_stage_leads', 'client_setup_existing_id',
@@ -518,10 +515,8 @@ BEGIN
         EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
           EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f.sig);
-        END IF;
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
           EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f.sig);
-        END IF;
         locked := locked + 1;
         CONTINUE;
       END IF;
@@ -543,7 +538,6 @@ BEGIN
             E'\n  -- door rule (9998, tighten only): a signed context (only the API process can sign one) or the migration session; a bare session is refused.'
             || E'\n  IF public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN'
             || format(E'\n    RAISE EXCEPTION ''%s: signed context required'' USING ERRCODE = ''insufficient_privilege'';', f.proname)
-            || E'\n  END IF;'
         END;
         IF f.lanname = 'plpgsql' THEN
           -- the first BEGIN of the body (after AS $function$): exact, indented and same-line shapes all occur
@@ -564,24 +558,17 @@ GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions
           newdef := left(newdef, pos + 4) || door || substr(newdef, pos + 5);
         ELSIF f.lanname = 'sql' THEN
           -- a sql body cannot raise: the guard helper runs as its first statement, the original statement follows
-          pos := position('AS $function$' IN newdef);
-          IF pos = 0 THEN RAISE EXCEPTION '%: the body anchor was not found', f.proname; END IF;
           body := substr(newdef, pos + length('AS $function$'));
           body := left(body, length(body) - length(E'\n$function$'));
           newdef := left(newdef, pos - 1) || 'AS $function$'
                  || format(E'\n  -- door rule (9998, tighten only): guard first, original statement after.\n  SELECT public.definer_door_guard(%L, %L);', tier.kind, f.proname)
                  || body || E'\n$function$';
-        ELSE
           RAISE EXCEPTION '%: language % cannot carry the door rule', f.proname, f.lanname;
-        END IF;
         patched := patched + 1;
-      END IF;
       IF newdef <> def THEN
         EXECUTE newdef;
-      END IF;
       EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
     END LOOP;
-  END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
 REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group_links, sso_oidc_group_links, sso_saml_group_links, sso_ldap_group_links, sso_used_assertions, saml_idps FROM sham_app, pmis_app;  -- 9632/9633: SSO identities, login states, sign-in proofs, SCIM group links and SAML IdPs only through the sso_* / scim_group_* / saml_idp_* definer doors
@@ -594,15 +581,11 @@ DO $$ DECLARE t text; BEGIN
                            'external_assignments','external_submissions'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-    END IF;
-  END LOOP;
-END $$;
 
 -- ARC-03/08/19 (99999991-99999993): catalogue rows are migration-written only, the 13
 -- directly-writable ARC-08 tables write through their definer doors, and the RLS /
 -- definer-owner sweeps re-run on every deployment so a later carrier cannot reopen
 -- either hole (guarded: absent before those migrations).
-DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['cat_ui_feature','cat_ops_limit','cat_enum_item',
                            'cat_reset_table','cat_setting_key','engine_step',
                            'my_day_prefs','my_day_push_prefs','report_alert_conditions',
@@ -610,16 +593,10 @@ DO $$ DECLARE t text; BEGIN
                            'structural_lock_settings','entity_lock_kind_registers',
                            'record_suggestions','record_presence_settings',
                            'workflow_register_steps','wf_register_step_links'] LOOP
-    IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', t);
-    END IF;
-  END LOOP;
-END $$;
-DO $$ BEGIN
   IF to_regprocedure('public.rls_closure_sweep()') IS NOT NULL THEN PERFORM public.rls_closure_sweep(); END IF;
   IF to_regprocedure('public.definer_owner_sweep()') IS NOT NULL THEN PERFORM public.definer_owner_sweep(); END IF;
   IF to_regprocedure('public.rls_classification_sweep()') IS NOT NULL THEN PERFORM public.rls_classification_sweep(); END IF;
-END $$;
 
 -- ARC-20: apply cat_table_grant rows (guarded: absent before 99999991).
 -- to_regclass skips a row whose table a later carrier dropped (ARC-08/#4505
@@ -629,27 +606,19 @@ DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT tbl FROM public.cat_table_grant WHERE revoke_writes ORDER BY tbl LOOP
       IF to_regclass('public.' || r.tbl) IS NOT NULL THEN
         EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', r.tbl);
-      END IF;
-    END LOOP;
-  END IF;
-END $$;
 
 -- 99999987: settings_changed single owner, scoped layer. Fresh-install order
 -- runs 99999987 before 9152 creates settings_scoped, so the scoped trigger
 -- is re-asserted here on every deployment once both the table and the
 -- trigger function exist. Idempotent; a no-op before 99999987/9152.
-DO $$ BEGIN
   -- 99999987: re-assert the emit door stays closed to PUBLIC on databases that
   -- applied the migration before the REVOKE landed in it (trigger-internal).
   IF to_regprocedure('public.automation_settings_changed_emit(text,jsonb,jsonb,text,text,text,text)') IS NOT NULL THEN
     EXECUTE 'REVOKE EXECUTE ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) FROM PUBLIC';
-  END IF;
   IF to_regclass('public.settings_scoped') IS NOT NULL
      AND to_regprocedure('public.automation_settings_changed_trg()') IS NOT NULL THEN
     EXECUTE 'DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped';
     EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
-  END IF;
-END $$;
 
 -- Wave 0 0B (202612311242, Gemini ruling): the blanket grant above must not
 -- reopen the closed tables or the unchecked originals. Definer doors with
@@ -667,8 +636,6 @@ DO $$ DECLARE t text; f text; BEGIN
       'automation_event_outbox','pmo_content_library','intfw_connections'] LOOP
       IF to_regclass('public.' || t) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-      END IF;
-    END LOOP;
     FOREACH f IN ARRAY ARRAY[
       'public.notif_escalation_tick(timestamptz)',
       'public.automation_flow_conditions_match(uuid,uuid)',
@@ -680,9 +647,6 @@ DO $$ DECLARE t text; f text; BEGIN
       'public.wbs_templates_json()','public.pmo_content_library_json(text)'] LOOP
       IF to_regprocedure(f) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, sham_app, pmis_app', f);
-      END IF;
-    END LOOP;
-    FOREACH f IN ARRAY ARRAY[
       'public.log_audit_write_job(text,text,text,jsonb,jsonb,text)',
       'public.dashboard_target_policy_state()','public.pmo_plc_governance_settings_state()',
       'public.notifications_retention_tick()','public.activation_setting_json(text)',
@@ -704,10 +668,13 @@ DO $$ DECLARE t text; f text; BEGIN
       'public.report_subscription_count_json(uuid[])',
       'public.mail_send_guard(text)','public.meeting_carry_actions(uuid)',
       'public.log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean)'] LOOP
-      IF to_regprocedure(f) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
-      END IF;
-    END LOOP;
-  END IF;
-END $$;
+
+-- branch narrowing (kept from the branch on top of main, P-M1 dual form)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 8056: only through msg_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 8057: only through msg_set_thread_pref
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 8059: only through presence_set

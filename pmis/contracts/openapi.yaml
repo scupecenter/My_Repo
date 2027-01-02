@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -11157,7 +11156,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -11407,7 +11405,7 @@ paths:
       tags: [messages]
       operationId: renameChannel
       summary: Rename a channel
-      description: '0.15.2110. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.'
+      description: '0.15.8057. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.'
       x-db-path: msg_channel_rename
       requestBody:
         required: true
@@ -11480,7 +11478,7 @@ paths:
       tags: [messages]
       operationId: pinMessageThread
       summary: Pin or unpin a thread in my own list
-      description: '0.15.9864. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).'
+      description: '0.15.8069. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).'
       x-db-path: msg_thread_pin
       requestBody:
         required: true
@@ -11491,7 +11489,7 @@ paths:
               additionalProperties: false
               required: [on]
               properties:
-                'on': { type: boolean }
+                on: { type: boolean }
       responses:
         '204': { description: 'The pref is in force.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -11572,13 +11570,13 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  # ------------------------------------------------------------------ channels in Connect (0.15.2110, M2)
+  # ------------------------------------------------------------------ channels in Connect (0.15.8057, M2)
   /messages/channels:
     post:
       tags: [messages]
       operationId: startMessageChannel
       summary: Start a channel with at least two other people
-      description: '0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.'
+      description: '0.15.8057. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.'
       x-db-path: msg_start_channel
       requestBody:
         required: true
@@ -11592,7 +11590,6 @@ paths:
                 member_ids: { type: array, minItems: 2, maxItems: 500, items: { type: string, format: uuid } }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                external: { type: boolean, description: '0.15.9879. True opens an external channel (guests by email invite), irreversible; needs `connect.features.external_channels` and the inviter right. Guests join later, by invite.' }
                 attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' } }
       responses:
@@ -11630,7 +11627,7 @@ paths:
       tags: [messages]
       operationId: getChannelsFeatures
       summary: The channels switch and its options
-      description: '0.15.2110. Any signed-in user reads it.'
+      description: '0.15.8057. Any signed-in user reads it.'
       x-db-path: channels_features
       responses:
         '200':
@@ -11646,7 +11643,7 @@ paths:
       tags: [messages]
       operationId: addChannelMember
       summary: Add a member to a channel
-      description: '0.15.2110. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.'
+      description: '0.15.8057. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.'
       x-db-path: msg_channel_add
       requestBody:
         required: true
@@ -11676,7 +11673,7 @@ paths:
       tags: [messages]
       operationId: removeChannelMember
       summary: Remove a member from a channel
-      description: '0.15.2110. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.'
+      description: '0.15.8057. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.'
       x-db-path: msg_channel_remove
       responses:
         '200':
@@ -11695,7 +11692,7 @@ paths:
       tags: [messages]
       operationId: leaveChannel
       summary: Leave a channel myself
-      description: '0.15.2110. Access ends at once; a re-add restores the history.'
+      description: '0.15.8057. Access ends at once; a re-add restores the history.'
       x-db-path: msg_leave_thread
       responses:
         '204': { description: 'Left.' }
@@ -11708,7 +11705,7 @@ paths:
       tags: [messages]
       operationId: archiveChannel
       summary: Archive or restore a channel
-      description: '0.15.2110. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.'
+      description: '0.15.8057. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.'
       x-db-path: msg_channel_archive
       requestBody:
         required: true
@@ -11737,7 +11734,7 @@ paths:
       tags: [messages]
       operationId: setThreadPrefs
       summary: Mute a thread for me (optionally until a time)
-      description: '0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.'
+      description: '0.15.8057. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.'
       x-db-path: msg_set_thread_pref
       requestBody:
         required: true
@@ -11759,6 +11756,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  # ------------------------------------------------------------------ open messaging "Connect" (0.15.8056, M1)
   /messages/threads/{thread_id}/draft:
     parameters:
       - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -11809,7 +11807,7 @@ paths:
       tags: [messages]
       operationId: searchMessages
       summary: Chat search over the messages of my threads (door-backed)
-      description: '0.15.9863. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.'
+      description: '0.15.8068. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.'
       x-db-path: msg_search_json
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 1 } }
@@ -11834,7 +11832,7 @@ paths:
       tags: [messages]
       operationId: getConnectSearchFeatures
       summary: The chat search switch and paging options
-      description: '0.15.9863. Any signed-in user reads it; while `enabled` is false the search boxes do not show.'
+      description: '0.15.8068. Any signed-in user reads it; while `enabled` is false the search boxes do not show.'
       x-db-path: connect_search
       responses:
         '200':
@@ -11848,7 +11846,7 @@ paths:
       tags: [messages]
       operationId: getConnectPinsFeatures
       summary: The pins switch and caps
-      description: '0.15.9864. Any signed-in user reads it; while `enabled` is false no pin action shows.'
+      description: '0.15.8069. Any signed-in user reads it; while `enabled` is false no pin action shows.'
       x-db-path: connect_pins
       responses:
         '200':
@@ -13145,7 +13143,7 @@ paths:
       tags: [messages]
       operationId: getReactionsFeatures
       summary: The reactions switch and the emoji set
-      description: '0.15.9861. Any signed-in user reads it.'
+      description: '0.15.8067. Any signed-in user reads it.'
       x-db-path: messaging_reactions
       responses:
         '200':
@@ -13293,7 +13291,7 @@ paths:
       tags: [settings]
       operationId: getMessagingReactionsSettings
       summary: The reactions switches (Settings > Connect > Reactions)
-      description: '0.15.9861. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      description: '0.15.8067. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
       x-db-path: messaging_reactions_state
       responses:
         '200':
@@ -13306,7 +13304,7 @@ paths:
       tags: [settings]
       operationId: setMessagingReactionsSettings
       summary: Change the reactions switches
-      description: '0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.'
+      description: '0.15.8067. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.'
       x-db-path: admin_set_messaging_reactions
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -13337,7 +13335,7 @@ paths:
       tags: [settings]
       operationId: getConnectPinsSettings
       summary: Read the pins settings
-      description: '0.15.9864. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      description: '0.15.8069. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
       x-db-path: connect_pins_state
       responses:
         '200':
@@ -13350,7 +13348,7 @@ paths:
       tags: [settings]
       operationId: setConnectPinsSettings
       summary: Change the pins settings
-      description: '0.15.9864. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.'
+      description: '0.15.8069. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.'
       x-db-path: admin_set_connect_pins
       parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
@@ -14070,7 +14068,7 @@ paths:
       tags: [settings]
       operationId: getConnectSearchSettings
       summary: The chat search settings
-      description: '0.15.9863. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      description: '0.15.8068. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
       x-db-path: connect_search_state
       responses:
         '200':
@@ -14083,7 +14081,7 @@ paths:
       tags: [settings]
       operationId: setConnectSearchSettings
       summary: Change the chat search settings
-      description: '0.15.9863. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.'
+      description: '0.15.8068. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.'
       x-db-path: admin_set_connect_search
       parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
@@ -14152,13 +14150,13 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
-    # ------------------------------------------------------------------ meetings (0.15.2120, M3)
+    # ------------------------------------------------------------------ meetings (0.15.8059, M3)
   /meetings:
     get:
       tags: [meetings]
       operationId: listMeetings
       summary: My meetings, most recent start first
-      description: '0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).'
+      description: '0.15.8059. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).'
       parameters:
         - { name: past, in: query, schema: { type: boolean } }
         - { name: site_id, in: query, schema: { type: string, format: uuid } }
@@ -14180,7 +14178,7 @@ paths:
       tags: [meetings]
       operationId: createMeeting
       summary: Create a meeting and invite the participants
-      description: '0.15.2120. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.'
+      description: '0.15.8059. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.'
       x-db-path: meeting_create
       requestBody:
         required: true
@@ -14224,7 +14222,7 @@ paths:
       tags: [meetings]
       operationId: getMeetingsFeatures
       summary: The meetings switch and its options
-      description: '0.15.2120. Any signed-in user reads it.'
+      description: '0.15.8059. Any signed-in user reads it.'
       x-db-path: meetings_features
       responses:
         '200':
@@ -14238,7 +14236,7 @@ paths:
       tags: [meetings]
       operationId: getPresenceOf
       summary: The availability status of the given users
-      description: '0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
+      description: '0.15.8059 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
       x-db-path: presence_of
       parameters:
         - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, at most 200.' }
@@ -14256,7 +14254,7 @@ paths:
       tags: [meetings]
       operationId: listSiteMinutes
       summary: The meetings of a site for any site viewer
-      description: '0.15.2121 (owner decision 2026-12-03). Any caller whose session regions cover the site''s region reads the headers of every meeting of the site (`mine` flags the caller''s own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.'
+      description: '0.15.8063 (owner decision 2026-12-03). Any caller whose session regions cover the site''s region reads the headers of every meeting of the site (`mine` flags the caller''s own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.'
       x-db-path: meeting_site_minutes_list
       parameters:
         - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -14279,7 +14277,7 @@ paths:
       tags: [meetings]
       operationId: getMeeting
       summary: One meeting with participants, minutes and decisions
-      description: '0.15.2120. Participants and the organizer; 404 for anyone else (RLS).'
+      description: '0.15.8059. Participants and the organizer; 404 for anyone else (RLS).'
       responses:
         '200':
           description: The meeting.
@@ -14292,7 +14290,7 @@ paths:
       tags: [meetings]
       operationId: updateMeeting
       summary: Change a meeting
-      description: '0.15.2120. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.'
+      description: '0.15.8059. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.'
       x-db-path: meeting_update
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -14329,7 +14327,7 @@ paths:
       tags: [meetings]
       operationId: getSiteMeetingView
       summary: One meeting of a site with its minutes, for any site viewer
-      description: '0.15.2121 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.'
+      description: '0.15.8063 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.'
       x-db-path: meeting_site_minutes_read
       parameters:
         - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -14348,7 +14346,7 @@ paths:
       tags: [meetings]
       operationId: cancelMeeting
       summary: Cancel a meeting
-      description: '0.15.2120. The organizer. Invitees are notified `meeting_invite` with the cancellation.'
+      description: '0.15.8059. The organizer. Invitees are notified `meeting_invite` with the cancellation.'
       x-db-path: meeting_cancel
       requestBody:
         content:
@@ -14374,7 +14372,7 @@ paths:
       tags: [meetings]
       operationId: respondMeeting
       summary: Answer an invitation (RSVP)
-      description: '0.15.2120. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.'
+      description: '0.15.8059. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.'
       x-db-path: meeting_respond
       requestBody:
         required: true
@@ -14403,7 +14401,7 @@ paths:
       tags: [meetings]
       operationId: setMeetingMinutes
       summary: Write the minutes
-      description: '0.15.2120. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.'
+      description: '0.15.8059. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.'
       x-db-path: meeting_minutes_set
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -14434,7 +14432,7 @@ paths:
       tags: [meetings]
       operationId: addMeetingDecision
       summary: Record a decision of the meeting
-      description: '0.15.2120. A participant records a decision; it can then be linked to an existing task.'
+      description: '0.15.8059. A participant records a decision; it can then be linked to an existing task.'
       x-db-path: meeting_decision_add
       requestBody:
         required: true
@@ -14462,7 +14460,7 @@ paths:
       tags: [meetings]
       operationId: linkMeetingDecisionTask
       summary: Link a decision to an existing task
-      description: '0.15.2120. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.'
+      description: '0.15.8059. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.'
       x-db-path: meeting_decision_link_task
       requestBody:
         required: true
@@ -14485,7 +14483,7 @@ paths:
       tags: [meetings]
       operationId: setMyPresence
       summary: Set my availability status
-      description: '0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).'
+      description: '0.15.8059 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).'
       x-db-path: presence_set
       requestBody:
         required: true
@@ -14503,12 +14501,14 @@ paths:
         '204': { description: Set. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+
+# ------------------------------------------------------------------ announcements (0.4.0)
   /settings/channels-features:
     get:
       tags: [settings]
       operationId: getChannelsFeaturesSettings
       summary: The channels switches (Settings > Connect > Channels)
-      description: '0.15.2110. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      description: '0.15.8057. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
       x-db-path: channels_features_state
       responses:
         '200':
@@ -14521,7 +14521,7 @@ paths:
       tags: [settings]
       operationId: setChannelsFeaturesSettings
       summary: Change the channels switches
-      description: '0.15.2110. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.'
+      description: '0.15.8057. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.'
       x-db-path: admin_set_channels_features
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -14552,7 +14552,7 @@ paths:
       tags: [settings]
       operationId: getMeetingsFeaturesSettings
       summary: The meetings switches (Settings > Connect > Meetings)
-      description: '0.15.2120. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      description: '0.15.8059. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
       x-db-path: meetings_features_state
       responses:
         '200':
@@ -14565,7 +14565,7 @@ paths:
       tags: [settings]
       operationId: setMeetingsFeaturesSettings
       summary: Change the meetings switches
-      description: '0.15.2120. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.'
+      description: '0.15.8059. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.'
       x-db-path: admin_set_meetings_features
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -25620,7 +25620,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25631,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25648,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25665,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25682,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25719,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25736,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25755,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25772,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25791,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25810,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25827,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25846,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25865,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25882,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25899,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25916,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25929,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28958,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45723,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73629,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76632,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76694,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76704,79 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /messages/{message_id}/pin:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: pinMessage
+      summary: Pin or unpin a message in its thread
+      description: '0.15.8069. A participant of the thread, while `connect.features.pins` is on; in a channel only a channel admin unless `channel_pinners` is `everyone`. A pin shows in the Pinned panel and writes a content-free system line when `show_pin_event_in_thread` is on; re-pinning moves the pin to the top; unpinning removes it. 403 while off, by a non-participant, a muted non-admin against the channel rule, or on an archived channel; 404 for an unknown message; 422 for a tombstoned message or a full panel (`max_pinned_messages_per_thread`).'
+      x-db-path: msg_pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                on: { type: boolean }
+      responses:
+        '200':
+          description: The thread with the pins in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/{message_id}/reactions:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: reactToMessage
+      summary: React to a message
+      description: '0.15.8067. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.'
+      x-db-path: msg_react
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [emoji]
+              properties:
+                emoji: { type: string, minLength: 1, maxLength: 16 }
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: removeMyReaction
+      summary: Remove my reaction from a message
+      description: '0.15.8067. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).'
+      x-db-path: msg_unreact
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     cookieAuth:
@@ -86013,13 +86062,11 @@ components:
         last_author: { $ref: '#/components/schemas/UserRef' }
         reply_count: { type: integer }
         unread: { type: boolean }
-        kind: { type: string, enum: [direct, channel], description: 'A direct thread or a channel (0.15.2110).' }
-        is_external: { type: boolean, description: '0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible.' }
-        archived: { type: boolean, description: 'An archived channel is read only (0.15.2110).' }
-        member_count: { type: integer, description: 'The members of the thread (0.15.2110).' }
+        kind: { type: string, enum: [direct, channel], description: 'A direct thread or a channel (0.15.8057).' }
+        archived: { type: boolean, description: 'An archived channel is read only (0.15.8057).' }
+        member_count: { type: integer, description: 'The members of the thread (0.15.8057).' }
         last_deleted: { type: boolean, description: '0.15.8056: the newest message was deleted (tombstone); the preview is empty.' }
-        pinned: { type: boolean, description: '0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on.' }
-        draft: { oneOf: [{ $ref: '#/components/schemas/MessageDraftMark' }, { type: 'null' }], description: '0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off.' }
+        pinned: { type: boolean, description: '0.15.8069: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on.' }
     MessageAttachment:
       type: object
       required: [id, original_name, ext, mime_type, size_bytes]
@@ -86068,12 +86115,10 @@ components:
         links: { type: array, items: { $ref: '#/components/schemas/MessageLink' }, description: '0.15.8056.' }
         read_by: { type: array, items: { $ref: '#/components/schemas/MessageRead' }, description: '0.15.8056; only when the show_read_state option is on.' }
         mentions: { type: array, description: 'The participants this message mentions, as user refs.', items: { $ref: '#/components/schemas/UserRef' } }
-        reactions: { type: array, description: '0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none.', items: { $ref: '#/components/schemas/MessageReactionSummary' } }
-        pinned: { type: boolean, description: '0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked.' }
-        system_kind: { type: [string, 'null'], enum: [pin, unpin, null], description: '0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.' }
-        system_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9864: the message the system line is about.' }
-        thread_mark: { oneOf: [{ $ref: '#/components/schemas/ChannelThreadMark' }, { type: 'null' }], description: '0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off.' }
-        link_previews: { type: array, description: '0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload.', items: { $ref: '#/components/schemas/LinkPreview' } }
+        reactions: { type: array, description: '0.15.8067; only while the messaging.reactions switch is on; a tombstone carries none.', items: { $ref: '#/components/schemas/MessageReactionSummary' } }
+        pinned: { type: boolean, description: '0.15.8069; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked.' }
+        system_kind: { type: [string, 'null'], enum: [pin, unpin, null], description: '0.15.8069: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.' }
+        system_message_id: { type: [string, 'null'], format: uuid, description: '0.15.8069: the message the system line is about.' }
     MessagingFeatures:
       type: object
       additionalProperties: false
@@ -86105,7 +86150,7 @@ components:
             can_edit: { type: boolean }
     ChannelFeatures:
       type: object
-      description: '0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived.'
+      description: '0.15.8057 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived.'
       properties:
         enabled: { type: boolean }
         max_members: { type: integer, minimum: 3, maximum: 500, description: 'Including the creator.' }
@@ -86124,7 +86169,7 @@ components:
     MessageReactionSummary:
       type: object
       required: [emoji, count, mine, users]
-      description: '0.15.9861. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only).'
+      description: '0.15.8067. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only).'
       properties:
         emoji: { type: string }
         count: { type: integer, minimum: 1 }
@@ -86133,7 +86178,7 @@ components:
     ConnectSearch:
       type: object
       additionalProperties: false
-      description: '0.15.9863. The guarded setting `connect.features.search` (Settings > Connect > Search). Off by default. Every key optional in a write (merged); all present in a read.'
+      description: '0.15.8068. The guarded setting `connect.features.search` (Settings > Connect > Search). Off by default. Every key optional in a write (merged); all present in a read.'
       properties:
         enabled: { type: boolean }
         fuzzy: { type: boolean, description: 'The typo-tolerant trigram second pass.' }
@@ -86493,7 +86538,7 @@ components:
     ConnectPins:
       type: object
       additionalProperties: false
-      description: '0.15.9864. The guarded setting `connect.features.pins` (Settings > Connect > Pins). Off by default. Every key optional in a write (merged); all present in a read.'
+      description: '0.15.8069. The guarded setting `connect.features.pins` (Settings > Connect > Pins). Off by default. Every key optional in a write (merged); all present in a read.'
       properties:
         enabled: { type: boolean }
         max_pinned_messages_per_thread: { type: integer, minimum: 1, maximum: 100 }
@@ -86513,7 +86558,7 @@ components:
     MessagingReactions:
       type: object
       additionalProperties: false
-      description: '0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read.'
+      description: '0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read.'
       properties:
         enabled: { type: boolean }
         allowed_emojis: { type: array, minItems: 1, maxItems: 40, items: { type: string, minLength: 1, maxLength: 16 } }
@@ -86531,7 +86576,7 @@ components:
             can_edit: { type: boolean }
     MeetingFeatures:
       type: object
-      description: '0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed.'
+      description: '0.15.8059 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed.'
       properties:
         enabled: { type: boolean }
         allow_join_links: { type: boolean, description: 'Join links (Zoom, Google Meet, Teams or other) on meetings.' }
@@ -86593,7 +86638,7 @@ components:
         version: { type: integer }
     SiteMeetingSummary:
       type: object
-      description: '0.15.2121: one row of the site-level meetings list. `mine` = the caller organizes or attends it.'
+      description: '0.15.8063: one row of the site-level meetings list. `mine` = the caller organizes or attends it.'
       required: [id, title, starts_at, ends_at, status, has_minutes, minutes_at, mine]
       properties:
         id: { type: string, format: uuid }
@@ -86606,7 +86651,7 @@ components:
         mine: { type: boolean }
     SiteMeetingView:
       type: object
-      description: '0.15.2121: the site-level minutes read - the meeting header and the minutes, no participants or decisions.'
+      description: '0.15.8063: the site-level minutes read - the meeting header and the minutes, no participants or decisions.'
       required: [id, title, body, site_id, starts_at, ends_at, status, minutes, minutes_at, minutes_by]
       properties:
         id: { type: string, format: uuid }
@@ -86651,14 +86696,14 @@ components:
     PresenceEntry:
       type: object
       required: [status, message]
-      description: '0.15.2120 (M3; the M7 picker). One availability status. An expired `until` reads as available.'
+      description: '0.15.8059 (M3; the M7 picker). One availability status. An expired `until` reads as available.'
       properties:
         status: { type: string, enum: [available, busy, away, dnd] }
         message: { type: [string, 'null'], maxLength: 140 }
     MessageSearchHit:
       type: object
       required: [message_id, thread_id, thread_subject, author, created_at, body, ranges, fuzzy, has_attachment, has_link, has_voice]
-      description: '0.15.9863. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass.'
+      description: '0.15.8068. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass.'
       properties:
         message_id: { type: string, format: uuid }
         thread_id: { type: string, format: uuid }
@@ -86674,7 +86719,7 @@ components:
     MessageSearchPage:
       type: object
       required: [hits, next_cursor, fuzzy]
-      description: '0.15.9863. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass.'
+      description: '0.15.8068. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass.'
       properties:
         hits: { type: array, items: { $ref: '#/components/schemas/MessageSearchHit' } }
         next_cursor: { type: [string, 'null'] }
@@ -86802,15 +86847,10 @@ components:
         original: { $ref: '#/components/schemas/MessageItem' }
         replies: { type: array, description: 'Newest first.', items: { $ref: '#/components/schemas/MessageItem' } }
         last_read_at: { type: [string, 'null'], format: date-time, description: 'My last read time; replies after it are new.' }
-        kind: { type: string, enum: [direct, channel], description: 'A direct thread or a channel (0.15.2110).' }
-        is_external: { type: boolean, description: '0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible.' }
-        archived: { type: boolean, description: 'An archived channel is read only (0.15.2110).' }
-        muted: { type: boolean, description: 'I muted this thread (0.15.2110).' }
-        pinned_ids: { type: array, items: { type: string, format: uuid }, description: '0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off.' }
-        following: { type: boolean, description: '0.15.9866: I follow this channel thread; false on a direct thread or a top channel.' }
-        parent_channel_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: its channel. Participation, archive state and admin rights inherit from it.' }
-        root_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.' }
-        my_draft: { oneOf: [{ $ref: '#/components/schemas/MessageDraft' }, { type: 'null' }], description: '0.15.9878: my own unsent draft, for the composer restore; null when there is none or while connect.features.drafts is off.' }
+        kind: { type: string, enum: [direct, channel], description: 'A direct thread or a channel (0.15.8057).' }
+        archived: { type: boolean, description: 'An archived channel is read only (0.15.8057).' }
+        muted: { type: boolean, description: 'I muted this thread (0.15.8057).' }
+        pinned_ids: { type: array, items: { type: string, format: uuid }, description: '0.15.8069: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off.' }
     AnnouncementAudience:
       type: object
       additionalProperties: false

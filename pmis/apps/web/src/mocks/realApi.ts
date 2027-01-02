@@ -266,6 +266,15 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/connect-presence'],
   ['put', '/settings/connect-search'],
   ['put', '/settings/messaging-reactions'],
+  // m1 open messaging, channels, meetings, presence: served by the real API (realApiCoverage.test.ts).
+  ['post', '/messages/:id/forward'],
+  ['post', '/messages/:id/read'],
+  // Connect 8067 reactions: served by the real API (realApiCoverage.test.ts).
+  ['delete', '/messages/:id/reactions'],
+  ['post', '/messages/:id/reactions'],
+  // Connect 8068 search: served by the real API (realApiCoverage.test.ts).
+  // Connect 8069 pins: served by the real API (realApiCoverage.test.ts).
+  ['post', '/messages/:id/pin'],
   ['get', '/announcements'],
   ['post', '/announcements'],
   ['get', '/announcements/:id'],
