@@ -11,6 +11,7 @@ import {
 import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 import { integrationEncKeys } from '../src/config/enc-keys';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
+import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
 let app: NestExpressApplication;
@@ -291,7 +292,7 @@ describe('external integrations and releases (4296)', () => {
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `erp-${TAG}`)).toBe(true);
   });
 
-  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (96311)', async () => {
+  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (9626)', async () => {
     const { api } = await adminApi(app, db);
     // (a) The gate: enabling ERP without a company code is refused, like Jira without a project key.
     expect((await api.call('put', '/settings/integrations/external/erp', {
@@ -317,7 +318,7 @@ describe('external integrations and releases (4296)', () => {
     expect(link.status).toBe(201);
 
     // The manual run pushes the due link (the 127.0.0.1 provider URL is refused, so the failure is recorded).
-    const run = await api.call('post', '/settings/integrations/external/erp/sync-runs', { reason });
+    const run = await api.call('post', '/settings/integrations/external/erp/sync/run', { reason });
     expect(run.status).toBe(201);
     expect(run.body.system).toBe('erp');
     expect(((run.body.results as Record<string, unknown>[]) ?? [])

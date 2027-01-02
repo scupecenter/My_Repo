@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { unifiedScheduler } from '../jobs/unified-scheduler';
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -14,19 +13,10 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { integrationEncKeys } from '../config/enc-keys';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../common/context';
-import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
-import { adaptiveBackoffSeconds } from './self-healing/suppression';
-import { scimFilterUserName } from '../common/scim-filter';
-import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
-import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
-import { JobRunsService } from '../jobs/job-runs.service';
-import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../common/erp-native-adapters';
-import { pushNativeErpPayload } from './erp-native-client';
+import { applyContext, jobContext } from '../logs/context';
+import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
-import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
-import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -71,6 +61,26 @@ const SYNC_TICK_MAX_LINKS = 50;
  * input alias only and normalized to `jira` before anything is stored or sent.
  */
 const LEGACY_EXT_KIND_ALIASES = { tracker: 'jira' } as const;
+
+/** One scheduled-sync pass for one system (migration 9626). */
+export interface ExtSyncTickResult {
+  system: 'erp' | 'jira';
+  /** Links due this pass (at most SYNC_TICK_MAX_LINKS). */
+  due: number;
+  pushed: number;
+  failed: number;
+  /** Why the pass did nothing, when it did nothing: off | no_interval | not_configured | error. */
+  skipped: 'off' | 'no_interval' | 'not_configured' | 'error' | null;
+}
+
+/**
+ * FT-34 audit gap #2 (migration 9626): the scheduled sync tick, every minute. A pass only pushes the links whose
+ * last successful push is older than the integration's sync_interval_minutes (5-1440, set by the System Admin
+ * with the toggle). No interval configured means nothing is scheduled; the integration stays off by default.
+ */
+const SYNC_TICK_MS = 60_000;
+/** At most this many due links per system per pass; the next minute's pass picks up the rest. */
+const SYNC_TICK_MAX_LINKS = 50;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -608,51 +618,9 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
  */
 @Injectable()
 export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
-  /**
-   * One request to an admin-configured provider URL, connected only to the addresses that
-   * passed the public-address check in the same attempt (Strix 2026-12-18): checkWebhookUrl
-   * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
-   * time, and these requests carry provider secrets. Redirects are never followed.
-   */
-  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
-    Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
-    const resolved = await resolveWebhookUrl(url);
-    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
-    // AUTO-01: adaptive backoff on a 429/503 provider answer (Retry-After
-    // honoured, bounded; a long window returns the 429 to the caller and
-    // its queue/circuit instead of blocking the request).
-    let res = await requestPinnedHttpsBody(resolved.target, {
-      method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
-      timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
-    });
-    for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt += 1) {
-      const wait = adaptiveBackoffSeconds(
-        { backoff_base_seconds: 1, backoff_max_seconds: 30 }, attempt,
-        retryAfterOf(res.headers) ?? null, url);
-      if (wait > 10) break;
-      await new Promise((r) => { const t = setTimeout(r, wait * 1000); t.unref?.(); });
-      res = await requestPinnedHttpsBody(resolved.target, {
-        method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
-        timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
-      });
-    }
-    const text = res.body.toString('utf8');
-    return {
-      status: res.status, ok: res.status >= 200 && res.status < 300,
-      json: async () => JSON.parse(text) as Json,
-      text: async () => text,
-      arrayBuffer: async () => res.body.buffer.slice(res.body.byteOffset, res.body.byteOffset + res.body.byteLength) as ArrayBuffer,
-    };
-  }
-
   private readonly log = new Logger('ExternalIntegrations');
-  private teamsDispatchInflight = false;
+  private syncTimer: NodeJS.Timeout | undefined;
   private syncBusy: Promise<{ systems: ExtSyncTickResult[] }> | null = null;
-  private zoomBusy: Promise<unknown> | null = null;
-
-  private slackDispatchInflight = false;
-
-  private zoomTokenCache: { token: string; expiresAt: number; key: string; scope?: string } | null = null;
 
   constructor(
     private readonly db: DbService,
@@ -661,70 +629,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     private readonly runs: JobRunsService,
   ) {}
 
-  private encKeys(): Buffer[] {
-    const keys = integrationEncKeys(this.config.totpEncKey, this.config.integrationEncKey);
-    if (!keys) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
-    return keys;
-  }
-
-  /** The key new integration secrets encrypt under: INTEGRATION_ENC_KEY when set, else the derived key. */
-  /**
-   * Automatic Zoom queue worker (job_registry code zoom_sync, seeded ON): after a System Admin
-   * enables Zoom, queued Connect meetings and decision links are processed with no manual step.
-   * The manual endpoint stays as an admin override; both paths claim rows atomically, so a row
-   * is never processed twice. Off/unconfigured Zoom is a silent no-op, never an error loop.
-   */
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    unifiedScheduler.register('zoom_sync', 60_000, () =>
-      gated(this.db, 'zoom_sync', () => this.zoomQueueTick())
-        .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`)));
-    // 99986 scheduler: queued Teams events and automatic meetings drain every minute once the
-    // admin has activated the kind; no button press is part of activation. Off in tests.
-    unifiedScheduler.register('teams_dispatch', 60_000, () => gated(this.db, 'teams_dispatch', () => this.teamsDispatchSystem()));
-    unifiedScheduler.register('slack_dispatch', 60_000, () => gated(this.db, 'slack_dispatch', () => this.slackDispatchSystem()));
-    unifiedScheduler.register('ext_sync', SYNC_TICK_MS, () => gated(this.db, 'ext_sync', () => this.runSyncTickPass()));
-    // 99979 connector maintenance (job_registry connector_maintenance, hourly):
-    // webhook subscription renewal, credential expiry alerts, Connect retention.
-    unifiedScheduler.register('connector_maintenance', 3_600_000, () =>
-      gated(this.db, 'connector_maintenance', () => this.connectorMaintenance())
-        .catch((e: unknown) => this.log.warn(`connector_maintenance failed: ${e instanceof Error ? e.message : 'error'}`)));
+    this.syncTimer = setInterval(() => void gated(this.db, 'ext_sync', () => this.runSyncTickPass()), SYNC_TICK_MS);
+    this.syncTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
-    for (const code of ['zoom_sync', 'teams_dispatch', 'slack_dispatch', 'ext_sync', 'connector_maintenance']) {
-      unifiedScheduler.unregister(code);
-    }
-    if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
-    if (this.syncBusy) await this.syncBusy.catch(() => undefined);
+    if (this.syncTimer) clearInterval(this.syncTimer);
+    this.syncTimer = undefined;
+    if (this.syncBusy) await this.syncBusy.catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
   }
 
-  private async zoomQueueTick(): Promise<void> {
-    if (this.zoomBusy) return;
-    const s = await this.setting('zoom', true);
-    if (!s.enabled || !s.secret) return;
-    this.zoomBusy = this.zoomProcessQueue({ reason: 'Automatic Zoom queue processing (zoom_sync).' }, true);
-    try { await this.zoomBusy; } finally { this.zoomBusy = null; }
-  }
-
-  /** Zoom door: the signed zoom_sync job in the background, the signed-in admin otherwise. */
-  private doorZoom(sql: Prisma.Sql, job: boolean): Promise<Json> {
-    return job ? this.doorJob(sql, 'zoom_sync') : this.door(sql);
-  }
-
-  /**
-   * Release publish transport (9991): pinned https only — the target was
-   * resolved once and every address validated public, redirects are never
-   * followed, so the sealed secret cannot be steered to a private/internal
-   * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
-   */
-  private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
-    (target, secret, body) => requestPinnedHttps(target, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
-      body,
-      timeoutMs: 10_000,
-    });
   private encKey(): Buffer {
     return this.encKeys()[0]!;
   }
@@ -799,14 +715,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * scheduled sync tick), which is the proof ext_setting_for accepts without a signed-in person.
    * Signed-in callers use their request transaction and need the integration write right (checked in the database).
    */
-  /** Refresh pmo_connectors.last_seen_at on a proven-healthy connector. */
-  private async touchConnectorSeen(kind: string): Promise<void> {
-    const seenKey = pmoConnectorSeenKey(kind);
-    if (!seenKey) return;
-    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(() => undefined);
-  }
-
-  private async setting(kind: ExtKind, verify = false, job = 'ext_verify'): Promise<{ enabled: boolean; config: Json; secret: string | null }> {    const q = (tx: Prisma.TransactionClient) =>
+  private async setting(kind: ExtKind, verify = false, job = 'ext_verify'): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const q = (tx: Prisma.TransactionClient) =>
       tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT ext_setting_for(${kind}::text) AS r`);
     let rows: { r: Json }[];
     try {
@@ -1010,169 +920,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.enabled && kind === 'erp' && !b.config.company_code) {
       throw problems.validation([{ path: '/config/company_code', code: 'invalid', message: 'A company code is required to enable the ERP integration.' }]);
     }
-    if (b.enabled && (kind === 'sharepoint' || kind === 'onedrive')) {
-      // Activation only: every value the Graph connector needs is entered here by the admin.
-      const missing: { path: string; code: string; message: string }[] = [];
-      if (!b.config.tenant_id) missing.push({ path: '/config/tenant_id', code: 'invalid', message: 'A tenant ID is required to enable this integration.' });
-      if (!b.config.client_id) missing.push({ path: '/config/client_id', code: 'invalid', message: 'A client ID is required to enable this integration.' });
-      if (kind === 'sharepoint' && !b.config.drive_id && !(b.config.site_hostname && b.config.site_path)) {
-        missing.push({ path: '/config/site_hostname', code: 'invalid', message: 'A site hostname and site path (or a drive ID) are required to enable SharePoint.' });
-      }
-      if (kind === 'onedrive' && !b.config.drive_id && !b.config.user_principal_name
-        && b.config.auth_mode !== 'delegated_refresh') {
-        missing.push({ path: '/config/user_principal_name', code: 'invalid', message: 'A drive owner (or a drive ID) is required to enable OneDrive.' });
-      }
-      if (missing.length > 0) throw problems.validation(missing);    }
-    if (b.enabled && kind === 'teams' && b.config.graph_enabled && b.config.client_id && !/^[0-9a-fA-F-]{36}$/.test(b.config.client_id)) {
-      throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Teams Graph client_id must be a GUID.' }]);
-    }
-    if (b.enabled && kind === 'slack' && !b.config.channel) {
-      throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
-    }
-    if (b.enabled && kind === 'slack' && !effectiveEnv.webhook_url && !effectiveEnv.bot_token) {
-      throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required to enable this integration.' }]);
-    }
-    if (b.enabled && kind === 'zoom' && !b.config.client_id) {
-      throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Zoom client_id is required to enable this integration.' }]);
-    }
-    if (b.enabled && kind === 'zoom' && (b.config.auth_mode ?? 'server_to_server') === 'server_to_server' && !b.config.account_id) {
-      throw problems.validation([{ path: '/config/account_id', code: 'invalid', message: 'A Zoom account_id is required for server-to-server OAuth.' }]);
-    }
-    if (b.enabled && kind === 'zoom' && !effectiveEnv.client_secret) {
-      throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'A Zoom client_secret is required to enable this integration.' }]);
-    }
-    if (b.enabled && kind === 'teams' && !b.config.channel) {
-      throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
-    }
-    if (kind === 'slack') {
-      if (b.enabled && !b.config.channel) {
-        throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
-      }
-      if (b.config.oauth_client_id && !b.config.oauth_redirect_uri) {
-        throw problems.validation([{ path: '/config/oauth_redirect_uri', code: 'invalid', message: 'An OAuth redirect URI is required with an OAuth client ID.' }]);
-      }
-    }
-    // Teams {webhook_url, security_token, client_secret} and Google Meet
-    // {client_secret, refresh_token} secrets are envelopes in the one sealed slot
-    // (framework vault, 9991): a partial rotation from the screen (one password
-    // field filled) merges over the stored envelope, so rotating one field never
-    // wipes the others. Enabling/activating names every missing field.
-    let secretToStore = secretText;
-    const envelopeFields = kind === 'teams'
-      ? (['webhook_url', 'security_token', 'client_secret'] as const)
-      : kind === 'slack' ? (['webhook_url', 'bot_token', 'signing_secret', 'client_secret'] as const)
-      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
-    const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
-    if (envelopeFields && (b.secret || activating)) {
-      const existing = await this.setting(kind);
-      const existingEnv = existing.secret ? this.secretEnvelope(existing.secret) : {};
-      let env: Json = b.clear_secret && !b.secret ? {} : existingEnv;
-      if (b.secret) {
-        let incoming: Json;
-        try {
-          incoming = this.secretEnvelope(b.secret);
-        } catch {
-          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : kind === 'slack' ? 'Slack' : 'Google Meet'} secret must be a JSON envelope.` }]);
-        }
-        // Only the known envelope fields may be carried or written: an unknown or
-        // prototype-polluting key in a submitted (or previously stored) envelope is
-        // dropped, never stored. A field absent from the submission keeps its stored
-        // value (partial rotation); a field submitted empty is cleared.
-        env = {};
-        for (const k of envelopeFields) {
-          const stored = existingEnv[k];
-          if (typeof stored === 'string' && stored) env[k] = stored;
-          if (k in incoming) {
-            const v = incoming[k];
-            if (typeof v === 'string' && v) env[k] = v;
-            else delete env[k];
-          }
-        }
-        secretToStore = JSON.stringify(env);
-      }
-      if (kind === 'teams' && b.config.graph_enabled) {
-        // Graph activation is data-only: every required field is named, nothing is
-        // guessed. The client secret must exist after this save (new, merged, or
-        // already stored and not being cleared).
-        const missing = teamsGraphMissing(b.config as Json, env);
-        if (missing.length) {
-          throw problems.validation(missing.map((m) => ({
-            path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
-            code: 'invalid', message: `${m} is required to enable Teams Graph.`,
-          })));
-        }
-      }
-      if (kind === 'slack' && b.enabled
-        && !(typeof env.webhook_url === 'string' && env.webhook_url)
-        && !(typeof env.bot_token === 'string' && env.bot_token)) {
-        // A signing secret alone verifies inbound events but cannot send: activation is
-        // refused until a webhook URL or bot token is saved, never half-dead.
-        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A webhook URL or bot token is required to enable Channel chat.' }]);
-      }
-      if (kind === 'slack' && b.secret && !envelopeFields.some((k) => typeof env[k] === 'string' && (env[k] as string).length > 0)) {
-        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The secret envelope needs at least one of webhook_url, bot_token, signing_secret or client_secret.' }]);
-      }
-      if (kind === 'google_meet' && b.enabled) {
-        const missing = googleMeetMissing(b.config as Json, env);
-        if (missing.length) {
-          throw problems.validation(missing.map((m) => ({
-            path: m === 'client_secret' || m === 'refresh_token' ? `/secret/${m}` : `/config/${m}`,
-            code: 'invalid', message: `${m} is required to enable Google Meet.`,
-          })));
-        }
-      }
-    }
-    let configToSave: Json = { ...b.config };
-    if (kind === 'jira') {
-      // Activation gate (fail closed): enabling Jira, or changing its base URL, project key or
-      // secret while it is on, needs a sealed secret and a recent successful connection test of
-      // exactly those values. Saving other fields of an already-enabled, unchanged connection
-      // needs no new test. A proof that no longer matches is dropped, never carried over.
-      const stored = await this.setting('jira');
-      const effectiveSecret = b.clear_secret ? null : (secretText ?? stored.secret);
-      const baseUrl = jiraBaseUrl(b.config.base_url);
-      const projectKey = jiraProjectKey(b.config.project_key);
-      if (b.enabled && !effectiveSecret) {
-        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
-      }
-      const proof = stored.config[JIRA_ACTIVATION_PROOF_KEY];
-      const proofValid = effectiveSecret !== null && baseUrl !== '' && projectKey !== ''
-        && jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey,
-          jiraSecrets(effectiveSecret).apiToken);
-      if (b.enabled && effectiveSecret !== null) {
-        const connectionChanged = baseUrl !== jiraBaseUrl(stored.config.base_url)
-          || projectKey !== jiraProjectKey(stored.config.project_key)
-          || jiraSecrets(effectiveSecret).apiToken !== jiraSecrets(stored.secret).apiToken;
-        if ((!stored.enabled || connectionChanged) && !proofValid) {
-          throw problems.validation([{ path: '/enabled', code: 'invalid',
-            message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key and secret being saved and be less than 10 minutes old.' }]);
-        }
-      }
-      if (b.enabled && b.config.webhook_enabled) {
-        if (!jiraSecrets(effectiveSecret).webhookSecret) {
-          throw problems.validation([{ path: '/secret/webhook_secret', code: 'invalid',
-            message: 'A webhook secret is required to enable the Jira webhook.' }]);
-        }
-        if (!b.config.webhook_url) {
-          throw problems.validation([{ path: '/config/webhook_url', code: 'invalid',
-            message: 'The public webhook callback URL is required to enable the Jira webhook.' }]);
-        }
-      }
-      if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
-    }
-    const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
-    const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
-      ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
-    if (kind === 'zoom') {
-      // Any Zoom save invalidates the cached access token, so a rotated or deleted credential
-      // never keeps working from memory; a full delete also wipes the stored OAuth token and
-      // pending states, so re-configuring in oauth mode cannot resurrect the old connection.
-      this.zoomTokenCache = null;
-      if (b.clear_secret) {
-        await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
-      }
-    }
-    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
+    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
+    return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
+      ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -1473,48 +1223,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const system = this.syncKind(rawKind);
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
-    const cfg = await this.setting(system);
-    if (!cfg.enabled) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. Enable it in Settings to push.' });
-    }
-    if (cfg.config.direction === 'inbound') {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to push.' });
-    }
-    if (system === 'erp' && typeof cfg.config.company_code !== 'string') {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is not fully configured.' });
-    }
-    // Jira (migration 9625): map the entity to its Jira issue type and the payload status to its
-    // Jira status before anything is stored or sent; unmapped values pass through unchanged.
-    const storedPayload: Json = { ...b.payload };
-    if (system === 'jira') {
-      const links = await this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
-      const link = ((links.items as Json[]) ?? []).find((l) => l.id === linkId);
-      if (link) {
-        const issueType = this.jiraIssueType(link.entity_type as string, cfg.config);
-        if (issueType) storedPayload.issue_type = issueType;
-        const localStatus = storedPayload.status;
-        if (typeof localStatus === 'string' && localStatus) {
-          storedPayload.status = this.jiraStatus(localStatus, cfg.config);
-        }
-      }
-    }
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
-      ${JSON.stringify(storedPayload)}::jsonb, ${b.reason}::text) AS r`);
-    // One provider-call path for the manual push and the scheduled tick alike:
-    // SAP/Oracle go through their native adapter, never the generic POST /sync.
-    // Jira keeps its carrier's generic sync POST (the scheduled tick uses the real REST
-    // push); ERP goes through the one native-aware provider path.
-    const error = system === 'jira'
-      ? (!cfg.secret || typeof cfg.config.base_url !== 'string'
-        ? 'integration is not fully configured'
-        : await postProviderSync(cfg.config, cfg.secret, {
-          system, entity_type: ev.entity_type, local_id: ev.local_id,
-          external_id: ev.external_id, external_key: ev.external_key, payload: storedPayload,
-          project_key: cfg.config.project_key,
-          ...(typeof storedPayload.issue_type === 'string' ? { issue_type: storedPayload.issue_type } : {}),
-          ...(typeof storedPayload.status === 'string' ? { status: storedPayload.status } : {}),
-        }))
-      : await this.pushToProvider(system, cfg, ev, storedPayload);
+      ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
+    const s = await this.setting(system);
+    const error = await this.pushToProvider(system, s, ev, b.payload);
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
     return { ...ev, ...marked };
@@ -1527,37 +1239,155 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   private async pushToProvider(system: 'erp' | 'jira', s: { config: Json; secret: string | null },
     ev: Json, payload: Json): Promise<string | null> {
-    const authHeaders = system === 'erp'
-      ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
-      : { authorization: `Bearer ${s.secret}` };
-    const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
-    if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
+    if (!s.secret || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
     if (system === 'erp' && typeof s.config.company_code !== 'string') return 'integration is not fully configured';
-    if (system === 'erp') {
-      const provider = erpProviderFromConfig(s.config);
-      if (isNativeErpProvider(provider)) {
-        if (!s.secret || erpAuthFromConfig(s.config).type === 'none') {
-          return 'integration is not fully configured: the native ERP adapter requires a sealed credential';
-        }
-        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload);
-      }
-    }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await this.pinnedFetch(url, {
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...authHeaders },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
         body: JSON.stringify({
           system, entity_type: ev.entity_type, local_id: ev.local_id,
           external_id: ev.external_id, external_key: ev.external_key, payload,
-          ...(system === 'jira' ? { project_key: s.config.project_key, ...(typeof payload.issue_type === 'string' ? { issue_type: payload.issue_type } : {}), ...(typeof payload.status === 'string' ? { status: payload.status } : {}) } : { company_code: s.config.company_code, provider: typeof s.config.erp_provider === 'string' ? s.config.erp_provider : 'generic' }),
+          ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
         }),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
       });
       if (!res.ok) return `provider answered ${res.status}`;
       return null;
-    } catch (e) {
-      return e instanceof Error && e.message.startsWith('provider URL refused') ? e.message : 'provider request failed';
+    } catch {
+      return 'provider request failed';
     }
+  }
+
+  /** Runs a sync now for one system (System Admin): pushes every link that is due, ignoring the schedule. */
+  async runSyncNow(rawKind: string, raw: unknown): Promise<Json> {
+    const system = this.syncKind(rawKind);
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.setting(system);
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. A System Admin enables it in Settings first.' });
+    }
+    if (!s.secret || typeof s.config.base_url !== 'string'
+      || (system === 'erp' && typeof s.config.company_code !== 'string')) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is not fully configured.' });
+    }
+    const due = await this.door(Prisma.sql`SELECT sync_links_due(${system}::text) AS r`);
+    const items = ((due.items as Json[]) ?? []).slice(0, SYNC_TICK_MAX_LINKS);
+    const results: Json[] = [];
+    let pushed = 0;
+    let failed = 0;
+    for (const link of items) {
+      const r = await this.pushLink(system, String(link.id),
+        { payload: (link.payload as Json) ?? {}, reason: b.reason });
+      if (r.status === 'sent') pushed++;
+      else failed++;
+      results.push({ link_id: link.id, status: r.status, note: (r as Json).note ?? null });
+    }
+    return { system, due: items.length, pushed, failed, results };
+  }
+
+  /**
+   * The timer's pass: one tick for ERP and Jira, one job_runs row (`ext_sync`) when anything was due.
+   * Never throws; a failed system is logged and the other still runs.
+   */
+  runSyncTickPass(): Promise<{ systems: ExtSyncTickResult[] }> {
+    if (this.syncBusy) return this.syncBusy;
+    const p = this.syncTickPass().finally(() => {
+      this.syncBusy = null;
+    });
+    this.syncBusy = p;
+    return p;
+  }
+
+  private async syncTickPass(): Promise<{ systems: ExtSyncTickResult[] }> {
+    let systems: ExtSyncTickResult[];
+    try {
+      systems = (await this.runSyncTick()).systems;
+    } catch (e) {
+      this.log.warn(`scheduled sync tick failed: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      return { systems: [] };
+    }
+    const due = systems.reduce((n, s) => n + s.due, 0);
+    if (due === 0) return { systems };
+    const run = await this.runs.start('ext_sync');
+    const pushed = systems.reduce((n, s) => n + s.pushed, 0);
+    const failed = systems.reduce((n, s) => n + s.failed, 0);
+    await this.runs.finish(run, failed > 0 && pushed === 0 ? 'failed' : 'ok', due,
+      failed > 0 ? `${failed} sync push(es) failed` : null,
+      { pushed, failed, systems: systems.map((s) => ({ system: s.system, due: s.due, pushed: s.pushed, failed: s.failed })) });
+    return { systems };
+  }
+
+  /**
+   * One scheduled-sync tick for one system, or both when no kind is given. Reads the stored setting as the
+   * signed ext_sync_tick job (migration 9626), so it runs with no signed-in person. A system that is off,
+   * has no sync_interval_minutes, or is not fully configured is skipped, never pushed.
+   */
+  async runSyncTick(rawKind?: string): Promise<{ systems: ExtSyncTickResult[] }> {
+    const systems = rawKind === undefined ? (['erp', 'jira'] as const) : [this.syncKind(rawKind)];
+    const out: ExtSyncTickResult[] = [];
+    for (const system of systems) {
+      try {
+        out.push(await this.syncTickOne(system));
+      } catch (e) {
+        this.log.warn(`scheduled sync tick failed for ${system}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+        out.push({ system, due: 0, pushed: 0, failed: 0, skipped: 'error' });
+      }
+    }
+    return { systems: out };
+  }
+
+  private async syncTickOne(system: 'erp' | 'jira'): Promise<ExtSyncTickResult> {
+    const none = (skipped: ExtSyncTickResult['skipped']): ExtSyncTickResult =>
+      ({ system, due: 0, pushed: 0, failed: 0, skipped });
+    const s = await this.setting(system, true, 'ext_sync_tick');
+    if (!s.enabled) return none('off');
+    const interval = typeof s.config.sync_interval_minutes === 'number' ? s.config.sync_interval_minutes : null;
+    if (!interval) return none('no_interval');
+    if (!s.secret || typeof s.config.base_url !== 'string'
+      || (system === 'erp' && typeof s.config.company_code !== 'string')) {
+      this.log.warn(`scheduled sync skipped for ${system}: integration is not fully configured`);
+      return none('not_configured');
+    }
+    const due = await this.doorJob(Prisma.sql`SELECT sync_links_due(${system}::text, ${interval}::int) AS r`, 'ext_sync_tick');
+    const items = ((due.items as Json[]) ?? []).slice(0, SYNC_TICK_MAX_LINKS);
+    let pushed = 0;
+    let failed = 0;
+    for (const link of items) {
+      if (await this.pushDueLink(system, s, link)) pushed++;
+      else failed++;
+    }
+    return { system, due: items.length, pushed, failed, skipped: null };
+  }
+
+  /** One due link, pushed as the signed ext_sync_tick job and recorded in the event log. Never throws. */
+  private async pushDueLink(system: 'erp' | 'jira', s: { config: Json; secret: string | null }, link: Json): Promise<boolean> {
+    try {
+      const ev = await this.doorJob(Prisma.sql`SELECT sync_event_outbound(${String(link.id)}::uuid, ${randomUUID()}::text,
+        ${JSON.stringify((link.payload as Json) ?? {})}::jsonb, ${'Scheduled sync.'}::text) AS r`, 'ext_sync_tick');
+      const error = await this.pushToProvider(system, s, ev, (link.payload as Json) ?? {});
+      await this.doorJob(Prisma.sql`SELECT sync_event_mark(${String(ev.event_id)}::uuid,
+        ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`, 'ext_sync_tick');
+      return !error;
+    } catch (e) {
+      this.log.warn(`scheduled sync push failed for ${system} link ${String(link.id)}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      return false;
+    }
+  }
+
+  private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`ext-webhook:${kind}:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting(kind, true);
+    if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
+    const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+    const expected = createHmac('sha256', s.secret).update(rawBody ?? Buffer.alloc(0)).digest('hex');
+    const ok = /^[0-9a-f]{64}$/.test(given) && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
   }
 
   /** Runs a sync now for one system (System Admin): pushes every link that is due, ignoring the schedule. */

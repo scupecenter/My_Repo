@@ -9,6 +9,45 @@ type RawRequest = Request & { rawBody?: Buffer };
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations (off by default) and releases. */
 
+/** Settings > Integrations (System Admin): enable each integration, its config and its secret. */
+@Controller('settings/integrations/external')
+export class ExternalSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  list() {
+    return this.svc.listSettings();
+  }
+
+  @Put(':kind')
+  save(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.saveSetting(kind, body);
+  }
+
+  @Post(':kind/sync/links')
+  saveLink(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.saveLink(kind, body);
+  }
+
+  @Get(':kind/sync/links')
+  @Header('Cache-Control', 'no-store')
+  listLinks(@Param('kind') kind: string) {
+    return this.svc.listLinks(kind);
+  }
+
+  @Post(':kind/sync/links/:id/push')
+  pushLink(@Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.pushLink(kind, id, body);
+  }
+
+  /** Runs a sync now for one system (System Admin): pushes every link that is due, ignoring the schedule. */
+  @Post(':kind/sync/run')
+  runSync(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.runSyncNow(kind, body);
+  }
+}
+
 /** SCIM 2.0 provisioning (no session; the bearer token is the configured secret). */
 @Controller('scim/v2')
 export class ScimController {
