@@ -1,0 +1,10 @@
+{
+  "slotStatus": {
+    "missing": "Missing",
+    "uploaded": "Uploaded",
+    "in_review": "In review",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "not_required": "Not required"
+  }
+}

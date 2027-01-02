@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fmtNum, fmtPct, setDashFormat } from './dashFormat';
-import { num, pct } from '@/pages/dashboardBits';
+import { fmtNum, fmtPct, num, pct, setDashFormat } from './dashFormat';
 
 describe('dashboard number format (DB-P12)', () => {
   afterEach(() => setDashFormat({ grouping: true, arabicDigits: false }));

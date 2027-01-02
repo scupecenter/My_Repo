@@ -1,17 +1,19 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
-import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../common/context";
-import { JobRunsService } from "../logs/job-runs.service";
+import { DbCallService } from "../db/db-call.service";
+import { JobRunsService } from "../jobs/job-runs.service";
 import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "./jira-sync.providers";
 import { jiraRunSchema } from "./jira-sync.schema";
+import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
-const USER_AGENT = "sham-jira-sync/1.0 (issue mirror; non-personal)";
+const USER_AGENT = "workspace-jira-sync/1.0 (issue mirror; non-personal)";
 
 interface JiraConfig {
   enabled: boolean;
@@ -21,39 +23,37 @@ interface JiraConfig {
 
 /**
  * FT-42 (contract 0.15.7230): the Jira sync, off by default (system-values group `jira`). The connection (base URL, user, API token, project key)
- * comes from the environment, never the database. One-way inbound: the job reads the issues of the configured project and mirrors them in
- * jira_issues (migration 7230). The doors need admin.settings; the job_runs row `jira_sync` is the run record. Fixed env host, https only,
- * no redirect, a timeout; a failure leaves the old mirror in place.
+ * comes from the sealed Settings integration connection (INT-14), never the environment. One-way inbound: the job reads the issues of the configured project and mirrors them in
+ * jira_issues (migration 7230). The doors need admin.settings; the job_runs row `jira_sync` is the run record. Settings host, https only,
+ * pinned to the validated addresses (ARC-18, no DNS-rebinding window), no redirect, a timeout; a failure leaves the old mirror in place.
  */
 @Injectable()
 export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("jira-sync");
-  private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private busy: Promise<unknown> | null = null;
 
   constructor(
-    private readonly db: DbService,
+    private readonly db: DbCallService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly ext: ExternalIntegrationsService,
   ) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
-    this.timer.unref();
+    unifiedScheduler.register('jira_sync', TICK_MS, () => this.tick());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    if (this.busy) await this.busy.catch((err: unknown) => { console.warn('[p1] jira-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    unifiedScheduler.unregister('jira_sync');
+    if (this.busy) await this.busy.catch(() => undefined);
   }
 
   /** The `jira` system-values group as flat config, with the catalogue defaults when nothing is set. */
   private async jiraConfig(): Promise<JiraConfig> {
-    const r = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] } }[]>`SELECT system_values_json('jira'::text) AS j`;
+    const r = await this.db.rows<{ j: { items: { key: string; value: unknown }[] } }>(Prisma.sql`SELECT system_values_json(${'jira'}::text) AS j`);
     const items = r[0]!.j.items;
     const val = (k: string) => items.find((i) => i.key === k)?.value;
     return {
@@ -67,12 +67,13 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.jiraConfig();
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT jira_sync_info_json() AS j`;
+    const owner = await this.ext.jiraOwnerConnection().catch(() => ({ enabled: false, baseUrl: null, email: null, token: null, projectKey: null }));
+    const r = await this.db.rows<{ j: unknown }>(Prisma.sql`SELECT jira_sync_info_json() AS j`);
     return {
       ...cfg,
-      connected: Boolean(this.config.jira?.baseUrl && this.config.jira?.email && this.config.jira?.token && this.config.jira?.projectKey),
-      base_url: this.config.jira?.baseUrl ?? null,
-      project_key: this.config.jira?.projectKey ?? null,
+      connected: Boolean(owner.baseUrl && owner.token && owner.projectKey),
+      base_url: owner.baseUrl,
+      project_key: owner.projectKey,
       mirror: r[0]!.j,
     };
   }
@@ -80,7 +81,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   /** GET /integrations/jira/issues */
   async listIssues() {
     await this.access.requireAdmin("admin.settings", "view");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT jira_issues_json() AS j`;
+    const r = await this.db.rows<{ j: unknown }>(Prisma.sql`SELECT jira_issues_json() AS j`);
     return r[0]!.j;
   }
 
@@ -106,19 +107,23 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   /** One fetch of the configured project. Returns the issues, or null when Jira did not answer as expected. Never throws. */
   async fetchIssues(): Promise<JiraIssue[] | null> {
-    const j = this.config.jira;
-    if (!j?.baseUrl || !j.email || !j.token || !j.projectKey) return null;
-    const cfg = await this.jiraConfig().catch((err: unknown) => { console.warn('[p1] jira-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
+    const j = await this.ext.jiraOwnerConnection().catch((e: unknown) => { this.log.error(`jira owner connection read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
+    if (!j?.baseUrl || !j.token || !j.projectKey) return null;
+    const cfg = await this.jiraConfig().catch(() => null);
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {
-      const res = await fetch(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { accept: "application/json", authorization: jiraAuthHeader(j.email, j.token), "user-agent": USER_AGENT },
+      // ARC-18: the token rides this request, so the name is resolved once,
+      // every address validated, and the socket pinned to those addresses.
+      const resolved = await resolveWebhookUrl(url);
+      if ("error" in resolved) return null;
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: "GET",
+        timeoutMs: TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
+        headers: { accept: "application/json", authorization: jiraAuthHeader(j.email ?? '', j.token), "user-agent": USER_AGENT },
       });
       if (res.status !== 200) return null;
-      return parseJiraSearch(await res.json(), j.projectKey);
+      return parseJiraSearch(JSON.parse(res.body.toString("utf8")), j.projectKey);
     } catch {
       return null;
     }
@@ -144,11 +149,8 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
     }
     out.fetched = issues.length;
     try {
-      out.stored = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, jobContext("jira_sync"));
-        const r = await tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT jira_mirror_upsert(${JSON.stringify(issues)}::jsonb) AS n`);
-        return r[0]!.n;
-      });
+      out.stored = await this.db.jobCall<number>("jira_sync",
+        Prisma.sql`SELECT jira_mirror_upsert(${JSON.stringify(issues)}::jsonb) AS n`);
     } catch (e) {
       await this.runs.finish(run, "failed", 0, e instanceof Error ? e.message.split("\n")[0]! : "unknown", null);
       return out;

@@ -1,0 +1,128 @@
+# arc20-order: 1115
+  /field-forms/{id}/signature:
+    get:
+      tags: [sites]
+      operationId: getFieldFormSignature
+      summary: The signature image of a filled field form (0.15.1496)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_signature
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The image as a PNG data URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [signature]
+                properties:
+                  signature: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2259
+  /field-forms/{id}/photos/{key}:
+    get:
+      tags: [sites]
+      operationId: getFieldFormPhoto
+      summary: The photo of one check item of a filled field form (0.15.1507)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_photo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+      responses:
+        '200':
+          description: The image as a JPEG data URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photo]
+                properties:
+                  photo: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2260
+  /field-forms/{id}/qc:
+    get:
+      tags: [sites]
+      operationId: getFieldFormQc
+      summary: The KCP/Smart QC control points of a filled field form (ISDP-05, 0.15.1510)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_qc_state
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Points with result, status, follow-up, Snag/NCR links and the overall verdict.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldFormQcState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2261
+  /field-forms/{id}/qc-decision:
+    post:
+      tags: [sites]
+      operationId: decideFieldFormQcPoint
+      summary: Approve, reject or send back for rework one KCP/Smart QC control point (ISDP-05, 0.15.1510)
+      description: Needs the Quality approve right in the region; the approver differs from the executor; a failed point is never approved; a rejection needs a note; an existing Snag or Quality NCR record may be linked.
+      x-db-path: field_form_qc_decide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldFormQcDecision'}
+      responses:
+        '201':
+          description: The updated control-point state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldFormQcState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2263
+  /field-forms/{id}/qc-ai-draft:
+    post:
+      tags: [sites]
+      operationId: draftFieldFormQcAi
+      summary: AI/Ask draft summary of the control points (ISDP-05, 0.15.1510)
+      description: Draft only when the form enables it; never approves, rejects or closes a Snag or NCR/CAPA.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The draft text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [draft, text]
+                properties:
+                  draft: { type: boolean }
+                  text: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

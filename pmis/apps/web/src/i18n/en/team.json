@@ -1,0 +1,8 @@
+{
+  "team": {
+    "cw": "CW",
+    "te": "TE",
+    "both": "CW + TE",
+    "none": "None"
+  }
+}

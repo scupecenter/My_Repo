@@ -1,6 +1,8 @@
 # System health page (N-095, part 2)
 
-Status: built, draft PR. No migration, no contract change, no new endpoint.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
+## Done (verified 2026-12-09)
 
 ## What it does
 Settings, Data, System health (System Admin only). One read-only page:
