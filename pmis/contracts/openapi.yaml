@@ -8809,7 +8809,7 @@ paths:
       tags: [attendance]
       operationId: getMyAttendance
       summary: My open punch and the last 14
-      description: 0.15.9416. `enabled` is the module switch.
+      description: 0.15.2150. `enabled` is the module switch.
       responses:
         '200':
           description: The state.
@@ -8823,7 +8823,7 @@ paths:
       tags: [attendance]
       operationId: listMyAttendanceSites
       summary: Sites where I have an open task now
-      description: 0.15.9416. Empty when the module is off.
+      description: 0.15.2150. Empty when the module is off.
       responses:
         '200':
           description: The sites.
@@ -8836,8 +8836,8 @@ paths:
     post:
       tags: [attendance]
       operationId: attendanceClockIn
-      summary: Clock in at a site, or from another place when that setting is on
-      description: '0.15.9416. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. Without `site_id` the punch is a clock-in from another place: allowed only when off_site_clock_enabled is on (default off; else 422 off_site_disabled), a `reason` is always required, and it always waits for an admin decision. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.'
+      summary: Clock in at a site
+      description: 0.15.2150. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
       requestBody:
         required: true
         content:
@@ -8858,7 +8858,7 @@ paths:
       tags: [attendance]
       operationId: attendanceClockOut
       summary: Clock out
-      description: 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor. Accepts `reason`, `captured_at` and `client_action_id` like clock-in; a replay returns the closed punch.
+      description: 0.15.2150. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
       requestBody:
         required: true
         content:
@@ -8878,7 +8878,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceConfig
       summary: The attendance setting
-      description: 0.15.9416. Readable by every signed-in person.
+      description: 0.15.2150. Readable by every signed-in person.
       responses:
         '200':
           description: The setting.
@@ -8892,7 +8892,7 @@ paths:
       tags: [attendance]
       operationId: setAttendanceConfig
       summary: Change the attendance setting (audited, reason required)
-      description: 0.15.9416. Send `If-Match`. Only the fields sent change. admin.settings.
+      description: 0.15.2150. Send `If-Match`. Only the fields sent change. admin.settings.
       parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
       requestBody:
@@ -8914,7 +8914,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceDaily
       summary: Daily attendance report
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
       parameters:
         - { name: date, in: query, required: true, schema: { type: string, format: date } }
         - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
@@ -8973,7 +8973,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceHolidays
       summary: The holidays the attendance reports use
-      description: 0.15.9417. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
+      description: 0.15.2250. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
       parameters:
         - { name: year, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)$' } }
       responses:
@@ -8989,7 +8989,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceExceptions
       summary: Punches that need a manager's look
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
@@ -9006,9 +9006,10 @@ paths:
       tags: [attendance]
       operationId: getAttendancePayroll
       summary: Monthly payroll figures per person
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+      description: 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected. Weekend and holiday minutes are apart. `site_code` limits it to one site.
       parameters:
-        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$' } }
+        - { name: site_code, in: query, required: false, schema: { type: string, maxLength: 60 } }
       responses:
         '200':
           description: The month.
@@ -9022,9 +9023,13 @@ paths:
       tags: [attendance]
       operationId: getAttendancePayrollCsv
       summary: Monthly payroll as a CSV file
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+      description: 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised; numbers use a dot. The file name is attendance-YYYY-MM, plus the site code for one site.
       parameters:
-        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$' } }
+        - { name: site_code, in: query, required: false, schema: { type: string, maxLength: 60 } }
+        - { name: lang, in: query, required: false, schema: { type: string, enum: [en, ar], default: en }, description: 'Language of the header row.' }
+        - { name: unit, in: query, required: false, schema: { type: string, enum: [hours, minutes], default: hours } }
+        - { name: totals, in: query, required: false, schema: { type: string, enum: ['0', '1'], default: '0' }, description: 'A last row with the totals.' }
       responses:
         '200':
           description: The file.
@@ -9036,9 +9041,9 @@ paths:
   /admin/attendance/approvals:
     get:
       tags: [attendance]
-      operationId: listAttendanceApprovals
+      operationId: getAttendanceApprovals
       summary: The off-site approval queue
-      description: 0.15.9418. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
+      description: 0.15.2260. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [pending, decided, all], default: pending } }
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -9056,7 +9061,7 @@ paths:
       tags: [attendance]
       operationId: decideAttendanceMany
       summary: Decide many off-site punches with one reason
-      description: 0.15.9418. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
+      description: 0.15.2260. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
       requestBody:
         required: true
         content:
@@ -9082,7 +9087,7 @@ paths:
       tags: [attendance]
       operationId: decideAttendanceEntry
       summary: Approve or reject an off-site punch
-      description: 0.15.9416. admin.settings. Only an entry in the pending state.
+      description: 0.15.2150. admin.settings. Only an entry in the pending state.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -9111,7 +9116,7 @@ paths:
       tags: [attendance]
       operationId: adjustAttendanceEntry
       summary: Adjust the times of a closed punch (audited, reason required)
-      description: 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
+      description: 0.15.2150. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -9340,7 +9345,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -80256,13 +80260,10 @@ components:
       additionalProperties: false
       required: [latitude, longitude, accuracy_m]
       properties:
-        site_id: { type: string, format: uuid, description: 'The site for clock-in; omitted means clock-in from another place (off_site_clock_enabled, reason always, approval always). Ignored for clock-out.' }
+        site_id: { type: string, format: uuid, description: 'Required for clock-in, ignored for clock-out.' }
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
         accuracy_m: { type: number, minimum: 0 }
-        reason: { type: string, minLength: 3, maxLength: 500, description: 'Required for an off-site punch when off_site_reason_required is on.' }
-        captured_at: { type: string, format: date-time, description: 'Device time of the reading; effective punch time for an offline-queued punch.' }
-        client_action_id: { type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$', description: 'Idempotency key; a replay returns the first punch.' }
     AttendanceSite:
       type: object
       required: [site_id, site_code, has_coords, radius_m, open_tasks, can_clock]
@@ -80285,7 +80286,7 @@ components:
         id: { type: string, format: uuid }
         user_id: { type: string, format: uuid }
         display_name: { type: string }
-        site_id: { type: [string, 'null'], format: uuid, description: 'Null for a clock-in from another place.' }
+        site_id: { type: string, format: uuid }
         site_code: { type: [string, 'null'] }
         task_id: { type: [string, 'null'], format: uuid }
         shift_code: { type: [string, 'null'] }
@@ -80294,22 +80295,13 @@ components:
         out_at: { type: [string, 'null'], format: date-time }
         raw_in_at: { type: string, format: date-time }
         raw_out_at: { type: [string, 'null'], format: date-time }
-        in_distance_m: { type: [integer, 'null'], description: 'Null for a clock-in from another place.' }
+        in_distance_m: { type: integer }
         in_radius_m: { type: integer }
         in_on_site: { type: boolean }
         in_accuracy_m: { type: number }
         out_distance_m: { type: [integer, 'null'] }
         out_on_site: { type: [boolean, 'null'] }
         out_accuracy_m: { type: [number, 'null'] }
-        in_reason: { type: [string, 'null'] }
-        in_captured_at: { type: [string, 'null'], format: date-time }
-        in_client_action_id: { type: [string, 'null'] }
-        out_reason: { type: [string, 'null'] }
-        out_captured_at: { type: [string, 'null'], format: date-time }
-        out_client_action_id: { type: [string, 'null'] }
-        decided_by: { type: [string, 'null'], format: uuid }
-        decided_at: { type: [string, 'null'], format: date-time }
-        decision_note: { type: [string, 'null'] }
         approval: { type: string, enum: [none, pending, approved, rejected] }
         adjusted: { type: boolean }
         open: { type: boolean }
@@ -80317,10 +80309,9 @@ components:
         late_min: { type: integer, description: 'Daily report only.' }
     AttendanceToday:
       type: object
-      required: [enabled, off_site_clock_enabled, recent]
+      required: [enabled, recent]
       properties:
         enabled: { type: boolean }
-        off_site_clock_enabled: { type: boolean, description: 'Clock-in from another place (no site) is allowed. Default false.' }
         open: { oneOf: [{$ref: '#/components/schemas/AttendanceEntry'}, { type: 'null' }] }
         recent: { type: array, items: {$ref: '#/components/schemas/AttendanceEntry'} }
     AttendanceShift:
@@ -80336,31 +80327,20 @@ components:
         name_ar: { type: [string, 'null'], maxLength: 60 }
     AttendanceConfig:
       type: object
-      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_clock_enabled, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts, shift_assign, holiday_clock_in, approval_sla_hours, approval_notify]
+      required: [version, enabled, radius_m, site_radius, beyond_radius, off_site_approval, accuracy_floor_m, shifts, shift_assign, holiday_clock_in, approval_sla_hours, approval_notify]
       properties:
         version: { type: integer }
         enabled: { type: boolean, description: 'Default false.' }
         radius_m: { type: integer, minimum: 5, maximum: 5000, description: 'Default 50.' }
         site_radius: { type: object, additionalProperties: { type: integer, minimum: 5, maximum: 5000 } }
         beyond_radius: { type: string, enum: [refuse, mark_off_site] }
-        off_site_clock_enabled: { type: boolean, description: 'Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision.' }
         off_site_approval: { type: boolean }
         accuracy_floor_m: { type: integer, minimum: 5, maximum: 1000 }
-        clock_in_enabled: { type: boolean }
-        clock_out_enabled: { type: boolean }
-        off_site_reason_required: { type: boolean, description: 'Default true.' }
-        offline_queue_enabled: { type: boolean, description: 'Default true.' }
-        offline_max_age_hours: { type: integer, minimum: 1, maximum: 168, description: 'Default 72.' }
-        captured_at_future_tolerance_min: { type: integer, minimum: 0, maximum: 60, description: 'Default 5.' }
-        notifications_enabled: { type: boolean, description: 'Central notifications unit.' }
-        notify_approver_on_off_site: { type: boolean }
-        notify_employee_on_decision: { type: boolean }
-        audit_enabled: { type: boolean, enum: [true], description: 'Always on; cannot be weakened.' }
         shifts: { type: array, items: {$ref: '#/components/schemas/AttendanceShift'} }
         shift_assign: { type: object, additionalProperties: { type: string }, description: 'Person id to shift code.' }
         holiday_clock_in: { type: string, enum: [allow, flag] }
         approval_sla_hours: { type: integer, minimum: 1, maximum: 720, description: 'Default 48. A pending punch older than this is overdue.' }
-        approval_notify: { type: boolean, description: 'Default true. Gates the approval notices.' }
+        approval_notify: { type: boolean, description: 'Default true.' }
     AttendanceConfigInput:
       type: object
       additionalProperties: false
@@ -80370,19 +80350,8 @@ components:
         radius_m: { type: integer, minimum: 5, maximum: 5000 }
         site_radius: { type: object, additionalProperties: { type: integer, minimum: 5, maximum: 5000 } }
         beyond_radius: { type: string, enum: [refuse, mark_off_site] }
-        off_site_clock_enabled: { type: boolean, description: 'Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision.' }
         off_site_approval: { type: boolean }
         accuracy_floor_m: { type: integer, minimum: 5, maximum: 1000 }
-        clock_in_enabled: { type: boolean }
-        clock_out_enabled: { type: boolean }
-        off_site_reason_required: { type: boolean, description: 'Default true.' }
-        offline_queue_enabled: { type: boolean, description: 'Default true.' }
-        offline_max_age_hours: { type: integer, minimum: 1, maximum: 168, description: 'Default 72.' }
-        captured_at_future_tolerance_min: { type: integer, minimum: 0, maximum: 60, description: 'Default 5.' }
-        notifications_enabled: { type: boolean, description: 'Central notifications unit.' }
-        notify_approver_on_off_site: { type: boolean }
-        notify_employee_on_decision: { type: boolean }
-        audit_enabled: { type: boolean, enum: [true], description: 'Always on; cannot be weakened.' }
         shifts: { type: array, minItems: 1, maxItems: 6, items: {$ref: '#/components/schemas/AttendanceShift'} }
         shift_assign: { type: object, additionalProperties: { type: string, pattern: '^[a-z][a-z0-9_]{0,23}$' } }
         holiday_clock_in: { type: string, enum: [allow, flag] }
@@ -80552,14 +80521,19 @@ components:
         items: { type: array, items: {$ref: '#/components/schemas/AttendanceExceptionItem'} }
     AttendancePayrollRow:
       type: object
-      required: [user_id, display_name, email, days, payable_minutes, holiday_minutes, off_site_entries, pending_entries, rejected_entries, open_entries, adjusted_entries]
+      required: [user_id, display_name, email, days, payable_minutes, weekend_minutes, holiday_minutes, late_minutes, late_days, absence_days, sites, off_site_entries, pending_entries, rejected_entries, open_entries, adjusted_entries]
       properties:
         user_id: { type: string, format: uuid }
         display_name: { type: string }
         email: { type: string }
         days: { type: integer }
         payable_minutes: { type: integer }
+        weekend_minutes: { type: integer }
         holiday_minutes: { type: integer }
+        late_minutes: { type: integer }
+        late_days: { type: integer }
+        absence_days: { type: integer }
+        sites: { type: integer }
         off_site_entries: { type: integer }
         pending_entries: { type: integer }
         rejected_entries: { type: integer }
@@ -80570,6 +80544,7 @@ components:
       required: [month, rows]
       properties:
         month: { type: string }
+        site_code: { type: string, nullable: true }
         rows: { type: array, items: {$ref: '#/components/schemas/AttendancePayrollRow'} }
     NotificationPersonalSettings:
       type: object

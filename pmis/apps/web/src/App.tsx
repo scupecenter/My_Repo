@@ -12,6 +12,24 @@ import type { Me, Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
 import { guestAssignment } from '@/lib/guestAssignment';
 import { canViewModule } from '@/lib/perm';
+import { Home } from '@/components/Home';
+import { Portal, guestAssignment } from '@/pages/Portal';
+import { PeopleAdminLayout } from '@/components/PeopleAdmin';
+import { Approvals } from '@/pages/Approvals';
+import { Field } from '@/pages/Field';
+import { Attendance } from '@/pages/Attendance';
+import { Inbox } from '@/pages/Inbox';
+import { LinkProposals } from '@/pages/LinkProposals';
+import { StatusUpdates } from '@/pages/StatusUpdates';
+import { Workload } from '@/pages/Workload';
+import { Capacity } from '@/pages/Capacity';
+import { Dashboard } from '@/pages/Dashboard';
+import { SharedDashboard } from '@/components/DashboardShare';
+import { ManualItems } from '@/pages/ManualItems';
+import { ChangePassword } from '@/pages/ChangePassword';
+import { InviteAccept } from '@/pages/InviteAccept';
+import { PublicIntake } from '@/pages/PublicIntake';
+import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { EntityPage } from '@/pages/EntityPage';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
@@ -365,6 +383,7 @@ function staffRoutes(me: Me) {
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<FieldCompanionInterface><Field /></FieldCompanionInterface>} />
         <Route path="attendance" element={<Attendance />} />
+        <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
         <Route path="pmo-wbs/complete" element={spec('/pmo-wbs', <PmoWbsComplete />)} />

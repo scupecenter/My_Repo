@@ -1855,7 +1855,15 @@
     "decided_n": "{{n}} decided",
     "distance": "{{d}} m of {{r}} m",
     "age": "{{h}} h ago",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "month": "Month",
+    "payroll_site": "Site code (optional)",
+    "csv_lang": "Header language",
+    "csv_unit": "Time in",
+    "unit_hours": "Hours (decimal)",
+    "unit_minutes": "Minutes",
+    "csv_totals": "Add a totals row at the end",
+    "csv_bad": "Enter a month and, if you filter, a site code of letters, digits and . _ - / only."
   },
   "auth": {
     "switch_lang": "Switch language",

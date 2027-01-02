@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
 import { AttendanceClockCard } from './AttendanceClockCard';
 import { AiRecordPreview } from '@/components/AiRecordPreview';
+import { AttendanceClockCard } from '@/pages/Attendance';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';
 import { useAddComment, useComments, useDatePatch, useHistory, useTaskOp, type TaskOp } from '@/api/sites';

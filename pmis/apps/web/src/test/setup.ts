@@ -68,6 +68,7 @@ beforeAll(async () => {
 // test. Default it off here; settingsChangePreview.test.tsx turns it on and covers both states.
 beforeEach(() => { localStorage.setItem('workspace.settingsPreview', 'off'); });
 afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); resetDailyPlanMock(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());
 
 // Radix primitives (Select/Tabs/Dropdown/Switch, DS-4) call browser APIs jsdom does

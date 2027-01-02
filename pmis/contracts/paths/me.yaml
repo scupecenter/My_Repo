@@ -146,7 +146,7 @@
       tags: [attendance]
       operationId: getMyAttendance
       summary: My open punch and the last 14
-      description: 0.15.9416. `enabled` is the module switch.
+      description: 0.15.2150. `enabled` is the module switch.
       responses:
         '200':
           description: The state.
@@ -161,7 +161,7 @@
       tags: [attendance]
       operationId: listMyAttendanceSites
       summary: Sites where I have an open task now
-      description: 0.15.9416. Empty when the module is off.
+      description: 0.15.2150. Empty when the module is off.
       responses:
         '200':
           description: The sites.
@@ -175,8 +175,8 @@
     post:
       tags: [attendance]
       operationId: attendanceClockIn
-      summary: Clock in at a site, or from another place when that setting is on
-      description: '0.15.9416. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. Without `site_id` the punch is a clock-in from another place: allowed only when off_site_clock_enabled is on (default off; else 422 off_site_disabled), a `reason` is always required, and it always waits for an admin decision. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.'
+      summary: Clock in at a site
+      description: 0.15.2150. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
       requestBody:
         required: true
         content:
@@ -198,7 +198,7 @@
       tags: [attendance]
       operationId: attendanceClockOut
       summary: Clock out
-      description: 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor. Accepts `reason`, `captured_at` and `client_action_id` like clock-in; a replay returns the closed punch.
+      description: 0.15.2150. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
       requestBody:
         required: true
         content:
@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]

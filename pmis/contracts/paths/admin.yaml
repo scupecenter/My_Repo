@@ -201,7 +201,7 @@
       tags: [attendance]
       operationId: getAttendanceConfig
       summary: The attendance setting
-      description: 0.15.9416. Readable by every signed-in person.
+      description: 0.15.2150. Readable by every signed-in person.
       responses:
         '200':
           description: The setting.
@@ -215,7 +215,7 @@
       tags: [attendance]
       operationId: setAttendanceConfig
       summary: Change the attendance setting (audited, reason required)
-      description: 0.15.9416. Send `If-Match`. Only the fields sent change. admin.settings.
+      description: 0.15.2150. Send `If-Match`. Only the fields sent change. admin.settings.
       parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
       requestBody:
@@ -238,7 +238,7 @@
       tags: [attendance]
       operationId: getAttendanceDaily
       summary: Daily attendance report
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
       parameters:
         - { name: date, in: query, required: true, schema: { type: string, format: date } }
         - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
@@ -300,7 +300,7 @@
       tags: [attendance]
       operationId: getAttendanceHolidays
       summary: The holidays the attendance reports use
-      description: 0.15.9417. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
+      description: 0.15.2250. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
       parameters:
         - { name: year, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)$' } }
       responses:
@@ -317,7 +317,7 @@
       tags: [attendance]
       operationId: getAttendanceExceptions
       summary: Punches that need a manager's look
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
@@ -335,9 +335,10 @@
       tags: [attendance]
       operationId: getAttendancePayroll
       summary: Monthly payroll figures per person
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+      description: 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected. Weekend and holiday minutes are apart. `site_code` limits it to one site.
       parameters:
-        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$' } }
+        - { name: site_code, in: query, required: false, schema: { type: string, maxLength: 60 } }
       responses:
         '200':
           description: The month.
@@ -352,9 +353,13 @@
       tags: [attendance]
       operationId: getAttendancePayrollCsv
       summary: Monthly payroll as a CSV file
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+      description: 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised; numbers use a dot. The file name is attendance-YYYY-MM, plus the site code for one site.
       parameters:
-        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$' } }
+        - { name: site_code, in: query, required: false, schema: { type: string, maxLength: 60 } }
+        - { name: lang, in: query, required: false, schema: { type: string, enum: [en, ar], default: en }, description: 'Language of the header row.' }
+        - { name: unit, in: query, required: false, schema: { type: string, enum: [hours, minutes], default: hours } }
+        - { name: totals, in: query, required: false, schema: { type: string, enum: ['0', '1'], default: '0' }, description: 'A last row with the totals.' }
       responses:
         '200':
           description: The file.
@@ -367,9 +372,9 @@
   /admin/attendance/approvals:
     get:
       tags: [attendance]
-      operationId: listAttendanceApprovals
+      operationId: getAttendanceApprovals
       summary: The off-site approval queue
-      description: 0.15.9418. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
+      description: 0.15.2260. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [pending, decided, all], default: pending } }
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -388,7 +393,7 @@
       tags: [attendance]
       operationId: decideAttendanceMany
       summary: Decide many off-site punches with one reason
-      description: 0.15.9418. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
+      description: 0.15.2260. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
       requestBody:
         required: true
         content:
@@ -415,7 +420,7 @@
       tags: [attendance]
       operationId: decideAttendanceEntry
       summary: Approve or reject an off-site punch
-      description: 0.15.9416. admin.settings. Only an entry in the pending state.
+      description: 0.15.2150. admin.settings. Only an entry in the pending state.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -445,7 +450,7 @@
       tags: [attendance]
       operationId: adjustAttendanceEntry
       summary: Adjust the times of a closed punch (audited, reason required)
-      description: 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
+      description: 0.15.2150. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:

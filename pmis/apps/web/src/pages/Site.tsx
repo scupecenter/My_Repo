@@ -3,6 +3,7 @@ import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
 import { AttendanceClockCard } from '@/components/AttendanceClockCard';
+import { AttendanceClockCard } from '@/pages/Attendance';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';

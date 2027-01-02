@@ -6148,7 +6148,7 @@ export interface paths {
         };
         /**
          * My open punch and the last 14
-         * @description 0.15.9416. `enabled` is the module switch.
+         * @description 0.15.2150. `enabled` is the module switch.
          */
         get: operations["getMyAttendance"];
         put?: never;
@@ -6168,7 +6168,7 @@ export interface paths {
         };
         /**
          * Sites where I have an open task now
-         * @description 0.15.9416. Empty when the module is off.
+         * @description 0.15.2150. Empty when the module is off.
          */
         get: operations["listMyAttendanceSites"];
         put?: never;
@@ -6189,8 +6189,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Clock in at a site, or from another place when that setting is on
-         * @description 0.15.9416. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. Without `site_id` the punch is a clock-in from another place: allowed only when off_site_clock_enabled is on (default off; else 422 off_site_disabled), a `reason` is always required, and it always waits for an admin decision. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.
+         * Clock in at a site
+         * @description 0.15.2150. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
          */
         post: operations["attendanceClockIn"];
         delete?: never;
@@ -6210,7 +6210,7 @@ export interface paths {
         put?: never;
         /**
          * Clock out
-         * @description 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor. Accepts `reason`, `captured_at` and `client_action_id` like clock-in; a replay returns the closed punch.
+         * @description 0.15.2150. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
          */
         post: operations["attendanceClockOut"];
         delete?: never;
@@ -6228,12 +6228,12 @@ export interface paths {
         };
         /**
          * The attendance setting
-         * @description 0.15.9416. Readable by every signed-in person.
+         * @description 0.15.2150. Readable by every signed-in person.
          */
         get: operations["getAttendanceConfig"];
         /**
          * Change the attendance setting (audited, reason required)
-         * @description 0.15.9416. Send `If-Match`. Only the fields sent change. admin.settings.
+         * @description 0.15.2150. Send `If-Match`. Only the fields sent change. admin.settings.
          */
         put: operations["setAttendanceConfig"];
         post?: never;
@@ -6252,7 +6252,7 @@ export interface paths {
         };
         /**
          * Daily attendance report
-         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
          */
         get: operations["getAttendanceDaily"];
         put?: never;
@@ -6312,7 +6312,7 @@ export interface paths {
         };
         /**
          * The holidays the attendance reports use
-         * @description 0.15.9417. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
+         * @description 0.15.2250. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
          */
         get: operations["getAttendanceHolidays"];
         put?: never;
@@ -6332,7 +6332,7 @@ export interface paths {
         };
         /**
          * Punches that need a manager's look
-         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
          */
         get: operations["getAttendanceExceptions"];
         put?: never;
@@ -6352,7 +6352,7 @@ export interface paths {
         };
         /**
          * Monthly payroll figures per person
-         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+         * @description 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected. Weekend and holiday minutes are apart. `site_code` limits it to one site.
          */
         get: operations["getAttendancePayroll"];
         put?: never;
@@ -6372,7 +6372,7 @@ export interface paths {
         };
         /**
          * Monthly payroll as a CSV file
-         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+         * @description 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised; numbers use a dot. The file name is attendance-YYYY-MM, plus the site code for one site.
          */
         get: operations["getAttendancePayrollCsv"];
         put?: never;
@@ -6392,9 +6392,9 @@ export interface paths {
         };
         /**
          * The off-site approval queue
-         * @description 0.15.9418. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
+         * @description 0.15.2260. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
          */
-        get: operations["listAttendanceApprovals"];
+        get: operations["getAttendanceApprovals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6414,7 +6414,7 @@ export interface paths {
         put?: never;
         /**
          * Decide many off-site punches with one reason
-         * @description 0.15.9418. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
+         * @description 0.15.2260. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
          */
         post: operations["decideAttendanceMany"];
         delete?: never;
@@ -6434,7 +6434,7 @@ export interface paths {
         put?: never;
         /**
          * Approve or reject an off-site punch
-         * @description 0.15.9416. admin.settings. Only an entry in the pending state.
+         * @description 0.15.2150. admin.settings. Only an entry in the pending state.
          */
         post: operations["decideAttendanceEntry"];
         delete?: never;
@@ -6454,7 +6454,7 @@ export interface paths {
         put?: never;
         /**
          * Adjust the times of a closed punch (audited, reason required)
-         * @description 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
+         * @description 0.15.2150. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
          */
         post: operations["adjustAttendanceEntry"];
         delete?: never;
@@ -61311,21 +61311,12 @@ export interface components {
         AttendancePosition: {
             /**
              * Format: uuid
-             * @description The site for clock-in; omitted means clock-in from another place (off_site_clock_enabled, reason always, approval always). Ignored for clock-out.
+             * @description Required for clock-in, ignored for clock-out.
              */
             site_id?: string;
             latitude: number;
             longitude: number;
             accuracy_m: number;
-            /** @description Required for an off-site punch when off_site_reason_required is on. */
-            reason?: string;
-            /**
-             * Format: date-time
-             * @description Device time of the reading; effective punch time for an offline-queued punch.
-             */
-            captured_at?: string;
-            /** @description Idempotency key; a replay returns the first punch. */
-            client_action_id?: string;
         };
         AttendanceSite: {
             /** Format: uuid */
@@ -61354,11 +61345,8 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             display_name?: string;
-            /**
-             * Format: uuid
-             * @description Null for a clock-in from another place.
-             */
-            site_id: string | null;
+            /** Format: uuid */
+            site_id: string;
             site_code?: string | null;
             /** Format: uuid */
             task_id?: string | null;
@@ -61376,27 +61364,13 @@ export interface components {
             raw_in_at?: string;
             /** Format: date-time */
             raw_out_at?: string | null;
-            /** @description Null for a clock-in from another place. */
-            in_distance_m?: number | null;
+            in_distance_m?: number;
             in_radius_m?: number;
             in_on_site: boolean;
             in_accuracy_m?: number;
             out_distance_m?: number | null;
             out_on_site?: boolean | null;
             out_accuracy_m?: number | null;
-            in_reason?: string | null;
-            /** Format: date-time */
-            in_captured_at?: string | null;
-            in_client_action_id?: string | null;
-            out_reason?: string | null;
-            /** Format: date-time */
-            out_captured_at?: string | null;
-            out_client_action_id?: string | null;
-            /** Format: uuid */
-            decided_by?: string | null;
-            /** Format: date-time */
-            decided_at?: string | null;
-            decision_note?: string | null;
             /** @enum {string} */
             approval: "none" | "pending" | "approved" | "rejected";
             adjusted: boolean;
@@ -61408,8 +61382,6 @@ export interface components {
         };
         AttendanceToday: {
             enabled: boolean;
-            /** @description Clock-in from another place (no site) is allowed. Default false. */
-            off_site_clock_enabled: boolean;
             open?: components["schemas"]["AttendanceEntry"] | null;
             recent: components["schemas"]["AttendanceEntry"][];
         };
@@ -61432,29 +61404,8 @@ export interface components {
             };
             /** @enum {string} */
             beyond_radius: "refuse" | "mark_off_site";
-            /** @description Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision. */
-            off_site_clock_enabled: boolean;
             off_site_approval: boolean;
             accuracy_floor_m: number;
-            clock_in_enabled: boolean;
-            clock_out_enabled: boolean;
-            /** @description Default true. */
-            off_site_reason_required: boolean;
-            /** @description Default true. */
-            offline_queue_enabled: boolean;
-            /** @description Default 72. */
-            offline_max_age_hours: number;
-            /** @description Default 5. */
-            captured_at_future_tolerance_min: number;
-            /** @description Central notifications unit. */
-            notifications_enabled: boolean;
-            notify_approver_on_off_site: boolean;
-            notify_employee_on_decision: boolean;
-            /**
-             * @description Always on; cannot be weakened.
-             * @enum {boolean}
-             */
-            audit_enabled: true;
             shifts: components["schemas"]["AttendanceShift"][];
             /** @description Person id to shift code. */
             shift_assign: {
@@ -61464,7 +61415,7 @@ export interface components {
             holiday_clock_in: "allow" | "flag";
             /** @description Default 48. A pending punch older than this is overdue. */
             approval_sla_hours: number;
-            /** @description Default true. Gates the approval notices. */
+            /** @description Default true. */
             approval_notify: boolean;
         };
         AttendanceConfigInput: {
@@ -61475,29 +61426,8 @@ export interface components {
             };
             /** @enum {string} */
             beyond_radius?: "refuse" | "mark_off_site";
-            /** @description Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision. */
-            off_site_clock_enabled?: boolean;
             off_site_approval?: boolean;
             accuracy_floor_m?: number;
-            clock_in_enabled?: boolean;
-            clock_out_enabled?: boolean;
-            /** @description Default true. */
-            off_site_reason_required?: boolean;
-            /** @description Default true. */
-            offline_queue_enabled?: boolean;
-            /** @description Default 72. */
-            offline_max_age_hours?: number;
-            /** @description Default 5. */
-            captured_at_future_tolerance_min?: number;
-            /** @description Central notifications unit. */
-            notifications_enabled?: boolean;
-            notify_approver_on_off_site?: boolean;
-            notify_employee_on_decision?: boolean;
-            /**
-             * @description Always on; cannot be weakened.
-             * @enum {boolean}
-             */
-            audit_enabled?: true;
             shifts?: components["schemas"]["AttendanceShift"][];
             shift_assign?: {
                 [key: string]: string;
@@ -61654,7 +61584,12 @@ export interface components {
             email: string;
             days: number;
             payable_minutes: number;
+            weekend_minutes: number;
             holiday_minutes: number;
+            late_minutes: number;
+            late_days: number;
+            absence_days: number;
+            sites: number;
             off_site_entries: number;
             pending_entries: number;
             rejected_entries: number;
@@ -61663,6 +61598,7 @@ export interface components {
         };
         AttendancePayroll: {
             month: string;
+            site_code?: string | null;
             rows: components["schemas"]["AttendancePayrollRow"][];
         };
         NotificationPersonalSettings: {
@@ -100996,6 +100932,7 @@ export interface operations {
         parameters: {
             query: {
                 month: string;
+                site_code?: string;
             };
             header?: never;
             path?: never;
@@ -101020,6 +100957,12 @@ export interface operations {
         parameters: {
             query: {
                 month: string;
+                site_code?: string;
+                /** @description Language of the header row. */
+                lang?: "en" | "ar";
+                unit?: "hours" | "minutes";
+                /** @description A last row with the totals. */
+                totals?: "0" | "1";
             };
             header?: never;
             path?: never;
@@ -101040,7 +100983,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    listAttendanceApprovals: {
+    getAttendanceApprovals: {
         parameters: {
             query?: {
                 status?: "pending" | "decided" | "all";
