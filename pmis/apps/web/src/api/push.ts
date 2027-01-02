@@ -4,7 +4,7 @@ import { api, type ApiError } from './client';
 interface MyPush { enabled: boolean; public_key: string | null; count: number; this_browser: boolean }
 interface PushAdminStatus { enabled: boolean; subscriptions: number; users: number; last_pushed_at: string | null }
 
-/** 0.15.156: Web Push of the signed-in person's own browsers. Off until the server has its VAPID keys. */
+/** 0.15.156: Web Push of the signed-in person's own browsers. Off until VAPID is saved sealed in Settings, tested and switched on; no environment fallback. */
 export const useMyPush = (endpoint: string | null) => useQuery({
   queryKey: ['myPush', endpoint],
   queryFn: () => api.get<MyPush>('/me/push', { query: { endpoint: endpoint ?? undefined } }),
@@ -61,3 +61,50 @@ export const useDeletePushSubscription = () => {
       void qc.invalidateQueries({ queryKey: ['adminWebPush'] }); },
   });
 };
+
+export const useDeleteVapid = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; subscriptions_deleted: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/admin/web-push/transport', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['adminWebPush'] });
+      void qc.invalidateQueries({ queryKey: ['transportSetting', 'vapid'] });
+      void qc.invalidateQueries({ queryKey: ['pushSubscriptions'] }); },
+  });
+};
+interface PushDeliveryLogRow { id: string; provider: string; outcome: string; reason: string; created_at: string }
+export const usePushDeliveryLog = (provider: string) => useQuery({
+  queryKey: ['pushDeliveryLog', provider],
+  queryFn: () => api.get<{ items: PushDeliveryLogRow[]; next_cursor: string | null }>(
+    '/admin/push-providers/delivery-log', { query: { provider, limit: 50 } }),
+});
+export const useTestVapidConnection = () => useMutation<{ ok: boolean; detail: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/admin/web-push/test-connection', { body }),
+});
+export interface PushProviderState {
+  enabled: boolean; app_id: string; has_secret: boolean;
+  field_mapping: Record<string, string>; conflict_policy: string;
+}
+type PushProviders = Record<'expo' | 'onesignal', PushProviderState>;
+export const usePushProviders = () => useQuery({
+  queryKey: ['pushProviders'], queryFn: () => api.get<PushProviders>('/admin/push-providers'),
+});
+export const useSavePushProvider = () => {
+  const qc = useQueryClient();
+  return useMutation<PushProviders, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.put('/admin/push-providers', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pushProviders'] }); },
+  });
+};
+export const useTestPushProvider = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+  mutationFn: (body) => api.post('/admin/push-providers/test', { body }),
+});
+export const useDeletePushProvider = () => {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.del('/admin/push-providers', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pushProviders'] }); },
+  });
+};
+export const useSyncPushProviders = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+  mutationFn: (body) => api.post('/admin/push-providers/sync', { body }),
+});

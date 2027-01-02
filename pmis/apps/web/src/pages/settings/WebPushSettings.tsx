@@ -1,17 +1,20 @@
 import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { useAdminWebPush, useDeletePushSubscription, useGenerateVapid, usePushSubscriptions, useTestPush } from '@/api/push';
+import { useAdminWebPush, useDeletePushSubscription, useDeleteVapid, useGenerateVapid, usePushSubscriptions, useTestPush, useTestVapidConnection } from '@/api/push';
+import { VapidKeyGenerator } from './VapidKeyGenerator';
+import { PushProvidersSettings } from './PushProvidersSettings';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
 /**
- * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment. Migrations 9623/12225 add the COMPLETE dormant VAPID settings surface
- * below — public key, private key (sealed write-only in the dormant store), subject — all present and OFF.
- * Nothing is activated here: web push stays dormant until the activation gate is lifted.
+ * Settings > Alerts > Web push (packages 8/23/60), System Admin. VAPID keys are entered
+ * here or generated in the browser/server, sealed write-only, OFF by default, with no
+ * environment fallback. Save off, run Test Connection on the exact saved configuration
+ * (fingerprint gate), then switch on and save. Expo/OneSignal providers follow below;
+ * FCM/APNs stay in Connect Mobile settings.
  */
 export function WebPushSettings() {
   const { t, i18n } = useTranslation();
@@ -19,7 +22,7 @@ export function WebPushSettings() {
   const stored = useTransportSetting('vapid');
   const saveStored = useSaveTransportSetting('vapid');
   const toast = useToast();
-  const generate = useGenerateVapid(); const testPush = useTestPush();
+  const generate = useGenerateVapid(); const deleteVapid = useDeleteVapid(); const testPush = useTestPush(); const testConnection = useTestVapidConnection();
   const subs = usePushSubscriptions(); const removeSub = useDeletePushSubscription();
   const [senderName, setSenderName] = useState('');
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -31,13 +34,15 @@ export function WebPushSettings() {
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
   const [seeded, setSeeded] = useState(false);
+  const [generated, setGenerated] = useState(false);
+  const [enabledTouched, setEnabledTouched] = useState(false);
   // Seed the form once from the stored values: adjusting state during render is the
   // React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
     setSeeded(true);
-    setPublicKey(String(stored.data.config.public_key ?? ''));
-    setSubject(String(stored.data.config.subject ?? ''));
-    setEnabled(stored.data.enabled);
+    if (!generated) setPublicKey(String(stored.data.config.public_key ?? ''));
+    setSubject((v) => v || String(stored.data.config.subject ?? ''));
+    if (!enabledTouched) setEnabled(stored.data.enabled);
   }
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
@@ -50,6 +55,7 @@ export function WebPushSettings() {
   return (
     <div className="space-y-4" data-testid="settings-web-push">
       <div><h2 className="font-bold">{t('wps.title')}</h2><p className="text-sm text-mute">{t('wps.note')}</p></div>
+      <VapidKeyGenerator disabled={!stored.data} hasExisting={Boolean(stored.data?.has_secret || (publicKey && !generated))} onGenerated={(pair) => { setGenerated(true); setPublicKey(pair.publicKey); setPrivateKey(pair.privateKey); setChecked(false); setClearSecret(false); }} />
       <p className={`card max-w-xl p-3 text-sm ${d.enabled ? '' : 'border-warn'}`} data-testid={d.enabled ? 'wps-on' : 'wps-off'}>{d.enabled ? t('wps.on') : t('wps.off')}</p>
       <dl className="grid max-w-xl grid-cols-2 gap-2">
         <div className="card p-3" data-testid="wps-browsers"><dt className="text-sm text-mute">{t('wps.browsers')}</dt><dd className="text-xl font-bold">{d.subscriptions}</dd></div>
@@ -73,7 +79,7 @@ export function WebPushSettings() {
           {errs.subject && <span className="text-xs text-danger">{t(errs.subject)}</span>}
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => { setEnabledTouched(true); setEnabled(e.target.checked); }} />
           {t('wps.enabled')}
         </label>
         {stored.data?.has_secret && (
@@ -92,6 +98,14 @@ export function WebPushSettings() {
               config: { public_key: publicKey.trim(), subject: subject.trim() } },
             { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
+        <button className="btn" data-testid="wps-test-connection" disabled={reason.trim().length < 3 || testConnection.isPending}
+          onClick={() => testConnection.mutate({ reason: reason.trim() },
+            { onSuccess: (r) => toast(r.ok ? t('wps.test_connection_ok') : t('wps.test_connection_fail')),
+              onError: (err) => toast(errText(err, t)) })}>{t('wps.test_connection')}</button>
+        <button className="btn" data-testid="wps-delete" disabled={reason.trim().length < 3 || deleteVapid.isPending}
+          onClick={() => deleteVapid.mutate({ reason: reason.trim() },
+            { onSuccess: () => { setPublicKey(''); setPrivateKey(''); setSubject(''); setEnabled(false); setClearSecret(false); toast(t('wps.deleted')); },
+              onError: (err) => toast(errText(err, t)) })}>{t('wps.delete')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
         {checked && (
           <div className="text-sm" data-testid="wps-checked">
@@ -136,6 +150,7 @@ export function WebPushSettings() {
           ))}
         </ul>
       </fieldset>
+      <PushProvidersSettings />
     </div>
   );
 }

@@ -6839,17 +6839,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * the stored VAPID settings (sealed dormant store, migration 12225)
-         * @description 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+         * the stored VAPID settings (sealed Settings store, package 8)
+         * @description Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
          */
         get: operations["getWebPushTransportSetting"];
         /**
          * Save the stored VAPID settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+         * @description Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
          */
         put: operations["saveWebPushTransportSetting"];
         post?: never;
-        delete?: never;
+        /** Complete delete of VAPID config, sealed key, recorded test and web subscriptions (package 8, audited) */
+        delete: operations["deleteWebPushTransportSetting"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15998,12 +15999,12 @@ export interface paths {
         };
         /**
          * the stored SMTP settings (sealed dormant store, migration 12225)
-         * @description 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+         * @description Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
          */
         get: operations["getMailTransportSetting"];
         /**
          * Save the stored SMTP settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+         * @description Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
          */
         put: operations["saveMailTransportSetting"];
         post?: never;
@@ -58050,6 +58051,178 @@ export interface paths {
         get: operations["getCiGates"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web-push/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** VAPID Test Connection before activation (package 8, audited) */
+        post: operations["webPushTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/push/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register own Expo/OneSignal device token (package 60) */
+        post: operations["registerPushDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/push/device/unregister": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unregister own Expo/OneSignal device token (package 60) */
+        post: operations["unregisterPushDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expo/OneSignal provider configuration, no secret material (package 60) */
+        get: operations["pushProvidersConfig"];
+        /** Save Expo/OneSignal provider; enabling needs a fresh fingerprint test (package 60, audited) */
+        put: operations["savePushProvider"];
+        post?: never;
+        /** Full-delete Expo/OneSignal provider (config, sealed secret, test, subscriptions; package 60, audited) */
+        delete: operations["deletePushProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Expo/OneSignal Test Connection on the exact saved configuration (package 60, audited) */
+        post: operations["testPushProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Provider subscriptions, cursor pagination (package 60) */
+        get: operations["pushProviderSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers/delivery-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Push delivery log report, secret-free outcomes (packages 8/23/60) */
+        get: operations["pushDeliveryLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Central catalogue tab 2 push entries, report rows and mobile status (packages 8/23/60, OFF by default) */
+        get: operations["pushProviderCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers/mobile/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Complete delete of FCM/APNs (sealed key, test, config, log, outbox; package 23) */
+        delete: operations["deleteMobilePushProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Expo receipts and OneSignal subscriptions now, applied locally (package 60, audited) */
+        post: operations["syncPushProviders"];
         delete?: never;
         options?: never;
         head?: never;
@@ -101839,6 +102012,36 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteWebPushTransportSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted with subscriptions_deleted count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     generateWebPushVapid: {
@@ -189605,6 +189808,374 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description CI gate registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    webPushTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Test result with fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    registerPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "expo" | "onesignal";
+                    token: string;
+                    user_agent?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    unregisterPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "expo" | "onesignal";
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Unregistered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    pushProvidersConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider states. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePushProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "expo" | "onesignal";
+                    enabled: boolean;
+                    app_id?: string;
+                    secret?: string;
+                    clear_secret?: boolean;
+                    field_mapping?: {
+                        [key: string]: string;
+                    };
+                    /** @enum {string} */
+                    conflict_policy?: "newest_wins" | "keep_first" | "reject";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deletePushProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "expo" | "onesignal";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testPushProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "expo" | "onesignal";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Test result with fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pushProviderSubscriptions: {
+        parameters: {
+            query?: {
+                provider?: "web" | "expo" | "onesignal";
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page with next_cursor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pushDeliveryLog: {
+        parameters: {
+            query?: {
+                provider?: "web" | "expo" | "onesignal" | "apns" | "fcm";
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page with next_cursor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pushProviderCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalogue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteMobilePushProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "fcm" | "apns";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncPushProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "expo" | "onesignal";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sync result. */
             200: {
                 headers: {
                     [name: string]: unknown;

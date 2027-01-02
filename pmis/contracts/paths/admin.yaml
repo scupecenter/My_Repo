@@ -540,8 +540,8 @@
     get:
       tags: [notifications]
       operationId: getWebPushTransportSetting
-      summary: the stored VAPID settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the stored VAPID settings (sealed Settings store, package 8)
+      description: Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
       responses:
         '200':
           description: The stored row.
@@ -554,7 +554,7 @@
       tags: [notifications]
       operationId: saveWebPushTransportSetting
       summary: Save the stored VAPID settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
       requestBody:
         required: true
         content:
@@ -569,6 +569,19 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: deleteWebPushTransportSetting
+      summary: Complete delete of VAPID config, sealed key, recorded test and web subscriptions (package 8, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Deleted with subscriptions_deleted count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 # arc20-order: 325
   /admin/web-push/generate:
     post:
@@ -847,7 +860,7 @@
       tags: [notifications]
       operationId: getMailTransportSetting
       summary: the stored SMTP settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      description: Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
       responses:
         '200':
           description: The stored row.
@@ -860,7 +873,7 @@
       tags: [notifications]
       operationId: saveMailTransportSetting
       summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
       requestBody:
         required: true
         content:
@@ -1176,3 +1189,140 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /admin/web-push/test-connection:
+    post:
+      tags: [settings]
+      operationId: webPushTestConnection
+      summary: VAPID Test Connection before activation (package 8, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Test result with fingerprint., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2684
+  /admin/push-providers:
+    get:
+      tags: [settings]
+      operationId: pushProvidersConfig
+      summary: Expo/OneSignal provider configuration, no secret material (package 60)
+      responses:
+        '200': {description: Provider states., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: savePushProvider
+      summary: Save Expo/OneSignal provider; enabling needs a fresh fingerprint test (package 60, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, enabled, reason], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, enabled: {type: boolean}, app_id: {type: string, maxLength: 200}, secret: {type: string, maxLength: 4000}, clear_secret: {type: boolean}, field_mapping: {type: object, additionalProperties: {type: string}}, conflict_policy: {type: string, enum: [newest_wins, keep_first, reject]}, reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deletePushProvider
+      summary: Full-delete Expo/OneSignal provider (config, sealed secret, test, subscriptions; package 60, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, reason], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2685
+  /admin/push-providers/test:
+    post:
+      tags: [settings]
+      operationId: testPushProvider
+      summary: Expo/OneSignal Test Connection on the exact saved configuration (package 60, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, reason], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Test result with fingerprint., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2686
+  /admin/push-providers/subscriptions:
+    get:
+      tags: [settings]
+      operationId: pushProviderSubscriptions
+      summary: Provider subscriptions, cursor pagination (package 60)
+      parameters:
+        - {name: provider, in: query, required: false, schema: {type: string, enum: [web, expo, onesignal], default: expo}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: cursor, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Page with next_cursor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2687
+  /admin/push-providers/delivery-log:
+    get:
+      tags: [settings]
+      operationId: pushDeliveryLog
+      summary: Push delivery log report, secret-free outcomes (packages 8/23/60)
+      parameters:
+        - {name: provider, in: query, required: false, schema: {type: string, enum: [web, expo, onesignal, apns, fcm], default: web}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: cursor, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Page with next_cursor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2688
+  /admin/push-providers/catalogue:
+    get:
+      tags: [settings]
+      operationId: pushProviderCatalogue
+      summary: Central catalogue tab 2 push entries, report rows and mobile status (packages 8/23/60, OFF by default)
+      responses:
+        '200': {description: Catalogue, report rows and mobile status, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2689
+  /admin/push-providers/mobile/{provider}:
+    delete:
+      tags: [settings]
+      operationId: deleteMobilePushProvider
+      summary: Complete delete of FCM/APNs (sealed key, test, config, log, outbox; package 23)
+      parameters: [{name: provider, in: path, required: true, schema: {type: string, enum: [fcm, apns]}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2690
+  /admin/push-providers/sync:
+    post:
+      tags: [settings]
+      operationId: syncPushProviders
+      summary: Sync Expo receipts and OneSignal subscriptions now, applied locally (package 60, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, reason], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Sync result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

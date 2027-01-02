@@ -65,14 +65,8 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
-  // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
-  VAPID_PUBLIC_KEY: z.string().optional(),
-  VAPID_PRIVATE_KEY: z.string().optional(),
-  VAPID_SUBJECT: z.string().optional(),
-  // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
-  // database); these environment values are the fallback for installs that keep keys out of the database.
-  APNS_PRIVATE_KEY: z.string().optional(),
-  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  // Push secrets (packages 8/23/60) live only sealed in Settings, OFF by default:
+  // no VAPID/APNS/FCM environment fallback exists.
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -240,11 +234,9 @@ function parseFrom(v: string): { address: string; header: string } | null {
 }
 
 /** Web Push is on only when the public key, the private key and the contact subject (mailto: or https:) are all set. A half-set configuration stays off. */
-function webPushFrom(v: z.infer<typeof schema>): WebPushConfig {
-  const e = (x: string | undefined): string => (x ?? '').trim();
-  const publicKey = e(v.VAPID_PUBLIC_KEY), privateKey = e(v.VAPID_PRIVATE_KEY), subject = e(v.VAPID_SUBJECT);
-  const ok = publicKey !== '' && privateKey !== '' && /^(mailto:|https:\/\/)/.test(subject);
-  return ok ? { enabled: true, publicKey, privateKey, subject } : { enabled: false, publicKey: '', privateKey: '', subject: '' };
+function webPushFrom(_v: z.infer<typeof schema>): WebPushConfig {
+  // Sealed Settings row only (package 8); the environment never enables Web Push.
+  return { enabled: false, publicKey: '', privateKey: '', subject: '' };
 }
 
 function mailFrom(v: z.infer<typeof schema>): MailConfig {
@@ -404,7 +396,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
-    mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
+    mobilePush: { apnsPrivateKey: '', fcmServiceAccountJson: '' },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
     credentialsDirectory: v.CREDENTIALS_DIRECTORY && v.CREDENTIALS_DIRECTORY.trim() !== '' ? v.CREDENTIALS_DIRECTORY.trim() : undefined,

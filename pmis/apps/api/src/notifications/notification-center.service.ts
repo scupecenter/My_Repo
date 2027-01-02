@@ -48,7 +48,7 @@ export interface ChannelReadiness {
   reason: string;
 }
 
-const EXTRA_CHANNELS: readonly ChannelKey[] = ["sms", "whatsapp", "telegram", "web_push", "webhook", "chat"];
+const EXTRA_CHANNELS: readonly ChannelKey[] = ["sms", "whatsapp", "telegram", "web_push", "mobile_push", "expo", "onesignal", "webhook", "chat"];
 
 /**
  * The centralized notification module. One service gathers the scattered pieces under one channel registry:
@@ -92,6 +92,9 @@ export class NotificationCenterService {
       whatsapp: false,
       telegram: false,
       web_push: false,
+      mobile_push: false,
+      expo: false,
+      onesignal: false,
       webhook: false,
       chat: false,
     };
@@ -122,6 +125,9 @@ export class NotificationCenterService {
       web_push: this.push.enabled
         ? { on: true, reason: "VAPID is configured." }
         : { on: false, reason: "VAPID is not configured: web push is dormant." },
+      mobile_push: { on: false, reason: "FCM/APNs are configured and tested in Connect Mobile settings; sealed keys only, no environment fallback." },
+      expo: { on: false, reason: "Expo is off until configured and tested in Settings." },
+      onesignal: { on: false, reason: "OneSignal is off until configured and tested in Settings." },
       webhook: { on: false, reason: "The outbound master switch is off." },
       chat: { on: false, reason: "The outbound master switch is off." },
     };
@@ -145,6 +151,24 @@ export class NotificationCenterService {
             : { on: false, reason: row.enabled ? "The channel is on but has no key." : "The channel is off." }
           : { on: false, reason: "No row for the channel." };
       }
+    }
+    const pushProviders = await this.db.tx.$queryRaw<{ v: Record<string, { enabled?: boolean; secret_enc?: string }> | null }[]>(
+      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = 'push.providers') AS v`,
+    ).catch((err: unknown) => { console.warn('[p1] swallowed error in notification-center.service.ts:', err instanceof Error ? err.name : 'unknown'); return []; });
+    const mobile = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null; t: Record<string, { ok?: boolean; matches?: boolean }> | null }[]>(
+      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = 'mobile.features') AS v, mobile_push_test_state() AS t`,
+    ).catch((err: unknown) => { console.warn('[p1] swallowed error in notification-center.service.ts:', err instanceof Error ? err.name : 'unknown'); return []; });
+    const mf = mobile[0]?.v ?? {}; const mt = mobile[0]?.t ?? {};
+    const mobileOn = (["apns", "fcm"] as const).some((p) =>
+      mf[`push_${p}_enabled`] === true && mt[p]?.ok === true && mt[p]?.matches === true);
+    out.mobile_push = mobileOn
+      ? { on: true, reason: "FCM/APNs is on with a sealed key and a matching recorded test." }
+      : { on: false, reason: "FCM/APNs are off, unsealed, or without a matching recorded test in Connect Mobile settings." };
+    for (const k of ["expo", "onesignal"] as const) {
+      const row = pushProviders[0]?.v?.[k];
+      if (row) out[k] = row.enabled === true && Boolean(row.secret_enc)
+        ? { on: true, reason: "The provider is on with a sealed key." }
+        : { on: false, reason: row.enabled ? "The provider is on but has no sealed key." : "The provider is off." };
     }
     const master = await this.db.tx.$queryRaw<{ on: boolean }[]>(
       Prisma.sql`SELECT coalesce((SELECT value #>> '{}' FROM settings WHERE key = 'integrations.outbound_enabled'), 'false') = 'true' AS on`,

@@ -180,6 +180,7 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
   const publicKey = str(rt.config.public_key);
   const subject = str(rt.config.subject);
   if (!publicKey || !subject || !rt.secret) return null;
+  if (!/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(subject)) return null;
   return { enabled: true, publicKey, privateKey: rt.secret, subject };
 }
 

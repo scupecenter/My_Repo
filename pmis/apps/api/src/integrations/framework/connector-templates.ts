@@ -221,7 +221,21 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     deployment_modes: ['embedded', 'cloud'],
     config_defaults: { push_notifications: true },
     required_config: [], secret_fields: ['vapid_private_key'], scopes: [], webhook_events: [],
-    expiry_fields: [], smoke_checks: ['settings_complete'],
+    expiry_fields: [], smoke_checks: ['settings_complete', 'test_connection'],
+  }),
+  T({
+    key: 'fcm_apns', provider: 'fcm-apns', display_name: 'FCM / APNs (mobile push)', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { enabled: false, push_apns_enabled: false, push_fcm_enabled: false },
+    required_config: [], secret_fields: ['apns_p8_key', 'fcm_service_account'], scopes: [], webhook_events: [],
+    expiry_fields: [], smoke_checks: ['settings_complete', 'test_connection'],
+  }),
+  T({
+    key: 'expo_onesignal', provider: 'expo-onesignal', display_name: 'Expo / OneSignal', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { enabled: false },
+    required_config: [], secret_fields: ['secret'], scopes: [], webhook_events: [],
+    expiry_fields: [], smoke_checks: ['settings_complete', 'test_connection'],
   }),
   T({
     key: 'smtp', provider: 'smtp-email', display_name: 'Email sending (SMTP / API)', auth_type: 'api_key',

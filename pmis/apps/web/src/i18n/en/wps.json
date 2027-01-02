@@ -24,7 +24,12 @@
     "clear_secret": "Remove the stored private key",
     "reason": "Reason for the change",
     "save": "Save settings",
-    "saved": "VAPID settings saved (dormant)."
+    "saved": "VAPID settings saved (dormant).",
+    "test_connection": "Test Connection",
+    "test_connection_ok": "Test Connection succeeded. You can now enable.",
+    "test_connection_fail": "Test Connection failed. Check the saved values.",
+    "delete": "Delete VAPID settings completely",
+    "deleted": "VAPID settings, sealed key and web subscriptions deleted."
   },
   "wps.generate": "Generate VAPID keys and enable",
   "wps.generate_note": "First activation: the server generates the key pair, seals the private key and switches Web Push on. Browsers then subscribe with the public key.",

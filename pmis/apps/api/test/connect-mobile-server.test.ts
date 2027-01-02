@@ -467,6 +467,18 @@ describe('connect mobile server (9732)', () => {
     svc.apnsSend = async (args) => { apnsCalls.push(args); return 'ok'; };
     svc.fcmSend = async (args) => { fcmCalls.push(args); return 'ok'; };
     svc.fcmTokenExchange = async () => 'fake-access-token';
+    // Package 23 use-gate: a recorded successful Test Connection matching the
+    // exact fingerprint is required before the sender sends.
+    await db.query(`
+      INSERT INTO settings(key,value,description,updated_at)
+      SELECT 'push.mobile.test', jsonb_build_object(
+        'apns', jsonb_build_object('fingerprint', mobile_push_fingerprint('apns', f.value), 'ok', true,
+          'at', to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+        'fcm', jsonb_build_object('fingerprint', mobile_push_fingerprint('fcm', f.value), 'ok', true,
+          'at', to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'))),
+        'test seed', now()
+      FROM settings f WHERE f.key='mobile.features'
+      ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`);
     await db.query(`UPDATE connect_mobile_devices SET last_notification_at = now() - interval '1 hour' WHERE device_id LIKE $1`, [`%-${U}`]);
     const n = await db.query(
       `INSERT INTO notifications (user_id, channel, kind, title, body) VALUES ($1, 'in_app', 'assigned', 'SECRET-SITE-TITLE', 'secret body') RETURNING id`,

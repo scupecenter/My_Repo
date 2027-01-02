@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1591,3 +1591,31 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /me/push/device:
+    post:
+      tags: [me]
+      operationId: registerPushDevice
+      summary: Register own Expo/OneSignal device token (package 60)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, token], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, token: {type: string, maxLength: 4096}, user_agent: {type: string, maxLength: 300}}}
+      responses:
+        '200': {description: Registered., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2683
+  /me/push/device/unregister:
+    post:
+      tags: [me]
+      operationId: unregisterPushDevice
+      summary: Unregister own Expo/OneSignal device token (package 60)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, token], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, token: {type: string, maxLength: 4096}}}
+      responses:
+        '200': {description: Unregistered., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
