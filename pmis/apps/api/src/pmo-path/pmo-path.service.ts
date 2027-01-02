@@ -48,10 +48,18 @@ import {
   plcRelationsCatalogue,
   plcRelationsPlan,
 } from "./plc-relations-wiring";
+import { steeringDecision } from "./plc-creation22/initiation";
+import {
+  activatePlcAlternate, assertPlcCreationSteps, assertPlcDelegation, assertPlcFieldDefinition,
+  assertPlcManualCreation, assertPlcProjectHoldCancel, assertPlcProjectTransition,
+  assertPlcResponsibilityMatrix, assertPlcSettingDefinition, assertPlcStagedFields, assessPlcDecision,
+  nextPlcEscalation, openOrResumePlcProjectDraft, planPlcMaterialSettingChange,
+} from "./plc-foundation-rules";
 import {
   buildSiteHubSourceEvent,
   siteHubActionEmitsEvent,
-  siteHubGenerationDecision,
+  siteHubEmitFailureDecision, siteHubGenerationDecision, siteHubLineGuardDecision,
+  siteHubPlanGuardDecision, siteHubRetryDecision, siteHubSourceIdentityDecision,
 } from "./site-hub-automation.rules";
 import {
   assessPlcHandoverClosure,
@@ -64,6 +72,7 @@ import {
 import { Plc28Store } from "./plc-foundation28/persisted";
 import { PLC28_DEFAULTS, PLC28_SETTINGS_KEY } from "./plc-foundation28/foundation28.service";
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
 const scopeSchema = z.enum(["site", "portfolio"]);
 const tickCodeSchema = z.enum([
@@ -450,7 +459,8 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.read(auth);
     const b = parse(plcTemplatePreviewSchema, raw ?? {});
     try {
-      return plcTemplatePreview({
+      const mp = b.mirror_preview ?? {};
+      return { ...plcTemplatePreview({
         operation: b.operation,
         checksumVerified: b.checksum_verified,
         autoPublish: b.auto_publish,
@@ -484,7 +494,28 @@ export class PmoPathService extends PmoJsonDoorService {
               claimedMilestone: b.milestone_claim.claimed_milestone,
             }
           : undefined,
-      });
+      }), mirror_preview: b.mirror_preview ? {
+          steeringDecision: 'steeringDecision' in mp ? mirrorOk(steeringDecision(...(mp.steeringDecision as never[]))) : null,
+          openOrResumePlcProjectDraft: 'openOrResumePlcProjectDraft' in mp ? mirrorOk(openOrResumePlcProjectDraft(...(mp.openOrResumePlcProjectDraft as never[]))) : null,
+          assertPlcCreationSteps: 'assertPlcCreationSteps' in mp ? mirrorOk(assertPlcCreationSteps(...(mp.assertPlcCreationSteps as never[]))) : null,
+          assertPlcStagedFields: 'assertPlcStagedFields' in mp ? mirrorOk(assertPlcStagedFields(...(mp.assertPlcStagedFields as never[]))) : null,
+          assertPlcManualCreation: 'assertPlcManualCreation' in mp ? mirrorOk(assertPlcManualCreation(...(mp.assertPlcManualCreation as never[]))) : null,
+          assertPlcProjectTransition: 'assertPlcProjectTransition' in mp ? mirrorOk(assertPlcProjectTransition(...(mp.assertPlcProjectTransition as never[]))) : null,
+          assertPlcProjectHoldCancel: 'assertPlcProjectHoldCancel' in mp ? mirrorOk(assertPlcProjectHoldCancel(...(mp.assertPlcProjectHoldCancel as never[]))) : null,
+          assertPlcSettingDefinition: 'assertPlcSettingDefinition' in mp ? mirrorOk(assertPlcSettingDefinition(...(mp.assertPlcSettingDefinition as never[]))) : null,
+          planPlcMaterialSettingChange: 'planPlcMaterialSettingChange' in mp ? mirrorOk(planPlcMaterialSettingChange(...(mp.planPlcMaterialSettingChange as never[]))) : null,
+          assertPlcFieldDefinition: 'assertPlcFieldDefinition' in mp ? mirrorOk(assertPlcFieldDefinition(...(mp.assertPlcFieldDefinition as never[]))) : null,
+          assertPlcResponsibilityMatrix: 'assertPlcResponsibilityMatrix' in mp ? mirrorOk(assertPlcResponsibilityMatrix(...(mp.assertPlcResponsibilityMatrix as never[]))) : null,
+          assessPlcDecision: 'assessPlcDecision' in mp ? mirrorOk(assessPlcDecision(...(mp.assessPlcDecision as never[]))) : null,
+          assertPlcDelegation: 'assertPlcDelegation' in mp ? mirrorOk(assertPlcDelegation(...(mp.assertPlcDelegation as never[]))) : null,
+          activatePlcAlternate: 'activatePlcAlternate' in mp ? mirrorOk(activatePlcAlternate(...(mp.activatePlcAlternate as never[]))) : null,
+          nextPlcEscalation: 'nextPlcEscalation' in mp ? mirrorOk(nextPlcEscalation(...(mp.nextPlcEscalation as never[]))) : null,
+          siteHubRetryDecision: 'siteHubRetryDecision' in mp ? mirrorOk(siteHubRetryDecision(...(mp.siteHubRetryDecision as never[]))) : null,
+          siteHubPlanGuardDecision: 'siteHubPlanGuardDecision' in mp ? mirrorOk(siteHubPlanGuardDecision(...(mp.siteHubPlanGuardDecision as never[]))) : null,
+          siteHubLineGuardDecision: 'siteHubLineGuardDecision' in mp ? mirrorOk(siteHubLineGuardDecision(...(mp.siteHubLineGuardDecision as never[]))) : null,
+          siteHubSourceIdentityDecision: 'siteHubSourceIdentityDecision' in mp ? mirrorOk(siteHubSourceIdentityDecision(...(mp.siteHubSourceIdentityDecision as never[]))) : null,
+          siteHubEmitFailureDecision: 'siteHubEmitFailureDecision' in mp ? mirrorOk(siteHubEmitFailureDecision(...(mp.siteHubEmitFailureDecision as never[]))) : null,
+        } : null };
     } catch (e) {
       throw problems.validation([
         { path: "/operation", code: "plc_template_preview", message: (e as Error).message },

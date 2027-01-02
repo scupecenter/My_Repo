@@ -189,6 +189,7 @@ const plcStageSchema = z.object({
 }).strict();
 
 export const plcTemplatePreviewSchema = z.object({
+  mirror_preview: z.record(z.string(), z.unknown()).optional(),
   operation: z.enum(["preview", "copy", "import", "export"]),
   checksum_verified: z.boolean(),
   auto_publish: z.boolean(),
