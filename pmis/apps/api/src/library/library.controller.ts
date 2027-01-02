@@ -1,5 +1,5 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
@@ -29,21 +29,37 @@ export class LibraryMenuController {
     return this.lib.preview(id, body);
   }
 
+  /** One generate door (routes net-zero at 3260): no action generates one
+   * document (201); {action:"readiness",site_ids} answers per site whether
+   * the form may be generated now and why not (nothing written, 200);
+   * {action:"bulk",site_ids,remarks} generates for 1-100 sites (200). */
   @Post('library/forms/:id/generate')
   @HttpCode(201)
-  generate(@Param('id') id: string, @Body() body: unknown) {
+  generate(@Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const b = (body ?? {}) as Record<string, unknown>;
+    if (b.action === 'readiness') { res.status(200); return this.lib.readiness(id, { site_ids: b.site_ids }); }
+    if (b.action === 'bulk') { res.status(200); return this.lib.generateBulk(id, { site_ids: b.site_ids, ...(b.remarks !== undefined ? { remarks: b.remarks } : {}) }); }
     return this.lib.generate(id, body);
   }
 
   @ExportAction({ category: 'generated_documents', exceptQuery: { name: 'purpose', values: ['view'] } })
   @Get('library/generated/:id/download')
-  async download(@Param('id') id: string, @Query('purpose') purpose: string | undefined, @Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.download(id, purpose);
-    downloadHeaders(res, { name: r.download_name, contentType: 'text/html; charset=utf-8', inline: !(purpose === 'download' || purpose === undefined) });
+  async download(@Param('id') id: string, @Query('purpose') purpose: string | undefined, @Query('format') format: string | undefined, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.downloadAs(id, purpose, format);
+    downloadHeaders(res, { name: r.name, contentType: r.contentType, inline: !(purpose === 'download' || purpose === undefined) });
     res.setHeader('Content-Security-Policy', FORM_CSP);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    return r.html;
+    return typeof r.body === 'string' ? r.body : new StreamableFile(r.body);
+  }
+
+  @ExportAction({ category: 'generated_documents' })
+  @Post('library/generated/zip')
+  @HttpCode(200)
+  async zipGenerated(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.zipGenerated(body);
+    downloadHeaders(res, { name: r.name, contentType: 'application/zip' });
+    return new StreamableFile(r.body);
   }
 
   @Post('library/generated/:id/void')
@@ -52,14 +68,11 @@ export class LibraryMenuController {
     return this.lib.voidDoc(auth, id, body);
   }
 
+  /** ?view=rows answers the archive rows page (routes net-zero at 3260). */
   @Get('library/archive')
   archive(@Query() q: Record<string, unknown>) {
+    if (q.view === 'rows') { const { view: _view, ...rest } = q; return this.lib.rows(rest); }
     return this.lib.archive(q);
-  }
-
-  @Get('library/archive/rows')
-  rows(@Query() q: Record<string, unknown>) {
-    return this.lib.rows(q);
   }
 
   @ExportAction()

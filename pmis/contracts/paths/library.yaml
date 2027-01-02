@@ -41,9 +41,10 @@
             schema:
               type: object
               additionalProperties: false
-              required: [site_id]
               properties:
+                action: {type: string, enum: [readiness, bulk], description: 'Omitted generates one document for site_id (201).'}
                 site_id: {type: string, format: uuid}
+                site_ids: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
       responses:
         '200':
           description: Preview.
@@ -63,7 +64,7 @@
       tags: [library]
       operationId: generateLibraryDocument
       summary: Generate the filled document of a site (the copy enters the Archive as "generated")
-      description: '0.15.70. The same rights and task rule as the preview (an approved form only). Takes the next number of the form''s sequence (`doc_sequences`, never reused), fills the template with the site data, keeps the file and the data, and writes an audit row (`library_document_generate`). Print it, sign and stamp it, then upload the signed copy into the task''s document slot (`POST /tasks/{task_id}/slots/{slot_id}/files`); the L2 holder approves it with the task, as before.'
+      description: '0.15.70. The same rights and task rule as the preview (an approved form only). Takes the next number of the form''s sequence (`doc_sequences`, never reused), fills the template with the site data, keeps the file and the data, and writes an audit row (`library_document_generate`). Print it, sign and stamp it, then upload the signed copy into the task''s document slot (`POST /tasks/{task_id}/slots/{slot_id}/files`); the L2 holder approves it with the task, as before. Several sites ride this door: `{action: readiness, site_ids}` (1-100 distinct sites) answers per site whether the form may be generated now and why not, nothing written (200); `{action: bulk, site_ids, remarks}` generates, numbers and audits each ready site like a single one and answers the others with their reason (200).'
       x-db-path: lib_generate
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -91,6 +92,11 @@
                     due_date: {type: string, format: date}
                 perspective: {type: string, enum: [pmo, pmis], description: 'A write declaring pmo is refused (403): the PMO perspective is read only.'}
       responses:
+        '200':
+          description: Readiness answers or bulk results, one item per site in the order sent.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
         '201':
           description: Generated.
           content:
@@ -109,12 +115,16 @@
       tags: [library]
       operationId: downloadLibraryDocument
       summary: The file of a generated document (download, print or view; audited)
-      description: '0.15.70. Who: `download_documents` on `sites.documents` in the region, the person who generated it, or anyone who may generate it. Every call writes an audit row (`library_document_download`) with its `purpose`. Served as `text/html` with a restrictive Content-Security-Policy (no script, no network) and `X-Content-Type-Options: nosniff`.'
+      description: '0.15.70. Who: `download_documents` on `sites.documents` in the region, the person who generated it, or anyone who may generate it. Every call writes an audit row (`library_document_download`) with its `purpose`. Served as `text/html` with a restrictive Content-Security-Policy (no script, no network) and `X-Content-Type-Options: nosniff`; `format` converts the same audited read to pdf, word or xlsx.'
       x-db-path: lib_generated_read
       parameters:
       - name: purpose
         in: query
         schema: {type: string, enum: [download, print, view], default: download}
+      - name: format
+        in: query
+        schema: {type: string, enum: [html, pdf, word, xlsx], default: html}
+        description: 'Output form: html (the stored copy), pdf (422 pdf_unavailable without the PDF engine), word (a .doc file) or xlsx (the tables of the page; 422 no_tables when there are none).'
       responses:
         '200':
           description: The HTML file.
@@ -167,24 +177,7 @@
       summary: Library > Archive, one card per document type with a file or a generated document, grouped by stream
       description: '0.15.70. `sites.documents` view; counted inside the caller''s regions (B3, row security) and, for documents of a register record, the register''s own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true. 12618: `perspective=pmo` counts the whole allowed portfolio; `perspective=pmis&project_id=…` counts that project only.'
       parameters:
-      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
-      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).'}
-      responses:
-        '200':
-          description: Cards.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/LibraryArchive'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1688
-  /library/archive/rows:
-    get:
-      tags: [library]
-      operationId: listLibraryArchiveRows
-      summary: The Archive list (one row per document of a site; superseded versions on request)
-      description: '0.15.70. `sites.documents` view; the caller''s regions and register modules apply. One row per document slot of a site (a task''s or a register record''s), with its lifecycle status: `due` (the task opened, nothing yet), `generated` (a filled copy was generated), `signed_uploaded`, `in_review`, `approved`, `rejected`; `superseded` rows are the older file versions (with `include_superseded` or the status filter). `q` searches the Site ID, the Site Owner ID, the site name, the document number and the file name; a pasted list of Site IDs finds each site (W8 item 5). `filter` is the AND/OR tree of the screen `library-archive` (`GET /saved-views/filter-fields?screen_key=library-archive`). `counts` come from the server. Sorted by site, document and version.'
-      parameters:
+      - {name: view, in: query, schema: {type: string, enum: [rows]}, description: 'view=rows answers the Archive list page (one row per document of a site; doc_code, site_id, status, include_superseded, q, filter, limit and cursor apply) instead of the cards.'}
       - {name: doc_code, in: query, schema: {type: string, maxLength: 40}}
       - {name: site_id, in: query, schema: {type: string, format: uuid}}
       - {name: status, in: query, schema: {$ref: '#/components/schemas/LibraryDocStatus'}}
@@ -197,31 +190,19 @@
       - {$ref: '#/components/parameters/Cursor'}
       responses:
         '200':
-          description: Rows.
+          description: Cards, or with view=rows the rows page (items, counts, perspective, search).
           content:
             application/json:
-              schema:
-                allOf:
-                - {$ref: '#/components/schemas/PageEnvelope'}
-                - type: object
-                  required: [counts]
-                  properties:
-                    items:
-                      type: array
-                      items: {$ref: '#/components/schemas/LibraryArchiveRow'}
-                    counts: {$ref: '#/components/schemas/ListCounts'}
-                    perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
-                    search: {$ref: '#/components/schemas/PastedSearch'}
+              schema: {$ref: '#/components/schemas/LibraryArchive'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 1689
   /library/archive/zip:
     post:
       tags: [library]
       operationId: startLibraryArchiveZip
       summary: Bulk download of the Archive list as a zip, by its filter
-      description: '0.15.70. `download_documents` on `sites.documents`. The files of the rows that match the same parameters as `GET /library/archive/rows` (the uploaded files; due and generated rows have none) go to the existing zip export (`POST /exports/zip` with `file_ids`; job, manifest, audit rows `document_zip_start` and `document_zip_download`). More files than the `zip_limit` of `library.archive` answer 422 `too_many_files`; none answer 422 `no_files`.'
+      description: '0.15.70. `download_documents` on `sites.documents`. The files of the rows that match the same parameters as `GET /library/archive?view=rows` (the uploaded files; due and generated rows have none) go to the existing zip export (`POST /exports/zip` with `file_ids`; job, manifest, audit rows `document_zip_start` and `document_zip_download`). More files than the `zip_limit` of `library.archive` answer 422 `too_many_files`; none answer 422 `no_files`.'
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -365,3 +346,33 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 2681
+  /library/generated/zip:
+    post:
+      tags: [library]
+      operationId: zipLibraryGeneratedDocuments
+      summary: Several generated documents in one zip, each in the chosen form
+      description: '1 to 200 documents, each read audited like a download, under the `generated_documents` download lock. `format` is html (default), pdf, word or xlsx as on the single download.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ids]
+              properties:
+                ids: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string, format: uuid}}
+                format: {type: string, enum: [html, pdf, word, xlsx]}
+      responses:
+        '200':
+          description: The zip file.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

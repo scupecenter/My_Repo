@@ -36888,20 +36888,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/library/archive/rows": {
+    "/library/generated/zip": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * The Archive list (one row per document of a site; superseded versions on request)
-         * @description 0.15.70. `sites.documents` view; the caller's regions and register modules apply. One row per document slot of a site (a task's or a register record's), with its lifecycle status: `due` (the task opened, nothing yet), `generated` (a filled copy was generated), `signed_uploaded`, `in_review`, `approved`, `rejected`; `superseded` rows are the older file versions (with `include_superseded` or the status filter). `q` searches the Site ID, the Site Owner ID, the site name, the document number and the file name; a pasted list of Site IDs finds each site (W8 item 5). `filter` is the AND/OR tree of the screen `library-archive` (`GET /saved-views/filter-fields?screen_key=library-archive`). `counts` come from the server. Sorted by site, document and version.
-         */
-        get: operations["listLibraryArchiveRows"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Several generated documents in one zip, each in the chosen form
+         * @description 1 to 200 documents, each read audited like a download, under the `generated_documents` download lock.
+         */
+        post: operations["zipLibraryGeneratedDocuments"];
         delete?: never;
         options?: never;
         head?: never;
@@ -153024,8 +153024,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    action?: "readiness" | "bulk";
                     /** Format: uuid */
-                    site_id: string;
+                    site_id?: string;
+                    site_ids?: string[];
                     remarks?: string | null;
                     /** @description 9492: the mandatory PMO linkage, all five together; set in the same transaction, a partial linkage refuses the generation. */
                     linkage?: {
@@ -153046,6 +153049,17 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Readiness answers or bulk results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
             /** @description Generated. */
             201: {
                 headers: {
@@ -153066,6 +153080,7 @@ export interface operations {
         parameters: {
             query?: {
                 purpose?: "download" | "print" | "view";
+                format?: "html" | "pdf" | "word" | "xlsx";
             };
             header?: never;
             path: {
@@ -153128,6 +153143,15 @@ export interface operations {
     getLibraryArchive: {
         parameters: {
             query?: {
+                view?: "rows";
+                doc_code?: string;
+                site_id?: string;
+                status?: components["schemas"]["LibraryDocStatus"];
+                include_superseded?: boolean;
+                q?: string;
+                filter?: string;
+                limit?: number;
+                cursor?: string;
                 /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
                 perspective?: "pmo" | "pmis";
                 /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
@@ -153152,47 +153176,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    listLibraryArchiveRows: {
+    zipLibraryGeneratedDocuments: {
         parameters: {
-            query?: {
-                doc_code?: string;
-                site_id?: string;
-                status?: components["schemas"]["LibraryDocStatus"];
-                include_superseded?: boolean;
-                /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
-                q?: components["parameters"]["SiteSearch"];
-                /** @description JSON of the filter tree (`FilterTree`). */
-                filter?: string;
-                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
-                perspective?: "pmo" | "pmis";
-                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
-                project_id?: string;
-                limit?: components["parameters"]["Limit"];
-                /** @description Opaque cursor from `page.next_cursor`. */
-                cursor?: components["parameters"]["Cursor"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                    /** @enum {string} */
+                    format?: "html" | "pdf" | "word" | "xlsx";
+                };
+            };
+        };
         responses: {
-            /** @description Rows. */
+            /** @description The zip file. */
             200: {
                 headers: {
+                    "Content-Disposition"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageEnvelope"] & {
-                        items?: components["schemas"]["LibraryArchiveRow"][];
-                        counts: components["schemas"]["ListCounts"];
-                        perspective?: components["schemas"]["DocumentsPerspective"];
-                        search?: components["schemas"]["PastedSearch"];
-                    };
+                    "application/zip": string;
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

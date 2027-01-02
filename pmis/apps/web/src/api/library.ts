@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, downloadFile, fetchText } from './client';
+import { api, ApiError, downloadFile, fetchText, postBlobDownload } from './client';
 import type { components } from './schema';
 import type { Job } from './types';
 import { pollZipJob } from './jobDownload';
@@ -40,7 +40,24 @@ export function useGenerateDocument() {
 
 /** The stored copy of a generated document, as text (the server audits every read with its purpose). */
 export const generatedHtml = (id: string, purpose: 'view' | 'print') => fetchText(`/library/generated/${id}/download`, { purpose });
-export const downloadGenerated = (id: string) => downloadFile(`/library/generated/${id}/download`, { purpose: 'download' });
+export type OutputFormat = 'html' | 'pdf' | 'word' | 'xlsx';
+export const OUTPUT_FORMATS: readonly OutputFormat[] = ['html', 'pdf', 'word', 'xlsx'];
+export const downloadGenerated = (id: string, format: OutputFormat = 'html') => downloadFile(`/library/generated/${id}/download`, { purpose: 'download', ...(format === 'html' ? {} : { format }) });
+export const downloadGeneratedZip = (ids: string[], format: OutputFormat) => postBlobDownload('/library/generated/zip', { body: { ids, format } }).then((r) => r.filename);
+
+export type Readiness = { site_id: string; site_code: string | null; ready: boolean; task_id: string | null; reason_code: string | null; reason: string | null };
+export type BulkResult = { site_id: string; site_code: string | null; ok: boolean; document: LibraryGeneratedDocument | null; error: { code: string; detail: string } | null };
+export const useFormReadiness = () =>
+  useMutation<{ items: Readiness[]; ready_count: number }, ApiError, { templateId: string; siteIds: string[] }>({
+    mutationFn: ({ templateId, siteIds }) => api.post(`/library/forms/${templateId}/generate`, { body: { action: 'readiness', site_ids: siteIds } }),
+  });
+export function useGenerateBulk() {
+  const qc = useQueryClient();
+  return useMutation<{ items: BulkResult[]; generated_count: number }, ApiError, { templateId: string; siteIds: string[]; remarks?: string }>({
+    mutationFn: ({ templateId, siteIds, remarks }) => api.post(`/library/forms/${templateId}/generate`, { body: { action: 'bulk', site_ids: siteIds, ...(remarks ? { remarks } : {}) } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-archive'] }); void qc.invalidateQueries({ queryKey: ['library-rows'] }); },
+  });
+}
 
 /**
  * Prints a form from a frame that runs no script (sandbox without allow-scripts; the parent calls print on it, which a same-origin sandbox allows).
@@ -72,7 +89,7 @@ export const useArchiveRows = (q: ArchiveQuery, enabled = true) =>
     queryKey: ['library-rows', rowsQuery(q)],
     enabled,
     initialPageParam: '' as string,
-    queryFn: ({ pageParam }) => api.get<ArchiveRowsPage>('/library/archive/rows', { query: { ...rowsQuery(q), limit: 100, cursor: pageParam || undefined } }),
+    queryFn: ({ pageParam }) => api.get<ArchiveRowsPage>('/library/archive', { query: { view: 'rows', ...rowsQuery(q), limit: 100, cursor: pageParam || undefined } }),
     getNextPageParam: (p) => p.page.next_cursor ?? undefined,
   });
 
@@ -89,7 +106,7 @@ export async function allArchiveRows(q: ArchiveQuery): Promise<LibraryArchiveRow
   const out: LibraryArchiveRow[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < 50; i++) {
-    const p = await api.get<ArchiveRowsPage>('/library/archive/rows', { query: { ...rowsQuery(q), limit: 200, cursor } });
+    const p = await api.get<ArchiveRowsPage>('/library/archive', { query: { view: 'rows', ...rowsQuery(q), limit: 200, cursor } });
     out.push(...p.items);
     if (!p.page.next_cursor) break;
     cursor = p.page.next_cursor;

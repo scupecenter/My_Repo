@@ -279,21 +279,21 @@ describe('PMO unification documents and library (9492)', () => {
         [...new Set(body.items.map((i) => i.site_id))].filter((id) => id === siteA || id === siteB).sort();
 
       const q = `q=ZZ-DOC-${TAG}-A,ZZ-DOC-${TAG}-B`;
-      const pmo = await adminApi.call('get', `/library/archive/rows?perspective=pmo&limit=200&${q}`);
+      const pmo = await adminApi.call('get', `/library/archive?view=rows&perspective=pmo&limit=200&${q}`);
       expect(pmo.status).toBe(200);
       expect(pmo.body.perspective).toEqual({ perspective: 'pmo', scope: 'portfolio', writes: false, project_id: null });
       expect(rowsOf(pmo.body)).toEqual([siteA, siteB].sort());
 
-      const pmisA = await memberApi.call('get', `/library/archive/rows?perspective=pmis&project_id=${projectA}&limit=200&${q}`);
+      const pmisA = await memberApi.call('get', `/library/archive?view=rows&perspective=pmis&project_id=${projectA}&limit=200&${q}`);
       expect(pmisA.status).toBe(200);
       expect(pmisA.body.perspective).toEqual({ perspective: 'pmis', scope: 'project-site', writes: true, project_id: projectA });
       expect(rowsOf(pmisA.body)).toEqual([siteA]);
 
       // the member asking for the other project in either perspective still sees none of it
-      const pmisB = await memberApi.call('get', `/library/archive/rows?perspective=pmis&project_id=${projectB}&limit=200&${q}`);
+      const pmisB = await memberApi.call('get', `/library/archive?view=rows&perspective=pmis&project_id=${projectB}&limit=200&${q}`);
       expect(pmisB.status).toBe(200);
       expect(rowsOf(pmisB.body)).toEqual([]);
-      const pmoB = await memberApi.call('get', `/library/archive/rows?perspective=pmo&project_id=${projectB}&limit=200&${q}`);
+      const pmoB = await memberApi.call('get', `/library/archive?view=rows&perspective=pmo&project_id=${projectB}&limit=200&${q}`);
       expect(rowsOf(pmoB.body)).toEqual([]);
 
       // the grid is the same register: the project perspective lists that project's sites only
@@ -312,8 +312,8 @@ describe('PMO unification documents and library (9492)', () => {
       expect(formCodes).toEqual([`DOC${TAG}-A`, `DOC${TAG}-C`]);
 
       // validation: an explicit project perspective names its project; unknown perspectives refuse
-      expect((await memberApi.call('get', '/library/archive/rows?perspective=pmis')).status).toBe(422);
-      expect((await memberApi.call('get', '/library/archive/rows?perspective=bogus')).status).toBe(422);
+      expect((await memberApi.call('get', '/library/archive?view=rows&perspective=pmis')).status).toBe(422);
+      expect((await memberApi.call('get', '/library/archive?view=rows&perspective=bogus')).status).toBe(422);
       expect((await memberApi.call('get', '/documents/grid?perspective=pmis')).status).toBe(422);
 
       // PMO never writes: generation, void and template save declaring the PMO perspective refuse

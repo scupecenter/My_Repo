@@ -5,7 +5,7 @@ import { Download, Eye, FilePlus2, Printer, Upload, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type ApiError } from '@/api/client';
-import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
+import { downloadGenerated, generatedHtml, OUTPUT_FORMATS, printHtml, useArchiveRows, useGenerateDocument, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument, type OutputFormat } from '@/api/library';
 import { useTaskSlots } from '@/api/documents';
 import { useToast } from '@/components/Toast';
 
@@ -51,6 +51,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
   const rows = useArchiveRows({ doc_code: form.doc_code, site_id: site?.id }, !!done && !!site);
   const row = rows.data?.pages[0]?.items.find((r) => r.status !== 'superseded' && r.task_code === form.trigger_task_code) ?? rows.data?.pages[0]?.items[0];
   const [uploading, setUploading] = useState(false);
+  const [fmt, setFmt] = useState<OutputFormat>('html');
   // N-038: what the signed-copy upload accepts, read from the task's document slot (the same limits the server checks); the browser list is the fallback
   const slotsQ = useTaskSlots(row?.task_id ?? null);
   const slot = (slotsQ.data ?? []).find((x) => x.id === row?.slot_id);
@@ -96,7 +97,8 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
             {done && (<>
               <span className="chip bg-doneBg text-doneInk" data-testid="lib-generated-number">{t('lib.number')}: <b className="mono">{done.number}</b></span>
               <button type="button" className="btn" data-testid="lib-print" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void generatedHtml(done.id, 'print').then(printHtml, (e) => toast(errText(e as ApiError), 'err'))}><Printer size={14} />{t('lib.print')}</button>
-              <button type="button" className="btn" data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</button>
+              <button type="button" className="btn" data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id, fmt).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</button>
+              <select className="input" data-testid="lib-format" aria-label={t('lib.format')} title={t('lib.format_hint')} value={fmt} onChange={(e) => setFmt(e.target.value as OutputFormat)}>{OUTPUT_FORMATS.map((f) => <option key={f} value={f}>{t(`lib.fmt_${f}`)}</option>)}</select>
               {/* the upload needs the task's document slot: it stays disabled until the archive row of the generated copy is read, so a file chosen at once is never dropped */}
               <label className={`btn ${row?.task_id && !uploading ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`} data-testid="lib-upload-signed" aria-disabled={!row?.task_id || uploading}><Upload size={14} />{t('lib.upload_signed')}
                 <input type="file" className="sr-only" data-testid="lib-upload-input" accept=".pdf,.png,.jpg,.jpeg" disabled={uploading || !row?.task_id}

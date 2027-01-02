@@ -26,7 +26,7 @@ describe('archive marks', () => {
   });
 
   it('rows carry the markers and the need, and the two filter fields are accepted', async () => {
-    const r = await admin.api.call('get', '/library/archive/rows?limit=5');
+    const r = await admin.api.call('get', '/library/archive?view=rows&limit=5');
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     for (const it of r.body.items) {
       expect(typeof it.needs_signature).toBe('boolean');

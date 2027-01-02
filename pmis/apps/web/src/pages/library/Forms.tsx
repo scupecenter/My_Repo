@@ -1,9 +1,11 @@
 import { makeSetParams } from "@/lib/searchParams";
-import { Download, FilePlus2 } from 'lucide-react';
+import { Download, FilePlus2, Files } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadFile, type ApiError } from '@/api/client';
-import { useLibraryForms } from '@/api/library';
+import { useLibraryForms, type LibraryForm } from '@/api/library';
+import { useState } from 'react';
+import { BulkGenerateDialog } from './BulkGenerate';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
@@ -26,6 +28,7 @@ export function LibraryForms() {
   const needle = q.trim().toLowerCase();
   const items = all.filter((f) => !needle || [f.code, f.name_en, f.name_ar ?? '', f.doc_code, f.doc_name_en, f.trigger_task_code ?? ''].some((x) => x.toLowerCase().includes(needle)));
   const openId = sp.get('form');
+  const [bulk, setBulk] = useState<LibraryForm | null>(null);
   const open = all.find((f) => f.id === openId && f.kind === 'html') ?? null;
   const siteParam = sp.get('site');
   const siteCode = sp.get('site_code');
@@ -60,7 +63,8 @@ export function LibraryForms() {
                   <td className="mono p-2 text-xs">{f.numbering_pattern ?? ''}</td>
                   <td className="p-2 text-mute">{f.updated_at ? f.updated_at.slice(0, 10) : ''}{f.owner ? ` · ${f.owner.display_name}` : ''}</td>
                   <td className="p-2">{f.kind === 'html'
-                    ? <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`lib-form-generate-${f.code}`} onClick={() => setParam({ form: f.id, site: '', site_code: '' })}><FilePlus2 size={14} />{t('lib.generate')}</button>
+                    ? <><button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`lib-form-generate-${f.code}`} onClick={() => setParam({ form: f.id, site: '', site_code: '' })}><FilePlus2 size={14} />{t('lib.generate')}</button>
+                      <button type="button" className="btn ms-1 px-2 py-1 text-xs" data-testid={`lib-form-bulk-${f.code}`} title={t('lib.bulk_hint')} onClick={() => setBulk(f)}><Files size={14} />{t('lib.bulk')}</button></>
                     : <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lib-form-blank-${f.code}`} onClick={() => void downloadFile(`/document-library/${f.doc_type_id}/blank-form`).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.blank_download')}</button>}</td>
                 </tr>
               ))}
@@ -68,6 +72,7 @@ export function LibraryForms() {
           </table>
         </div>
       )}
+      {bulk && <BulkGenerateDialog key={bulk.id} form={bulk} onClose={() => setBulk(null)} />}
       {open && <GenerateDialog key={open.id} form={open} initialSite={siteParam && siteCode ? { id: siteParam, site_code: siteCode, name: null } : null} onClose={() => setParam({ form: '', site: '', site_code: '' })} />}
     </div>
   );
