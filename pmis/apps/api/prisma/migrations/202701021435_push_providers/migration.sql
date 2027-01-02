@@ -66,6 +66,7 @@ CREATE OR REPLACE FUNCTION public.push_record_outcome(p_sub uuid, p_provider tex
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE v_id uuid := gen_random_uuid();
 BEGIN
+  PERFORM public.arc19_caller_check('push_record_outcome');
   -- The ONE automation_event_outbox is the only outcome record: no parallel
   -- delivery-log table or queue exists beside it.
   INSERT INTO public.automation_event_outbox
@@ -263,6 +264,7 @@ CREATE OR REPLACE FUNCTION public.push_device_mark(p_sub uuid,p_up_to timestampt
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE v_provider text;
 BEGIN
+  PERFORM public.arc19_caller_check('push_device_mark');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
     RAISE EXCEPTION 'push_device_mark: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
   IF p_outcome NOT IN ('ok','gone','retry','dead') THEN RAISE EXCEPTION 'push_device_mark: bad outcome'; END IF;
@@ -288,6 +290,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.push_expo_receipt_store(p_sub uuid,p_receipt text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('push_expo_receipt_store');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
     RAISE EXCEPTION 'push_expo_receipt_store: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
   UPDATE public.push_subscriptions SET expo_receipt_id=p_receipt,expo_receipt_at=now() WHERE id=p_sub;
@@ -308,6 +311,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.push_expo_receipt_mark(p_sub uuid,p_outcome text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('push_expo_receipt_mark');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
     RAISE EXCEPTION 'push_expo_receipt_mark: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
   IF p_outcome NOT IN ('ok','gone','retry','dead') THEN RAISE EXCEPTION 'push_expo_receipt_mark: bad outcome'; END IF;
@@ -393,6 +397,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.push_mark(p_sub uuid,p_up_to timestamptz,p_outcome text,p_reason text,p_retry_after integer)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('push_mark');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
     RAISE EXCEPTION 'push_mark: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
   IF p_outcome NOT IN ('ok','gone','retry','dead') THEN RAISE EXCEPTION 'push_mark: bad outcome'; END IF;
@@ -559,6 +564,7 @@ CREATE OR REPLACE FUNCTION public.push_onesignal_prune(p_tokens text[]) RETURNS 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE n bigint;
 BEGIN
+  PERFORM public.arc19_caller_check('push_onesignal_prune');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
     RAISE EXCEPTION 'push_onesignal_prune: signed web_push job required' USING ERRCODE='insufficient_privilege';
   END IF;

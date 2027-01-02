@@ -71,7 +71,7 @@ export const useDeleteVapid = () => {
       void qc.invalidateQueries({ queryKey: ['pushSubscriptions'] }); },
   });
 };
-export interface PushDeliveryLogRow { id: string; provider: string; outcome: string; reason: string; created_at: string }
+interface PushDeliveryLogRow { id: string; provider: string; outcome: string; reason: string; created_at: string }
 export const usePushDeliveryLog = (provider: string) => useQuery({
   queryKey: ['pushDeliveryLog', provider],
   queryFn: () => api.get<{ items: PushDeliveryLogRow[]; next_cursor: string | null }>(
@@ -84,7 +84,7 @@ export interface PushProviderState {
   enabled: boolean; app_id: string; has_secret: boolean;
   field_mapping: Record<string, string>; conflict_policy: string;
 }
-export type PushProviders = Record<'expo' | 'onesignal', PushProviderState>;
+type PushProviders = Record<'expo' | 'onesignal', PushProviderState>;
 export const usePushProviders = () => useQuery({
   queryKey: ['pushProviders'], queryFn: () => api.get<PushProviders>('/admin/push-providers'),
 });

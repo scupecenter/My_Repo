@@ -52,6 +52,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.push_queue_sync() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('push_queue_sync');
   IF TG_OP = 'DELETE' THEN
     DELETE FROM public.automation_event_outbox WHERE dedupe_key = 'push:' || OLD.id::text;
     RETURN OLD;
@@ -92,6 +93,7 @@ CREATE OR REPLACE FUNCTION public.push_record_outcome(p_sub uuid, p_provider tex
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE v_id uuid := gen_random_uuid();
 BEGIN
+  PERFORM public.arc19_caller_check('push_record_outcome');
   -- The ONE automation_event_outbox is the only outcome record: no parallel
   -- delivery-log table or queue exists beside it.
   INSERT INTO public.automation_event_outbox
