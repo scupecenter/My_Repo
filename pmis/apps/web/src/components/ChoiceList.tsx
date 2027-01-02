@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFilterFieldValues } from "@/api/views";
+import { perfSettings, useDebouncedValue } from "@/lib/perf";
 
 /**
  * The value checklist of a filter (a multi-select or, with `single`, a radio list) with its own search, shared by the unified filter (UnifiedFilter.tsx)
@@ -39,14 +40,6 @@ export function Check({
   );
 }
 
-export function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const h = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(h);
-  }, [value, ms]);
-  return v;
-}
 
 /**
  * A multi-select checklist with its own search (the real values of the column). When the list was cut by the server (`truncated`, 0.15.49) the search asks the
@@ -71,7 +64,7 @@ export function ChoiceList({
 }) {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
-  const term = useDebounced(q.trim(), 300);
+  const term = useDebouncedValue(q.trim(), perfSettings().filterDebounceMs);
   const remote = useFilterFieldValues(
     search?.screen ?? "",
     search?.field ?? "",

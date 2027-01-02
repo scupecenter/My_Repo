@@ -1,0 +1,15 @@
+{
+  "dpTriage": {
+    "pending": "Waiting for review",
+    "accepted": "Accepted",
+    "deferred": "Deferred",
+    "claim": "Claim",
+    "release": "Release",
+    "accept": "Accept",
+    "defer": "Defer",
+    "claimed_by": "Claimed by {{name}}",
+    "note": "Note",
+    "title": "Review of the plan, {{region}}, {{date}}",
+    "done": "Saved."
+  }
+}

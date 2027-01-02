@@ -2,11 +2,12 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { mapDbError } from "../common/db-errors";
 import { problems } from "../common/problem";
 import { isCalendarDate, oneParam } from "../common/query";
 import { DbService } from "../db/db.service";
+import { DoorService } from '../platform/db-door';
 import { TaskDetailService } from "../workflow/task-detail.service";
+import { TaskViewService, UserRefDto } from "../documents/task-view.service";
 import { TaskViewService } from "../workflow/task-view.service";
 import type { UserRefDto } from "../common/user-refs";
 
@@ -59,13 +60,15 @@ interface Agg {
 }
 
 @Injectable()
-export class InsightsService {
+export class InsightsService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly detail: TaskDetailService,
     private readonly view: TaskViewService,
-  ) {}
+  ) {
+    super(db);
+  }
 
   /** Regions where the caller holds the view right on Sites and on Reports (the aggregates are report data); an empty array means none. */
   private async reportRegions(): Promise<number[] | null> {
@@ -397,7 +400,7 @@ export class InsightsService {
         late: bigint;
       }[]
     >(Prisma.sql`
-      WITH act AS (
+      WITH act AS MATERIALIZED ( -- ISO-DEEP-E-PROB-05: compute kind/late once, not per join row
         SELECT t.id, t.ball_in_court_user_id AS pinned,
           wf_kind(CASE WHEN t.path_frozen_at IS NULL THEN wf_levels_live(t.id) ELSE t.levels_required END, greatest(t.current_level, 1)) AS kind,
           coalesce(sla_colour(CASE WHEN t.sla_start_date IS NULL OR r.id IS NULL THEN NULL ELSE cal_workdays_between(t.sla_start_date, cal_today(), r.calendar_id) END,
@@ -540,19 +543,19 @@ export class InsightsService {
   }
   /** Frozen plans (0.15.480): the list, freeze now (System Admin), hide, and the variance report. The database judges every right and the regions. */
   async planFreezes(): Promise<unknown> {
-    return this.freezeCall(Prisma.sql`SELECT plan_freezes_json() AS j`);
+    return this.callJ(Prisma.sql`SELECT plan_freezes_json() AS j`);
   }
 
   async createPlanFreeze(body: unknown): Promise<unknown> {
     const b = (body ?? {}) as Record<string, unknown>;
     if (typeof b.label !== "string") throw problems.validation([{ path: "/label", code: "required", message: "Name the frozen plan." }]);
     const note = typeof b.note === "string" ? b.note : null;
-    return this.freezeCall(Prisma.sql`SELECT plan_freeze_create(${b.label}::text, ${note}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT plan_freeze_create(${b.label}::text, ${note}::text) AS j`);
   }
 
   async hidePlanFreeze(id: string): Promise<void> {
     if (!UUID.test(id)) throw problems.notFound();
-    await this.freezeCall(Prisma.sql`SELECT plan_freeze_hide(${id}::uuid)::text AS j`);
+    await this.callJ(Prisma.sql`SELECT plan_freeze_hide(${id}::uuid)::text AS j`);
   }
 
   async planFreezeReport(id: string, q: Record<string, unknown>): Promise<unknown> {
@@ -560,17 +563,7 @@ export class InsightsService {
     const r = oneParam(q, "region_id");
     if (r !== undefined && r !== "" && !/^[0-9]{1,6}$/.test(r)) throw problems.validation([{ path: "/region_id", code: "invalid", message: "A region id." }]);
     const region = r ? Number(r) : null;
-    return this.freezeCall(Prisma.sql`SELECT plan_freeze_report(${id}::uuid, ${region}::integer) AS j`);
+    return this.callJ(Prisma.sql`SELECT plan_freeze_report(${id}::uuid, ${region}::integer) AS j`);
   }
 
-  private async freezeCall(sql: Prisma.Sql): Promise<unknown> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
-      return rows[0]?.j ?? null;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 }

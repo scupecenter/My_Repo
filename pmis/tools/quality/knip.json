@@ -1,0 +1,66 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "summarize.mjs",
+    "architecture/generate-diagrams.mjs"
+  ],
+  "project": [
+    "*.mjs",
+    "architecture/*.mjs"
+  ],
+  "workspaces": {
+    "../../apps/api": {
+      "entry": [
+        "src/main.ts",
+        "src/cli.ts",
+        "src/documents/storage-cli.ts",
+        "test/**/*.test.ts",
+        "vitest.config.mts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ],
+      "ignoreBinaries": [
+        "openssl"
+      ]
+    },
+    "../../apps/web": {
+      "entry": [
+        "src/main.tsx",
+        "e2e/**/*.spec.ts",
+        "vite.config.ts",
+        "playwright.config.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "e2e/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "axe-core"
+      ]
+    }
+  },
+  "ignore": [
+    "**/dist/**",
+    "**/generated/**",
+    "**/node_modules/**",
+    "../../apps/web/src/api/schema.d.ts",
+    "../../apps/api/src/ask/ask-bundle.ts",
+    "../../apps/api/src/ask/plc-draft-ask.rules.ts",
+    "../../apps/api/src/automation-suite/automation-suite.types.ts",
+    "../../apps/api/src/common/system-identifier.ts",
+    "../../apps/api/src/contract-lifecycle/contract-lifecycle.types.ts",
+    "../../apps/api/src/engines/graph.ts",
+    "../../apps/api/src/exports/report-calendar.types.ts",
+    "../../apps/api/src/meetings/meetings.types.ts",
+    "../../apps/api/src/messages/link-url.ts",
+    "../../apps/api/src/platform/ui-pref-options.ts",
+    "../../apps/api/src/qr/qr-labels.rules.ts",
+    "../../apps/api/src/registers/quality-capa.rules.ts",
+    "../../apps/api/src/reports/report-library.ts",
+    "../../apps/api/src/reports/report-template.ts",
+    "../../apps/api/src/document-lifecycle/document-engine.shared.ts",
+    "../../apps/api/src/wiki/wiki.types.ts"
+  ]
+}

@@ -5,9 +5,10 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DocumentFileDto, DocumentSlotDto, DocumentsService } from '../documents/documents.service';
+import { DocumentSlotDto, DocumentsService } from '../documents/documents.service';
 import { blockingPhotoGaps, photoGapLabels } from '../documents/photo-send-gate';
 import { OverrideDto, OverrideJson, overrideDtos } from './override-dto';
+import { LevelCode, TaskRow, TaskSummaryDto, TaskViewService, UserRefDto, levelCode, taskSelect } from '../documents/task-view.service';
 import { LevelCode, TaskRow, TaskSummaryDto, TaskViewService, levelCode, taskSelect } from './task-view.service';
 import type { UserRefDto } from '../common/user-refs';
 
@@ -29,7 +30,7 @@ export interface ApprovalPathLevelDto {
   will_skip?: boolean;
 }
 
-export type { DocumentFileDto, DocumentSlotDto };
+export type { DocumentSlotDto };
 
 export type TaskDetailDto = TaskSummaryDto & {
   baseline_date: string | null;

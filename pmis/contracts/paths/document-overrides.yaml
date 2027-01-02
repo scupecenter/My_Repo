@@ -1,0 +1,35 @@
+# arc20-order: 678
+  /document-overrides/{override_id}/revert:
+    parameters:
+    - { name: override_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [documents]
+      operationId: revertSiteDocumentOverride
+      summary: End a not-required override (0097)
+      description: The slots go back to missing, or to uploaded when a current file exists. Audited with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, confirm_code]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm_code: { type: string, description: 'The document code typed exactly, when required by delete settings.' }
+      responses:
+        '200':
+          description: Reverted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  slots_changed: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

@@ -1,3 +1,4 @@
+import type { TaskViewService, UserRefDto } from '../documents/task-view.service';
 import type { TaskViewService } from './task-view.service';
 import type { UserRefDto } from '../common/user-refs';
 
