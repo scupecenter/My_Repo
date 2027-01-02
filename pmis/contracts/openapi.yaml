@@ -1260,7 +1260,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -5621,7 +5620,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -6161,7 +6159,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -7312,7 +7309,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -7386,7 +7382,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -24415,7 +24410,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -25760,6 +25754,47 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/private-notes/{entity_type}/{entity_id}:
+    parameters:
+    - {name: entity_type, in: path, required: true, schema: {type: string, enum: [task, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [me]
+      operationId: getPrivateNote
+      summary: My private note on a task or a record (0.15.597)
+      description: 0.15.597 (migration 0668). Always the caller's own note; an empty body and a null `updated_at` when there is none. Nobody else can read it.
+      responses:
+        '200':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [me]
+      operationId: putPrivateNote
+      summary: Save my private note on a task or a record (0.15.597)
+      description: 0.15.597 (migration 0668). Replaces the caller's note; an empty text clears it (the row stays). The record must exist (404 otherwise); more than 4000 characters is 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              additionalProperties: false
+              properties:
+                body: {type: string, maxLength: 4000}
+      responses:
+        '200':
+          description: The saved note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
