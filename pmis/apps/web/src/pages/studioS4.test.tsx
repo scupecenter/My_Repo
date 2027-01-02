@@ -52,7 +52,7 @@ describe('Workflow Studio S4: pending changes with Undo', () => {
     expect(within(row).getByTestId('studio-pending-detail-t_renamed:A1')).toHaveTextContent(/SAR.*Site acceptance report/);
     await u.click(within(row).getByTestId('studio-undo-t_renamed:A1'));
     await reasonAndSave(u);
-    await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('0 pending changes'));
+    await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('No pending changes'));
     expect(await screen.findByTestId('studio-pending-empty')).toBeInTheDocument();
     const v2 = await api.get<{ placements: { task_code: string; name_en: string }[] }>('/workflow/versions/2');
     expect(v2.placements.find((x) => x.task_code === 'A1')?.name_en).toBe('SAR');
@@ -70,7 +70,7 @@ describe('Workflow Studio S4: pending changes with Undo', () => {
     await waitFor(() => expect(within(row).getByTestId('studio-undo-t_added:NEW1')).toBeEnabled());
     await u.click(within(row).getByTestId('studio-undo-t_added:NEW1'));
     await reasonAndSave(u);
-    await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('0 pending changes'));
+    await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('No pending changes'));
     const v2 = await api.get<{ placements: { task_code: string }[] }>('/workflow/versions/2');
     expect(v2.placements.some((x) => x.task_code === 'NEW1')).toBe(false);
     expect(v2.placements.find((x) => x.task_code === 'A2')).toBeTruthy();

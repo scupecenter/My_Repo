@@ -1,3 +1,5 @@
+/** The nav catalogue lives in lib (pure data) so lib never imports from components; re-exported here so components and pages imports are unchanged. */
+export * from '@/lib/navItems';
 import type { Concept } from '@/lib/icons';
 
 export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'work' | 'site_register' | 'registers' | 'data' | 'library' | 'admin' | 'logs' }[] = [

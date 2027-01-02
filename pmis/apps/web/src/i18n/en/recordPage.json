@@ -1,0 +1,17 @@
+{
+  "recordPage": {
+    "title": "Page",
+    "empty": "This record has no page yet.",
+    "add": "Add a block",
+    "add_item": "Add an item",
+    "remove": "Remove the block",
+    "discard": "Discard changes",
+    "saved": "Page saved",
+    "type_heading": "Heading",
+    "type_paragraph": "Paragraph",
+    "type_checklist": "Checklist",
+    "type_image": "Image",
+    "type_embed": "Embed",
+    "type_divider": "Divider"
+  }
+}

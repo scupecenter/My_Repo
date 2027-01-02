@@ -1,0 +1,11 @@
+{
+  "riskmx": {
+    "title": "Risk matrix",
+    "label": "Risk matrix of {{name}}",
+    "chip": "Risk {{label}}",
+    "drag_note": "Drag a risk to another cell to re-rate it, or press Alt and an arrow key. The edit rules of the register apply.",
+    "read_only": "You can look at the matrix but not re-rate from it.",
+    "unrated": "Not rated yet ({{count}}): drop one in a cell to rate it",
+    "moved": "Re-rated: probability {{probability}}, impact {{impact}}"
+  }
+}

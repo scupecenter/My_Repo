@@ -1,0 +1,17 @@
+{
+  "recordPage": {
+    "title": "الصفحة",
+    "empty": "لا توجد صفحة لهذا السجل بعد.",
+    "add": "إضافة كتلة",
+    "add_item": "إضافة بند",
+    "remove": "حذف الكتلة",
+    "discard": "تجاهل التغييرات",
+    "saved": "تم حفظ الصفحة",
+    "type_heading": "عنوان",
+    "type_paragraph": "فقرة",
+    "type_checklist": "قائمة مهام",
+    "type_image": "صورة",
+    "type_embed": "تضمين",
+    "type_divider": "فاصل"
+  }
+}

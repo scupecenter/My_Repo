@@ -1,0 +1,23 @@
+{
+  "groups": {
+    "ends_on": "Ends on",
+    "set_end": "End date",
+    "set_end_title": "End date for {{name}}",
+    "end_hint": "Reminder only. The member stays until removed. Leave empty to clear.",
+    "end_saved": "End date saved.",
+    "title": "Groups",
+    "subtitle": "Named sets of people used in the matrix and in delegation.",
+    "new": "New group",
+    "name": "Group name",
+    "add_members": "Add members",
+    "remove_title": "Remove {{name}} from the group",
+    "empty": "No members.",
+    "saved": "Group saved.",
+    "removed": "Member removed.",
+    "edit": "Edit group",
+    "description": "Description",
+    "active": "Active",
+    "active_hint": "An inactive group grants nothing. The System Admins group cannot be deactivated.",
+    "inactive": "Inactive"
+  }
+}

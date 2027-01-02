@@ -28,8 +28,9 @@ describe('start checklist (0.15.660)', () => {
     const res = await admin.api.call('get', '/settings/start-checklist');
     expect(res.status).toBe(200);
     const b = res.body as { items: { key: string; done: boolean; count: number; link: string }[]; done: number; total: number };
-    expect(b.total).toBe(9);
+    expect(b.total).toBe(14);
     expect(b.items.map((i) => i.key)).toContain('calendar');
+    expect(b.items.map((i) => i.key)).toEqual(expect.arrayContaining(['mail_sending', 'web_push', 'background_jobs', 'license', 'backup']));
     expect(b.items.every((i) => i.link.startsWith('/admin/settings/'))).toBe(true);
     expect(b.done).toBe(b.items.filter((i) => i.done).length);
     expect((await db.query('SELECT count(*)::int AS c FROM audit_log')).rows[0].c).toBe(before);

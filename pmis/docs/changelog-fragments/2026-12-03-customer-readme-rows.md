@@ -1,5 +1,5 @@
-## 2026-12-03 (التوثيق): صفوف فهرس للوثائق الجديدة الموجهة للعميل
+## 2026-12-03 (documentation): Index rows for the new customer-facing documents
 
-**إضافة**
-- أُضيفت صفوف إلى pmis/docs/customer/README.md للوثائق الستة عشر الجديدة الموجهة للعميل التي أضافتها طلبات السحب الأخيرة: صف لكل جولة تعريفية، بالنمط نفسه المتبع في الصفوف القائمة.
-- توثيق فقط؛ لا تغيير في الشيفرة أو العقد أو الهجرات.
+**Added**
+- Rows were added to pmis/docs/customer/README.md for the sixteen new customer-facing documents added by recent pull requests: one row per walkthrough, in the same pattern followed in the existing rows.
+- Documentation only; no change to code, contract or migrations.

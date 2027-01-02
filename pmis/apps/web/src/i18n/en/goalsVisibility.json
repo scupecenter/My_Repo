@@ -1,0 +1,9 @@
+{
+  "goalsVisibility": {
+    "title": "Who reads goals",
+    "note": "By default only the goal owner, the people linked to it and administrators read a goal.",
+    "org_wide": "Everyone signed in can read goals",
+    "org_wide_hint": "Turn on to show all goals to the whole company. Changing it is audited.",
+    "admin_only": "Only a System Administrator can change this."
+  }
+}

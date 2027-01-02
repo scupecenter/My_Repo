@@ -9,7 +9,7 @@ import { actor } from './wf-helpers';
 /** I-7 (contract 0.15.5004, migrations 4245 and 4228): the goals read functions honour the read gate, the routes answer, and the visibility switch needs If-Match and a reason. */
 let app: NestExpressApplication;
 let db: PgClient;
-const sql = readFileSync(join(__dirname, '../../../db/sql/4228_goals_read_api.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '../../../db/sql/202701021555_goals_read_api.sql'), 'utf8');
 
 beforeAll(async () => {
   app = await startApp();
@@ -25,7 +25,7 @@ describe('4228 goals read functions', () => {
     expect(sql).toMatch(/goal_detail/);
     expect((sql.match(/goal_can_read/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.%s FROM PUBLIC/);
-    const mirror = readFileSync(join(__dirname, '../prisma/migrations/4228_goals_read_api/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '../prisma/migrations/202701021555_goals_read_api/migration.sql'), 'utf8');
     expect(mirror).toBe(sql);
   });
 

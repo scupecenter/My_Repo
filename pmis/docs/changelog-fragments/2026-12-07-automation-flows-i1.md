@@ -1,0 +1,6 @@
+## 2026-12-07: Automation rules I-1, phase 1 (R-G8)
+
+**Added**
+- A new screen in Settings > Alerts, "Automation" (admin only): one automation rule = trigger + conditions + actions, with no programming. The closed triggers are four: a register status change, a date field reaching its date, a record with no movement, and a missing weekly update. The conditions are a filter tree over the record in the saved-views format, checked at save time. The actions, in order: a notification (system admins / unit / group / role / ball holder), or a proposal to copy a field to a linked record, or creating a preventive-maintenance draft from a schedule. Rules start stopped, with one firing per record and period, a dry preview, and a firing log for each rule.
+- A rule never writes directly to an approved record: its strongest actions are a proposal or an entry draft that an authorized person confirms. The two reused alert types and the link triggers are shown read-only on the same screen and managed on their own screens.
+- Database: the `automation_flows` and `automation_flow_fires` tables (migration 4297, with a byte-for-byte matching mirror in `pmis/db/sql/4297_automation_flows.sql`), and the daily job runs the enabled rules after the link triggers. Contract 0.15.4297 (spec I-1, PR #3070).

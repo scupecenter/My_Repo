@@ -1,0 +1,11 @@
+{
+  "rel": {
+    "today": "اليوم",
+    "tomorrow": "غداً",
+    "yesterday": "أمس",
+    "in_days": "بعد {{count}} أيام",
+    "in_days_one": "بعد يوم واحد",
+    "days_ago": "منذ {{count}} أيام",
+    "days_ago_one": "منذ يوم واحد"
+  }
+}
