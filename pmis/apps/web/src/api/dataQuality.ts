@@ -3,20 +3,20 @@ import { api, ApiError } from './client';
 import type { components } from './schema';
 
 type S = components['schemas'];
-export type DataQualitySettings = S['DataQualitySettings'];
-export type DataQualityReport = S['DataQualityReport'];
+type DataQualitySettings = S['DataQualitySettings'];
+type DataQualityReport = S['DataQualityReport'];
 export type DataQualityInput = Omit<S['DataQualitySettingsInput'], 'reason'> & { reason: string };
 
 export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
 /** Every check the trend series knows, including the freshness check (C5-8, migration 10521). */
 export const DQ_ALL_CHECKS = [...DQ_CHECKS, 'register_stale'] as const;
-export type DataQualityTrendsSettings = S['DataQualityTrendsSettings'];
-export type DataQualityTrendSeries = S['DataQualityTrendSeries'];
-export type DataQualityAlerts = S['DataQualityAlerts'];
+type DataQualityTrendsSettings = S['DataQualityTrendsSettings'];
+type DataQualityTrendSeries = S['DataQualityTrendSeries'];
+type DataQualityAlerts = S['DataQualityAlerts'];
 export type DataQualityTrendsInput = Omit<S['DataQualityTrendsSettingsInput'], 'reason'> & { reason: string };
-export type DataQualityAnomalySettings = S['DataQualityAnomalySettings'];
+type DataQualityAnomalySettings = S['DataQualityAnomalySettings'];
 export type DataQualityAnomaly = S['DataQualityAnomaly'];
-export type DataQualityAnomalies = S['DataQualityAnomalies'];
+type DataQualityAnomalies = S['DataQualityAnomalies'];
 export type DataQualityAnomalyInput = Omit<S['DataQualityAnomalySettingsInput'], 'reason'> & { reason: string };
 export const DQ_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
 

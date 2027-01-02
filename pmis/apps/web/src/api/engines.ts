@@ -9,12 +9,12 @@ type S = components['schemas'];
  * attachments. One client over the /engines door; screens register corpora, profiles, schemas
  * and labels instead of re-implementing ranking, banding, validation or label fallback.
  */
-export type EngineStatus = S['EngineStatus'];
-export type SearchCorpora = S['SearchCorpora'];
-export type ScoreProfiles = S['ScoreProfiles'];
-export type ContractSchemas = S['ContractSchemas'];
-export type LabelCatalogue = S['LabelCatalogue'];
-export type AttachmentProfiles = S['AttachmentProfiles'];
+type EngineStatus = S['EngineStatus'];
+type SearchCorpora = S['SearchCorpora'];
+type ScoreProfiles = S['ScoreProfiles'];
+type ContractSchemas = S['ContractSchemas'];
+type LabelCatalogue = S['LabelCatalogue'];
+type AttachmentProfiles = S['AttachmentProfiles'];
 
 const KEY = 'engines';
 

@@ -48,7 +48,7 @@
         {
           "id": "registers",
           "name": "Central registers in PMO, two perspectives, one source",
-          "state": "open",
+          "state": "merged",
           "pr": 4068
         },
         {
@@ -72,13 +72,13 @@
         {
           "id": "event-bus",
           "name": "Single event bus, order, dedupe, retry, dead-letter",
-          "state": "open",
+          "state": "merged",
           "pr": 4068
         },
         {
           "id": "module-boundaries",
           "name": "Declared module boundaries and dependency checks",
-          "state": "open",
+          "state": "merged",
           "pr": 4068
         }
       ]
@@ -123,13 +123,12 @@
         {
           "id": "slack",
           "name": "Connect: Slack",
-          "state": "open",
-          "pr": 3883
+          "state": "merged"
         },
         {
           "id": "zoom",
           "name": "Connect: Zoom",
-          "state": "open",
+          "state": "merged",
           "pr": 4052
         },
         {
@@ -141,20 +140,18 @@
         {
           "id": "sharepoint",
           "name": "Connect: SharePoint and OneDrive",
-          "state": "open",
-          "pr": 4053
+          "state": "merged",
+          "pr": 4302
         },
         {
           "id": "jira",
           "name": "Jira sync and template import",
-          "state": "open",
-          "pr": 3908
+          "state": "merged"
         },
         {
           "id": "erp",
           "name": "ERP template packs",
-          "state": "open",
-          "pr": 3790
+          "state": "merged"
         },
         {
           "id": "msproject",
@@ -165,7 +162,7 @@
         {
           "id": "identity",
           "name": "Single SSO stack: Entra, OIDC, SAML, SCIM",
-          "state": "open",
+          "state": "merged",
           "pr": 4058
         },
         {
@@ -177,13 +174,12 @@
         {
           "id": "ask",
           "name": "AI/Ask governance and cost caps",
-          "state": "open",
-          "pr": 4059
+          "state": "merged"
         },
         {
           "id": "mobile",
           "name": "Mobile signed release via App Marketplace",
-          "state": "open",
+          "state": "merged",
           "pr": 4066
         },
         {
@@ -248,8 +244,7 @@
         {
           "id": "circuit-breaker",
           "name": "Circuit breaker and automatic dead-letter handling",
-          "state": "open",
-          "pr": 3896
+          "state": "merged"
         }
       ]
     },
@@ -309,13 +304,13 @@
         {
           "id": "offline-install",
           "name": "Offline install package, explicit-failure rollback",
-          "state": "open",
+          "state": "merged",
           "pr": 4030
         },
         {
           "id": "backup-restore",
           "name": "Backup on by default, restore drill, time consistency",
-          "state": "open",
+          "state": "merged",
           "pr": 841
         },
         {

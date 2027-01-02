@@ -99,6 +99,7 @@ import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { LoadingSkeleton } from '@/components/States';
 import { BAND_TONE, collapsedKey, CountersPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
+import { Select } from '@/components/ui/Select';
 
 const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "" };
 
@@ -566,7 +567,7 @@ export function Dashboard() {
 
   if (dash.isError && !d) {
     return (
-      <div data-testid="page-dashboard">
+      <div data-testid="page-dashboard" data-surface="executive">
         <div className="mb-3 flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t("dash.title")}</h1><span className="ms-auto"><ScreenSettingsLink screen="dashboard" /></span></div>
         <EmptyState
           title={
@@ -695,7 +696,7 @@ export function Dashboard() {
   ]);
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
+    <div className="space-y-4" data-testid="page-dashboard" data-surface="executive" data-dash-density={dashPrefs.density}>
       {dashPrint.filter_header && (
         <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
       )}
@@ -803,7 +804,7 @@ export function Dashboard() {
         </div>
         <label className="text-sm font-semibold" title={t("dash.filters.phase_hint")}>
           {t("dash.filters.phase")}
-          <select
+          <Select
             className="input mt-1 w-auto font-normal"
             data-testid="dash-filter-phase"
             value={q.project_phase}
@@ -815,11 +816,11 @@ export function Dashboard() {
                 {p}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="text-sm font-semibold">
           {t("dash.filters.stream")}
-          <select
+          <Select
             className="input mt-1 w-auto font-normal"
             data-testid="dash-filter-stream"
             value={q.stream}
@@ -831,11 +832,11 @@ export function Dashboard() {
                 {streamName(t, i18n.language, s)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="text-sm font-semibold">
           {t("dash.filters.view")}
-          <select
+          <Select
             className="input mt-1 w-auto font-normal"
             data-testid="dash-filter-view"
             disabled={tab !== "pmo"}
@@ -848,7 +849,7 @@ export function Dashboard() {
                 {name(v)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
         <label className="text-sm font-semibold">
@@ -977,7 +978,7 @@ export function Dashboard() {
                 <>
                   <label className="flex items-center justify-between gap-2 px-1 text-sm text-mute">
                     {t("dash.export_format")}
-                    <select
+                    <Select
                       className="input w-auto"
                       aria-label={t("dash.export_format")}
                       data-testid="dash-export-format"
@@ -992,7 +993,7 @@ export function Dashboard() {
                           {t(`dash.format.${f}`)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <button
                     className="btn justify-start print:hidden"

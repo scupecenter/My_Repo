@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 40 files changed, 2459 insertions(+), 24 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1453_document_signoff.sql
+- Migration: 202701021224_document_signoff.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -79,7 +79,7 @@ No separate spec document covers this slice; this note is its spec.
 Code:
 - `apps/api/package-lock.json`
 - `apps/api/package.json`
-- `apps/api/prisma/migrations/1453_document_signoff/migration.sql`
+- `apps/api/prisma/migrations/202701021224_document_signoff/migration.sql`
 - `apps/api/prisma/schema.prisma`
 - `apps/api/src/access/access.service.ts`
 - `apps/api/src/app.module.ts`
@@ -107,7 +107,7 @@ Code:
 - `apps/web/src/pages/settings/SignoffSettings.tsx`
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `contracts/openapi.yaml`
-- `db/sql/1453_document_signoff.sql`
+- `db/sql/202701021224_document_signoff.sql`
 Tests:
 - `apps/api/test/signoff-guard.test.ts`
 - `apps/api/test/signoff-stamp.test.ts`

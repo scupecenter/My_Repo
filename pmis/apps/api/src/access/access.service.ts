@@ -112,7 +112,7 @@ export class AccessService {
 
   /** Direct-link door: is this project inside the caller's (module, action) project scope? */
   async projectVisible(projectId: string, module: string, action: DbAction = 'view'): Promise<boolean> {
-    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT app_project_visible(${projectId}::uuid, ${module}, ${action}::"PermissionAction") AS ok`;
+    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT app_assignment_project_visible(${projectId}::uuid, ${module}, ${action}::"PermissionAction") AS ok`;
     return rows[0]?.ok === true;
   }
 

@@ -21,8 +21,9 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { Switch } from '@/components/ui';
+import { Switch, Select } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
+import { KIND_ICON, KIND_TONE, STATE_KINDS, suggestKind, type StateKind } from '@/lib/stateKind';
 
 const split = (s: string) =>
   s
@@ -301,6 +302,7 @@ export function Lists() {
                 <th className="p-2 text-start">{t("lists.aliases")}</th>
                 <th className="p-2 text-start">{t("lists.groups")}</th>
                 <th className="p-2 text-start">{t("lists.colour")}</th>
+                <th className="p-2 text-start">{t("lists.kind")}</th>
                 <th className="p-2 text-start">{t("lists.parent_value")}</th>
                 <th />
               </tr>
@@ -368,6 +370,12 @@ export function Lists() {
                     ) : (
                       ", "
                     )}
+                  </td>
+                  <td className="p-2">
+                    <span className={`chip ${KIND_TONE[(v.kind ?? 'neutral') as StateKind]}`}>
+                      <span aria-hidden>{KIND_ICON[(v.kind ?? 'neutral') as StateKind]}</span>
+                      {t(`state_colours.kind_${v.kind ?? 'neutral'}`)}
+                    </span>
                   </td>
                   <td className="p-2 mono text-mute">
                     {v.parent_code ?? "-"}
@@ -538,18 +546,18 @@ function BindColumn({ list }: { list: ListCatalogue }) {
     <div className="card space-y-2 p-4" data-testid="lists-bind">
       <h4 className="font-semibold">{t("lists.bind_title")}</h4>
       <div className="flex flex-wrap items-center gap-2">
-        <select className="input max-w-64" data-testid="lists-bind-register" aria-label={t("lists.bind_pick_register")} value={reg} onChange={(e) => { setReg(e.target.value); setField(""); }}>
+        <Select className="input max-w-64" data-testid="lists-bind-register" aria-label={t("lists.bind_pick_register")} value={reg} onChange={(e) => { setReg(e.target.value); setField(""); }}>
           <option value="">{t("lists.bind_pick_register")}</option>
           {(defs.data ?? []).map((d) => (
             <option key={d.register_key} value={d.register_key}>{d.name_en}</option>
           ))}
-        </select>
-        <select className="input max-w-64" data-testid="lists-bind-field" aria-label={t("lists.bind_pick_field")} value={field} disabled={!reg} onChange={(e) => setField(e.target.value)}>
+        </Select>
+        <Select className="input max-w-64" data-testid="lists-bind-field" aria-label={t("lists.bind_pick_field")} value={field} disabled={!reg} onChange={(e) => setField(e.target.value)}>
           <option value="">{t("lists.bind_pick_field")}</option>
           {listCols.map((c) => (
             <option key={c.code} value={c.code}>{c.label_en}</option>
           ))}
-        </select>
+        </Select>
         <input className="input max-w-64" data-testid="lists-bind-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
         <button type="button" className="btn btn-accent" data-testid="lists-bind-submit" disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
           {t("lists.bind_submit")}
@@ -601,9 +609,13 @@ function ListDialog({
     multi_select: list?.multi_select ?? false,
     parent_catalogue: list?.parent_catalogue ?? "",
     colour: value?.colour ?? "",
+    kind: (value?.kind ?? "neutral") as StateKind,
     is_default: value?.is_default ?? false,
     parent_code: value?.parent_code ?? "",
   });
+  const [kindTouched, setKindTouched] = useState(false);
+  // Step 3b: the kind defaults to the suggestion from the label until the user picks one.
+  const kind = kindTouched ? (f.kind as StateKind) : (suggestKind(f.label_en) ?? (f.kind as StateKind));
   const m = {
     "new-list": create,
     "edit-list": update,
@@ -678,6 +690,7 @@ function ListDialog({
             aliases: split(f.aliases),
             groups: split(f.groups),
             colour: f.colour.trim() || null,
+            kind,
             is_default: f.is_default,
             parent_code: dlg.list.parent_catalogue
               ? f.parent_code || null
@@ -703,6 +716,7 @@ function ListDialog({
             sort_order: Number(f.sort_order),
             is_active: f.is_active,
             colour: f.colour.trim() || null,
+            kind,
             is_default: f.is_default,
             parent_code: dlg.list?.parent_catalogue
               ? f.parent_code || null
@@ -785,7 +799,7 @@ function ListDialog({
             {err("/allow_other")}
             <label className="block text-sm font-semibold">
               {t("lists.value_type")}
-              <select
+              <Select
                 className="input mt-1 font-normal"
                 data-testid="lists-in-value_type"
                 value={f.value_type}
@@ -796,14 +810,14 @@ function ListDialog({
                     {t(`lists.type_${vt}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {err("/value_type")}
             {check("multi_select", t("lists.multi_select_hint"))}
             {err("/multi_select")}
             <label className="block text-sm font-semibold">
               {t("lists.parent_list")}
-              <select
+              <Select
                 className="input mt-1 font-normal"
                 data-testid="lists-in-parent_catalogue"
                 value={f.parent_catalogue}
@@ -815,14 +829,14 @@ function ListDialog({
                     {c.code}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {err("/parent_catalogue")}
             {dlg.kind === "edit-list" && (
               <>
                 <label className="block text-sm font-semibold">
                   {t("lists.status")}
-                  <select
+                  <Select
                     className="input mt-1 font-normal"
                     data-testid="lists-in-status"
                     value={f.status}
@@ -832,7 +846,7 @@ function ListDialog({
                     <option value="confirmed">
                       {t("lists.status_confirmed")}
                     </option>
-                  </select>
+                  </Select>
                 </label>
                 {err("/status")}
                 {check("is_active", t("lists.active"))}
@@ -854,12 +868,33 @@ function ListDialog({
               maxLength: 7,
             })}
             {err("/colour")}
+            <label className="block text-sm font-semibold">
+              {t("lists.kind")}
+              <Select
+                className="input mt-1 font-normal"
+                data-testid="lists-in-kind"
+                value={kind}
+                onChange={(e) => { setKindTouched(true); set("kind")(e.target.value); }}
+              >
+                {STATE_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {t(`state_colours.kind_${k}`)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            {err("/kind")}
+            {!kindTouched && suggestKind(f.label_en) && (
+              <p className="text-xs text-mute">
+                {t("lists.kind_suggested", { kind: t(`state_colours.kind_${suggestKind(f.label_en)!}`) })}
+              </p>
+            )}
             {check("is_default", t("lists.is_default_hint"))}
             {err("/is_default")}
             {list?.parent_catalogue && (
               <label className="block text-sm font-semibold">
                 {t("lists.parent_value")}
-                <select
+                <Select
                   className="input mt-1 font-normal"
                   data-testid="lists-in-parent_code"
                   value={f.parent_code}
@@ -871,7 +906,7 @@ function ListDialog({
                       {v.code}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             {err("/parent_code")}

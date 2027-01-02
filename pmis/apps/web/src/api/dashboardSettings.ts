@@ -78,7 +78,7 @@ export function useSetTabActivities() {
 }
 
 /** 0.15.4682 (DAY1-16): the site-complexity weighting switch (default on). Kept in the setting dashboard.site_complexity_weighting. */
-export type SiteComplexityWeighting = S["SiteComplexityWeighting"];
+type SiteComplexityWeighting = S["SiteComplexityWeighting"];
 
 export const useSiteComplexityWeighting = () =>
   useQuery({
@@ -132,7 +132,7 @@ export function useSetHealthBands() {
 
 /** 0.15.432 (settings review gap 5): green and amber thresholds of the SPI, the progress against plan and the weekly velocity. Kept in the setting dashboard.progress_rag. */
 export type ProgressRag = S["ProgressRag"];
-export type ProgressRagInput = S["ProgressRagInput"];
+type ProgressRagInput = S["ProgressRagInput"];
 
 export const useProgressRag = () =>
   useQuery({
@@ -212,7 +212,7 @@ export function useSetForecastWindow() {
 
 /** 0.15.1190: where the dashboard progress curve reads its figures (snapshots, tasks or tasks plus the daily reports). Kept in the setting dashboard.curve_source. */
 export type CurveSource = S["CurveSource"];
-export type ProgressCurve = S["ProgressCurve"];
+type ProgressCurve = S["ProgressCurve"];
 
 export const useCurveSource = () =>
   useQuery({

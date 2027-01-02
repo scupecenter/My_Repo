@@ -1,0 +1,357 @@
+# arc20-order: 674
+  /documents:
+    get:
+      tags: [documents]
+      operationId: listDocuments
+      summary: Files of the document slots (the site Documents tab, and the cross-site list)
+      description: |
+        Region and module scope apply as everywhere (a file outside the caller's regions is not listed). Needs `view` on the Documents screen. Newest first. Current files only unless `include_superseded` is true
+        (version history). `file_group_id` lists every version of one file.
+      parameters:
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - name: region_id
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
+        - { name: stage_code, in: query, schema: { type: string }, description: 'Milestone code of the stage, for example MS2.' }
+        - { name: task_code, in: query, schema: { type: string } }
+        - name: doc_code
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [scanned_document, photo, email, report, excel_template, generated_form] } }
+        - { name: slot_status, in: query, schema: { type: string, enum: [uploaded, in_review, approved, rejected, missing] } }
+        - { name: uploaded_by, in: query, schema: { type: string, format: uuid } }
+        - { name: uploaded_from, in: query, schema: { type: string, format: date } }
+        - { name: uploaded_to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string }, description: 'Site code, document name or the name the file was uploaded with.' }
+        - { name: include_superseded, in: query, schema: { type: boolean, default: false } }
+        - { name: file_group_id, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Files.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/DocumentListItem' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 675
+  /documents/grid:
+    get:
+      tags: [documents]
+      operationId: getDocumentsGrid
+      summary: Excel-like grid, sites in rows and document types in columns, one status per cell (0097)
+      description: |
+        Region scope applies (a site outside the caller's regions is not listed) and so does the register scope of each document type. Needs `view` on the Documents screen.
+        Columns are the active document types that have a placement (task, QC or register), grouped by stage, register or QC. Each cell has one status: missing, pending (uploaded or in review), approved, expired (approved, past its expiry date), rejected, not_required (a site override, or a slot marked not required), generatable (a generated form that can be issued now; generation itself is not in this version), blocked (a generated form that cannot be issued yet, with `reason`) or not_applicable (the type does not apply to the site).
+        `site_code` takes many Site IDs at once, separated by commas, spaces or new lines (at most 500). `status`, `uploaded_from` and `uploaded_to` keep a row when at least one of its cells has that status or a current file uploaded in the range; the server reads ahead until the page is full. `download_allowed` says whether the caller may download the files of the row.
+      parameters:
+        - { name: site_code, in: query, schema: { type: string, maxLength: 6000 }, description: 'Site IDs, separated by commas, spaces or new lines.' }
+        - name: region_id
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
+        - { name: stage_code, in: query, schema: { type: string } }
+        - name: doc_code
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [missing, pending, approved, expired, rejected, not_required, generatable, blocked, not_applicable] } }
+        - { name: uploaded_from, in: query, schema: { type: string, format: date } }
+        - { name: uploaded_to, in: query, schema: { type: string, format: date } }
+        - { name: perspective, in: query, schema: {type: string, enum: [pmo, pmis] }, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.' }
+        - { name: project_id, in: query, schema: {type: string, format: uuid }, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Grid page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [columns, rows, page]
+                properties:
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      required: [doc_code, name_en, group_key, group_label]
+                      properties:
+                        doc_code: { type: string }
+                        name_en: { type: string }
+                        name_ar: { type: [string, 'null'] }
+                        kind: { type: string }
+                        generated: { type: boolean, description: 'True for a generated form (status generatable or blocked only; issuing is not in this version).' }
+                        group_key: { type: string, description: 'stage:<code>, register:<key> or qc.' }
+                        group_label: { type: string }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [site_id, site_code, region_id, download_allowed, cells]
+                      properties:
+                        site_id: { type: string, format: uuid }
+                        site_code: { type: string }
+                        site_name: { type: [string, 'null'] }
+                        region_id: { type: integer }
+                        download_allowed: { type: boolean }
+                        cells:
+                          type: object
+                          description: Keyed by doc_code.
+                          additionalProperties:
+                            type: object
+                            required: [status, slots, files]
+                            properties:
+                              status: { type: string, enum: [missing, pending, approved, expired, rejected, not_required, generatable, blocked, not_applicable] }
+                              reason: { type: [string, 'null'], description: 'Why the cell is blocked or not required.' }
+                              slots: { type: integer }
+                              files: { type: integer, description: 'Current files.' }
+                  page: { $ref: '#/components/schemas/PageInfo' }
+                  perspective: { $ref: '#/components/schemas/DocumentsPerspective' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 676
+  /documents/grid/view:
+    get:
+      tags: [documents]
+      operationId: getDocumentsGridView
+      summary: The caller's saved grid columns
+      description: The caller's saved grid columns
+      responses:
+        '200':
+          description: Saved columns (empty list when none saved).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [columns]
+                properties:
+                  columns: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [documents]
+      operationId: saveDocumentsGridView
+      summary: Save the caller's grid columns (personal, never shared)
+      description: Save the caller's grid columns (personal, never shared)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [columns]
+              additionalProperties: false
+              properties:
+                columns: { type: array, maxItems: 300, items: { type: string, maxLength: 40 } }
+      responses:
+        '204': { description: Saved. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2681
+  /documents/signoffs:
+    get:
+      tags: [documents]
+      operationId: listDocumentSignoffs
+      summary: Sign-offs of one document
+      description: '0.15.1453 (migration 1453). The rows (sign and revoke) of one document in time order, with `steps` (the levels it needs: the setting capped by the approval levels of its task), `can_sign` and `next_level` for the caller. While the switch is off the answer is `enabled: false` only. A document the caller cannot see is 404.'
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The sign-offs of the document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [documents]
+      operationId: signDocument
+      summary: Sign a document (level 1, then level 2 by another person)
+      description: '0.15.1453 (migration 1453). `sign_documents` of the document module in the document region (403 `action_forbidden`), a password step-up (401 `step_up_required`), the switch on (409 `feature_off`). Signs a COPY: a PDF gains a stamp (the level, the signer, the time and the original SHA-256) on the configured corner and page, level 2 above level 1; a PDF that cannot be stamped and any other type gain a one-page PDF certificate beside the document; a photo is refused (422 `not_supported` on `/doc_ref`). The original file is never touched. The signer, the name and the employee id come from the session, never from the request. Level 1 first; level 2 by another person; a level is never signed twice while the first is active (409 `invalid_transition`). Audited (`document_signoff`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffSignInput' }
+      responses:
+        '201':
+          description: Signed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or the level order forbids it (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: 'The file is too large to stamp (`file_too_large`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2682
+  /documents/signoffs/lifecycle:
+    post:
+      tags: [documents]
+      operationId: lifecycleSignoff
+      summary: Void, supersede or expire a sign-off (a new row, never erasure)
+      description: '12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede names a newer active replacement of the same document and level and re-requests signing; expire only when due. Audited and delivered as a trust event through central notifications.'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [signoff_id, event, reason], additionalProperties: false, properties: { signoff_id: { type: string, format: uuid }, event: { type: string, enum: [void, supersede, expire] }, replacement_id: { type: string, format: uuid, description: 'Required for supersede, refused otherwise.' }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '201': { description: The lifecycle row. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2683
+  /documents/signoffs/revocations:
+    post:
+      tags: [documents]
+      operationId: revokeDocumentSignoff
+      summary: Revoke a sign-off (a new row; the table is insert-only)
+      description: '0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. No `sign_documents` right and no live document are needed (a withdrawn or replaced file can still be revoked). Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffRevokeInput' }
+      responses:
+        '201':
+          description: Revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or level 2 is still active (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2684
+  /documents/signoffs/{signoff_id}/copy:
+    get:
+      tags: [documents]
+      operationId: downloadSignoffCopy
+      summary: Download the signed copy (a PDF)
+      description: '0.15.1453 (migration 1453). The stamped copy or the certificate of one sign-off; the region rule of the sign-off row decides who reads it (404 outside). Always `Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`.'
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The signed copy.
+          content:
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2685
+  /documents/signoffs/{signoff_id}/verify:
+    get:
+      tags: [documents]
+      operationId: verifySignoff
+      summary: Independently verify a frozen signed copy (SHA-256, state, assurance floor)
+      description: '12312. Read-only: always re-hashes the stored signed copy server-side; a presented SHA-256 is compared with the copy hash, never trusted, and nothing is recorded on a GET. `valid` needs integrity, a live state and a passing gate at the document-derived scope; `digitally_signed` only with provider assurance (2+) at or above the policy floor. No caller-supplied esign or floor value is accepted.'
+      x-db-path: trust_gate
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: presented_sha256, in: query, required: false, schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' } }
+      responses:
+        '200': { description: The verification result. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [documents]
+      operationId: recordSignoffVerification
+      summary: Verify and record a failure as trust evidence (step-up, deduplicated)
+      description: '12312. The explicit recording door: same server verdict as the GET, and a failure is written to the hash-chained evidence once per sign-off and presented hash per day, so repeats cannot flood the chain or the notifications.'
+      x-db-path: trust_record_verification
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { presented_sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$' } } }
+      responses:
+        '200': { description: The verification result and whether a failure was recorded. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2686
+  /documents/trust/evidence:
+    get:
+      tags: [documents]
+      operationId: listTrustEvidence
+      summary: Hash-chained trust evidence of one document, with whole-chain verification
+      description: |
+        Returns the hash-chained trust evidence entries of one document (by kind and
+        reference) together with the whole-chain verification verdict, so a reader can
+        prove the evidence was not altered after it was recorded. Card 19: the verdict
+        is scoped — a non-admin reader gets ok alone; broken_seq, checked and head_hash
+        are System Admin or job only.
+      x-db-path: trust_verify_chain
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The evidence entries and chain verdict. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2687
+  /documents/trust/key-purposes:
+    get:
+      tags: [documents]
+      operationId: listTrustKeyPurposes
+      summary: The separated key-purpose register (purposes and status only, no key material)
+      description: |
+        Lists every separated signing key purpose with its status and rotation facts.
+        Purposes and status only: no key material, private or public, is ever returned.
+      x-db-path: trust_key_purposes_list
+      responses:
+        '200': { description: The key purposes. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2696
+  /documents/trust/key-purposes/status:
+    post:
+      tags: [documents]
+      operationId: setTrustKeyPurposeStatus
+      summary: Set one separated key purpose status (System Admin, step-up, reason)
+      description: '12312. Changes only the purpose status in the separated register; no key material, private or public, is entered or returned.'
+      x-db-path: admin_set_key_purpose_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [purpose, status, reason], additionalProperties: false, properties: { purpose: { type: string, minLength: 1, maxLength: 80 }, status: { type: string, enum: [active, rotating, retired, compromised] }, reason: { type: string, minLength: 3, maxLength: 500 } } }
+      responses:
+        '200': { description: The updated key purpose. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

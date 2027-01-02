@@ -1,0 +1,14 @@
+# arc20-order: 2695
+  /signoff-settings:
+    get:
+      tags: [documents]
+      operationId: getSignoffView
+      summary: Whether electronic document sign-off is switched on
+      description: '0.15.1453 (migration 1453). Every signed-in user. While `enabled` is false the screens show no sign-off.'
+      responses:
+        '200':
+          description: The public view of the sign-off setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }

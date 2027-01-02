@@ -20,6 +20,14 @@
 *.ico binary
 *.woff2 binary
 
+# Append-only ledgers and baselines: a union merge keeps both sides' rows, so
+# carriers claiming migration numbers or baseline rows never conflict on them.
+# The registry and the no-loss rules live in pmis/tools/checks/hot-files.mjs.
+pmis/docs/reference/migration-reservations.md merge=union
+pmis/tools/checks/identity-baseline.txt merge=union
+pmis/tools/checks/db-grants-baseline.txt merge=union
+pmis/tools/checks/dead-web-exports-baseline.txt merge=union
+
 # Hot/generated files (architectural audit item 4, 2026-12-21): one source of
 # truth each, regenerated at merge time - never hand-merged. The registry of
 # sources and generators is HOT_FILES in pmis/tools/checks/merge-gates.mjs;

@@ -24,6 +24,10 @@ import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
 import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type AlertDedupeSettings, type DedupeAlert } from "./alert-dedupe";
 import {
+  DEFAULT_RETENTION, NOTIFICATION_CHANNELS, retentionAction,
+  type RetentionAction, type RetentionPolicy,
+} from "./notification-retention";
+import {
   PLC_NOTIFICATION_DEFAULTS, PLC_NOTIFICATION_EVENTS, plcEscalationDue, plcMaskNotificationValue, plcNotificationPlan,
   type PlcNotificationEvent,
 } from "./plc-notification-surface.rules";
@@ -337,6 +341,25 @@ export class NotificationCenterService {
   /** Sensitive PLC values are masked in every notification surface (PLC-130). */
   plcMaskValue(value: string, sensitive: boolean): string {
     return plcMaskNotificationValue(value, sensitive);
+  }
+
+  /** The one declared archive/delete retention policy (ARCH46-44), applying to
+   * every channel of the one notifications unit; mobile push is a channel of
+   * it, never a second store. Enforcement is the scheduled
+   * notifications_retention_tick() database door behind its registry switch;
+   * the center owns the policy shape and the per-notice decision. */
+  retentionPolicy(): { policy: RetentionPolicy; channels: readonly string[] } {
+    return { policy: DEFAULT_RETENTION, channels: NOTIFICATION_CHANNELS };
+  }
+
+  /** The retention decision for one notice under the declared policy:
+   * keep, archive, or purge (unread and legal-hold kinds are never purged
+   * by default). */
+  retentionPlan(
+    n: { kind: string; read: boolean; ageDays: number; archivedDays: number | null },
+    policy: RetentionPolicy = DEFAULT_RETENTION,
+  ): RetentionAction {
+    return retentionAction(n, policy);
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */

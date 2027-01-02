@@ -17,6 +17,13 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
+/** C3-4: the server total over the filtered set (`GET /registers/:key/records/totals`), the reference figure beside the local selection bar. No retry and no error surface: until the server answers, the bar simply shows its local figure and names the server one as the reference. */
+export const useRegisterTotals = (key: string, f: RecordFilters, enabled = true) =>
+  useQuery({
+    queryKey: ['register-totals', key, f], enabled, retry: false, staleTime: 30_000,
+    queryFn: () => api.get<RegisterTotals>(`/registers/${key}/records/totals`, { query: { ...f } }),
+  });
+
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 
@@ -30,6 +37,7 @@ const settle = (qc: QueryClient, key: string, id?: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records', key] });
   if (id) void qc.invalidateQueries({ queryKey: ['register-record', key, id] });
   void qc.invalidateQueries({ queryKey: ['register-defs'] });
+  void qc.invalidateQueries({ queryKey: ['register-totals', key] });
   // Q131: the record's document slots move with submit, approval and rejection
   void qc.invalidateQueries({ queryKey: ['record-slots', key] });
 };
@@ -198,12 +206,13 @@ export function useNewVersion(key: string) {
 /** P3 (0.15.203): what changed between two versions of a template (default: the current one and the one before). */
 import type { components } from './schema';
 export type TemplateChanges = components['schemas']['TemplateChanges'];
+type RegisterTotals = components['schemas']['RegisterTotals'];
 export const useTemplateChanges = (templateId: string, enabled = true) =>
   useQuery({ queryKey: ['template-changes', templateId], enabled, staleTime: 60_000, queryFn: () => api.get<TemplateChanges>(`/templates/${templateId}/changes`) });
 
 export const useTemplates = () => useQuery({ queryKey: ['templates'], staleTime: 60_000, queryFn: () => api.get<{ items: Template[] }>('/templates').then((r) => r.items) });
 
-export type TemplateDownload = { prefill?: boolean; taskId?: string; siteIds?: string[]; regionId?: string; filters?: Record<string, unknown> };
+type TemplateDownload = { prefill?: boolean; taskId?: string; siteIds?: string[]; regionId?: string; filters?: Record<string, unknown> };
 /** `GET /templates/{id}/download`: a blank copy, or a pre-filled one (the records in force inside the caller's regions). Returns the file name. */
 export const downloadTemplate = (templateId: string, o: TemplateDownload = {}): Promise<string> =>
   downloadFile(`/templates/${templateId}/download`, {
@@ -268,7 +277,7 @@ export function useBatchRows(id: string, enabled: boolean) {
   return { items, isSuccess: q.isSuccess, isError: q.isError, loadingMore: q.isSuccess && (hasNextPage || isFetchingNextPage) && !isFetchNextPageError, complete: q.isSuccess && !hasNextPage };
 }
 
-export type BatchFilters = { status: string; template_id: string; register_key: string; stream?: string; group_id?: string };
+type BatchFilters = { status: string; template_id: string; register_key: string; stream?: string; group_id?: string };
 /** `GET /import-batches`: the batches the caller uploaded, or may see through the register's module. */
 export const useBatches = (f: BatchFilters, enabled = true) =>
   useQuery({ queryKey: ['import-batches', f], enabled, queryFn: () => api.get<Page<ImportBatch>>('/import-batches', { query: { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), limit: 100 } }) });
@@ -353,7 +362,7 @@ export function useColumnLock(key: string) {
 }
 
 /** 0.15.88: the companies a Procurement / GECOL / HLC record can name as its Contractor (record column external_party_id). */
-export type ContractorCompany = { id: string; name: string; type: string; scopes: string[] | null };
+type ContractorCompany = { id: string; name: string; type: string; scopes: string[] | null };
 export const useContractorCompanies = (enabled = true) =>
   useQuery({ queryKey: ['contractor-companies'], enabled, staleTime: 60_000, queryFn: () => api.get<{ items: ContractorCompany[] }>('/registers/contractor-companies').then((r) => r.items) });
 

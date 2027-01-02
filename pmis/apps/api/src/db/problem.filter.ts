@@ -91,7 +91,10 @@ export class ProblemFilter implements ExceptionFilter {
   private logUnexpected(e: unknown, requestId: string, req: Request): void {
     // Never log the request body or headers: they can hold passwords.
     const name = e instanceof Error ? e.name : typeof e;
-    const message = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    const meta = (e as { meta?: { message?: string; driverAdapterError?: { message?: string } } } | null)?.meta;
+    const message = (e instanceof Error
+      ? e.message.split('\n').find((l) => l.trim()) ?? meta?.driverAdapterError?.message ?? meta?.message
+      : String(e)) || name;
     const prismaCode = e instanceof Prisma.PrismaClientKnownRequestError ? ` prisma=${e.code}` : '';
     this.log.error(`${req.method} ${redactPathForLog(req.originalUrl)} request_id=${requestId} ${name}${prismaCode}: ${redactString(message ?? '')}`);
     // The System Log row names the cause an administrator can act on without the service journal (owner request 2026-11-10): for an operating-system
