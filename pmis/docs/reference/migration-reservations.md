@@ -87,7 +87,7 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
-| 96311 | erp_scheduled_sync | #4272 (renumbered 9631 -> 9632 -> 96311 on 2026-12-25, item 33 migration collisions: 9631 keeper is connect_e2e in #4264 and 9632 keeper is sso_oidc_saml_scim in #4058, one number one owner; 96311 verified free on main, in this registry and in open-carrier search; sorts after 9630 and before 9631_connect_e2e/9632_sso_oidc_saml_scim/9639 in lexicographic order, so the ext-door patches still land after the 957x doors; contract 0.15.96311, mirror db/sql/96311_erp_scheduled_sync.sql byte-identical) |
+| 96311 | erp_scheduled_sync | #4272 (renumbered 9631 -> 9632 -> 96311 on 2026-12-25, item 33 migration collisions: 9631 keeper is connect_e2e in #4264 and 9632 keeper is sso_oidc_saml_scim in #4058, one number one owner; 96311 verified free on main, in this registry and in open-carrier search; sorts after 9630 and before 202701021454_connect_e2e/9632_sso_oidc_saml_scim/9639 in lexicographic order, so the ext-door patches still land after the 957x doors; contract 0.15.96311, mirror db/sql/96311_erp_scheduled_sync.sql byte-identical) |
 | 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |

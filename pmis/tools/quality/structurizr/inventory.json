@@ -1,5 +1,5 @@
 {
-  "totalFiles": 11394,
+  "totalFiles": 11397,
   "apiModules": [
     "acceptance",
     "access",
@@ -148,18 +148,23 @@
     "workflow"
   ],
   "apiModuleCount": 145,
-  "apiControllers": 393,
+  "apiControllers": 397,
   "apiServices": 380,
-  "webPageFiles": 975,
-  "webApiClientFiles": 242,
+  "webPageFiles": 976,
+  "webApiClientFiles": 243,
   "connectMobileFiles": 36,
-  "docsFiles": 2219,
-  "prismaMigrations": 1242,
-  "dbSqlFiles": 1243,
+  "docsFiles": 2209,
+  "prismaMigrations": 1243,
+  "dbSqlFiles": 1244,
   "duplicateMigrationNumberGroups": 3,
   "openapiPaths": 2681,
   "openapiOperations": 3302,
-  "settingsControllersOutsideSettings": [],
+  "settingsControllersOutsideSettings": [
+    "pmis/apps/api/src/meetings/meetings-settings.controller.ts",
+    "pmis/apps/api/src/messages/channels-settings.controller.ts",
+    "pmis/apps/api/src/messages/e2e-settings.controller.ts",
+    "pmis/apps/api/src/messages/messaging-settings.controller.ts"
+  ],
   "ratchet": {
     "rawQueryFiles": 243,
     "rawExecuteFiles": 94,
