@@ -5,12 +5,12 @@ import { assertInitialSetupOpen } from '../src/settings/client-setup-onboarding.
 
 /**
  * Owner decision 2027-01-02: signed system templates (TPL-*) are the only import path.
- * The legacy unsigned Master import is deleted; client-setup free-header migration
+ * The legacy unsigned Excel workbook import is deleted; client-setup free-header migration
  * import is initial-setup only.
  */
 const SRC = join(__dirname, '..', 'src');
 
-describe('legacy master import retirement', () => {
+describe('legacy unsigned Excel workbook import retirement', () => {
   it('the legacy module, free layout and register maps are gone', () => {
     expect(existsSync(join(SRC, 'master-import'))).toBe(false);
   });

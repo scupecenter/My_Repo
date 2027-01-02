@@ -2,7 +2,7 @@ import { streamExcelWorkbookWriter, type ExcelCellValue, type ExcelWorksheet, ty
 
 /**
  * The Site Master layout of the Master-format export (contract 0.2.2, 0.2.3, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file").
- * Pure helpers: which parts exist, which Master columns each part fills, the register sheet layouts (system template columns) and the streaming workbook writer. No database access here.
+ * Pure helpers: which parts exist, which Excel workbook columns each part fills, the register sheet layouts (system template columns) and the streaming workbook writer. No database access here.
  */
 
 export const PART_KEYS = [

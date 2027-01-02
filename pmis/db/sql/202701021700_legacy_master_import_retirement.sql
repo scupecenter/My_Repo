@@ -1,4 +1,4 @@
--- 202701021700: retire the legacy unsigned Master import (owner decision 2027-01-02).
+-- 202701021700: retire the legacy unsigned Excel workbook import (owner decision 2027-01-02).
 -- Signed system templates (TPL-*) are the only import path: the system alone creates the
 -- structure, the workflow and the downloadable template; an import carries data values only.
 -- Zero-loss: no table, row or history is deleted and no applied migration is edited. Only the
@@ -154,7 +154,7 @@ BEGIN
     RETURN public.imp_upload_json(p_upload) -> 'progress';
   END IF;
 
-  -- a register sheet, a skipped sheet of a Master file, or a register or New sites file: one transaction
+  -- a register sheet, a skipped sheet of an Excel workbook file, or a register or New sites file: one transaction
   IF unit ->> 'kind' = 'single' THEN
     plan := unit -> 'plan';
     BEGIN

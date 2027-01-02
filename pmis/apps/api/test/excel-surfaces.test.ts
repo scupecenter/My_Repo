@@ -224,7 +224,7 @@ describe('excel gateway relations (item 9)', () => {
       join('logs', 'logs.service.ts'),
       join('registers', 'structure-proposals.service.ts'),
     ].sort());
-    // storage: the finished Master/weekly-pack file
+    // storage: the finished Excel workbook/weekly-pack file
     expect(callers('storeExcelSurfaceWorkbook')).toEqual([]);
     expect(callers('storeExcelSurfaceWorkbookStream')).toEqual([join('exports', 'master-export.service.ts')]);
     expect(callers('readStoredExcelSurfaceWorkbook')).toEqual([]);

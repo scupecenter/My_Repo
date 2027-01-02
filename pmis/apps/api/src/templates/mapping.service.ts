@@ -10,7 +10,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 /**
- * Q207: the template mapping screen (the task fields the stream templates and the Master sheet carry), and Q8 / Q10: the role and region aliases. Reads need view on templates; the writes are decided by the database (templates edit for all regions, a reason, audited).
+ * Q207: the template mapping screen (the task fields the stream templates and the Excel workbook sheet carry), and Q8 / Q10: the role and region aliases. Reads need view on templates; the writes are decided by the database (templates edit for all regions, a reason, audited).
  */
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;
