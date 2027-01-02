@@ -1,0 +1,8 @@
+{
+  "myWorkCal": {
+    "title": "Calendar (my tasks by due date)",
+    "prev": "Previous month",
+    "next": "Next month",
+    "undated": "{{n}} tasks have no date"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "online": {
+    "subtitle": "Active sessions. Refreshes every {{seconds}} seconds without counting as activity.",
+    "online": "Online",
+    "idle": "Idle",
+    "you": "You",
+    "col_user": "Person",
+    "col_status": "Status",
+    "col_last": "Last activity",
+    "col_screen": "Screen",
+    "col_since": "Signed in",
+    "col_client": "Client",
+    "client_web": "Web",
+    "client_mobile": "Mobile",
+    "client_break_glass": "Break-glass",
+    "end_session": "End session",
+    "end_all": "End all sessions",
+    "revoked_one": "{{count}} session ended.",
+    "revoked_other": "{{count}} sessions ended.",
+    "revoke_note": "The person is signed out on their next request. A reason and step-up are required.",
+    "empty": "Nobody is signed in."
+  }
+}

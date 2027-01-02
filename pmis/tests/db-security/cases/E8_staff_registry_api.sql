@@ -128,7 +128,7 @@ SELECT CASE
 -- @end
 
 -- @case SR-14
--- @title Control: the shape of the doors and helpers (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; only the five doors granted to sham_app), the four tables closed to sham_app, and the no-delete triggers
+-- @title Control: the shape of the doors and helpers (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; only the ten doors granted to sham_app), the four tables closed to sham_app, and the no-delete triggers
 -- @category staff-registry
 -- @expect output ok
 WITH f AS (
@@ -137,22 +137,56 @@ WITH f AS (
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('people_staff_can_admin', 'people_staff_card', 'people_staff_visibility_get', 'people_save_staff_visibility',
     'people_save_staff', 'people_staff_on_behalf', 'people_staff_json', 'people_staff_assignee_json', 'people_staff_visibility_json', 'people_staff_matches',
-    'people_staff_sees')
+    'people_staff_sees', 'people_staff_list', 'people_create_staff', 'people_set_staff_status', 'people_import_staff', 'people_staff_bulk_audit')
 ), t AS (
   SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE n.nspname = 'public' AND c.relname IN ('staff_registry', 'staff_registry_visibility_state', 'staff_registry_visibility_fields', 'staff_registry_visibility_entries')
 )
 SELECT CASE
-  WHEN (SELECT count(*) FROM f) <> 11 THEN 'functions: ' || (SELECT count(*) FROM f)::text
+  WHEN (SELECT count(*) FROM f) <> 16 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
   WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
   WHEN (SELECT array_agg(proname ORDER BY proname) FROM f WHERE app)
-       <> ARRAY['people_save_staff', 'people_save_staff_visibility', 'people_staff_can_admin', 'people_staff_card', 'people_staff_visibility_get']::name[] THEN 'granted to sham_app'
+       <> ARRAY['people_create_staff', 'people_import_staff', 'people_save_staff', 'people_save_staff_visibility', 'people_set_staff_status', 'people_staff_bulk_audit', 'people_staff_can_admin', 'people_staff_card', 'people_staff_list', 'people_staff_visibility_get']::name[] THEN 'granted to sham_app'
   WHEN (SELECT count(*) FROM t) <> 4 THEN 'tables'
   WHEN EXISTS (SELECT 1 FROM t WHERE has_table_privilege('sham_app', 'public.' || relname, 'SELECT') OR has_table_privilege('sham_app', 'public.' || relname, 'INSERT')
                OR has_table_privilege('sham_app', 'public.' || relname, 'UPDATE') OR has_table_privilege('sham_app', 'public.' || relname, 'DELETE')) THEN 'table rights'
   WHEN (SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.staff_registry'::regclass AND tgname IN ('staff_registry_no_delete', 'staff_registry_no_truncate')) <> 2 THEN 'no-delete triggers'
   ELSE 'ok' END;
+-- @end
+
+-- @case SR-15
+-- @title Alice deactivates a colleague through the status door
+-- @category staff-registry
+-- @actor ALICE
+-- @region 1
+-- @expect error P0001 action_forbidden
+SELECT people_set_staff_status('1103', 'inactive', 'forged deactivate', NULL);
+-- @end
+
+-- @case SR-16
+-- @title The System Admin deactivates a registry row without a step-up
+-- @category staff-registry
+-- @expect error P0001 step_up_required
+\ctx ADMIN
+SELECT people_set_staff_status('1103', 'inactive', 'no step-up', NULL);
+-- @end
+
+-- @case SR-17
+-- @title Alice imports staff rows through the import door
+-- @category staff-registry
+-- @actor ALICE
+-- @region 1
+-- @expect error P0001 action_forbidden
+SELECT people_import_staff('[]'::jsonb, 'forged import', true);
+-- @end
+
+-- @case SR-18
+-- @title The System Admin applies a staff import without a step-up
+-- @category staff-registry
+-- @expect error P0001 step_up_required
+\ctx ADMIN
+SELECT people_import_staff('[]'::jsonb, 'no step-up', true);
 -- @end

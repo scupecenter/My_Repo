@@ -1,28 +1,47 @@
-# Telecom Site Delivery Workspace
+# Telecom Asset Lifecycle Management (ALM) Platform
 
-A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
+An on-premise Asset Lifecycle Management (ALM) platform for telecom. It unifies Portfolio and PMO governance, optional Programs, project Delivery (PMIS), and Operations & Maintenance (O&M) in one product, with shared registers, documents, reporting, and settings. A project may sit directly under the Portfolio or within an optional Program; governance and operations read the same governed data according to permission.
 
 ## Overview
 
-Delivering a telecom site involves dozens of coordinated tasks across acquisition, civil works, telecom installation, power, and commissioning, each requiring evidence, approvals, and deadline tracking. The workspace is the single system of record for that work: it replaces spreadsheet-based tracking with a governed workflow, versioned documents, and real-time visibility across many regions and sites.
+The platform covers the full telecom asset lifecycle, from portfolio governance and planning through project delivery, acceptance and handover, and ongoing operations and maintenance. Projects, sites, assets, contracts, documents, and work records are managed in one governed system, with approvals, evidence, deadlines, and performance visible across regions according to permission.
 
-Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
+Work moves through configured review and approval workflows. Documents are versioned, changes are audited, and access is scoped by role and organizational responsibility down to the database row level.
+
+## Product model
+
+The hierarchy is: Steering Committee, then Portfolio, then optional Programs, then PMO, then Delivery (PMIS) and Operations & Maintenance (O&M).
+
+- **Steering Committee** — the highest level; separate and above the Portfolio, Programs, and PMO, and decides only above its delegation.
+- **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, and executive reporting. Each project is counted once, whether it sits directly under the Portfolio or in an optional Program.
+- **Programs (optional)** — an optional grouping below the Portfolio and above the PMO; a project may also sit directly under the Portfolio when no Program is used.
+- **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control. The central registers and specialist hubs live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
+- **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, acceptance, and handover.
+- **Operations & Maintenance (O&M)** — ongoing operation and maintenance of delivered sites and assets, using the same registers and records.
+- **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
 
 ## Domain
 
-The system models the standard telecom site-delivery pipeline:
+The system covers the full telecom asset lifecycle:
 
-- **Design** — RF design and detailed design deliverables.
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
-- **Civil works (CW)** — foundations, towers, shelters, and site construction.
-- **Telecom equipment (TE)** — installation, integration, and on-air readiness.
-- **Power and utilities** — utility coordination and power-on evidence.
-- **Quality, snags, and rectification** — quality checks with photo evidence rules.
-- **Acceptance and handover** — readiness, handover/takeover, and as-built records.
-- **Dismantle** — controlled decommissioning and site restoration.
+- **Portfolio & governance** — Steering Committee, PMO oversight, optional
+  Programs, demand, funding, prioritization, benefits, and risks.
+- **Planning, design, and acquisition** — RF and detailed design, candidate
+  evaluation, surveys, permits, and HSE.
+- **Delivery & implementation** — civil works, telecom equipment, power and
+  utilities, Optical Fiber, integration, and on-air readiness.
+- **Commercial & supply** — procurement, contracts and contractors,
+  warehouse, invoices, and finance.
+- **Quality, acceptance, and handover** — quality checks, snags and
+  rectification, readiness, and as-built records.
+- **Operations & maintenance** — ongoing operation of delivered sites and
+  assets, faults, preventive and corrective maintenance, and performance.
+- **Dismantle & restoration** — controlled decommissioning and site
+  restoration.
 
 ## Key Features
 
+- **Visit checklists**: tick-list items with a photo per item in the offline field forms, set in Settings > Documents > Form templates reading of Field forms (EN/AR). Plan `pmis/docs/plans/2026-11-29-visit-checklists.md`.
 - **Workflow engine** with a three-level approval chain on every task, SLA calendars, deadline gates, and escalation.
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
@@ -39,17 +58,23 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
+- **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens.
 - **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens. Settings > Reports sets the header and logo, the formats per role, the row limit, hidden reports and the delivery log retention.
 - **Report notice to company contacts**: a text notice (no figures, no file) to the saved contacts of a company, by hand or from a schedule. Off by default; a System Admin switches it on in Settings > Data > Reports, with a reason.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `pmis/docs/customer/shortage-draft-purchase-request.md`.
 - **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
 - **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
+- **What-If scenarios**: save, compare, approve and apply a scenario.
+- **Register centralization and UI/UX unification**: central field assignments, project isolation and register lifecycle, and the unified interface surfaces.
+- **Identity and channels**: SSO/SCIM completion with Entra OIDC, SAML, SCIM test/verify and single logout; Slack unification; Push activation with VAPID generation, test send and subscription administration, plus mail API providers Resend, SendGrid and Mailgun.
+- **Governance and coverage views**: Authority & Tolerance Matrix, PMO Command Center with proposal-only Assistant templates, Event Coverage Registry and Relationship & Trigger Impact View.
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
-- **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
+- **Report Center and Companies**: the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
-- **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
+- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).
 - **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
 - **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
@@ -57,7 +82,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `pmis/docs/plans/2026-11-29-comment-threads.md`.
-- **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
+- **Spreadsheet editing on the sites grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
@@ -70,6 +95,8 @@ Derived from the running system:
 
 | Area | What it covers |
 |---|---|
+| Portfolio, Programs & PMO | Portfolio governance, optional Programs, and PMO oversight |
+| Delivery & O&M | Project delivery (PMIS) and operations & maintenance (O&M) |
 | Sites | The site register: one record per site with its full task pipeline, streams, and status |
 | Registers | Acquisition, RF design, procurement, utility coordination, permits & HSE, quality & snags, incidents, issues, risks, meetings, lessons learned, dismantle, as-built, readiness & handover, change control, invoices, financial advances, contractors, warehouse, fleet & assignments |
 | Documents & Library | Typed document slots on tasks, sites, regions, and records; blank forms; generated documents; archive |
@@ -127,12 +154,19 @@ npm run e2e
 
 A scripted installer (`pmis/tools/install/`) provisions a production server, including storage, backups, and updates.
 
+### Installing on your own server (production)
+
+1. Follow the customer guide [`pmis/docs/customer/10-installation-and-setup.md`](pmis/docs/customer/10-installation-and-setup.md) section 2 and the installer notes in [`pmis/tools/install/README.md`](pmis/tools/install/README.md): the installer creates the database, the roles, the environment file and the services on a clean Ubuntu server.
+2. During installation, while no system administrator exists yet, the installer asks for the first administrator's name, email, employee number, optional phone and a 12-128 character password. That account is the first administrator; no separate sign-up step creates one afterwards.
+3. Sign in for the first time with that email or employee number and password, then finish the setup wizard in Settings (section 3 of the customer guide). Create a second administrator before enabling two-factor authentication.
+4. Upgrades, rollback, backup and restore are covered in section 5 of the customer guide and in [`pmis/infra/RUNBOOK.md`](pmis/infra/RUNBOOK.md).
+
 ## Documentation
 
-- `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
+- `ARCHITECTURE.md` — the system map with diagrams, layers and data model.
 - `pmis/docs/README.md` — index of every document folder, the API contract and the runbooks.
 - `pmis/README.md` — what each folder of the application holds.
-- `pmis/HANDOVER.md` — current build state and reading order for implementers.
+- `pmis/HANDOVER.md` — implementation guidance and reading order for implementers.
 - `pmis/CHANGELOG.md` — every rule and feature change, newest first.
 - `pmis/docs/adr/` — architecture decision records.
 - `pmis/docs/spec/` — task catalogue, business rules, and user stories.
