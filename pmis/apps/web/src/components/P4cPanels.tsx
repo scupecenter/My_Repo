@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
+import { LabelPicker } from './LabelPicker';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
@@ -9,6 +10,7 @@ import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Work package P4c (contract 0.12.11, migration 0063). The pieces of the register screens that the owner answers of 2026-11-04 add:
@@ -84,12 +86,12 @@ export function DismantleOrderSelect({ siteId, part, value, onChange, editable, 
     <div data-testid="reg-dismantle-order">
       {editable
         ? (
-          <select id="reg-field-procurement_order_id" data-testid="reg-field-procurement_order_id" className="input" aria-invalid={invalid || undefined} value={cur}
+          <Select id="reg-field-procurement_order_id" data-testid="reg-field-procurement_order_id" className="input" aria-invalid={invalid || undefined} value={cur}
             onChange={(e) => onChange(e.target.value || null)} disabled={!siteId || !part}>
             <option value="">{!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          </Select>
         )
         : <div className="font-semibold" data-testid="reg-view-procurement_order_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       {chosen && <p className="text-sm text-mute" data-testid="reg-dismantle-contractor">{t('p4c.contractor_from_order', { name: chosen.external_party?.name ?? t('p4c.no_contractor') })}</p>}
@@ -112,12 +114,12 @@ export function DismantleRnSelect({ siteId, part, value, onChange, editable, inv
     <div data-testid="reg-dismantle-rn">
       {editable
         ? (
-          <select id="reg-field-closing_rn_id" data-testid="reg-field-closing_rn_id" className="input" aria-invalid={invalid || undefined} value={cur}
+          <Select id="reg-field-closing_rn_id" data-testid="reg-field-closing_rn_id" className="input" aria-invalid={invalid || undefined} value={cur}
             onChange={(e) => onChange(e.target.value || null)} disabled={!siteId || !part}>
             <option value="">{!siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          </Select>
         )
         : <div className="font-semibold" data-testid="reg-view-closing_rn_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       {cur && <p className="text-sm text-mute" data-testid="reg-dismantle-rn-ref">{t('p4c.rn_ref_from_rn')}</p>}
@@ -126,8 +128,9 @@ export function DismantleRnSelect({ siteId, part, value, onChange, editable, inv
 }
 
 /** 0181: the Procurement order of a warehouse receipt (optional); PR No., PO / WO No. and the contractor shown below it come from the order. */
-// C3-03 fill-on-pick: onPicked fires when an order is chosen so the record form can auto-fill from the linked order (same contract as RecordLinkSelect.onPicked in #2987).
+// C3-03 fill-on-pick: onPicked fires when an order is chosen so the record form can auto-fill from the linked order (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
 export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editable, invalid, registerKey = 'warehouse', field = 'procurement_order_id' }: {
+// C3-03 fill-on-pick: onPicked fires when an order is chosen so the record form can auto-fill from the linked order (same contract as RecordLinkSelect.onPicked in #2987).
   registerKey?: 'warehouse' | 'car_dispatcher' | 'financial_advances' | 'issues' | 'quality' | 'change_control' | 'invoices'; field?: string;
   siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean;
 }) {
@@ -141,12 +144,13 @@ export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editab
     <div data-testid="reg-warehouse-order">
       {editable
         ? (
-          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur}
+          <Select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur}
             onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
+          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur}
             <option value="">{t('p4c.receipt_no_order')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          </Select>
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.receipt_order_hint')}</p>
@@ -155,8 +159,9 @@ export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editab
 }
 
 /** D58: the advance an expense or settlement belongs to (`advance_id`), picked from the approved advances of the site. */
-// C3-03 fill-on-pick: onPicked fires when an advance is chosen so the record form can auto-fill from the linked advance (same contract as RecordLinkSelect.onPicked in #2987).
+// C3-03 fill-on-pick: onPicked fires when an advance is chosen so the record form can auto-fill from the linked advance (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
 export function AdvanceSelect({ siteId, value, onChange, onPicked, editable, invalid }: { siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean }) {
+// C3-03 fill-on-pick: onPicked fires when an advance is chosen so the record form can auto-fill from the linked advance (same contract as RecordLinkSelect.onPicked in #2987).
   const { t } = useTranslation();
   const q = useAdvanceOptions(siteId, editable);
   const items = q.data ?? [];
@@ -167,11 +172,12 @@ export function AdvanceSelect({ siteId, value, onChange, onPicked, editable, inv
     <div data-testid="reg-advance-select">
       {editable
         ? (
+          <Select id="reg-field-advance_id" data-testid="reg-field-advance_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
           <select id="reg-field-advance_id" data-testid="reg-field-advance_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
             <option value="">{t('p4c.advance_none')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          </Select>
         )
         : <div className="font-semibold" data-testid="reg-view-advance_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.advance_hint')}</p>
@@ -190,11 +196,11 @@ export function SupplierSelect({ value, onChange, editable, invalid }: { value: 
     <div data-testid="reg-supplier-select">
       {editable
         ? (
-          <select id="reg-field-supplier_party_id" data-testid="reg-field-supplier_party_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
+          <Select id="reg-field-supplier_party_id" data-testid="reg-field-supplier_party_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
             <option value="">{t('p4c.supplier_none')}</option>
             {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          </Select>
         )
         : <div className="font-semibold" data-testid="reg-view-supplier_party_id">{chosen ? chosen.name : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.supplier_hint')}</p>
@@ -241,11 +247,11 @@ export function IssueRiskSelect({ value, onChange, editable, invalid }: { value:
     <div data-testid="reg-issue-risk">
       {editable
         ? (
-          <select id="reg-field-risk_entity_id" data-testid="reg-field-risk_entity_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
+          <Select id="reg-field-risk_entity_id" data-testid="reg-field-risk_entity_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
             <option value="">{t('p4c.issue_no_risk')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          </Select>
         )
         : <div className="font-semibold" data-testid="reg-view-risk_entity_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
     </div>
@@ -280,6 +286,7 @@ export function RiskIssues({ entityId, materialized = false }: { entityId: strin
                 <span className="font-semibold">{r.pending_issue ?? r.record_id.slice(0, 8)}</span>
                 <span>{r.raised_date ?? ''}</span>
                 <span className="text-mute">{r.issue_status ?? r.state}</span>
+                <LabelPicker kind="issue" refId={r.record_id} />
               </li>
             ))}
           </ul>
@@ -337,11 +344,12 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
     <div data-testid={`reg-link-select-${field}`}>
       {editable
         ? (
+          <Select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
           <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
             <option value="">{t('p4c.link_none', { target: targetLabel ?? '' })}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{i.label}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          </Select>
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? chosen.label : cur ? cur.slice(0, 8) : '—'}</div>}
       {editable && suggestions.length > 0 && (

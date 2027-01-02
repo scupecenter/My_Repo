@@ -1,0 +1,22 @@
+{
+  "channels": {
+    "new": "New channel",
+    "create": "Create channel",
+    "new_hint": "Pick at least two people; you join automatically.",
+    "members": "Members",
+    "members_count": "{{count}} member",
+    "members_count_other": "{{count}} members",
+    "badge": "Channel",
+    "archived": "Archived",
+    "archived_note": "This channel is archived and read only.",
+    "creator": "Creator",
+    "add": "Add member",
+    "remove": "Remove",
+    "rename": "Rename",
+    "archive": "Archive",
+    "unarchive": "Restore",
+    "leave": "Leave",
+    "mute": "Mute",
+    "unmute": "Muted"
+  }
+}

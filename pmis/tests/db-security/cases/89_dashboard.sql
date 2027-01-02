@@ -1,4 +1,4 @@
--- The main dashboard, weight sets and snapshots (migration 0039). The dashboard functions run as pmis_definer and read only; the application role
+-- The main dashboard, weight sets and snapshots (migration 0039). The dashboard functions run as sham_definer and read only; the application role
 -- reaches them through dash_overview / dash_project_status, which limit every figure to the regions of the caller's own dashboard.view grant. Weight
 -- sets change only through admin_* functions (reason, audit, 100% rule) and snapshots only through dash_snapshot_take; the application role writes
 -- neither table directly.
