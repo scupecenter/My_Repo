@@ -64,7 +64,7 @@ test('distribution: marketplace cards with APK/AAB and IPA package types', () =>
   const s = resolveConnectMobileSettings(null);
   assert.deepEqual(s.distribution.androidPackageTypes, ['apk', 'aab']);
   assert.deepEqual(s.distribution.iosPackageTypes, ['ipa']);
-  assert.equal(s.distribution.bundleId, 'app.sham.connect');
+  assert.equal(s.distribution.bundleId, 'app.workspace.connect');
   assert.deepEqual(
     CONNECT_MOBILE_MARKETPLACE_CARDS.map((c) => c.cardKey),
     ['mobile:connect-mobile-android', 'mobile:connect-mobile-ios'],
@@ -223,4 +223,92 @@ test('release key generation: off by default, resolver whitelists and clamps', (
   });
   const junk = resolveConnectMobileSettings({ release: { android: { keyGeneration: 'on' } } });
   assert.deepEqual(junk.release.android.keyGeneration, s.release.android.keyGeneration);
+});
+
+test('push keys, google-services and iOS signing are activation-only settings, OFF by default', () => {
+  const s = resolveConnectMobileSettings(null);
+  assert.equal(s.notifications.fcmEnabled, false);
+  assert.equal(s.notifications.apnsEnabled, false);
+  assert.deepEqual(s.notifications.googleServices, { configured: false, projectId: '', packageName: '', uploadedAt: '' });
+  assert.equal(s.release.ios.signingEnabled, false);
+  assert.equal(s.release.ios.signingStyle, 'manual');
+  assert.deepEqual(s.release.ios.certificate, { configured: false, fingerprint: '', expiresAt: '', uploadedAt: '' });
+  assert.deepEqual(s.release.ios.provisioningProfile, { configured: false, name: '', expiresAt: '', uploadedAt: '' });
+  const on = resolveConnectMobileSettings({
+    notifications: { googleServices: { configured: true, projectId: 'proj-1', packageName: 'app.workspace.connect', uploadedAt: '2026-12-19T00:00:00Z' } },
+    release: { ios: { signingEnabled: true, teamId: 'TEAM123456', signingStyle: 'automatic',
+      certificate: { configured: true, fingerprint: 'ab'.repeat(32), expiresAt: '2027-12-19T00:00:00Z', uploadedAt: '2026-12-19T00:00:00Z' },
+      provisioningProfile: { configured: true, name: 'Connect Mobile', expiresAt: '2027-12-19T00:00:00Z', uploadedAt: '2026-12-19T00:00:00Z' } } },
+  });
+  assert.equal(on.notifications.googleServices.configured, true);
+  assert.equal(on.notifications.googleServices.projectId, 'proj-1');
+  assert.equal(on.release.ios.signingEnabled, true);
+  assert.equal(on.release.ios.signingStyle, 'automatic');
+  assert.equal(on.release.ios.certificate.configured, true);
+  assert.equal(on.release.ios.provisioningProfile.name, 'Connect Mobile');
+  const junk = resolveConnectMobileSettings({ notifications: { googleServices: 'x' }, release: { ios: { signingStyle: 'bogus', certificate: 7 } } });
+  assert.deepEqual(junk.notifications.googleServices, s.notifications.googleServices);
+  assert.equal(junk.release.ios.signingStyle, 'manual');
+  assert.deepEqual(junk.release.ios.certificate, s.release.ios.certificate);
+});
+
+test('white-label branding is off by default and junk colours/styles fall back', () => {
+  const s = resolveConnectMobileSettings(null);
+  assert.deepEqual(s.branding, {
+    enabled: false, appNameEn: '', appNameAr: '', shortNameEn: '', shortNameAr: '',
+    primaryColor: '', accentColor: '', backgroundColor: '', splashColor: '',
+    iconBackgroundColor: '', statusBarStyle: 'default',
+  });
+  const on = resolveConnectMobileSettings({
+    branding: {
+      enabled: true, appNameEn: 'Acme Connect', appNameAr: 'أكمي كونكت',
+      shortNameEn: 'Acme', shortNameAr: 'أكمي', primaryColor: '#12545C',
+      accentColor: '#c8a24a', backgroundColor: '#ffffff', splashColor: '#0b2e35',
+      iconBackgroundColor: '#12545c', statusBarStyle: 'light',
+    },
+  });
+  assert.equal(on.branding.enabled, true);
+  assert.equal(on.branding.appNameAr, 'أكمي كونكت');
+  assert.equal(on.branding.primaryColor, '#12545c');
+  assert.equal(on.branding.statusBarStyle, 'light');
+  const junk = resolveConnectMobileSettings({
+    branding: { enabled: 'yes', primaryColor: 'red', splashColor: '#12345', statusBarStyle: 'neon' },
+  });
+  assert.deepEqual(junk.branding, s.branding);
+});
+
+test('role interfaces: all four off by default, tabs and start routes confined to the role', async () => {
+  const { resolveMobileRoleInterfaces, DEFAULT_MOBILE_ROLE_INTERFACES } = await import('./settings.js');
+  const s = resolveConnectMobileSettings(null);
+  assert.deepEqual(s.interfaces, DEFAULT_MOBILE_ROLE_INTERFACES);
+  for (const role of ['field', 'contractor', 'reviewer', 'executive'] as const) {
+    assert.equal(s.interfaces[role].enabled, false, role);
+  }
+  assert.equal(s.interfaces.field.startRoute, '/field');
+  assert.equal(s.interfaces.contractor.startRoute, '/portal');
+  assert.equal(s.interfaces.reviewer.startRoute, '/approvals');
+  assert.equal(s.interfaces.executive.startRoute, '/dashboard');
+  assert.equal(s.interfaces.executive.executivePulse, true);
+  assert.equal(s.interfaces.field.geofenceQcEnabled, true);
+  assert.equal(s.interfaces.field.offlineEnabled, true);
+  const bad = resolveMobileRoleInterfaces({
+    field: { enabled: true, tabOrder: ['approvals', 'inbox', 'inbox', 'bogus'], startRoute: '/admin/settings', offlineEnabled: true, executivePulse: true },
+    contractor: { enabled: true, executivePulse: true },
+    reviewer: { enabled: true, offlineEnabled: true, executivePulse: true },
+    executive: { enabled: true, offlineEnabled: true },
+    bogusRole: { enabled: true },
+  });
+  assert.deepEqual(bad.field.tabOrder, ['inbox']);
+  assert.equal(bad.field.startRoute, '/field');
+  // Higher-role data never widens a lower interface.
+  assert.equal(bad.field.executivePulse, false);
+  assert.equal(bad.contractor.executivePulse, false);
+  assert.equal(bad.reviewer.executivePulse, false);
+  assert.equal(bad.reviewer.offlineEnabled, false);
+  assert.equal(bad.executive.offlineEnabled, false);
+  assert.equal('bogusRole' in bad, false);
+  const stored = resolveConnectMobileSettings({ interfaces: { executive: { enabled: true, tabOrder: 'inbox, dashboard' } } });
+  assert.equal(stored.interfaces.executive.enabled, true);
+  assert.deepEqual(stored.interfaces.executive.tabOrder, ['inbox', 'dashboard']);
+  assert.equal(stored.interfaces.field.enabled, false);
 });

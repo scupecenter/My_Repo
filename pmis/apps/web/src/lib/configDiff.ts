@@ -1,11 +1,11 @@
 /** N-095 (config diff): the difference between the value of a setting before and after a change, one line per leaf. Pure and read only. */
-export type DiffLine = { path: string; kind: 'added' | 'removed' | 'changed'; from: string | null; to: string | null };
+type DiffLine = { path: string; kind: 'added' | 'removed' | 'changed'; from: string | null; to: string | null };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Short text of a leaf; long text is cut so a row stays readable. */
 const show = (v: unknown): string => {
   const s = typeof v === 'string' ? v : JSON.stringify(v);
-  return s.length > 160 ? `${s.slice(0, 157)}...` : s;
+  return s.length > 160 ? `${s.slice(0, 159)}…` : s;
 };
 
 function walk(a: unknown, b: unknown, path: string, out: DiffLine[]): void {

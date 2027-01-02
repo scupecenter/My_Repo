@@ -1,23 +1,23 @@
-## 2026-12-02 (إضافة): محرك موحّد لعتبات الألوان RAG (ENG-19، الهجرة 4918)
+## 2026-12-02 (addition): unified RAG colour-threshold engine (ENG-19, migration 4918)
 
-**إضافة**
-- محرك واحد للون الأحمر/الكهرماني/الأخضر: `rag_colour(value, green, amber, direction)` في قاعدة البيانات وتوأمه `rag` في الواجهة، ومخزن عتبات واحد `rag.thresholds` يضم كل سياقات العتبات (28 سياقاً) في شاشة واحدة: الإعدادات > عتبات الألوان. السياقات الجديدة متوقفة افتراضياً، والسياقات المنقولة (أعلام التقدم وعتبات المؤشرات المحفوظة ومقاييس المقاولين ونطاقات الصحة) تبقى بأرقامها وسلوكها السابقين، والأرقام المتفق عليها سابقاً معروضة كقيم مقترحة؛ الكتابة بصلاحية `admin.settings` مع سبب وIf-Match وتدقيق كامل، على نمط `dashboard.progress_rag`.
-- نُقلت التطبيقات الخمسة القائمة إلى المحرك مع بقاء قيمها الحالية هي الافتراضات: لون SLA لمهمة اللوحة، و`dashboard.progress_rag`، وألوان مؤشرات لوحة التحكم (F20)، وأداء المقاولين، ونطاقات مصفوفة المخاطر (N-077). عتبات مؤشرات `GET /settings/dashboard` وقواعد تنبيه المؤشرات تقرأ المخزن نفسه.
-- سياقات جديدة تلوّن وهي مفعّلة فقط: صحة الموقع على لوحة المواقع (أسوأ لون من: نسبة المهام المتأخرة عن تاريخ الاستحقاق، الملاحظات المفتوحة، نسبة الوثائق الإلزامية الناقصة، نسبة خروق SLA)، لون المعالم في خط أنابيب لوحة التحكم، سياقا المستودع على بطاقة المخزون (نسبة سندات الاستلام المرتبطة بأمر مشتريات، ونسبة الأصناف تحت حد إعادة الطلب)، تجميع صحة المواقع على صف الإقليم، وعامل `rag` في قواعد التنسيق الشرطي للسجلات يلوّن الخلية أو الصف عبر سياق يختاره المستخدم، وسياق `delay_risk` لدرجة خطر التأخير (يستهلكه N-137).
-- أضيفت `avg_overdue_days_open` إلى `dash_sec_milestones` (متوسط الأيام التقويمية المتأخرة للمواقع المفتوحة)، وأضافت `wh_stock_summary` أرقام المستودع الجديدة.
+**Addition**
+- One engine for red/amber/green colour: `rag_colour(value, green, amber, direction)` in the database and its twin `rag` in the front end, and one threshold store `rag.thresholds` holding all threshold contexts (28 contexts) on one screen: Settings > Colour thresholds. New contexts are off by default, and migrated contexts (progress flags, saved indicator thresholds, contractor metrics and health bands) keep their previous numbers and behaviour, with previously agreed numbers shown as suggested values; writing requires the `admin.settings` permission with reason, If-Match and full audit, following the `dashboard.progress_rag` pattern.
+- The five existing applications were moved to the engine with their current values remaining the defaults: board task SLA colour, `dashboard.progress_rag`, dashboard indicator colours (F20), contractor performance, and risk-matrix bands (N-077). Indicator thresholds in `GET /settings/dashboard` and indicator alert rules read the same store.
+- New contexts colour only while enabled: site health on the sites board (worst colour of: percentage of tasks past due date, open notes, percentage of missing mandatory documents, percentage of SLA breaches), milestone colour in the dashboard pipeline, two warehouse contexts on the stock card (percentage of goods-receipt notes linked to a purchase order, and percentage of items below reorder level), site-health aggregation on the region row, a `rag` factor in register conditional-formatting rules colouring the cell or row through a context the user chooses, and a `delay_risk` context for the delay-risk score (consumed by N-137).
+- `avg_overdue_days_open` was added to `dash_sec_milestones` (average calendar days overdue for open sites), and `wh_stock_summary` added the new warehouse numbers.
 
-**تعديل**
-- مفردات واحدة في كل التطبيق: مستوى أداء المقاول `ok` صار `green` و`insufficient` صار `none` (في `PerfLevel` وبطاقة الأداء وأسطر المقارنة).
-- حساب صحة الموقع انتقل إلى ملف مشترك واحد تستخدمه لوحة المواقع وتجميع الإقليم، فلا يوجد تكرار للقياس.
+**Change**
+- One vocabulary across the whole application: contractor performance level `ok` became `green` and `insufficient` became `none` (in `PerfLevel`, the performance card and comparison lines).
+- Site-health calculation moved to one shared file used by the sites board and region aggregation, so there is no duplicated measurement.
 
-**قرارات**
-- السياق يلوّن وهو مفعّل فقط، فلا يتغير أي لون عند النشر؛ السياق المتوقف يُحسب بأرقام الكتالوج الافتراضية.
-- نسبة استلام المستودع تحسب سندات الاستلام المرتبطة بأمر مشتريات، لأن الكمية المطلوبة في أمر المشتريات ليست بيانات مهيكلة؛ وسم الكتالوج يذكر ذلك بصراحة.
-- تأخر المعلم `late_days` هو الأسوأ من متوسط التأخر التقويمي للمواقع المفتوحة ومتوسط أيام العمل للمواقع المنجزة متأخرة.
-- نطاقات المخاطر: الحد البنيوي «عالٍ حتى 16 وحرج من 20» بقي كما هو.
+**Decisions**
+- A context colours only while enabled, so no colour changes on deployment; a disabled context is computed with the catalogue default numbers.
+- The warehouse receipt percentage counts goods-receipt notes linked to a purchase order, because the quantity ordered in a purchase order is not structured data; the catalogue label says so explicitly.
+- Milestone lateness `late_days` is the worse of the average calendar lateness of open sites and the average working days of sites completed late.
+- Risk bands: the structural limit "high up to 16 and critical from 20" stayed as it was.
 
-**أمان**
-- مفتاح إعداد واحد جديد محروس (`rag.thresholds`)؛ لا جدول جديد ولا منحة ولا أي تغيير في الصلاحيات.
+**Security**
+- One new guarded settings key (`rag.thresholds`); no new table, no grant and no change to permissions.
 
-**مفتوح**
-- لا شيء مفتوح في هذا النطاق؛ سياق `delay_risk` يستهلكه N-137 لاحقاً.
+**Open**
+- Nothing open in this scope; the `delay_risk` context is consumed by N-137 later.

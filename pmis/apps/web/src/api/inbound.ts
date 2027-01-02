@@ -20,16 +20,29 @@ export interface InboundSource {
   pull_interval_min: number;
   pull_last_at: string | null;
   pull_token: boolean;
+  retry_policy_enabled?: boolean;
+  retry_max_attempts?: number;
+  retry_backoff_base_seconds?: number;
+  retry_backoff_multiplier?: number;
+  retry_backoff_max_seconds?: number;
+  retry_jitter_percent?: number;
+  retry_dead_letter_enabled?: boolean;
+  retry_alert_enabled?: boolean;
+  retry_alert_on?: "dead" | "retry" | "both";
   archived: boolean;
   mode: "create_draft" | "propose_change";
   match_field: string | null;
   pending_proposals: number;
+  link_id?: string | null;
+  match_mode?: "create" | "match" | "upsert";
+  match_key?: string | null;
+  ops_enabled?: boolean;
   rev: number;
   keys: InboundKey[];
   today: { accepted: number; dry_run: number; rejected: number; retry: number };
 }
-export interface InboundOverview { sources: InboundSource[] }
-export interface InboundRequest {
+interface InboundOverview { sources: InboundSource[] }
+interface InboundRequest {
   id: string;
   key_id: string | null;
   received_at: string;
@@ -41,7 +54,7 @@ export interface InboundRequest {
   attempts: number;
   can_retry: boolean;
 }
-export interface InboundSourceInput {
+interface InboundSourceInput {
   code: string;
   label: string;
   register_key: string;
@@ -101,7 +114,7 @@ export function useRetryInboundRequest() {
 export const previewInbound = (id: string, body: Record<string, unknown>) =>
   api.post<{ mapped: Record<string, unknown>; errors: string[]; register_key: string }>(`${BASE}/sources/${id}/preview`, { body: { body } });
 
-export interface InboundPullInput { pull_url: string | null; pull_interval_min: number; pull_token: string | null; clear_token: boolean; reason: string }
+interface InboundPullInput { pull_url: string | null; pull_interval_min: number; pull_token: string | null; clear_token: boolean; reason: string }
 export function useSaveInboundPull() {
   const qc = useQueryClient();
   return useMutation<InboundOverview, ApiError, { id: string; body: InboundPullInput }>({
@@ -109,7 +122,27 @@ export function useSaveInboundPull() {
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }
-export interface InboundProposal {
+interface InboundRetryPolicyInput {
+  retry_policy_enabled: boolean;
+  retry_max_attempts: number;
+  retry_backoff_base_seconds: number;
+  retry_backoff_multiplier: number;
+  retry_backoff_max_seconds: number;
+  retry_jitter_percent: number;
+  retry_dead_letter_enabled: boolean;
+  retry_alert_enabled: boolean;
+  retry_alert_on: "dead" | "retry" | "both";
+  reason: string;
+}
+export function useSaveInboundRetryPolicy() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; body: InboundRetryPolicyInput }>({
+    mutationFn: ({ id, body }) => api.put(`${BASE}/sources/${id}/retry-policy`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+interface InboundProposal {
   id: string;
   record_id: string;
   patch: Record<string, unknown>;

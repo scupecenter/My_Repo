@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
 /** Contract 0.15.1541 (migration 1541): a preferred supplier per item and a list of others. */
@@ -15,9 +15,9 @@ describe('Warehouse item suppliers', () => {
     const save = async (partyIdx: number, state: string, reason: string) => {
       const dlg = await screen.findByTestId('wh-sup-dialog');
       const sel = within(dlg).getByTestId('wh-sup-party');
-      await waitFor(() => expect(sel.querySelectorAll('option').length).toBeGreaterThan(2));
-      await u.selectOptions(sel, sel.querySelectorAll('option')[partyIdx] as HTMLOptionElement);
-      await u.selectOptions(within(dlg).getByTestId('wh-sup-state'), state);
+      await waitFor(async () => expect((await readSelectOptions(u, sel)).length).toBeGreaterThan(2));
+      await pickSelect(u, sel, partyIdx);
+      await pickSelect(u, within(dlg).getByTestId('wh-sup-state'), state);
       await u.type(within(dlg).getByRole('textbox', { name: /reason|السبب/i }), reason);
       await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit|حفظ|تأكيد/i }));
     };

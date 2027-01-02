@@ -11,6 +11,142 @@
  * notifications, calendar, documents, search) and field work. PMO is not
  * part of the mobile application.
  */
+// mobile-role-interfaces:start
+/**
+ * Role-aware mobile companion interfaces (Master decision 557, items 104-117).
+ * One interface per role, chosen automatically from the person's role and
+ * permissions - never by a manual picker. Every interface is OFF until an
+ * admin enables it here; the sub-switches only take effect inside an enabled
+ * interface. Tab order and start route are validated against the tabs the
+ * role may ever see, so a stored value can never widen a role's surface.
+ * This block is byte-identical in apps/connectmobile/src/settings.ts and
+ * apps/web/src/api/connectMobile.ts (parity-tested); the API zod contract in
+ * apps/api/src/connect-mobile/connect-mobile.service.ts carries the same
+ * roles, fields and defaults.
+ */
+export type MobileRoleKey = 'field' | 'contractor' | 'reviewer' | 'executive';
+export type MobileTabKey =
+  | 'field' | 'my_work' | 'sites' | 'inbox' | 'approvals'
+  | 'dashboard' | 'steering_committee' | 'portal' | 'connect' | 'attendance';
+
+export interface MobileRoleInterfaceSettings {
+  /** Interface switch. Default off until an admin enables it. */
+  enabled: boolean;
+  /** Bottom-tab order, validated to the role's allowed tabs, duplicates dropped. */
+  tabOrder: MobileTabKey[];
+  /** Landing route on native sign-in / app start, validated to the role's tabs. */
+  startRoute: string;
+  /** Executive pulse strip (live readings only). Meaningful for executive; kept uniform. */
+  executivePulse: boolean;
+  /** Geofence QC stamp required on field proof capture. Meaningful for field; kept uniform. */
+  geofenceQcEnabled: boolean;
+  /** Offline briefcase/queue for this interface. Approvals deciding stays online-only regardless. */
+  offlineEnabled: boolean;
+}
+
+export type MobileRoleInterfaces = Record<MobileRoleKey, MobileRoleInterfaceSettings>;
+
+const MOBILE_ROLE_KEYS: readonly MobileRoleKey[] = ['field', 'contractor', 'reviewer', 'executive'];
+
+export const MOBILE_TAB_ROUTES: Record<MobileTabKey, string> = {
+  field: '/field',
+  my_work: '/my-work',
+  sites: '/sites',
+  inbox: '/inbox',
+  approvals: '/approvals',
+  dashboard: '/dashboard',
+  steering_committee: '/steering-committee',
+  portal: '/portal',
+  connect: '/connect/chat',
+  attendance: '/attendance',
+};
+
+/** The only tabs each role may ever be offered; stored tab orders are filtered to this set. */
+export const MOBILE_ROLE_ALLOWED_TABS: Record<MobileRoleKey, readonly MobileTabKey[]> = {
+  field: ['field', 'my_work', 'sites', 'inbox', 'connect', 'attendance'],
+  contractor: ['portal', 'sites', 'inbox'],
+  reviewer: ['approvals', 'inbox', 'my_work', 'dashboard', 'sites'],
+  executive: ['dashboard', 'steering_committee', 'approvals', 'inbox', 'my_work'],
+};
+
+export const DEFAULT_MOBILE_ROLE_INTERFACES: MobileRoleInterfaces = {
+  field: {
+    enabled: false,
+    tabOrder: ['field', 'my_work', 'sites', 'inbox'],
+    startRoute: '/field',
+    executivePulse: false,
+    geofenceQcEnabled: true,
+    offlineEnabled: true,
+  },
+  contractor: {
+    enabled: false,
+    tabOrder: ['portal', 'sites', 'inbox'],
+    startRoute: '/portal',
+    executivePulse: false,
+    geofenceQcEnabled: false,
+    offlineEnabled: false,
+  },
+  reviewer: {
+    enabled: false,
+    tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'],
+    startRoute: '/approvals',
+    executivePulse: false,
+    geofenceQcEnabled: false,
+    offlineEnabled: false,
+  },
+  executive: {
+    enabled: false,
+    tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'],
+    startRoute: '/dashboard',
+    executivePulse: true,
+    geofenceQcEnabled: false,
+    offlineEnabled: false,
+  },
+};
+
+/** Merge a stored interfaces value over the defaults; unknown roles, tabs and routes are dropped. */
+export function resolveMobileRoleInterfaces(stored: unknown): MobileRoleInterfaces {
+  const src = stored !== null && typeof stored === 'object' ? (stored as Record<string, unknown>) : {};
+  const out = {} as MobileRoleInterfaces;
+  for (const role of MOBILE_ROLE_KEYS) {
+    const d = DEFAULT_MOBILE_ROLE_INTERFACES[role];
+    const raw = src[role];
+    const s = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+    const allowed = MOBILE_ROLE_ALLOWED_TABS[role];
+    const rawTabs = Array.isArray(s.tabOrder)
+      ? s.tabOrder
+      : typeof s.tabOrder === 'string'
+        ? s.tabOrder.split(',')
+        : [];
+    const tabs: MobileTabKey[] = [];
+    for (const t of rawTabs) {
+      const key = typeof t === 'string' ? (t.trim() as MobileTabKey) : null;
+      if (key && allowed.includes(key) && !tabs.includes(key)) tabs.push(key);
+    }
+    const tabOrder = tabs.length ? tabs : [...d.tabOrder];
+    const allowedRoutes = allowed.map((t) => MOBILE_TAB_ROUTES[t]);
+    const startRoute =
+      typeof s.startRoute === 'string' && allowedRoutes.includes(s.startRoute.trim())
+        ? s.startRoute.trim()
+        : d.startRoute;
+    out[role] = {
+      enabled: bool(s.enabled, d.enabled),
+      tabOrder,
+      startRoute,
+      // The Executive Pulse is executive-interface data only: a stored
+      // value can never widen a lower role interface with it.
+      executivePulse: role === 'executive' ? bool(s.executivePulse, d.executivePulse) : false,
+      geofenceQcEnabled: bool(s.geofenceQcEnabled, d.geofenceQcEnabled),
+      // Approvals deciding is online-only and the executive pulse is live-only:
+      // those interfaces can never be given an offline queue by a stored value.
+      offlineEnabled: role === 'reviewer' || role === 'executive' ? false : bool(s.offlineEnabled, d.offlineEnabled),
+    };
+  }
+  return out;
+}
+// mobile-role-interfaces:end
+
 export interface ConnectMobileSettings {
   /** Marketplace install/enable switch. Default off until an admin enables it. */
   enabled: boolean;
@@ -105,6 +241,8 @@ export interface ConnectMobileSettings {
     knowledgeEnabled: boolean;
     weatherEnabled: boolean;
   };
+  /** Role-aware companion interfaces (decision 557): one per role, off until enabled. */
+  interfaces: MobileRoleInterfaces;
   server: {
     /** Production server origin the native app calls, e.g. https://pmis.example.com. Empty = same-origin web only; the native build takes it from the CONNECT_SERVER_URL build variable or the on-device runtime override. Admin-entered here, never coded. */
     productionUrl: string;
@@ -115,10 +253,21 @@ export interface ConnectMobileSettings {
   };
   notifications: {
     pushEnabled: boolean;
-    /** FCM (Android) sender placeholder. OFF by default; needs google-services.json sealed as a CI secret and the admin-entered FCM key. */
+    /** FCM (Android) sender. OFF by default; the admin enters the FCM service-account key and google-services.json from Settings > Connect > Mobile, sealed server-side. */
     fcmEnabled: boolean;
     fcmProjectId: string;
-    /** APNs (iOS) sender placeholder. OFF by default; needs the Apple account, APNs key and entitlements. */
+    /** google-services.json entered once from the settings screen and stored sealed on the server; only non-secret metadata lives here. */
+    googleServices: {
+      /** A google-services.json is stored sealed on the server and reused for every Android build. */
+      configured: boolean;
+      /** Firebase project id read from the stored file (metadata only). Empty = none stored. */
+      projectId: string;
+      /** Android package name read from the stored file (metadata only). Empty = none stored. */
+      packageName: string;
+      /** When the file was last entered (ISO, server-recorded). Empty = never. */
+      uploadedAt: string;
+    };
+    /** APNs (iOS) sender. OFF by default; the admin enters the APNs key from Settings > Connect > Mobile, sealed server-side. */
     apnsEnabled: boolean;
     apnsSandbox: boolean;
     apnsTeamId: string;
@@ -190,12 +339,40 @@ export interface ConnectMobileSettings {
     managePermissionKey: 'admin.settings';
     historyEnabled: boolean;
   };
+  branding: {
+    /** White-label native identity for the built app files, entered from Settings > Connect > Mobile.
+     * OFF by default: the built-in Connect Mobile identity ships. When on, the next Build stamps the
+     * names and colours below into the Android/iOS files (launcher name Arabic/English, splash and
+     * icon background, theme colours); the bundle id stays distribution.bundleId. The in-app look
+     * (logo, font, theme) stays the client branding of Settings > Client Setup, never duplicated here. */
+    enabled: boolean;
+    /** Launcher/display name (English). Empty = Connect Mobile. */
+    appNameEn: string;
+    /** Launcher/display name (Arabic). Empty = the English name. */
+    appNameAr: string;
+    /** Short name under the icon (English). Empty = the display name. */
+    shortNameEn: string;
+    /** Short name under the icon (Arabic). Empty = the Arabic display name. */
+    shortNameAr: string;
+    /** Primary theme colour (#rrggbb). Empty = built-in. */
+    primaryColor: string;
+    /** Accent theme colour (#rrggbb). Empty = built-in. */
+    accentColor: string;
+    /** App background colour behind the web view (#rrggbb). Empty = built-in. */
+    backgroundColor: string;
+    /** Splash/launch background colour (#rrggbb). Empty = the background colour. */
+    splashColor: string;
+    /** Launcher icon background colour (#rrggbb, Android adaptive icon). Empty = built-in. */
+    iconBackgroundColor: string;
+    /** Status-bar icon style over the primary colour. */
+    statusBarStyle: 'default' | 'light' | 'dark';
+  };
   release: {
     /** Android release signing and version/update governance for the
      * downloadable app files in the system's own App Marketplace. Signing is
      * OFF by default. Secret material (keystore, passwords) is never stored
      * in these settings or in the repository; only the non-secret state and
-     * metadata live here. The iOS file is the unsigned build file. */
+     * metadata live here. The iOS file is signed only when release.ios signing is enabled with a stored certificate and profile; otherwise it is the unsigned test build file. */
     android: {
       /** Android release signing with the admin keystore. OFF: debug/test signing only. */
       signingEnabled: boolean;
@@ -231,6 +408,31 @@ export interface ConnectMobileSettings {
         persistedAt: string;
       };
     };
+    ios: {
+      /** iOS release signing with the admin certificate and provisioning profile. OFF: unsigned test build only. */
+      signingEnabled: boolean;
+      /** Apple Developer team id (metadata only, never the certificate or its password). */
+      teamId: string;
+      /** Signing style the release build uses when signing is enabled. */
+      signingStyle: 'manual' | 'automatic';
+      /** Distribution certificate entered once from the settings screen, stored sealed; metadata only here. */
+      certificate: {
+        configured: boolean;
+        /** SHA-256 fingerprint of the stored certificate (metadata only). Empty = none stored. */
+        fingerprint: string;
+        /** Certificate expiry (ISO, server-recorded). Empty = none stored. */
+        expiresAt: string;
+        uploadedAt: string;
+      };
+      /** Provisioning profile entered once from the settings screen, stored sealed; metadata only here. */
+      provisioningProfile: {
+        configured: boolean;
+        /** Profile name read from the stored file (metadata only). Empty = none stored. */
+        name: string;
+        expiresAt: string;
+        uploadedAt: string;
+      };
+    };
     version: {
       versionName: string;
       versionCode: number;
@@ -261,7 +463,7 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     iosCardKey: 'mobile:connect-mobile-ios',
     androidPackageTypes: ['apk', 'aab'],
     iosPackageTypes: ['ipa'],
-    bundleId: 'app.sham.connect',
+    bundleId: 'app.workspace.connect',
     directDownloadEnabled: false,
     mdmEnabled: false,
     updateChannel: 'stable',
@@ -325,6 +527,7 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     knowledgeEnabled: true,
     weatherEnabled: true,
   },
+  interfaces: structuredClone(DEFAULT_MOBILE_ROLE_INTERFACES),
   server: {
     productionUrl: '',
     apiPath: '/api/v1',
@@ -334,6 +537,7 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     pushEnabled: true,
     fcmEnabled: false,
     fcmProjectId: '',
+    googleServices: { configured: false, projectId: '', packageName: '', uploadedAt: '' },
     apnsEnabled: false,
     apnsSandbox: false,
     apnsTeamId: '',
@@ -392,6 +596,19 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     managePermissionKey: 'admin.settings',
     historyEnabled: true,
   },
+  branding: {
+    enabled: false,
+    appNameEn: '',
+    appNameAr: '',
+    shortNameEn: '',
+    shortNameAr: '',
+    primaryColor: '',
+    accentColor: '',
+    backgroundColor: '',
+    splashColor: '',
+    iconBackgroundColor: '',
+    statusBarStyle: 'default',
+  },
   release: {
     android: {
       signingEnabled: false,
@@ -409,6 +626,13 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
         persisted: false,
         persistedAt: '',
       },
+    },
+    ios: {
+      signingEnabled: false,
+      teamId: '',
+      signingStyle: 'manual',
+      certificate: { configured: false, fingerprint: '', expiresAt: '', uploadedAt: '' },
+      provisioningProfile: { configured: false, name: '', expiresAt: '', uploadedAt: '' },
     },
     version: {
       versionName: '1.0.0',
@@ -452,6 +676,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const connect = section('connect');
   const employee = section('employee');
   const server = section('server');
+  const interfaces = resolveMobileRoleInterfaces(s.interfaces);
   const notifications = section('notifications');
   const capture = section('capture');
   const location = section('location');
@@ -459,11 +684,28 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const lifecycle = section('lifecycle');
   const bearer = section('bearer');
   const attendance = section('attendance');
+  const branding = section('branding');
   const release = section('release');
   const relAndroid = (release.android ?? {}) as Record<string, unknown>;
   const relKeyGen = (
     relAndroid.keyGeneration !== null && typeof relAndroid.keyGeneration === 'object'
       ? (relAndroid.keyGeneration as Record<string, unknown>)
+      : {}
+  );
+  const relIos = (release.ios ?? {}) as Record<string, unknown>;
+  const relIosCert = (
+    relIos.certificate !== null && typeof relIos.certificate === 'object'
+      ? (relIos.certificate as Record<string, unknown>)
+      : {}
+  );
+  const relIosProfile = (
+    relIos.provisioningProfile !== null && typeof relIos.provisioningProfile === 'object'
+      ? (relIos.provisioningProfile as Record<string, unknown>)
+      : {}
+  );
+  const notifGoogle = (
+    notifications.googleServices !== null && typeof notifications.googleServices === 'object'
+      ? (notifications.googleServices as Record<string, unknown>)
       : {}
   );
   const relVersion = (release.version ?? {}) as Record<string, unknown>;
@@ -477,6 +719,8 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
     typeof v === 'string' && /^\/[A-Za-z0-9._~/-]*$/.test(v.trim()) && !v.includes('..') ? v.trim().replace(/\/+$/, '') || '/api/v1' : '/api/v1';
   const cardState = (v: unknown, fallback: 'built' | 'test'): 'built' | 'test' =>
     v === 'built' || v === 'test' ? v : fallback;
+  const color = (v: unknown): string =>
+    typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim().toLowerCase() : '';
 
   const androidPackages = Array.isArray(distribution.androidPackageTypes)
     ? distribution.androidPackageTypes.filter((p): p is 'apk' | 'aab' => p === 'apk' || p === 'aab')
@@ -576,6 +820,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       knowledgeEnabled: bool(employee.knowledgeEnabled, d.employee.knowledgeEnabled),
       weatherEnabled: bool(employee.weatherEnabled, d.employee.weatherEnabled),
     },
+    interfaces,
     server: {
       productionUrl: httpsUrl(server.productionUrl),
       apiPath: apiPath(server.apiPath),
@@ -585,6 +830,12 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       pushEnabled: bool(notifications.pushEnabled, d.notifications.pushEnabled),
       fcmEnabled: bool(notifications.fcmEnabled, d.notifications.fcmEnabled),
       fcmProjectId: optText(notifications.fcmProjectId).slice(0, 64),
+      googleServices: {
+        configured: bool(notifGoogle.configured, d.notifications.googleServices.configured),
+        projectId: optText(notifGoogle.projectId).slice(0, 64),
+        packageName: optText(notifGoogle.packageName).slice(0, 128),
+        uploadedAt: optText(notifGoogle.uploadedAt),
+      },
       apnsEnabled: bool(notifications.apnsEnabled, d.notifications.apnsEnabled),
       apnsSandbox: bool(notifications.apnsSandbox, d.notifications.apnsSandbox),
       apnsTeamId: optText(notifications.apnsTeamId).slice(0, 32),
@@ -651,6 +902,22 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       managePermissionKey: 'admin.settings',
       historyEnabled: bool(attendance.historyEnabled, d.attendance.historyEnabled),
     },
+    branding: {
+      enabled: bool(branding.enabled, d.branding.enabled),
+      appNameEn: optText(branding.appNameEn).slice(0, 60),
+      appNameAr: optText(branding.appNameAr).slice(0, 60),
+      shortNameEn: optText(branding.shortNameEn).slice(0, 24),
+      shortNameAr: optText(branding.shortNameAr).slice(0, 24),
+      primaryColor: color(branding.primaryColor),
+      accentColor: color(branding.accentColor),
+      backgroundColor: color(branding.backgroundColor),
+      splashColor: color(branding.splashColor),
+      iconBackgroundColor: color(branding.iconBackgroundColor),
+      statusBarStyle:
+        branding.statusBarStyle === 'light' || branding.statusBarStyle === 'dark'
+          ? branding.statusBarStyle
+          : 'default',
+    },
     release: {
       android: {
         signingEnabled: bool(relAndroid.signingEnabled, d.release.android.signingEnabled),
@@ -670,6 +937,23 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
           source: relKeyGen.source === 'generated' || relKeyGen.source === 'imported' ? relKeyGen.source : '',
           persisted: bool(relKeyGen.persisted, d.release.android.keyGeneration.persisted),
           persistedAt: optText(relKeyGen.persistedAt),
+        },
+      },
+      ios: {
+        signingEnabled: bool(relIos.signingEnabled, d.release.ios.signingEnabled),
+        teamId: optText(relIos.teamId).slice(0, 32),
+        signingStyle: relIos.signingStyle === 'automatic' ? 'automatic' : 'manual',
+        certificate: {
+          configured: bool(relIosCert.configured, d.release.ios.certificate.configured),
+          fingerprint: optText(relIosCert.fingerprint),
+          expiresAt: optText(relIosCert.expiresAt),
+          uploadedAt: optText(relIosCert.uploadedAt),
+        },
+        provisioningProfile: {
+          configured: bool(relIosProfile.configured, d.release.ios.provisioningProfile.configured),
+          name: optText(relIosProfile.name).slice(0, 256),
+          expiresAt: optText(relIosProfile.expiresAt),
+          uploadedAt: optText(relIosProfile.uploadedAt),
         },
       },
       version: {

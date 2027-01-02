@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { ExpiryRadarSetting } from '@/api/expiryRadar';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings, Alerts, Expiry radar (migration 0760, contract 0.15.640): the watched registers, the date field and the lead times; saved through the reason dialog. */
@@ -30,7 +30,7 @@ describe('expiry radar screen', () => {
     await u.type(screen.getByTestId('radar-lead-input-permits_hse'), '60');
     await u.click(screen.getByTestId('radar-lead-add-permits_hse'));
     expect(screen.getByTestId('radar-lead-permits_hse-60')).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('radar-add'), 'tools_equipment');
+    await pickSelect(u, screen.getByTestId('radar-add'), 'tools_equipment');
     expect(await screen.findByTestId('radar-row-tools_equipment')).toBeInTheDocument();
     await u.click(screen.getByTestId('radar-save'));
     await u.type(await screen.findByTestId('radar-dialog-reason'), 'Earlier warning for permits');
@@ -62,10 +62,10 @@ describe('expiry radar screen', () => {
     expect(screen.getByTestId('radar-on-permits_hse')).toBeChecked();
     expect(screen.getByTestId('radar-recipients-permits_hse')).toHaveValue('matrix');
     expect(screen.getByTestId('radar-repeat-permits_hse')).toHaveValue(0);
-    await u.selectOptions(screen.getByTestId('radar-recipients-permits_hse'), 'both');
+    await pickSelect(u, screen.getByTestId('radar-recipients-permits_hse'), 'both');
     await u.clear(screen.getByTestId('radar-repeat-permits_hse'));
     await u.type(screen.getByTestId('radar-repeat-permits_hse'), '5');
-    await u.selectOptions(screen.getByTestId('radar-add'), 'tools_equipment');
+    await pickSelect(u, screen.getByTestId('radar-add'), 'tools_equipment');
     expect(await screen.findByTestId('radar-on-tools_equipment')).not.toBeChecked();
     await u.click(screen.getByTestId('radar-save'));
     await u.type(await screen.findByTestId('radar-dialog-reason'), 'Notice the creator too, repeat weekly');
@@ -93,9 +93,9 @@ describe('expiry radar screen', () => {
     await screen.findByTestId('radar-row-permits_hse');
     const before = screen.getAllByTestId(/^radar-row-permits_hse/).length;
     const add = screen.getByTestId('radar-add');
-    const opt = Array.from((add as HTMLSelectElement).options).map((o) => o.value);
+    const opt = (await readSelectOptions(u, add)).map((o) => o.value);
     expect(opt).toContain('permits_hse');
-    await u.selectOptions(add, 'permits_hse');
+    await pickSelect(u, add, 'permits_hse');
     expect(screen.getAllByTestId(/^radar-row-permits_hse/).length).toBe(before + 1);
     await u.clear(screen.getByTestId('radar-overdue-permits_hse'));
     await u.type(screen.getByTestId('radar-overdue-permits_hse'), '10');

@@ -1,8 +1,6 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
-import type { Response } from "express";
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
-import { etagHeader } from "../common/etag";
 import { PortfolioInsightService } from "./portfolio-insight.service";
 
 /**
@@ -13,25 +11,6 @@ import { PortfolioInsightService } from "./portfolio-insight.service";
 @Controller()
 export class PortfolioInsightController {
   constructor(private readonly svc: PortfolioInsightService) {}
-
-  @Get("settings/dashboard/portfolio-insight")
-  async getSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getSettings(auth);
-    res.setHeader("ETag", etagHeader(r.version));
-    return r;
-  }
-
-  @Put("settings/dashboard/portfolio-insight")
-  async putSettings(
-    @Auth() auth: AuthContext,
-    @Headers("if-match") ifMatch: string | undefined,
-    @Body() body: unknown,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const r = await this.svc.putSettings(auth, ifMatch, body);
-    res.setHeader("ETag", etagHeader(r.version));
-    return r;
-  }
 
   @Get("portfolio/insight")
   overview(@Auth() auth: AuthContext) {

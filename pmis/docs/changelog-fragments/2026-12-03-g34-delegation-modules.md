@@ -1,6 +1,6 @@
-## 2026-12-03 (التفويض): حصر التفويض بوحدات
+## 2026-12-03 (delegation): Scoping a delegation to modules
 
-**إضافة**
-- يمكن الآن حصر تفويض كامل بوحدات محددة: كل الإجراءات على هذه الوحدات دون غيرها. كان الحقل موجودا ولا يعمل.
-- نموذج التفويض يعرض اختيار الوحدات عند اختيار «كامل»، وقائمة التفويضات تعرض الوحدات.
-- التفويض الجزئي يبقى بالصلاحيات، وطلب وحدات معه يُرفض.
+**Added**
+- A full delegation can now be scoped to specific modules: all actions on those modules and no others. The field existed and did not work.
+- The delegation form shows the module selection when "full" is chosen, and the delegations list shows the modules.
+- A partial delegation stays by permissions, and requesting modules with it is refused.
