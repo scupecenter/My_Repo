@@ -8,7 +8,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { AccessService, DbService, PmoDoorService, StepUpService } from '../platform/pmo-door.service';
 import {
   assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
-  businessCaseEconomics, businessCaseErrors, charterMandateView, feasibilityErrors, findDuplicateCases,
+  businessCaseEconomics, businessCaseErrors, optionEconomics, charterMandateView, feasibilityErrors, findDuplicateCases,
   gateReaffirmationErrors, gateReviewVerdict, initiationErrors, leakageByCause,
   pirState, pmoDashboardSummary, sensitivityAnalysis, sustainabilityEthicsVerdict,
   toleranceFinancialVerdict, BUSINESS_CASE_CONSUMPTION_CONTRACT,
@@ -19,7 +19,7 @@ import {
   aiDraftDiff, aiDraftErrors, aiDraftFingerprint, aiDraftTransitionErrors,
   type AiDraft, type AiDraftStatus,
 } from './ai-draft.rules';
-import { benefitException, exceptionReportErrors, EXCEPTION_BENEFIT_SETTINGS } from './exception-benefit.rules';
+import { benefitException, evaluateException, exceptionReportErrors, EXCEPTION_BENEFIT_SETTINGS } from './exception-benefit.rules';
 
 const reason = z.string().trim().min(3).max(1000);
 const money = z.number().min(0).max(1_000_000_000_000);
@@ -405,6 +405,11 @@ export class PmoBusinessCaseService extends PmoDoorService {
           require_do_nothing_option: settings.require_do_nothing_option !== false }),
       exception_report_errors: row.exception_report
         ? exceptionReportErrors(row.exception_report as never) : null,
+      option_economics: options.map((o) => ({ key: o.key, ...optionEconomics(o) })),
+      exception_verdict: evaluateException([{
+        dimension: 'benefit' as const,
+        tolerance_pct: Number(settings.leakage_warn_pct ?? 20),
+        forecast_variance_pct: leakage.leakage_pct ?? 0 }]),
       initiation_errors: initiationErrs,
       charter_mandate: charterMandateView(String(row.title_en ?? ''), initiationPkg,
         (row.recommended_key as string | null) ?? null),

@@ -5,8 +5,9 @@ import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
 import { parse } from "../common/zod";
 import {
-  buildCitation, buildQueryPlan, cacheFresh, consumptionRefusal, driftReport, fileScanGate,
-  incidentResponse, normalizePlatform, planOrchestration, platformGate, platformStatus,
+  buildCitation, buildQueryPlan, cacheFresh, consumptionRefusal, deletionPlan, driftReport,
+  fileScanGate, incidentResponse, normalizePlatform, planOrchestration, platformGate,
+  platformSnapshot, platformStatus, previewHierarchyChange,
   queryPlanMatches, registerTools, semanticRefusal, supplyChainRefusal, validatePlatform,
   wrapUntrusted,
   type AiIncidentKind, type AiNumberCitation, type AiPlatformSettings, type AiQueryPlan,
@@ -210,6 +211,8 @@ export class AiReaderService {
       provider: z.string().trim().min(1).max(60).optional(),
       inventory: z.array(z.object({ provider: z.string().min(1).max(60), model: z.string().min(1).max(120),
         version: z.string().min(1).max(60) }).strict()).max(100).optional(),
+      proposed_platform: z.record(z.string(), z.unknown()).optional(),
+      deletion_entity: z.string().trim().min(1).max(200).optional(),
     }).strict(), raw);
     const p = await this.platformSettings();
     // Default: the real caller context; an admin may name another scope to preview it.
@@ -238,6 +241,11 @@ export class AiReaderService {
       cache_fresh: b.cache_entry ? cacheFresh(p, b.cache_entry) : null,
       consumption_refusal: b.consumption ? consumptionRefusal(p, b.consumption) : null,
       supply_chain_refusal: b.provider ? supplyChainRefusal(p, b.provider, b.inventory ?? []) : null,
+      hierarchy_change_preview: b.proposed_platform
+        ? previewHierarchyChange(p, normalizePlatform(b.proposed_platform),
+            { ...ctx, capability: b.capability ?? "ask" }) : null,
+      rollback_snapshot: platformSnapshot(p),
+      deletion_plan: b.deletion_entity ? deletionPlan(p, b.deletion_entity) : null,
       status: platformStatus(p),
     };
   }

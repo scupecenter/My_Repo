@@ -24,6 +24,7 @@ import {
   admitOfflineEntry,
   interfaceForPrincipal,
   narrowInterfacesForPrincipal,
+  withinQcGeofence,
   type MobileCompanionEvent,
   type MobilePrincipal,
 } from './mobile-role-companion.rules';
@@ -742,6 +743,19 @@ export class ConnectMobileService {
         throw new ProblemException(403, 'action_forbidden', {
           detail:
             'This account has no Connect Mobile role interface for sync.',
+        });
+      }
+      // QC geofence (settings-gated in the payload the field app sends):
+      // a QC capture outside its site radius is refused at this same door.
+      const qc = (a.payload?.qc_geofence ?? null) as Record<string, unknown> | null;
+      if (qc && !withinQcGeofence({
+        enabled: qc.enabled === true,
+        latitude: Number(qc.latitude), longitude: Number(qc.longitude),
+        siteLatitude: Number(qc.site_latitude), siteLongitude: Number(qc.site_longitude),
+        radiusMeters: Number(qc.radius_meters),
+      })) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'This QC capture is outside the site geofence.',
         });
       }
       const item = await this.call<Record<string, unknown>>(Prisma.sql`

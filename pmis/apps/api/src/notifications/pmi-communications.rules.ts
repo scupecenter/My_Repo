@@ -10,7 +10,7 @@
  * owning register; this plan carries ids, not a copy of the truth.
  * Off by default; settings stored (`notifications.pmi_communications`).
  */
-import { plcNotificationDecision } from './plc-notification-contract';
+import { plcNotificationDecision, plcNotificationGrouping } from './plc-notification-contract';
 
 export interface PmiCommunicationsSettings {
   enabled: boolean;
@@ -175,7 +175,16 @@ export function planCommunications(
   }
   const summary: Record<string, number> = {};
   for (const m of messages) summary[m.decision] = (summary[m.decision] ?? 0) + 1;
-  return { problems, messages, summary };
+  // Noise control (PLC-097/104): critical sends stay immediate, the rest
+  // group by recipient+template for the sender.
+  const grouping = plcNotificationGrouping(messages
+    .filter((m) => m.decision === 'send')
+    .map((m) => ({ recipientId: m.stakeholder_id, templateCode: m.template_code,
+      critical: m.immediate, channel: m.channel, dedupe_key: m.dedupe_key })));
+  return { problems, messages, summary,
+    grouping: { immediate: grouping.immediate,
+      groups: Object.fromEntries(Object.entries(grouping.groups)
+        .map(([k, v]) => [k, v.length])) } };
 }
 
 /**

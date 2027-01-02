@@ -11,7 +11,8 @@ import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
 import { analyseWbs, wbsDependencyCycle, wbsImpact, type WbsGraphEdge, type WbsGraphNode } from '../engines/wbs-graph';
 import { DEFAULT_WBS_STRUCTURES_SETTINGS, nextWbsCode, raciErrors, wbsDepth, wbsStructuresSettingsErrors, type CodingSettings, type RaciEntry } from './pmo-wbs-structures';
 import {
-  assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath,
+  assessPlcGoverningDateChange, assessPlcTaskCompletion,
+  assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath, plcWbsRollup,
   resolvePlcTaskContext, validatePlcSequenceGraph,
 } from './plc-wbs-sequence-rules';
 import {
@@ -161,6 +162,24 @@ const plcSequencePreviewSchema = z.object({
     kind: z.enum(['not_before', 'not_after']),
     date: z.string().trim().min(1).max(40),
   }).strict()).max(500).optional(),
+  // Optional PLC-030/033/037 preview facts judged on this same preview door.
+  wbs_nodes: z.array(z.object({
+    id: z.string().trim().min(1).max(200),
+    parent_id: z.string().trim().min(1).max(200).nullable(),
+    progress: z.number().min(0).max(100), cost: z.number().min(0),
+  }).strict()).max(2000).optional(),
+  task_completion: z.object({
+    evidence_required: z.boolean(), evidence_verified: z.boolean(),
+    review_required: z.boolean(), review_passed: z.boolean(),
+  }).strict().optional(),
+  governing_date_change: z.object({
+    affected_successors: z.array(z.string().max(200)).max(500),
+    affected_milestones: z.array(z.string().max(200)).max(500),
+    affected_gates: z.array(z.string().max(200)).max(500),
+    impact_previewed_before_save: z.boolean(),
+    exceeds_tolerance: z.boolean(), material_impact: z.boolean(),
+    approved: z.boolean(),
+  }).strict().optional(),
   ai_draft: init03DraftSchema.optional(),
 }).strict();
 
@@ -389,6 +408,23 @@ export class PmoWbsService extends DoorService {
       return {
         publishable: true, report, critical_path: plcCriticalPath(nodes, links),
         calendar, writes: false, ai_draft: aiDraft,
+        wbs_rollup: b.wbs_nodes ? plcWbsRollup(b.wbs_nodes.map((n) => ({
+          id: n.id, parentId: n.parent_id, progress: n.progress, cost: n.cost }))) : null,
+        task_completion: b.task_completion ? assessPlcTaskCompletion({
+          evidenceRequired: b.task_completion.evidence_required,
+          evidenceVerified: b.task_completion.evidence_verified,
+          reviewRequired: b.task_completion.review_required,
+          reviewPassed: b.task_completion.review_passed }) : null,
+        governing_date_change: b.governing_date_change
+          ? assessPlcGoverningDateChange({
+              affectedSuccessors: b.governing_date_change.affected_successors,
+              affectedMilestones: b.governing_date_change.affected_milestones,
+              affectedGates: b.governing_date_change.affected_gates,
+              impactPreviewedBeforeSave:
+                b.governing_date_change.impact_previewed_before_save,
+              exceedsTolerance: b.governing_date_change.exceeds_tolerance,
+              materialImpact: b.governing_date_change.material_impact,
+              approved: b.governing_date_change.approved }) : null,
       };
     } catch (e) {
       throw problems.validation([{ path: '/links', code: 'plc_sequence', message: (e as Error).message }]);
