@@ -67,6 +67,7 @@ CREATE OR REPLACE FUNCTION edit_presence_ping(p_kind text, p_entity uuid) RETURN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  PERFORM public.arc19_caller_check('edit_presence_ping');
   IF p_kind IN ('site', 'company', 'snag', 'document') AND NOT coalesce((SELECT s.presence_enabled FROM public.record_presence_settings s WHERE s.id = 1), false) THEN
     PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Presence on records is off.'));
   END IF;
@@ -81,6 +82,7 @@ CREATE OR REPLACE FUNCTION edit_presence_ping_field(p_kind text, p_entity uuid, 
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  PERFORM public.arc19_caller_check('edit_presence_ping_field');
   PERFORM public.edit_presence_ping(p_kind, p_entity);
   UPDATE public.record_edit_presence SET editing_field = nullif(btrim(p_field), ''), seen_at = now()
     WHERE user_id = a AND entity_kind = p_kind AND entity_id = p_entity;
@@ -92,6 +94,7 @@ CREATE OR REPLACE FUNCTION edit_presence_hide(p_kind text, p_entity uuid, p_hidd
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  PERFORM public.arc19_caller_check('edit_presence_hide');
   INSERT INTO public.record_edit_presence (user_id, entity_kind, entity_id, hidden) VALUES (a, p_kind, p_entity, p_hidden)
   ON CONFLICT (user_id, entity_kind, entity_id) DO UPDATE SET hidden = p_hidden, seen_at = now();
   RETURN jsonb_build_object('ok', true, 'hidden', p_hidden);
@@ -150,6 +153,7 @@ CREATE OR REPLACE FUNCTION suggestion_notify(p_kind text, p_id uuid, p_suggester
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE owner uuid; targets uuid[]; followers uuid[];
 BEGIN
+  PERFORM public.arc19_caller_check('suggestion_notify');
   IF to_regclass('public.notifications') IS NULL THEN RETURN; END IF;
   owner := (SELECT l.locked_by FROM public.entity_locks l WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL);
   IF owner IS NULL AND to_regclass('public.record_locks') IS NOT NULL THEN
@@ -381,14 +385,15 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152): KEEP, like the locks themselves. Patched in place (0345 pattern), never redefined.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''record_suggestions''' IN def) = 0 THEN
-    IF position('''user_sessions''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''user_sessions''', '''user_sessions'', ''record_suggestions'', ''record_presence_settings''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021245_presence_suggestions).
+SELECT public.cat_reset_table_upsert('record_suggestions', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021245_presence_suggestions)');
+SELECT public.cat_reset_table_upsert('record_presence_settings', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021245_presence_suggestions)');
 GRANT SELECT, UPDATE ON public.record_suggestions, public.record_presence_settings TO sham_reset_owner;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021245_presence_suggestions); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.record_suggestions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.record_suggestions FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.record_suggestions FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.record_presence_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.record_presence_settings FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.record_presence_settings FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
