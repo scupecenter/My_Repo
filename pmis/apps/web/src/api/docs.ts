@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { API_BASE, api, type ApiError } from './client';
 import type { DocBlock } from '@/components/RichDocEditor';
 
-export interface DocPage {
+interface DocPage {
   id: string; title: string; site_id: string | null; task_id: string | null;
   register_key: string | null; record_id: string | null;
   body: DocBlock[]; body_text: string; version: number;
@@ -14,21 +14,21 @@ export interface DocPage {
   created_by: string | null; created_at: string; updated_at: string;
 }
 
-export interface DocListItem {
+interface DocListItem {
   id: string; title: string; site_id: string | null; task_id: string | null;
   register_key: string | null; record_id: string | null;
   version: number; comments: number; editors: number; updated_at: string;
 }
 
-export interface DocComment {
+interface DocComment {
   id: string; doc_id: string; anchor_text: string; anchor_start: number; anchor_end: number;
   body: string; author_id: string | null; mentions: string[]; resolved: boolean;
   resolved_at: string | null; resolved_by: string | null; created_at: string;
 }
 
-export interface DocEditor { id: string; display_name: string; employee_id: string | null; since: string }
+interface DocEditor { id: string; display_name: string; employee_id: string | null; since: string }
 
-export interface DocSaveInput {
+interface DocSaveInput {
   title: string; site_id?: string | null; task_id?: string | null;
   register_key?: string | null; record_id?: string | null; body: DocBlock[];
 }
