@@ -552,38 +552,20 @@ GRANT EXECUTE ON FUNCTION report_ai_anomaly_link_output(uuid, uuid) TO sham_app;
 
 
 -- Ownership, data-reset KEEP and door grants (1670).
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021256_report_ai).
+SELECT public.cat_reset_table_upsert('report_ai_outputs', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021256_report_ai)');
+SELECT public.cat_reset_table_upsert('report_ai_anomalies', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021256_report_ai)');
 DO $$
-DECLARE t text; f text; def text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['report_ai_outputs','report_ai_anomalies'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
-      def := replace(def, '''access_requests''', '''access_requests'', ''' || t || '''');
-      EXECUTE def;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
     END IF;
-  END LOOP;
-  FOREACH t IN ARRAY ARRAY['report_ai_outputs','report_ai_anomalies'] LOOP
-    EXECUTE format('ALTER TABLE public.%I OWNER TO sham_definer', t);
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
-    END IF;
-  END LOOP;
-  FOREACH f IN ARRAY ARRAY['ai_cfg()','admin_set_ai_config(jsonb,text,integer)','ai_call_begin(text,text,text,integer,text)',
-    'report_ai_cfg()','admin_set_report_ai_config(jsonb,text,integer)','report_ai_metric_values(text[])','report_ai_metric_values(text[],integer,date)',
-    'report_ai_output_record(text,uuid,jsonb,uuid,text,jsonb,text,text)','report_ai_output_confirm(uuid,text)',
-    'report_ai_output_send(uuid,text)','report_ai_output_discard(uuid,text)','report_ai_outputs_json()',
-    'report_ai_anomaly_record(text,date,numeric,numeric,numeric,text,uuid)','report_ai_anomalies_json()',
-    'report_ai_anomaly_acknowledge(uuid,text)','report_ai_anomaly_dismiss(uuid,text)','report_ai_anomaly_link_output(uuid,uuid)'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
-    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+END $$;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
     END IF;
-  END LOOP;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

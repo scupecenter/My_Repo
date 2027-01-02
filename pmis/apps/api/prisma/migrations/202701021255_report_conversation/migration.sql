@@ -110,22 +110,15 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   PERFORM public.log_audit_write('report_conversation_remove', 'report_conversation', p_id::text, NULL, NULL, NULL);
 END $$;
-DO $$ DECLARE def text; t text; BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  FOREACH t IN ARRAY ARRAY['report_conversations','report_conversation_turns'] LOOP
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
-      def := replace(def, '''access_requests''', '''access_requests'', ''' || t || '''');
-    END IF;
-  END LOOP;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021255_report_conversation).
+SELECT public.cat_reset_table_upsert('report_conversations', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021255_report_conversation)');
+SELECT public.cat_reset_table_upsert('report_conversation_turns', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021255_report_conversation)');
 DO $$ DECLARE t text; f text; BEGIN
   FOREACH t IN ARRAY ARRAY['report_conversations','report_conversation_turns'] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO sham_definer', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'report_conversation_json(public.report_conversations)','report_conversation_create(jsonb,uuid)',
@@ -140,3 +133,11 @@ DO $$ DECLARE t text; f text; BEGIN
       report_conversation_list(), report_conversation_turn(uuid,jsonb), report_conversation_remove(uuid) TO sham_app;
   END IF;
 END $$;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021255_report_conversation); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.report_conversations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.report_conversations FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.report_conversations FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.report_conversation_turns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.report_conversation_turns FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.report_conversation_turns FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
