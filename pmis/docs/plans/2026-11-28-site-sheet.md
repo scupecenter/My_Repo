@@ -28,7 +28,7 @@ Sections, top to bottom, compact enough for one page:
 4. People: project manager, contractor, region owner, from the existing site people data.
 5. Open work: counts of open tasks, open snags and pending approvals for the site, linking back to the site page on screen (links are inert on paper).
 
-A footer carries the workspace name ("Telecom Site Delivery Workspace"), the print date and the site code.
+A footer carries the workspace name ("Sham PMIS"), the print date and the site code.
 
 ## Tests
 

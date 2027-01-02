@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { WHATS_NEW } from '@/content/whatsNew';
 import { loadPref, savePref } from '@/lib/localPref';
 
-export const WHATS_NEW_SEEN_KEY = 'pmis.whatsnew.seen';
+export const WHATS_NEW_SEEN_KEY = 'sham.whatsnew.seen';
 /** True when the newest note is newer than the one this browser last opened (a view preference kept locally, no data and no setting). */
 export const hasUnseenWhatsNew = () => WHATS_NEW.length > 0 && loadPref<string>(WHATS_NEW_SEEN_KEY, '') < WHATS_NEW[0]!.date;
 

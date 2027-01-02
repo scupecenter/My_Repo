@@ -2,6 +2,7 @@ import { stdin } from 'node:process';
 import { PASSWORD_MAX, PASSWORD_MIN, passwordPolicyErrors } from './auth/password.policy';
 import { hashPassword } from './auth/password.service';
 import { generateEnrolCode, hashEnrolCode, normaliseEnrolCode, parseEncKey } from './auth/totp';
+import { readEnvWithFallback } from './config/env-fallback';
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
@@ -12,7 +13,7 @@ async function readStdin(): Promise<string> {
 /**
  * `node dist/cli.js hash-password`: reads one password from stdin (one trailing newline is dropped) and prints its argon2id
  * PHC hash. The installer feeds it to idm_bootstrap_admin. A weak password exits 1 with the rules it broke. Context-dependent
- * rules (email, employee ID, phone) can be given as environment variables PMIS_EMAIL, PMIS_EMPLOYEE_ID, PMIS_PHONE.
+ * rules (email, employee ID, phone) can be given as environment variables SHAM_EMAIL, SHAM_EMPLOYEE_ID, SHAM_PHONE.
  */
 /**
  * `node dist/cli.js enrol-code <user-uuid>`: makes a one-time two-factor enrolment code for that user and prints "CODE HASH" on one line
@@ -26,7 +27,7 @@ function enrolCode(userId: string | undefined): number {
   }
   const key = parseEncKey(process.env.TOTP_ENC_KEY ?? '');
   if (!key) {
-    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in pmis.env.');
+    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in sham.env.');
     return 1;
   }
   const code = generateEnrolCode();
@@ -43,7 +44,7 @@ async function main(argv: string[]): Promise<number> {
   const password = (await readStdin()).replace(/\r?\n$/, '');
   const errors = passwordPolicyErrors(
     password,
-    { email: process.env.PMIS_EMAIL, employeeId: process.env.PMIS_EMPLOYEE_ID, phone: process.env.PMIS_PHONE },
+    { email: readEnvWithFallback('SHAM_EMAIL', 'PMIS_EMAIL'), employeeId: readEnvWithFallback('SHAM_EMPLOYEE_ID', 'PMIS_EMPLOYEE_ID'), phone: readEnvWithFallback('SHAM_PHONE', 'PMIS_PHONE') },
     '/password',
   );
   if (errors.length > 0) {

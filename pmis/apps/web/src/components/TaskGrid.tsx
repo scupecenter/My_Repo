@@ -160,7 +160,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const kcols = ['code', ...cols.map((c) => c.id).filter((c): c is DateCol => c in DATE_FIELD)]; // keyboard columns: the row (opens the drawer), then the visible date columns
 
   useLayoutEffect(() => { // scroll position is restored when coming back to the site (plan F9)
-    const el = box.current, y = Number(sessionStorage.getItem(`pmis.scroll.grid.${siteId}`) ?? 0);
+    const el = box.current, y = Number(sessionStorage.getItem(`sham.scroll.grid.${siteId}`) ?? 0);
     if (el && y) el.scrollTop = y;
   }, [siteId]);
   useEffect(() => { // keep the active row inside the window when moving by keyboard
@@ -286,7 +286,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       <ActiveChips chips={chips} onClear={clearAll} />
       <div className="card overflow-hidden" data-testid="task-grid" {...displayAttrs(api2.display)}>
         <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
-          onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`pmis.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
+          onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`sham.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
           <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
             {rows.slice(v.start, v.end).map((r, k) => {

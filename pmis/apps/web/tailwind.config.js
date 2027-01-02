@@ -18,6 +18,8 @@ export default {
         lock: v('lock'), lockBg: v('lockBg'), lockInk: v('lockInk'), scrim: v('scrim'),
       },
       fontFamily: { sans: v('font') },
+      // N-015: Cairo ships 400 and 700 only. font-medium and font-semibold therefore name the weights the browser really draws (the nearest face), so no weight is faked and no 500/600 file is loaded.
+      fontWeight: { medium: '400', semibold: '700' },
       borderRadius: { DEFAULT: v('radius-3'), md: v('radius-4'), lg: v('radius-6') },
       boxShadow: { sm: v('shadow-sm'), md: v('shadow-md'), lg: v('shadow-lg') },
     },

@@ -166,7 +166,7 @@ describe('the background job and the workbook', () => {
     const f = await fetchBook(a.api, start.body.id);
     expect(f.status).toBe(200);
     expect(f.headers['cache-control']).toBe('no-store');
-    expect(f.headers['content-disposition']).toMatch(/GSDN_Site_Master_\d{8}\.xlsx/);
+    expect(f.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);
     const ws = f.book!.getWorksheet('Master')!;
     const cols = (await db.query(`SELECT ord, letter, group_top, group_mid, NULLIF(name, '') AS name FROM master_columns WHERE is_active ORDER BY ord`)).rows;
     expect(cols).toHaveLength(187);
@@ -208,7 +208,7 @@ describe('the background job and the workbook', () => {
     const e = await finished(admin.api, start.body.id);
     expect(e).toMatchObject({ status: 'done', kind: 'partial', parts: ['sites'], regions: [6, 7] });
     const f = await fetchBook(admin.api, start.body.id);
-    expect(f.headers['content-disposition']).toMatch(/GSDN_Sites_\d{8}\.xlsx/);
+    expect(f.headers['content-disposition']).toMatch(/PMIS_Sites_\d{8}\.xlsx/);
     const ws = f.book!.getWorksheet('Master')!;
     const rows = siteRows(ws, 5);
     expect(rows.has(gm.code)).toBe(true);

@@ -13,8 +13,8 @@ export function QuickTour({ userId }: { userId: string }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     const on = () => { setI(0); setOpen(true); };
-    window.addEventListener('gsdn:tour', on);
-    return () => window.removeEventListener('gsdn:tour', on);
+    window.addEventListener('sham:tour', on);
+    return () => window.removeEventListener('sham:tour', on);
   }, []);
   const close = () => { savePref(tourKey(userId), true); setOpen(false); };
   const last = i === STEPS.length - 1;

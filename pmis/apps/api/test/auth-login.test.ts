@@ -29,7 +29,7 @@ describe('POST /auth/local/login', () => {
       expect(res.status, identifier).toBe(200);
       expect(res.body).toMatchObject({ authenticated: true, auth_method: 'local', must_change_password: false, status: 'active', user: { id: u.id, employee_id: u.employeeId } });
       expect(res.body.csrf_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-      const cookie = setCookies(res).find((c) => c.startsWith('pmis_session='))!;
+      const cookie = setCookies(res).find((c) => c.startsWith('sham_session='))!;
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/SameSite=Strict/);
       expect(cookie).toMatch(/Path=\/api(;|$)/);

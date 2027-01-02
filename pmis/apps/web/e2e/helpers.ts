@@ -15,7 +15,7 @@ export type DemoAccount = keyof typeof DEMO;
 /** Local sign-in through the one box. */
 export async function login(page: Page, account: DemoAccount) {
   // The "Review the change" step before a settings save is a personal option; the end-to-end flows save directly.
-  await page.addInitScript(() => { if (localStorage.getItem('pmis.settingsPreview') === null) localStorage.setItem('pmis.settingsPreview', 'off'); });
+  await page.addInitScript(() => { if (localStorage.getItem('sham.settingsPreview') === null) localStorage.setItem('sham.settingsPreview', 'off'); });
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill(DEMO[account].id);
   await page.getByTestId('login-password').fill(DEMO[account].password);

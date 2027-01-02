@@ -75,6 +75,16 @@ export const useRiskIssues = (entityId: string | null | undefined) =>
     queryFn: () => api.get<{ items: S['RiskRealisedIssue'][] }>(`/registers/risks/${entityId}/issues`).then((r) => r.items),
   });
 
+/** POST /registers/risks/{entity_id}/create-issues: "Create issue" on a Materialized risk, one Issue draft per affected site that has none (migration 5139). */
+export type RiskCreateIssuesResult = { created: { entity_id: string; record_id: string; site_id: string; site_code: string }[]; existing: { entity_id: string; site_id: string; site_code: string }[] };
+export function useRiskCreateIssues(entityId: string) {
+  const qc = useQueryClient();
+  return useMutation<RiskCreateIssuesResult, ApiError, void>({
+    mutationFn: () => api.post<RiskCreateIssuesResult>(`/registers/risks/${entityId}/create-issues`, { body: {} }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['risk-issues', entityId] }); void qc.invalidateQueries({ queryKey: ['register-records', 'issues'] }); },
+  });
+}
+
 /** GET /registers/procurement/{entity_id}/receipts: the warehouse receipts against an order. */
 export const useOrderReceipts = (entityId: string | null | undefined) =>
   useQuery({

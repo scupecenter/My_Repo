@@ -1,3 +1,4 @@
 # One known false positive, ignored by fingerprint only (no path or rule allowlist).
 # It is a mock password value of the guest-access web mock, commit f1a8650d on the guest-tier branch. It is synthetic data for tests.
 f1a8650db2355959ad0f615c4a494ee2e1027bcd:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:1200
+652b2c719595c30a42375d58479248e4bca6a3ba:pmis/tools/capacity-sizer/index.html:generic-api-key:382

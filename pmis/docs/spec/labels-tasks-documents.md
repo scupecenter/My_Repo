@@ -1,6 +1,6 @@
 # feat(labels): personal labels on tasks and document slots (ENG-9a, 1446, 0.15.1446)
 
-Status: BUILT locally, draft PR. Product: Telecom Site Delivery Workspace.
+Status: BUILT locally, draft PR. Product: Sham PMIS.
 
 What it adds
 - The personal labels of 0740 take two more kinds: `task` (task id) and `document` (document slot id). Label picker in the task drawer and on each document slot; My labels lists them.

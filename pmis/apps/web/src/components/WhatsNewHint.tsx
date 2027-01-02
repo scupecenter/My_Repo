@@ -9,7 +9,7 @@ import { loadPref, savePref } from '@/lib/localPref';
  */
 export function WhatsNewHint({ id, children }: { id: string; children: ReactNode }) {
   const { t } = useTranslation();
-  const key = `pmis.whatsnew.${id}`;
+  const key = `sham.whatsnew.${id}`;
   const [gone, setGone] = useState(() => loadPref<boolean>(key, false));
   if (gone) return null;
   return (

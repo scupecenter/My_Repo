@@ -75,7 +75,7 @@ const exportsDone = new Set<string>();
 /** System Log rows (synthetic), newest first, in the shapes LogsService.systemList answers (details = the stored context). */
 const systemLog = [
   { id: 81, at: '2026-11-09T08:12:44Z', level: 'warn', source: 'template-check', code: null, message: 'template upload rejected: not_xlsx', request_id: 'req-81a', user: ACTOR,
-    route: null, details: { reason: 'not_xlsx', detail: 'The file could not be read as an Excel workbook.', load_error: 'End of data reached (data length = 0, requested read 30)',
+    route: null, details: { reason: 'not_xlsx', detail: 'The file could not be read as a spreadsheet workbook.', load_error: 'End of data reached (data length = 0, requested read 30)',
       file_name: 'GECOL_Tripoli_<b>week45</b>.xlsx', size: 48213, template: { code: 'TPL-GECOL', version: 3 } } },
   { id: 80, at: '2026-11-09T07:58:02Z', level: 'error', source: 'mail', code: null, message: 'mail given up', request_id: null, user: LEAD, route: null,
     details: { kind: 'approval_reminder', to: 'o***@example.com', error: 'connect ECONNREFUSED 10.20.0.25:25', permanent: false } },
@@ -111,7 +111,7 @@ export const logsHandlers = [
       result: { export_id: id, row_count: audit.length, size_bytes: 512, expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(), download_path: `/audit-log/exports/${id}/download` } });
   }),
   http.get(`${B}/audit-log/exports/:id/download`, () => new HttpResponse('﻿"id","at","action"\r\n"905","2026-11-02T09:41:12.004211Z","register_record_update"\r\n',
-    { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="GSDN_AuditLog_20261102.csv"' } })),
+    { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="PMIS_AuditLog_20261102.csv"' } })),
   http.get(`${B}/audit-log/field-changes`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);
@@ -159,14 +159,14 @@ export const logsHandlers = [
   http.get(`${B}/admin/job-runs`, () => {
     const g = needAdmin(); if (g) return g;
     return pageOf([
-      { id: '4a000000-0000-4000-8000-000000000003', name: 'security_alerts', started_at: '2026-11-02T09:40:00.000000Z', finished_at: '2026-11-02T09:40:00.210000Z', outcome: 'ok', rows: 0, error: null, detail: null, host: 'pmis-app' },
-      { id: '4a000000-0000-4000-8000-000000000002', name: 'daily', started_at: '2026-11-02T00:00:00.000000Z', finished_at: '2026-11-02T00:00:03.400000Z', outcome: 'ok', rows: 4, error: null, detail: { sla_applied: 4 }, host: 'pmis-app' },
-      { id: '4a000000-0000-4000-8000-000000000001', name: 'log_purge', started_at: '2026-11-01T00:01:00.000000Z', finished_at: '2026-11-01T00:01:00.900000Z', outcome: 'failed', rows: null, error: 'statement timeout', detail: null, host: 'pmis-app' },
+      { id: '4a000000-0000-4000-8000-000000000003', name: 'security_alerts', started_at: '2026-11-02T09:40:00.000000Z', finished_at: '2026-11-02T09:40:00.210000Z', outcome: 'ok', rows: 0, error: null, detail: null, host: 'sham-app' },
+      { id: '4a000000-0000-4000-8000-000000000002', name: 'daily', started_at: '2026-11-02T00:00:00.000000Z', finished_at: '2026-11-02T00:00:03.400000Z', outcome: 'ok', rows: 4, error: null, detail: { sla_applied: 4 }, host: 'sham-app' },
+      { id: '4a000000-0000-4000-8000-000000000001', name: 'log_purge', started_at: '2026-11-01T00:01:00.000000Z', finished_at: '2026-11-01T00:01:00.900000Z', outcome: 'failed', rows: null, error: 'statement timeout', detail: null, host: 'sham-app' },
     ]);
   }),
   http.get(`${B}/admin/deployments`, () => {
     const g = needAdmin(); if (g) return g;
-    return pageOf([{ id: '3', at: '2026-11-02T06:00:00Z', version: '0.10.0', git_sha: 'e173644fb4c6', migrations: ['0045_logs_core'], by: 'admin.ops', host: 'pmis-app' }]);
+    return pageOf([{ id: '3', at: '2026-11-02T06:00:00Z', version: '0.10.0', git_sha: 'e173644fb4c6', migrations: ['0045_logs_core'], by: 'admin.ops', host: 'sham-app' }]);
   }),
   http.get(`${B}/admin/security-alerts`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -225,7 +225,7 @@ export const logsHandlers = [
     // 0.12.3 (Q169): the workbook; the mock answers a tiny placeholder file with the real headers
     if (new URL(request.url).searchParams.get('format') === 'xlsx') {
       return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="GSDN_ActivityReport_${month}.xlsx"` } });
+        'Content-Disposition': `attachment; filename="PMIS_ActivityReport_${month}.xlsx"` } });
     }
     return HttpResponse.json({
       month, from: `${month}-01T00:00:00+02:00`, to: `${month}-28T00:00:00+02:00`, scope: 'all', includes_security_log: true,

@@ -114,12 +114,12 @@ describe('Site Documents tab', () => {
     const zip = screen.getByTestId('docs-zip-picked');
     expect(zip).toBeEnabled();
     await u.click(zip);
-    expect(await screen.findByText(/GSDN_Documents_\d{8}\.zip/)).toBeInTheDocument();
+    expect(await screen.findByText(/PMIS_Documents_\d{8}\.zip/)).toBeInTheDocument();
     // the whole site
     expect(screen.getByTestId('docs-zip-all')).toBeEnabled();
     // the acceptance pack of the site (phase 4): one click, the same job
     await u.click(screen.getByTestId('docs-zip-acceptance'));
-    await waitFor(() => expect(screen.getAllByText(/GSDN_Documents_\d{8}\.zip/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/PMIS_Documents_\d{8}\.zip/).length).toBeGreaterThan(0));
   });
 });
 

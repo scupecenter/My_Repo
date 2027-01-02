@@ -1,6 +1,6 @@
 # Site Master: production migration guide
 
-How the real Site Master (the owner's workbook) is loaded into Telecom Site Delivery Workspace for go-live. It ties together things that are built and
+How the real Site Master (the owner's workbook) is loaded into Sham PMIS for go-live. It ties together things that are built and
 described elsewhere; it adds the order, the checks and the stop points. Real data enters only through the batch workflow, never seeded by a script. Analysis of the owner's file: `docs/plans/2026-11-04-master-template-data-load.md`. Stories: TI-03, TI-07, TI-07b
 in `docs/spec/stories-templates-and-import.md`. Reset contract: `docs/ops/data-reset.md`.
 

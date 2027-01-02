@@ -28,7 +28,7 @@ const signOut = (page: Page) => signOutViaMenu(page);
 for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
   test(`admin turns two-factor on, the user enrols, then signs in with a code ${locale} ${theme}`, async ({ page }) => {
     test.setTimeout(60_000); // five sign-ins and two dialogs, in a dev server
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
 
     // 1. The admin turns it on for the engineer (reason and step-up).
     await login(page, 'pm');

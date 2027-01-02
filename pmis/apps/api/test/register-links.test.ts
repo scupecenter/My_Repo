@@ -232,7 +232,7 @@ describe('remaining register links (migration 0888, L10)', () => {
       { k: 'as_built.warehouse_record_id', target_register: 'warehouse', same_site: true, enforce: false },
       { k: 'meetings.change_id', target_register: 'change_control', same_site: false, enforce: false },
       { k: 'meetings.issue_id', target_register: 'issues', same_site: false, enforce: false },
-      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: false, enforce: false },
+      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: true, enforce: false }, // 4146 (G-B08) made this link same-site
       { k: 'meetings.risk_id', target_register: 'risks', same_site: false, enforce: false },
     ]);
     const fields = await db.query(

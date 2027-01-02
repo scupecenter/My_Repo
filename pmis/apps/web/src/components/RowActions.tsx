@@ -48,7 +48,7 @@ export function RowActions() {
       }
       setPeek(null);
       const here = rowFrom(document.activeElement);
-      const any = document.querySelector<HTMLElement>('.gx-row');
+      const any = document.querySelector<HTMLElement>('.gx-row,[data-kbrow]');
       const next = here ? stepRow(rowsOf(here), here, k === 'j' ? 1 : -1) : any ? stepRow(rowsOf(any), null, k === 'j' ? 1 : -1) : null;
       if (!next) return;
       e.preventDefault();

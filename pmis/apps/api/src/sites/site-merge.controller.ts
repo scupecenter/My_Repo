@@ -13,9 +13,14 @@ export class SiteMergeController {
     return this.svc.preview(auth, q);
   }
 
+  @Get('settings/site-merge/log')
+  log() {
+    return this.svc.log();
+  }
+
   @Post('settings/site-merge')
   @HttpCode(200)
-  merge(@Body() body: unknown) {
-    return this.svc.merge(body);
+  merge(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.merge(auth, body);
   }
 }

@@ -8,7 +8,7 @@ import { resetSiteColumnsMock } from './handlers.siteColumns';
  * Decision 4 of 2026-11-12 (migration 0090): the workflow editor. A small in-memory definition (two milestones, one gate, five tasks): version 1 published,
  * at most one draft. Only the System Admin (account `pm`) edits, with a reason and a step-up; every write checks If-Match like the server.
  */
-interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; is_milestone_task: boolean; has_documents: boolean; task_version: number; predecessors: string[] }
+interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; claim_pool?: boolean; is_milestone_task: boolean; has_documents: boolean; task_version: number; predecessors: string[] }
 interface Ver { lock_mode?: 'strict' | 'open'; version: number; status: 'draft' | 'published'; etag: number; reason: string | null; parent: number | null; milestones: { code: string; seq: number; name_en: string; name_ar: string | null; is_active: boolean; formula_kind: 'master'; counts_in_project_status: boolean }[]; gates: { code: string; from_milestone: string; to_milestone: string; name_en: string; name_ar: string | null; conditions: unknown[]; sla_min_wd: number | null; sla_max_wd: number | null }[]; tasks: Task[] }
 
 const t = (code: string, stage: string, n: number, en: string, ar: string, preds: string[] = []): Task => ({ task_code: code, stage_code: stage, sort_order: n * 10, name_en: en, name_ar: ar, is_active: true, counts_toward_milestone: true, is_milestone_task: false, has_documents: true, task_version: 1, predecessors: preds });
@@ -285,7 +285,7 @@ export const workflowEditorHandlers = [
     return HttpResponse.json({ task_code: b.code, warnings: [], version: json(v) }, { status: 201, headers: { ETag: `"${v.etag}"` } });
   }),
   http.patch(`${B}/workflow/versions/:version/tasks/:task`, async ({ params, request }) => {
-    const b = (await request.json()) as { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; is_active?: boolean; stage_code?: string; reason?: string };
+    const b = (await request.json()) as { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; claim_pool?: boolean; is_active?: boolean; stage_code?: string; reason?: string };
     const w = write(params, request, b); if ('r' in w) return w.r;
     const x = w.v.tasks.find((k) => k.task_code === params.task);
     if (!x) return problem(404, 'not_found', 'The task does not exist in this version.');
@@ -295,7 +295,7 @@ export const workflowEditorHandlers = [
       x.stage_code = b.stage_code;
     }
     if (b.is_active === false && w.v.tasks.some((k) => k.is_active && k.predecessors.includes(x.task_code))) return fieldErr('/is_active', 'has_dependents');
-    Object.assign(x, { ...(b.name_en !== undefined ? { name_en: b.name_en } : {}), ...(b.name_ar !== undefined ? { name_ar: b.name_ar } : {}), ...(b.counts_toward_milestone !== undefined ? { counts_toward_milestone: b.counts_toward_milestone } : {}), ...(b.is_active !== undefined ? { is_active: b.is_active } : {}) });
+    Object.assign(x, { ...(b.name_en !== undefined ? { name_en: b.name_en } : {}), ...(b.name_ar !== undefined ? { name_ar: b.name_ar } : {}), ...(b.counts_toward_milestone !== undefined ? { counts_toward_milestone: b.counts_toward_milestone } : {}), ...(b.claim_pool !== undefined ? { claim_pool: b.claim_pool } : {}), ...(b.is_active !== undefined ? { is_active: b.is_active } : {}) });
     w.v.etag += 1;
     return reply(w.v);
   }),
