@@ -35,7 +35,7 @@ interface MatchJson {
 }
 
 /** Who may read the table: the Settings screen, and read-only Procurement and Contractors (Q147). */
-export const MATCH_READERS = ['admin.settings', 'procurement', 'contractors'];
+const MATCH_READERS = ['admin.settings', 'procurement', 'contractors'];
 
 /**
  * Q97 (migration 0043), Q143, Q144 and Q147 (migration 0061): the team specialization / scope match of Procurement, with its specialization

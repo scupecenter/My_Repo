@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 
 const putBody = z.object({
   on: z.boolean(),
@@ -25,16 +25,15 @@ export interface TrainingModeDto {
 }
 
 /**
- * Training mode banner (migration 0829, setting ui.training_mode; N-095, a reading to confirm with Ahmed). Everyone signed in reads it (the banner); only a System Admin
+ * Training mode banner (migration 0829, setting ui.training_mode; N-095, a reading to confirm with the owner). Everyone signed in reads it (the banner); only a System Admin
  * changes it, with a reason, a step-up and If-Match, and the database audits it (training_mode_update). It changes nothing else: no data, mail or permission.
  */
 @Injectable()
 export class TrainingModeService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbCallService, private readonly stepUp: StepUpService) {}
 
   private async one(sql: Prisma.Sql): Promise<TrainingModeDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: TrainingModeDto }[]>(sql);
-    return rows[0]!.r;
+    return this.db.result<TrainingModeDto>(sql);
   }
 
   get(): Promise<TrainingModeDto> {

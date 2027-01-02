@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 22 files changed, 870 insertions(+), 5 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1163_view_subscriptions.sql
+- Migration: 202701021338_view_subscriptions.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -48,7 +48,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1163_view_subscriptions/migration.sql`
+- `apps/api/prisma/migrations/202701021338_view_subscriptions/migration.sql`
 - `apps/api/src/views/saved-views.controller.ts`
 - `apps/api/src/views/saved-views.service.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -62,7 +62,7 @@ Code:
 - `apps/web/src/mocks/realApi.ts`
 - `apps/web/src/pages/dashboardPins.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1163_view_subscriptions.sql`
+- `db/sql/202701021338_view_subscriptions.sql`
 Tests:
 - `apps/api/test/view-subscriptions.test.ts`
 - `apps/web/src/pages/localSignIn.test.tsx`

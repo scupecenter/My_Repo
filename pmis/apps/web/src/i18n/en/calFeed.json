@@ -1,0 +1,17 @@
+{
+  "calFeed": {
+    "title": "My calendar feed",
+    "note": "A private link for your calendar app (any calendar app). It shows only your own dates: your planned dates and the expiry dates of your own permits. It is off until you turn it on. Anyone who has the link can see those dates, so keep it private. You can replace it or turn it off at any time and the old link stops at once.",
+    "on": "The feed is on",
+    "off": "The feed is off",
+    "enable": "Turn on",
+    "rotate": "Make a new link",
+    "disable": "Turn off",
+    "once": "Your link. It is shown only now; copy it into your calendar app.",
+    "link": "Calendar feed link",
+    "copy": "Copy the link",
+    "copied": "Link copied.",
+    "last_read": "Last read by a calendar app:",
+    "failed": "Could not change the calendar feed. Try again."
+  }
+}

@@ -30,6 +30,7 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
       <p className="mb-2 text-sm text-mute">{t('tis.hint')}</p>
       {d.current_state && <p className="mb-2 text-sm" data-testid="tis-current">{t('tis.now_at', { level: t(`level.${d.current_state}`) })}</p>}
       <table className="w-full text-sm" data-testid="tis-table">
+        <caption className="sr-only">{t('tis.title')}</caption>
         <thead><tr className="text-start text-mute"><th className="py-1 text-start font-semibold">{t('tis.level')}</th><th className="text-start font-semibold">{t('tis.visits')}</th><th className="text-start font-semibold">{t('tis.total')}</th><th className="text-start font-semibold">{t('tis.longest')}</th><th className="text-start font-semibold">{t('tis.working_days')}</th></tr></thead>
         <tbody>
           {rows.map((i) => (
