@@ -17,6 +17,8 @@ export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
 type ReadyNotify = S['ReadyNotify'];
 export type ReadyNotifyRule = S['ReadyNotifyRule'];
+export type PickFills = S['PickFills'];
+export type PickFill = S['PickFill'];
 
 /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match = record version). */
 export function useSetHlcPurchaseRequests() {
@@ -192,3 +194,16 @@ export type RegisterLinkHealth = { register_key: string; field_code: string; tar
 export const useRegisterLinkHealth = (enabled = true) =>
   useQuery({ queryKey: ['register-link-health'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkHealth[] }>('/registers/links/health').then((r) => r.items) });
 
+
+/** 5121 (C3-03): Fill on pick (Settings, Registers); empty and OFF by default. */
+export const usePickFills = () => useQuery({ queryKey: ['pickFills'], queryFn: () => api.get<PickFills>('/settings/pick-fills') });
+export function useSetPickFills() {
+  const qc = useQueryClient();
+  return useMutation<PickFills, ApiError, { version: number; body: { rows: PickFill[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/pick-fills', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pickFills'] }); },
+  });
+}
+/** 5121: the configured values of the record picked in a link field, to fill the empty fields of the form. */
+export const fetchPickFill = (key: string, field: string, entityId: string) =>
+  api.get<{ values: Record<string, unknown>; preview?: Record<string, unknown> }>(`/registers/${key}/pick-fill/${field}`, { query: { entity_id: entityId } });

@@ -53,6 +53,10 @@
     "outcome_create": "ستُنشأ مسودة",
     "outcome_duplicate": "مُدخل في المشتريات مسبقًا (رُبط)",
     "outcome_already_migrated": "نُقل سابقًا",
-    "date_dropped": "لم يُنقل التاريخ"
+    "date_dropped": "لم يُنقل التاريخ",
+    "derived_preview_title": "من الأمر المرتبط",
+    "derived_preview_note": "معاينة للقراءة فقط. القيم التي يعرضها السجل المحفوظ تأتي من الخادم.",
+    "derived_procurement_contractor": "المقاول",
+    "derived_procurement_pr_no": "رقم طلب الشراء"
   }
 }
