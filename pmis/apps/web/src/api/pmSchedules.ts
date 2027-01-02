@@ -8,7 +8,7 @@ export type PmSchedules = S["PmSchedules"];
 type PmSchedule = S["PmSchedule"];
 export type PmScheduleInput = S["PmScheduleInput"];
 /** 4234: the timer fields of a schedule (gen:api adds them to PmSchedule/PmScheduleInput on the next regen). */
-export type PmSchedule = S["PmSchedule"] & { auto_create?: boolean; auto_create_by?: string | null };
+type PmSchedule = S["PmSchedule"] & { auto_create?: boolean; auto_create_by?: string | null };
 export type PmScheduleInput = S["PmScheduleInput"] & { auto_create?: boolean; auto_create_by?: string | null };
 
 export const usePmSchedules = () =>
