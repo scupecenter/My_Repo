@@ -38,17 +38,18 @@ describe('can_execute stays hard false', () => {
 });
 
 describe('action registry', () => {
-  it('registers exactly the 4 low + 4 medium + 3 proposal-only capabilities', () => {
+  it('registers exactly the 4 low + 4 medium + 4 proposal-only capabilities', () => {
     expect(AI_ACTION_CAPABILITIES).toEqual([
       'ticket.classify', 'record.add_tag', 'draft.save_internal', 'reminder.create_self',
       'task.create_draft', 'change_control.create_draft',
       'meeting.extract_action_items',
       'change_control.impact_evaluation', 'change_control.risk_review',
       'change_control.governance_memo',
+      'data_gaps.review',
       'notification.send_internal_draft',
     ]);
     expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'low')).toHaveLength(4);
-    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'medium')).toHaveLength(7);
+    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'medium')).toHaveLength(8);
     for (const e of AI_ACTION_REGISTRY) {
       expect(e.can_execute, e.capability).toBe(false);
       if (!e.proposal_only) expect(e.reversible, e.capability).toBe(true);
@@ -316,7 +317,7 @@ describe('change_control proposal-only: Impact Evaluation, Risk Review, Governan
   const REC = '00000000-0000-4000-8000-0000000000cc';
 
   it('registered by name, proposal-only hard, can_execute=false, no execution path', () => {
-    expect(AI_ACTION_PROPOSAL_ONLY).toEqual(NAMED.map(([cap]) => cap));
+    expect(AI_ACTION_PROPOSAL_ONLY).toEqual([...NAMED.map(([cap]) => cap), 'data_gaps.review']);
     for (const [cap, label] of NAMED) {
       const e = aiActionEntry(cap)!;
       expect(e.label, cap).toBe(label);
@@ -392,5 +393,66 @@ describe('change_control proposal-only: Impact Evaluation, Risk Review, Governan
     expect(mig).toContain('can never be confirmed into execution');
     expect(mig).toContain('is proposal-only and requires citations');
     expect(mig).toContain("p_mode := 'suggest_only'; p_auto := false;");
+  });
+});
+
+describe('data_gaps.review: optional advisory AI layer over the deterministic engine', () => {
+  it('proposal-only hard, can_execute=false, HITL, external parties hard-denied (403 path)', () => {
+    const e = aiActionEntry('data_gaps.review')!;
+    expect(e.proposal_only).toBe(true);
+    expect(e.can_execute).toBe(false);
+    expect(e.reversible).toBe(false);
+    expect(e.undo).toBe('none');
+    expect(e.registry_capability).toBe('data_gaps_review');
+    expect(aiActionHardDeny({ capability: 'data_gaps.review', roles: INTERNAL })).toBeNull();
+    expect(aiActionHardDeny({ capability: 'data_gaps.review', roles: ['contractor'] })).not.toBeNull();
+    expect(aiActionHardDeny({ capability: 'data_gaps.review', roles: INTERNAL, guest: true })).not.toBeNull();
+    expect(aiActionHardDeny({ capability: 'data_gaps.review', roles: INTERNAL,
+      payload: { approved: true } })).not.toBeNull();
+  });
+
+  it('confirm/auto clamp to suggest_only; off stays off and never blocks the engine', () => {
+    for (const mode of ['confirm_to_run', 'auto_low_risk'] as const) {
+      const s = normalizeAiActionsSettings({ enabled: true,
+        modes: { 'data_gaps.review': mode }, auto_allowlist: ['data_gaps.review'] });
+      expect(s.auto_allowlist).toEqual([]);
+      const d = resolveAiActionMode({ capability: 'data_gaps.review', settings: s,
+        envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 });
+      expect(d).toMatchObject({ mode: 'suggest_only', auto: false });
+    }
+    const off = normalizeAiActionsSettings({ enabled: false, modes: { 'data_gaps.review': 'off' } });
+    expect(resolveAiActionMode({ capability: 'data_gaps.review', settings: off,
+      envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 }).mode).toBe('off');
+    // The deterministic engine has no AI dependency: the migration seeds and
+    // evaluates data_gaps without reading any ai.* setting.
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '202701021245_data_gaps_alert_defaults', 'migration.sql'), 'utf8');
+    const engine = mig.split('-- 6. AI read scope')[0]!;
+    expect(engine).not.toContain('ai_cfg');
+    expect(engine).not.toContain('ai.actions');
+    expect(mig).toContain("'ai.actions.modes.data_gaps.review'");
+    expect(mig).toContain('ai_read.data_gaps');
+  });
+
+  it('typed payload: ten domains and seven rule types, no site/finding/input ceiling, execution fields refused', () => {
+    const many = Array.from({ length: 6000 }, (_v, i) =>
+      `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+    expect(parseAiActionPayload('data_gaps.review', {
+      region_id: 7,
+      title: 'Gaps', summary: 'Complete delivery scenarios first.',
+      gap_kinds: ['delivery_scenario_missing'],
+      domains: ['sites', 'task_instances', 'register_records', 'register_links', 'document_slots',
+        'document_files', 'site_gate_state', 'approvals', 'users', 'assignments'],
+      rule_types: ['required_missing', 'stale', 'inconsistent', 'orphan_link', 'expired', 'unassigned', 'overdue'],
+      finding_ids: many, site_ids: many,
+      deterministic_inputs: Array.from({ length: 500 }, (_v, i) => ({ source: 'data_gaps', value: `count=${i}` })),
+    })).toMatchObject({ region_id: 7, gap_kinds: ['delivery_scenario_missing'] });
+    const svc = read('ai/ai-actions.service.ts');
+    expect(svc).toContain('Data gaps review proposals need the explicit ai.view permission');
+    expect(() => parseAiActionPayload('data_gaps.review', {
+      title: 'x', summary: 'y', gap_kinds: ['delivery_scenario_missing'], status: 'approved',
+    })).toThrow();
+    const exec = read('ai/ai-actions-executor.service.ts');
+    expect(exec).not.toContain('case "data_gaps.review"');
   });
 });

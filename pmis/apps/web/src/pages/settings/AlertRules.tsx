@@ -71,7 +71,7 @@ const EMPTY: Form = {
 
 const toForm = (r: AlertRule): Form => ({
   id: r.id, version: r.version, code: r.code, kind: r.kind,
-  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), type_code: String(r.params.type_code ?? ''), min_rows: String(r.params.min_rows ?? '1'), overdue_days: String(r.params.overdue_days ?? '0'),
+  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), type_code: String(r.params.type_code ?? ''), min_rows: String(r.params.min_rows ?? r.params.min_sites ?? '1'), overdue_days: String(r.params.overdue_days ?? '0'),
   fail_values: Array.isArray(r.params.fail_values) ? (r.params.fail_values as unknown[]).map(String).join(', ') : '', snag_field: String(r.params.snag_field ?? ''),
   auto_snag: typeof r.params.auto_snag === 'object' && r.params.auto_snag !== null,
   as_type: String((r.params.auto_snag as Record<string, unknown> | undefined)?.snag_type ?? ''), as_severity: String((r.params.auto_snag as Record<string, unknown> | undefined)?.severity ?? ''), as_scope: String((r.params.auto_snag as Record<string, unknown> | undefined)?.scope ?? 'CW'),
@@ -90,6 +90,7 @@ const toBody = (f: Form): AlertRuleInput => ({
   params: f.kind === 'record_idle' ? { register_key: f.register_key, state: f.state.trim(), days: Number(f.days) }
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
     : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
+    : f.kind === 'data_gaps' ? { min_sites: Number(f.min_rows) }
     : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}), ...(f.repeat_weekly ? { repeat_weekly: true } : {}) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days), ...(Number(f.overdue_days) > 0 ? { overdue_days: Number(f.overdue_days) } : {}) }
@@ -212,6 +213,7 @@ export function AlertRules() {
     || (v.kind === 'record_idle' && (v.register_key === '' || v.state.trim() === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 3650))
     || (v.kind === 'sla_breach' && (!/^[0-9]+$/.test(v.min_late_days) || Number(v.min_late_days) < 1 || Number(v.min_late_days) > 100000 || !/^[0-9]+$/.test(v.min_snags) || Number(v.min_snags) < 1 || Number(v.min_snags) > 100000))
     || ((v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
+    || (v.kind === 'data_gaps' && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1))
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || Number.isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
     || (v.kind === 'company_doc_expiry' && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
@@ -383,6 +385,12 @@ export function AlertRules() {
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-rows" value={v.min_rows} onChange={(e) => setF({ ...v, min_rows: e.target.value })} /></label>
             </div>
           )}
+          {v.kind === 'data_gaps' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.min_sites')}
+                <input type="number" min={1} className="input mt-1 w-28 font-normal" data-testid="ar-min-sites" value={v.min_rows} onChange={(e) => setF({ ...v, min_rows: e.target.value })} /></label>
+            </div>
+          )}
           {v.kind === 'stock_below_reorder' && (
             <SwitchRow label={t('alertRules.draft_pr')} hint={t('alertRules.draft_pr_help')} checked={v.draft_pr} testid="ar-draft-pr" onChange={(on) => setF({ ...v, draft_pr: on })} />
           )}
@@ -486,7 +494,7 @@ export function AlertRules() {
             <SwitchRow label={t('alertRules.enabled')} checked={v.enabled} testid="ar-enabled" onChange={(on) => setF({ ...v, enabled: on })} />
             <SwitchRow label={t('alertRules.locked')} checked={v.locked} testid="ar-locked" onChange={(on) => setF({ ...v, locked: on })} />
           </div>
-          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/overdue_days', '/params/state', '/params/days', '/params/days_late', '/params/repeat_days', '/params/holders', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
+          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/overdue_days', '/params/state', '/params/days', '/params/days_late', '/params/repeat_days', '/params/holders', '/params/field_code', '/params/min_rows', '/params/min_sites', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
             <button className="btn btn-accent" data-testid="ar-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
             <button className="btn" data-testid="ar-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>

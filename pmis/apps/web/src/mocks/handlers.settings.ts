@@ -5089,6 +5089,7 @@ export const settingsHandlers = [
       ],
       catalogue: {
         kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before', 'overdue_days'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'task_overdue', params: ['days_late', 'repeat_days', 'holders'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] }],
+          { kind: 'data_gaps', params: ['min_sites'] },
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [
@@ -5134,6 +5135,62 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ id: row.id, version: row.version });
   }),
+  // ------------------------------------------------------------------ data gaps engine (202701021245): settings, rules, findings, scans, summary
+  http.get(`${B}/settings/data-gaps`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      enabled: true, scheduled_scans: true, event_scans: true, scan_interval_hours: 24,
+      notify_assignee: true, notify_on_sla_breach: true, default_sla_hours: 72,
+      waiver_max_days: 90, snooze_max_days: 30, default_assignee_id: null,
+      domains: ['sites', 'task_instances', 'register_records', 'register_links', 'document_slots', 'document_files', 'site_gate_state', 'approvals', 'users', 'assignments'],
+      rule_types: ['required_missing', 'stale', 'inconsistent', 'orphan_link', 'expired', 'unassigned', 'overdue'],
+      updated_at: null, updated_by: null, version: 1, can_edit: true,
+      domains_catalogue: ['sites', 'task_instances', 'register_records', 'register_links', 'document_slots', 'document_files', 'site_gate_state', 'approvals', 'users', 'assignments'],
+      rule_types_catalogue: ['required_missing', 'stale', 'inconsistent', 'orphan_link', 'expired', 'unassigned', 'overdue'],
+    });
+  }),
+  http.put(`${B}/settings/data-gaps`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    return HttpResponse.json({ ...b, version: 2, can_edit: true, updated_at: new Date().toISOString(), updated_by: null, domains_catalogue: [], rule_types_catalogue: [] });
+  }),
+  http.get(`${B}/settings/data-gaps/rules`, () => HttpResponse.json({
+    items: [{ id: '00000000-0000-4000-8000-0000000000dg'.replace('dg', '01'), code: 'sites-required', domain: 'sites', rule_type: 'required_missing', field_code: null, title_en: 'Site data to complete', title_ar: null, severity: 'high', params: {}, sla_hours: 72, enabled: true, version: 1, created_at: '2027-01-02T00:00:00Z', updated_at: '2027-01-02T00:00:00Z' }],
+    domains: ['sites'], rule_types: ['required_missing'], can_edit: true,
+  })),
+  http.post(`${B}/settings/data-gaps/rules`, async ({ request }) => {
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    return HttpResponse.json({ ...b, id: '00000000-0000-4000-8000-000000000002', version: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, { status: 201 });
+  }),
+  http.put(`${B}/settings/data-gaps/rules/:id`, async ({ request, params }) => {
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    return HttpResponse.json({ ...b, id: params.id, version: 2, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  }),
+  http.get(`${B}/settings/data-gaps/findings`, () => HttpResponse.json({
+    items: [{ id: '00000000-0000-4000-8000-000000000003', rule_id: '00000000-0000-4000-8000-000000000001', rule_code: 'sites-required', rule_title_en: 'Site data to complete', domain: 'sites', rule_type: 'required_missing', field_code: 'latitude', entity_type: 'site', entity_id: '00000000-0000-4000-8000-000000000004', site_id: '00000000-0000-4000-8000-000000000004', region_id: 1, severity: 'high', status: 'open', assignee_id: null, assignee: null, deep_link: '/sites/00000000-0000-4000-8000-000000000004', detail: {}, first_seen_at: '2027-01-02T00:00:00Z', last_seen_at: '2027-01-02T00:00:00Z', due_at: '2027-01-05T00:00:00Z', sla_breached_at: null, version: 1, created_at: '2027-01-02T00:00:00Z', updated_at: '2027-01-02T00:00:00Z' }],
+    total: 1, limit: 50, has_more: false, next_cursor: null,
+  })),
+  http.post(`${B}/settings/data-gaps/findings/:id/act`, async ({ request, params }) => {
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    return HttpResponse.json({ id: params.id, status: b.action === 'resolve' ? 'resolved' : 'acknowledged', version: 2 });
+  }),
+  http.get(`${B}/settings/data-gaps/scans`, () => HttpResponse.json({
+    items: [{ id: '00000000-0000-4000-8000-000000000005', trigger_kind: 'scheduled', status: 'done', scope: {}, counts: { seen: 1, opened: 1, resolved: 0 }, error: null, queued_at: '2027-01-02T00:00:00Z', started_at: '2027-01-02T00:00:00Z', finished_at: '2027-01-02T00:01:00Z' }],
+    limit: 20, has_more: false, next_cursor: null,
+  })),
+  http.post(`${B}/settings/data-gaps/scans`, async ({ request }) => {
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    return HttpResponse.json({ scan_id: '00000000-0000-4000-8000-000000000006', status: 'queued' }, { status: 201 });
+  }),
+  http.get(`${B}/dashboard/data-gaps`, () => HttpResponse.json({
+    by_status: { open: 1 }, by_domain: { sites: 1 }, by_severity: { high: 1 },
+    sla_breached: 0, mine_open: 0, last_scan: null, engine: { enabled: true },
+  })),
   // ------------------------------------------------------------------ automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions
   http.get(`${B}/settings/automation-flows/:id/preview`, ({ params }) => {
     const g = needAdmin(); if (g) return g;

@@ -40,6 +40,7 @@
     "when_kpi_threshold": "{{kpi}} goes {{op}} {{value}}",
     "when_advance_unsettled": "an advance stays unsettled for {{days}} days",
     "when_invoice_due_soon": "an invoice is due within {{days}} days",
+    "when_data_gaps": "Weekly, when at least {{min}} site(s) in a region have missing data",
     "when_link_conflict": "at least {{min}} approved row(s) of a register link still point to an open record",
     "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
   }

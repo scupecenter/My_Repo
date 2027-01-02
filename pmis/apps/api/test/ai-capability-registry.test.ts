@@ -80,13 +80,13 @@ describe('capability registry: explicit register enumeration (16+2)', () => {
     const capabilities = AI_CAPABILITY_REGISTRY.map((e) => e.capability);
     expect(capabilities).not.toContain('register_review');
     expect(capabilities).not.toContain('fleet_custody_review');
-    expect(AI_CAPABILITY_REGISTRY.filter((e) => e.layer === 'registers')).toHaveLength(18);
+    expect(AI_CAPABILITY_REGISTRY.filter((e) => e.layer === 'registers')).toHaveLength(19);
   });
 
   it('every entry is unique per layer/capability and never grants execution', () => {
     const pairs = AI_CAPABILITY_REGISTRY.map((e) => `${e.layer}/${e.capability}`);
     expect(new Set(pairs).size).toBe(pairs.length);
-    expect(AI_CAPABILITY_REGISTRY).toHaveLength(26);
+    expect(AI_CAPABILITY_REGISTRY).toHaveLength(27);
     for (const entry of AI_CAPABILITY_REGISTRY) {
       expect(entry.can_execute, `${entry.layer}/${entry.capability}`).toBe(false);
       expect(entry.role_scope).toBe('internal_only');

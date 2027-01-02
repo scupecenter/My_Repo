@@ -15,6 +15,7 @@ import { cellClass, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { Card } from "./dashboardBits";
 import { LoadingSkeleton } from '@/components/States';
 import { Table } from '@/components/Table';
+import { useDataGapSummary } from '@/api/dataGaps';
 
 export type DashMilestone = Dash["pipeline"]["nodes"][number];
 export const STATUSES = [
@@ -647,4 +648,24 @@ export function PipelineByStyle({
   if (style === "list") return <PipelineList nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
   if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} lateShare={(m) => { const n = d.pipeline.nodes.find((x) => x.code === m.code); return n && n.sites_total > 0 && n.overdue_open != null ? n.overdue_open / n.sites_total : null; }} />;
   return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
+}
+
+/** 202701021245: data gaps summary card — open findings by severity, SLA breaches and mine, linking to Settings > Data > Data gaps. */
+export function DataGapsPanel() {
+  const { t } = useTranslation();
+  const summary = useDataGapSummary();
+  if (!summary.data) return null;
+  const open = (summary.data.by_status?.open ?? 0) + (summary.data.by_status?.acknowledged ?? 0);
+  return (
+    <Card title={t('dataGaps.title')} testid="dash-data-gaps">
+      <div className="flex flex-wrap gap-2 text-sm">
+        <span>{t('dataGaps.status_open')}: <strong>{open}</strong></span>
+        <span>{t('dataGaps.severity_critical')}: <strong>{summary.data.by_severity?.critical ?? 0}</strong></span>
+        <span>{t('dataGaps.severity_high')}: <strong>{summary.data.by_severity?.high ?? 0}</strong></span>
+        <span>{t('dataGaps.sla_breached')}: <strong>{summary.data.sla_breached}</strong></span>
+        <span>{t('dataGaps.mine_open')}: <strong>{summary.data.mine_open}</strong></span>
+        <Link className="underline" to="/settings/data/data-gaps">{t('dataGaps.findings')}</Link>
+      </div>
+    </Card>
+  );
 }

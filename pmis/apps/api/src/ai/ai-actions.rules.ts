@@ -140,6 +140,30 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
       value: z.string().trim().min(1).max(500),
     }).strict()).max(50).optional(),
   }).strict(),
+  // Proposal-only (hard): data_gaps review over the complete engine (ten
+  // domains, seven rule types). The AI may summarise gaps a person may
+  // already read (explicit ai.view + ai_read.data_gaps scope at the
+  // service door, row security decides the rows) and propose what to
+  // complete first. It can never execute, write a site/task, send a
+  // notification or change a rule: a human settles the proposal (HITL).
+  // No ceiling on sites, findings or deterministic inputs in a proposal:
+  // there is no cap on the number of users, sites or regions.
+  "data_gaps.review": z.object({
+    region_id: z.number().int().min(1).optional(),
+    title: shortText,
+    summary: longText,
+    gap_kinds: z.array(z.enum(["delivery_scenario_missing", "actual_date_missing"])).min(1).optional(),
+    domains: z.array(z.enum(["sites", "task_instances", "register_records", "register_links",
+      "document_slots", "document_files", "site_gate_state", "approvals", "users", "assignments"])).min(1).optional(),
+    rule_types: z.array(z.enum(["required_missing", "stale", "inconsistent", "orphan_link",
+      "expired", "unassigned", "overdue"])).min(1).optional(),
+    finding_ids: z.array(uuid).optional(),
+    site_ids: z.array(uuid).optional(),
+    deterministic_inputs: z.array(z.object({
+      source: shortText,
+      value: z.string().trim().min(1).max(500),
+    }).strict()).optional(),
+  }).strict(),
   "notification.send_internal_draft": z.object({
     title: shortText,
     body: longText,
@@ -187,6 +211,7 @@ export const AI_ACTION_REGISTRY: readonly AiActionRegistryEntry[] = [
   { capability: "change_control.risk_review", label: "Risk Review", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
   { capability: "change_control.governance_memo", label: "Governance Memo", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
   { capability: "meeting.extract_action_items", label: "meeting.extract_action_items", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "registers", registry_capability: "meetings_review", undo: "compensating" },
+  { capability: "data_gaps.review", label: "Data gaps review", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "data_gaps_review", undo: "none" },
   { capability: "notification.send_internal_draft", label: "notification.send_internal_draft", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "mobile_connect", registry_capability: "connect_ask", undo: "compensating" },
 ] as const;
 

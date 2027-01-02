@@ -377,6 +377,8 @@ import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
+import { DataGapsController } from './data-gaps/data-gaps.controller';
+import { DataGapsService } from './data-gaps/data-gaps.service';
 import { HubService } from './engines-hub/hub.service';
 import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
@@ -627,6 +629,7 @@ GuestAccessController,
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538 + engines-hub completion
+      DataGapsController, // 202701021245 data_gaps engine
       // 0.15.430 (own line)
       // 0.15.1220 (own line)
       PortfoliosController, // 0.15.4253 (own line)
@@ -777,6 +780,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion
+      DataGapsService, // 202701021245 data_gaps engine
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       PortfoliosService, // 0.15.4253 (own line)

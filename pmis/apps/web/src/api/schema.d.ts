@@ -71336,7 +71336,7 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "task_overdue" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
+            kind: "weekly_status_missing" | "record_idle" | "task_overdue" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "data_gaps" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
             /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, overdue_days? 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855) 0.15.9907: report_threshold {source? (a bare register key), metric (count or a column code), op, value} and the PMO kinds {metric (a dictionary key), scope?, op, value} for pmo_evm_variance, pmo_risk_threshold, pmo_budget_overrun, pmo_capacity_crisis, and {value (the count that fires), window_days? 1..365 default 7, op} for pmo_gate_due and pmo_benefits_review_due. Every 0.15.9907 kind takes pending_minutes? 0..1440 (default 0), cooldown_hours? 1..720 (default 24) and channels? in_app|mail|both (default in_app). */
             params: {
                 [key: string]: unknown;
@@ -71363,7 +71363,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "task_overdue" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
+            kind: "weekly_status_missing" | "record_idle" | "task_overdue" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "data_gaps" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
             params: {
                 [key: string]: unknown;
             };
@@ -74882,6 +74882,89 @@ export interface components {
             rate_per_min?: number;
         };
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
+        DataGapsSettings: {
+            enabled: boolean;
+            scheduled_scans: boolean;
+            event_scans: boolean;
+            scan_interval_hours: number;
+            notify_assignee: boolean;
+            notify_on_sla_breach: boolean;
+            default_sla_hours: number;
+            waiver_max_days: number;
+            snooze_max_days: number;
+            default_assignee_id: string | null;
+            domains: string[];
+            rule_types: string[];
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+            domains_catalogue: string[];
+            rule_types_catalogue: string[];
+        };
+        DataGapRule: {
+            id: string;
+            code: string;
+            domain: string;
+            rule_type: string;
+            field_code?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            severity: string;
+            params: Record<string, unknown>;
+            sla_hours: number;
+            enabled: boolean;
+            version: number;
+            created_at: string;
+            updated_at: string;
+        };
+        DataGapFinding: {
+            id: string;
+            rule_id: string;
+            rule_code?: string | null;
+            rule_title_en?: string | null;
+            rule_title_ar?: string | null;
+            domain: string;
+            rule_type: string;
+            field_code?: string | null;
+            entity_type: string;
+            entity_id: string;
+            site_id?: string | null;
+            region_id?: number | null;
+            severity: string;
+            status: string;
+            assignee_id?: string | null;
+            assignee?: components["schemas"]["UserRef"] | null;
+            deep_link?: string | null;
+            detail: Record<string, unknown>;
+            first_seen_at: string;
+            last_seen_at: string;
+            due_at?: string | null;
+            sla_breached_at?: string | null;
+            version: number;
+            created_at: string;
+            updated_at: string;
+        };
+        DataGapScan: {
+            id: string;
+            trigger_kind: string;
+            status: string;
+            scope: Record<string, unknown>;
+            counts: Record<string, unknown>;
+            error?: string | null;
+            queued_at: string;
+            started_at?: string | null;
+            finished_at?: string | null;
+        };
+        DataGapSummary: {
+            by_status: Record<string, number>;
+            by_domain: Record<string, number>;
+            by_severity: Record<string, number>;
+            sla_breached: number;
+            mine_open: number;
+            last_scan?: components["schemas"]["DataGapScan"] | null;
+            engine: Record<string, unknown>;
+        };
         DataQualitySettings: {
             enabled: boolean;
             checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos")[];

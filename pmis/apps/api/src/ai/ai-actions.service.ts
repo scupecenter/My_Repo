@@ -114,6 +114,19 @@ export class AiActionsService {
     const deny = aiActionHardDeny({ capability: b.capability, payload: b.payload, roles, guest });
     if (deny) await this.hardDeny(b.capability, b.project_id, deny.reason);
     const capability = b.capability as AiActionCapability;
+    // The advisory data_gaps review needs explicit ai.view plus the
+    // ai_read.data_gaps scope, on top of the ai.write right the propose
+    // door checks in the database. Refusal is the same audited 403
+    // hard-deny path; disabling AI never stops the data_gaps engine.
+    if (capability === "data_gaps.review") {
+      const can = await this.door.result<boolean>(Prisma.sql`
+        SELECT (public.app_has_permission(public.app_actor(), 'ai', 'view')
+                AND public.ai_read_scopes() @> '["data_gaps"]'::jsonb) AS r`);
+      if (can !== true) {
+        await this.hardDeny(capability, b.project_id,
+          "Data gaps review proposals need the explicit ai.view permission and the ai_read.data_gaps scope");
+      }
+    }
     // 2. Restricted material stays local-only (on-prem, no external users).
     if (b.sensitivity === "restricted" && b.provider === "external") {
       await this.hardDeny(capability, b.project_id,

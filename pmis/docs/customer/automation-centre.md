@@ -32,3 +32,11 @@ Four ready-made automation rules are seeded switched OFF: a late approval remind
 - A rule may leave the register empty to watch all registers (state, idle, record event and new-version rules). A date rule still names its register, and a rule for all registers takes no extra conditions.
 - Switching a rule on arms it from that moment: state and new-version rules only react to changes after they were switched on, so old records never flood people. Previewing a switched-off rule shows what would happen if you switched it on now, and sends nothing.
 - Every record has an Automations tab: the enabled rules watching its register and the rules that already fired for it.
+
+## Default rules and the weekly data-completeness reminder
+
+The daily run puts the default rules in place once: one idle rule for each enabled main register (a record in its entry state for 14 days) and the weekly data-completeness rule. Every week, each region with at least the minimum number of active sites with missing data (no delivery scenario, or a task with no actual date while a later task of the site already has one) notifies the sites module audience of that region; the notification opens the sites with data gaps. Defaults are ordinary rules: a System Admin can edit them or switch them off in Settings, and the change is kept.
+
+## Data gaps engine
+
+Settings > Data > Data gaps is the completeness engine behind the weekly reminder. Rules watch ten domains — sites, tasks, register records, register links, document slots, document files, site gates, approvals, users and assignments — with seven rule types: required missing, stale, inconsistent, orphan link, expired, unassigned and overdue. A scan (scheduled, on a data change, or queued by hand) opens one deduplicated finding per gap, assigns it to the person who holds the work, links straight to the record, and resolves it automatically when the data is completed. Findings can be acknowledged, snoozed, waived for a limited time, resolved, reopened or reassigned, each with a reason and an audit row; an open finding past its SLA is flagged and its assignee notified. The dashboard shows open, critical and SLA-breached counts, and the findings export streams to CSV with no row cap. Engine settings, rules and ceilings are managed on the same screen. The AI review of data gaps is advisory only and never stops the engine.
