@@ -9,6 +9,39 @@ type RawRequest = Request & { rawBody?: Buffer };
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations (off by default) and releases. */
 
+/** Settings > Integrations (System Admin): enable each integration, its config and its secret. */
+@Controller('settings/integrations/external')
+export class ExternalSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  list() {
+    return this.svc.listSettings();
+  }
+
+  @Put(':kind')
+  save(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.saveSetting(kind, body);
+
+  @Delete(':kind')
+  @HttpCode(200)
+  remove(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.deleteSetting(kind, body);
+
+  @Post(':kind/sync/links')
+  saveLink(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.saveLink(kind, body);
+
+  @Get(':kind/sync/links')
+  listLinks(@Param('kind') kind: string) {
+    return this.svc.listLinks(kind);
+
+  @Post(':kind/sync/links/:id/push')
+  pushLink(@Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.pushLink(kind, id, body);
+}
+
 /** SCIM 2.0 provisioning (no session; the bearer token is the configured secret). */
 @Controller('scim/v2')
 export class ScimController {
@@ -106,7 +139,7 @@ export class ScimController {
   }
 }
 
-/** E-signature envelopes (FT-39) and the provider callback. */
+/** E-signature envelopes (FT-39), provider test-send (12314), envelope lifecycle (12314) and the signed provider callback. */
 @Controller('integrations/esign')
 export class EsignController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -134,11 +167,75 @@ export class EsignController {
     return this.svc.sendEnvelope(id);
   }
 
+  @Post('envelopes/:id/void')
+  voidEnvelope(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.voidEnvelope(id, body);
+  }
+
+  @Post('envelopes/:id/supersede')
+  supersede(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.supersedeEnvelope(id, body);
+  }
+
+  @Get('envelopes/:id/verify')
+  @Header('Cache-Control', 'no-store')
+  verify(@Param('id') id: string) {
+    return this.svc.verifyEnvelope(id);
+  }
+
+  @Get('envelopes/:id/events')
+  @Header('Cache-Control', 'no-store')
+  events(@Param('id') id: string) {
+    return this.svc.listEnvelopeEvents(id);
+  }
+
+  @Post('sweep')
+  sweep() {
+    return this.svc.sweepEnvelopes();
+  }
+
+  @Get('adapters')
+  @Header('Cache-Control', 'no-store')
+  adapters() {
+    return this.svc.listEsignAdapters();
+  }
+
+  @Put('adapters')
+  saveAdapter(@Body() body: unknown) {
+    return this.svc.saveEsignAdapter(body);
+  }
+
+  @Get('policies')
+  @Header('Cache-Control', 'no-store')
+  policies() {
+    return this.svc.listEsignPolicies();
+  }
+
+  @Put('policies')
+  savePolicy(@Body() body: unknown) {
+    return this.svc.saveEsignPolicy(body);
+  }
+
+  @Post('test-send')
+  testSend(@Body() body: unknown) {
+    return this.svc.testEsign(body);
+  }
+
+  @Get('tests')
+  @Header('Cache-Control', 'no-store')
+  listTests() {
+    return this.svc.listEsignTests();
+  }
+
   @Public()
   @Post('callback')
   @HttpCode(200)
-  callback(@Req() req: RawRequest, @Headers('x-signature') signature: string | undefined) {
-    return this.svc.esignCallback(req.rawBody, signature, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  callback(@Req() req: RawRequest, @Headers('x-signature') signature: string | undefined,
+    @Headers('x-timestamp') timestamp: string | undefined,
+    @Headers('x-idempotency-key') delivery: string | undefined,
+    @Headers('x-delivery-id') deliveryId: string | undefined) {
+    return this.svc.esignCallback(req.rawBody, signature, timestamp, delivery ?? deliveryId,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
   }
 }
 

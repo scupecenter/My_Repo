@@ -3022,7 +3022,11 @@ export interface paths {
          */
         put: operations["saveExternalIntegration"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete one external integration setting/link completely (reason, audited)
+         * @description 0.15.12314. System Admin (403 `action_forbidden` otherwise). Wipes the stored config and the sealed secret and switches the integration off, read back so nothing resurrects; for `esign` every per-scope adapter config/secret is wiped too. Envelope and test history stay as audit evidence. `reason` 3 to 1000 characters.
+         */
+        delete: operations["deleteExternalIntegration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -58056,6 +58060,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/esign/test-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate the e-signature provider credentials without sending (reason, audited)
+         * @description 0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). Connection test before and after activation: the entered data is probed exactly as stored, on or off. The provider auth (bearer, OAuth client-credentials or DocuSign JWT) is resolved and the provider account/userinfo endpoint called when a provider is configured; the trust services (certificates, PAdES/CAdES engine self-test, RFC 3161 TSA, OCSP, CRL) are tested independently, so a trust-only setup tests without a provider. No envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned with `provider_check` and `trust_checks` (never a secret or token). `reason` 3 to 1000 characters.
+         */
+        post: operations["testEsignSend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The e-signature test-send runs
+         * @description 0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listEsignTests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void an e-signature envelope (reason, audited; second approver when required)
+         * @description 0.15.12314. Void never erases evidence; the envelope returns to the raising level with a reason and later callbacks are rejected.
+         */
+        post: operations["voidEsignEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}/supersede": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace an envelope and re-request signing (reason, audited)
+         * @description 0.15.12314. The old envelope is superseded (linked both ways); the replacement inherits subject, document, scope and signers unless overridden.
+         */
+        post: operations["supersedeEsignEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify envelope evidence and read the approval level and approving entity
+         * @description 0.15.12314. Valid only when completed with quorum; independent of the provider adapter still being enabled. `Cache-Control: no-store`.
+         */
+        get: operations["verifyEsignEnvelope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The provider webhook ledger of one envelope
+         * @description 0.15.12314. Processed and rejected deliveries with idempotency outcome. `Cache-Control: no-store`.
+         */
+        get: operations["listEsignEnvelopeEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the expiry, reminder, escalation and landing sweep now
+         * @description 0.15.12314. The same pass the hourly esign_sweep job runs automatically.
+         */
+        post: operations["sweepEsignEnvelopes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/adapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Provider adapters per scope
+         * @description 0.15.12314. Secrets are never returned. `Cache-Control: no-store`.
+         */
+        get: operations["listEsignAdapters"];
+        /**
+         * Save a provider adapter for a scope (System Admin, reason, audited)
+         * @description 0.15.12314. Scope party/project/document_type/role/global; disabling blocks new envelopes only.
+         */
+        put: operations["saveEsignAdapter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signing policy rules per scope with resolved defaults
+         * @description 0.15.12314. `Cache-Control: no-store`.
+         */
+        get: operations["listEsignPolicies"];
+        /**
+         * Save a signing policy rule for a scope (System Admin, reason, audited)
+         * @description 0.15.12314. Requirement, assurance 0-3, routing, quorum, deadline, reminders, automation and approval level.
+         */
+        put: operations["saveEsignPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -95239,6 +95431,40 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    deleteExternalIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted (config and secret wiped, off). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listExternalSyncLinks: {
         parameters: {
             query?: never;
@@ -99360,7 +99586,26 @@ export interface operations {
                         /** Format: email */
                         email: string;
                         role?: string;
+                        /** Format: uuid */
+                        user_id?: string;
                     }[];
+                    /** @enum {string} */
+                    routing_mode?: "sequential" | "parallel";
+                    quorum?: number;
+                    /** @enum {string} */
+                    requirement?: "mandatory" | "optional" | "conditional";
+                    assurance_level?: number;
+                    expiry_days?: number;
+                    reminder_interval_hours?: number;
+                    max_reminders?: number;
+                    party_ref?: string;
+                    project_ref?: string;
+                    document_type_code?: string;
+                    policy_role?: string;
+                    approval_level?: string;
+                    document_sha256?: string;
+                    /** Format: uuid */
+                    source_file_id?: string;
                     reason: string;
                 };
             };
@@ -100079,6 +100324,8 @@ export interface operations {
             query?: never;
             header?: {
                 "X-Signature"?: string;
+                "X-Timestamp"?: string;
+                "X-Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -189617,6 +189864,313 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    testEsignSend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Tested (ok or failed, recorded). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEsignTests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    voidEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    second_approver_id?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Voided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    supersedeEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Superseded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifyEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verification. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listEsignEnvelopeEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    sweepEsignEnvelopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Swept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listEsignAdapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Adapters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveEsignAdapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEsignPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveEsignPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

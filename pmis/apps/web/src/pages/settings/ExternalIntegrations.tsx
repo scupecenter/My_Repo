@@ -3,6 +3,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
 import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import {
+  useDeleteExternalIntegration, useEsignAdapters, useEsignPolicies, useEsignTestSend, useEsignTests,
+  useExternalIntegrations, useSaveEsignAdapter, useSaveEsignPolicy, useSaveExternalIntegration,
+  useTeamsMessages, useTeamsNotify,
+  type EsignAdapter, type EsignPolicy, type EsignTestRun, type ExtIntegrationSetting,
+} from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -14,6 +20,9 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting'] as const;
+type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'textarea' | 'bool' | 'number'; options?: { value: string; label: string }[]; defaultOn?: boolean };
+const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
+const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
 const DIRECTION_OPTIONS = [
   { value: 'two_way', label: 'extint.direction_two_way' },
@@ -172,6 +181,41 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   onedrive: m365Fields([
     { key: 'user_principal_name', label: 'extint.user_principal_name', type: 'text' },
   ]),
+  esign: [
+    { key: 'provider', label: 'extint.provider', type: 'select', options: [
+      { value: 'docusign', label: 'extint.provider_docusign' },
+      { value: 'dropbox_sign', label: 'extint.provider_dropbox_sign' },
+      { value: 'generic', label: 'extint.provider_generic' },
+    ] },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'esign_account_id', label: 'extint.esign_account_id', type: 'text' },
+    { key: 'esign_auth_mode', label: 'extint.esign_auth_mode', type: 'select', options: [
+      { value: 'bearer', label: 'extint.auth_bearer' },
+      { value: 'oauth_client_credentials', label: 'extint.auth_oauth_client_credentials' },
+      { value: 'oauth_jwt', label: 'extint.auth_oauth_jwt' },
+    ] },
+    { key: 'esign_oauth_client_id', label: 'extint.esign_oauth_client_id', type: 'text' },
+    { key: 'esign_oauth_token_url', label: 'extint.esign_oauth_token_url', type: 'text' },
+    { key: 'esign_oauth_scope', label: 'extint.esign_oauth_scope', type: 'text' },
+    { key: 'esign_oauth_user_id', label: 'extint.esign_oauth_user_id', type: 'text' },
+    { key: 'esign_userinfo_url', label: 'extint.esign_userinfo_url', type: 'text' },
+    { key: 'esign_download_path', label: 'extint.esign_download_path', type: 'text' },
+    { key: 'esign_void_path', label: 'extint.esign_void_path', type: 'text' },
+    { key: 'esign_reminder_path', label: 'extint.esign_reminder_path', type: 'text' },
+    { key: 'esign_webhook_tolerance_seconds', label: 'extint.esign_webhook_tolerance_seconds', type: 'number' },
+    { key: 'trust_ca_pem', label: 'extint.trust_ca_pem', type: 'textarea' },
+    { key: 'trust_intermediate_pem', label: 'extint.trust_intermediate_pem', type: 'textarea' },
+    { key: 'trust_require_chain', label: 'extint.trust_require_chain', type: 'bool' },
+    { key: 'trust_tsa_url', label: 'extint.trust_tsa_url', type: 'text' },
+    { key: 'trust_tsa_policy_oid', label: 'extint.trust_tsa_policy_oid', type: 'text' },
+    { key: 'trust_require_timestamp', label: 'extint.trust_require_timestamp', type: 'bool' },
+    { key: 'trust_pades_enabled', label: 'extint.trust_pades_enabled', type: 'bool', defaultOn: true },
+    { key: 'trust_cades_enabled', label: 'extint.trust_cades_enabled', type: 'bool', defaultOn: true },
+    { key: 'trust_ocsp_url', label: 'extint.trust_ocsp_url', type: 'text' },
+    { key: 'trust_require_ocsp', label: 'extint.trust_require_ocsp', type: 'bool' },
+    { key: 'trust_crl_url', label: 'extint.trust_crl_url', type: 'text' },
+    { key: 'trust_require_crl', label: 'extint.trust_require_crl', type: 'bool' },
+  ],
   // __MORE_KIND_FIELDS__
   slack: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
@@ -275,6 +319,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveExternalIntegration();
+  const remove = useDeleteExternalIntegration();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [enabled, setEnabled] = useState(item.enabled);
   const [config, setConfig] = useState<Record<string, unknown>>(item.config);
   const [secret, setSecret] = useState('');
@@ -336,6 +382,15 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             {f.type === 'number' && (
               <input className="input w-full" type="number" value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
             )}
+            {f.type === 'textarea' && (
+              <textarea className="input w-full mono" rows={4} data-testid={`extint-field-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'bool' && (
+              <input type="checkbox" data-testid={`extint-field-${f.key}`} checked={f.defaultOn ? config[f.key] !== false : config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} />
+            )}
+            {f.type === 'number' && (
+              <input type="number" className="input w-full" data-testid={`extint-field-${f.key}`} value={typeof config[f.key] === 'number' ? String(config[f.key]) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
+            )}
             {f.type === 'select' && (
               <Select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
                 <option value="" />
@@ -389,18 +444,13 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
-        {item.kind === 'jira' && (
-          <>
-            <button className="btn btn-secondary" disabled={jiraTest.isPending} onClick={() => setTestOpen(true)}>{t('extint.test_connection')}</button>
-            <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
-          </>
-        )}
-        {partKeys.length > 0 && item.kind !== 'jira' && (
-          <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
-            onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
-        )}
-        <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2">
+          <button className="btn" disabled={remove.isPending} data-testid={`extint-delete-${item.kind}`}
+            onClick={() => setDeleteOpen(true)}>{t('extint.delete')}</button>
+          <span className="text-xs text-mute">{t('extint.delete_hint')}</span>
+        </span>
+        <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
       {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
@@ -425,6 +475,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         setDeleteOpen(false);
       }} />
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
+      {remove.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(remove.error, t)}</p>}
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete')} testid={`extint-delete-confirm-${item.kind}`} onSubmit={async (reason) => {
+        await remove.mutateAsync({ kind: item.kind, reason });
+        toast(t('settings.audited'));
+        setEnabled(false);
+        setConfig({});
+        setSecret('');
+        setClearSecret(false);
+        setDeleteOpen(false);
+      }} />
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
         await save.mutateAsync({ kind: item.kind, enabled, config: pruneConfig(config), secret: partsSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
@@ -791,611 +851,124 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
-function M365Activity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
+function EsignToggleRow({ title, detail, enabled, disabled, onToggle }: {
+  title: string; detail: string; enabled: boolean; disabled: boolean; onToggle: () => void;
+}) {
   const { t } = useTranslation();
-  const toast = useToast();
-  const status = useM365Status(kind);
-  const test = useM365Test(kind);
-  const enabled = status.data?.enabled === true;
-  const items = useM365Items(kind, enabled);
-  const links = useM365Links(kind);
-  const createFolder = useM365CreateFolder(kind);
-  const upload = useM365Upload(kind);
-  const shareLink = useM365ShareLink(kind);
-  const linkDecision = useM365LinkDecision(kind);
-  const processQueue = useM365ProcessQueue(kind);
-  const download = useM365Download(kind);
-  const copyItem = useM365Copy(kind);
-  const deleteItem = useM365DeleteItem(kind);
-  const permissions = useM365Permissions(kind);
-  const invite = useM365Invite(kind);
-  const oauthStart = useM365OAuthStart(kind);
-  const oauthCallback = useM365OAuthCallback(kind);
-  const libraries = useM365Libraries(kind, enabled);
-  const defaultFolders = useM365DefaultFolders(kind);
-  const synchronization = useM365Synchronization(kind);
-  const roundtrip = useM365Roundtrip(kind);
-  const saveIntegration = useSaveExternalIntegration();
-  const [syncResult, setSyncResult] = useState('');
-  const [roundtripResult, setRoundtripResult] = useState('');
-  const [folderEntity, setFolderEntity] = useState('project');
-  const [folderLocalId, setFolderLocalId] = useState('');
-  const [folderName2, setFolderName2] = useState('');
-  const [folderRegister, setFolderRegister] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [permCount, setPermCount] = useState<number | null>(null);
-  const [folderName, setFolderName] = useState('');
-  const [decisionId, setDecisionId] = useState('');
-  const [sharedUrl, setSharedUrl] = useState('');
-  const [pending, setPending] = useState<{ run: (reason: string) => Promise<void> } | null>(null);
-  const ask = (run: (reason: string) => Promise<void>) => setPending({ run });
   return (
-    <div className="rounded border border-border p-3" data-testid={`extint-activity-${kind}`}>
-      <h3 className="font-semibold">{t(`extint.kind_${kind}`)}</h3>
-      <p className="text-sm text-mute">
-        {enabled ? t('extint.on') : t('extint.off')}
-        {status.data?.last_test ? ` · ${t('extint.last_test')}: ${status.data.last_test.ok ? t('extint.test_ok') : t('extint.test_failed')} · ${fmtDateTime(status.data.last_test.tested_at, ar ? 'ar' : 'en')}` : ''}
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button className="btn" disabled={!enabled || test.isPending} onClick={() => ask(async (reason) => { await test.mutateAsync({ reason }); toast(t('extint.test_ok')); })}>{t('extint.test_connection')}</button>
-        <button className="btn" disabled={!enabled || processQueue.isPending} onClick={() => ask(async (reason) => { const r = await processQueue.mutateAsync({ reason }); toast(`${r.done}/${r.queued}`); })}>{t('extint.process_queue')}</button>
-        <button className="btn" disabled={oauthStart.isPending} onClick={() => ask(async (reason) => { const r = await oauthStart.mutateAsync({ reason }); window.open(r.authorize_url, '_blank', 'noopener'); })}>{t('extint.connect_oauth')}</button>
-        <button className="btn" data-testid={`extint-${kind}-synchronization`} disabled={!enabled || synchronization.isPending} onClick={() => ask(async (reason) => { const r = await synchronization.mutateAsync({ dry_run: false, reason }); setSyncResult(`${t('extint.sync_result')}: ${r.applied}/${r.scanned} · ${t('extint.sync_conflicts')}: ${r.conflicts.length} · ${t('extint.sync_missing')}: ${r.missing.length}`); toast(t('settings.audited')); })}>{t('extint.synchronization')}</button>
-        <button className="btn" data-testid={`extint-${kind}-synchronization-dry`} disabled={!enabled || synchronization.isPending} onClick={() => ask(async (reason) => { const r = await synchronization.mutateAsync({ dry_run: true, reason }); setSyncResult(`${t('extint.sync_dry_result')}: ${r.scanned} · ${JSON.stringify(r.counts)}`); })}>{t('extint.synchronization_dry')}</button>
-        <button className="btn" data-testid={`extint-${kind}-roundtrip`} disabled={!enabled || roundtrip.isPending} onClick={() => ask(async (reason) => { const r = await roundtrip.mutateAsync({ keep_file: false, reason }); setRoundtripResult(`${t('extint.roundtrip_ok')}: ${r.downloaded_bytes}/${r.size} · ${r.sha256.slice(0, 12)}`); toast(t('extint.roundtrip_ok')); })}>{t('extint.roundtrip')}</button>
-        <button className="btn" disabled={oauthCallback.isPending} onClick={() => {
-          const params = new URLSearchParams(window.location.search);
-          const code = params.get('code') ?? '';
-          const state = params.get('state') ?? '';
-          if (!code || !state) { toast(t('extint.oauth_no_code')); return; }
-          ask(async (reason) => { await oauthCallback.mutateAsync({ code, state, reason }); toast(t('extint.connected')); });
-        }}>{t('extint.finish_oauth')}</button>
-      </div>
-      {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
-      {syncResult && <p className="mt-2 text-sm" role="status" data-testid={`extint-${kind}-sync-result`}>{syncResult}</p>}
-      {synchronization.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(synchronization.error, t)}</p>}
-      {roundtripResult && <p className="mt-2 text-sm" role="status" data-testid={`extint-${kind}-roundtrip-result`}>{roundtripResult}</p>}
-      {roundtrip.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(roundtrip.error, t)}</p>}
-      <h4 className="mt-4 font-semibold">{t('extint.libraries')}</h4>
-      {!enabled || !libraries.data || libraries.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_libraries')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {libraries.data.items.map((library) => (
-            <li key={library.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <span>
-                <span className="font-medium">{library.name}</span>
-                <span className="text-mute"> · {library.drive_type ?? ''}{library.selected ? ` · ${t('extint.library_selected')}` : ''}</span>
-              </span>
-              <span className="flex gap-2">
-                {library.web_url && <a className="btn" href={library.web_url} target="_blank" rel="noreferrer">{t('extint.open')}</a>}
-                <button className="btn" disabled={!item || library.selected || saveIntegration.isPending} onClick={() => ask(async (reason) => {
-                  if (!item) return;
-                  await saveIntegration.mutateAsync({ kind, enabled: item.enabled, config: pruneConfig({ ...item.config, drive_id: library.id, library_name: library.name }), reason });
-                  toast(t('settings.audited'));
-                })}>{t('extint.library_use')}</button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { const r = await defaultFolders.mutateAsync({ entity_type: folderEntity, local_id: folderLocalId, name: folderName2 || undefined, register: folderRegister || undefined, reason }); setSyncResult(`${t('extint.default_folder_ready')}: ${r.path}`); toast(t('settings.audited')); }); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={folderEntity} onChange={(e) => setFolderEntity(e.target.value)}>
-            {['project', 'record', 'register', 'decision', 'document', 'task', 'site', 'contractor', 'invoice'].map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={folderLocalId} onChange={(e) => setFolderLocalId(e.target.value)} required />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.folder_entity_name')}</span>
-          <input className="input w-full" value={folderName2} onChange={(e) => setFolderName2(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.folder_register')}</span>
-          <input className="input w-full" value={folderRegister} onChange={(e) => setFolderRegister(e.target.value)} />
-        </label>
-        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !folderLocalId || defaultFolders.isPending}>{t('extint.default_folder')}</button></div>
-      </form>
-      {defaultFolders.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(defaultFolders.error, t)}</p>}
-      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { await createFolder.mutateAsync({ name: folderName, reason }); setFolderName(''); toast(t('settings.audited')); }); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.folder_name')}</span>
-          <input className="input w-full" value={folderName} onChange={(e) => setFolderName(e.target.value)} required />
-        </label>
-        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !folderName || createFolder.isPending}>{t('extint.create_folder')}</button></div>
-      </form>
-      <label className="mt-3 block text-sm">
-        <span className="mb-1 block font-medium">{t('extint.upload_file')}</span>
-        <input className="input w-full" type="file" disabled={!enabled || upload.isPending} onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          ask(async (reason) => {
-            const buf = new Uint8Array(await file.arrayBuffer());
-            let binary = '';
-            buf.forEach((byte) => { binary += String.fromCharCode(byte); });
-            await upload.mutateAsync({ name: file.name, content_base64: btoa(binary), content_type: file.type || undefined, reason });
-            toast(t('settings.audited'));
-          });
-        }} />
-      </label>
-      {upload.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(upload.error, t)}</p>}
-      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { await linkDecision.mutateAsync({ decision_id: decisionId, reason }); setDecisionId(''); toast(t('settings.audited')); }); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.decision_id')}</span>
-          <input className="input w-full" value={decisionId} onChange={(e) => setDecisionId(e.target.value)} required />
-        </label>
-        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !decisionId || linkDecision.isPending}>{t('extint.link_decision')}</button></div>
-      </form>
-      {linkDecision.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(linkDecision.error, t)}</p>}
-      <h4 className="mt-4 font-semibold">{t('extint.files')}</h4>
-      {!enabled || !items.data || items.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_files')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {items.data.items.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <span>
-                <span className="font-medium">{item.name}</span>
-                <span className="text-mute"> · {item.is_folder ? t('extint.folder') : t('extint.file')}{item.modified_at ? ` · ${fmtDateTime(item.modified_at, ar ? 'ar' : 'en')}` : ''}</span>
-              </span>
-              <span className="flex gap-2">
-                {item.web_url && <a className="btn" href={item.web_url} target="_blank" rel="noreferrer">{t('extint.open')}</a>}
-                <button className="btn" disabled={shareLink.isPending} onClick={() => ask(async (reason) => { const r = await shareLink.mutateAsync({ item_id: item.id, reason }); setSharedUrl(r.link.webUrl ?? ''); })}>{t('extint.share')}</button>
-                {!item.is_folder && <button className="btn" disabled={download.isPending} onClick={async () => { const r = await download.mutateAsync({ item_id: item.id }); window.open(r.download_url, '_blank', 'noopener'); }}>{t('extint.download')}</button>}
-                <button className="btn" disabled={copyItem.isPending} onClick={() => ask(async (reason) => { await copyItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.copy')}</button>
-                <button className="btn" disabled={permissions.isPending} onClick={async () => { const r = await permissions.mutateAsync({ item_id: item.id }); setPermCount(r.items.length); }}>{t('extint.permissions')}</button>
-                <button className="btn" disabled={!inviteEmail || invite.isPending} onClick={() => ask(async (reason) => { await invite.mutateAsync({ item_id: item.id, email: inviteEmail, reason }); toast(t('settings.audited')); })}>{t('extint.invite')}</button>
-                <button className="btn" disabled={deleteItem.isPending} onClick={() => ask(async (reason) => { await deleteItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.delete_item')}</button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {sharedUrl && <p className="mt-2 break-all text-sm">{sharedUrl}</p>}
-      <label className="mt-3 block text-sm">
-        <span className="mb-1 block font-medium">{t('extint.invite_email')}</span>
-        <input className="input w-full" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
-      </label>
-      {permCount !== null && <p className="mt-2 text-sm">{t('extint.permissions')}: {permCount}</p>}
-      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
-      {!links.data || links.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {links.data.items.map((link) => (
-            <li key={link.id} className="py-2 text-sm">
-              <span className="font-medium">{link.name}</span>
-              <span className="text-mute"> · {link.entity_type} · {link.local_id} · {fmtDateTime(link.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <FormDialog open={pending !== null} onClose={() => setPending(null)} title={t(`extint.kind_${kind}`)} testid={`extint-m365-${kind}`} onSubmit={async (reason) => {
-        await pending?.run(reason);
-        setPending(null);
-      }} />
-    </div>
+    <li className="flex items-center justify-between gap-2 py-2 text-sm">
+      <span>
+        <span className="font-medium">{title}</span>
+        <span className="text-mute">{detail}</span>
+      </span>
+      <button className="btn" disabled={disabled} onClick={onToggle}>
+        {enabled ? t('extint.off') : t('extint.on')}
+      </button>
+    </li>
   );
 }
 
-function SlackWorkspaces() {
+function EsignActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const list = useSlackWorkspaces();
-  const save = useSaveSlackWorkspace();
-  const act = useSlackWorkspaceAction();
-  const rotate = useSlackWorkspaceRotate();
-  const link = useSlackWorkspaceLinkUser();
-  const post = useSlackWorkspacePost();
-  const emptyForm = { team_id: '', team_name: '', bot_token: '', signing_secret: '', default_register_key: 'issues', title_column: '', body_column: '', enabled: false };
-  const [form, setForm] = useState(emptyForm);
-  const [baseline, setBaseline] = useState(() => JSON.stringify(emptyForm));
-  const [editing, setEditing] = useState<SlackWorkspace | null>(null);
-  const [reasonOpen, setReasonOpen] = useState<null | { kind: 'save' | 'removal' | 'revocation' | 'rotation'; ws?: SlackWorkspace }>(null);
-  const [linkForm, setLinkForm] = useState({ slack_user_id: '', user_id: '' });
-  const [postForm, setPostForm] = useState({ channel: '', text: '' });
-  const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
-  if (!list.data) return <QueryFallback queries={[list]} testid="slack-workspaces-loading" />;
-  const startEdit = (ws: SlackWorkspace) => {
-    const next = { team_id: ws.team_id, team_name: ws.team_name, bot_token: '', signing_secret: '',
-      default_register_key: ws.default_register_key, title_column: ws.title_column ?? '', body_column: ws.body_column ?? '', enabled: ws.enabled };
-    setEditing(ws);
-    setForm(next);
-    setBaseline(JSON.stringify(next));
-  };
-  // Decision 11: the workspace form and the link/post drafts are inline (only the reason is a dialog),
-  // so leaving with typed input asks first; each action still saves through its own button/dialog.
-  // Dirty is measured against the loaded/saved baseline, so opening an existing workspace or saving
-  // it does not leave the guard armed.
-  const dirty = JSON.stringify(form) !== baseline
-    || !!(linkForm.slack_user_id || linkForm.user_id || postForm.channel || postForm.text);
+  const tests = useEsignTests();
+  const adapters = useEsignAdapters();
+  const policies = useEsignPolicies();
+  const testSend = useEsignTestSend();
+  const saveAdapter = useSaveEsignAdapter();
+  const savePolicy = useSaveEsignPolicy();
+  const [pending, setPending] = useState<null | { title: string; run: (reason: string) => Promise<unknown> }>(null);
+  const [lastTest, setLastTest] = useState<EsignTestRun | null>(null);
+  if (!tests.data || !adapters.data || !policies.data) {
+    return <QueryFallback queries={[tests, adapters, policies]} testid="esign-loading" />;
+  }
+  const runs: EsignTestRun[] = tests.data.items;
+  const adapterRows: EsignAdapter[] = adapters.data.items;
+  const policyRows: EsignPolicy[] = policies.data.items;
+  const ask = (title: string, run: (reason: string) => Promise<unknown>) => setPending({ title, run });
   return (
-    <div className="mt-3 rounded border border-border p-3" data-testid="extint-slack-workspaces">
-      <UnsavedGuard scope="settings" dirty={dirty} label={t('extint.slack_workspaces')} />
-      <h4 className="font-semibold">{t('extint.slack_workspaces')}</h4>
-      <p className="text-sm text-mute">{t('extint.slack_workspaces_note')}</p>
-      <ul className="mt-2 grid gap-2">
-        {list.data.items.map((ws) => (
-          <li key={ws.id} className="rounded border border-border p-2 text-sm" data-testid={`slack-ws-${ws.team_id}`}>
-            <span className="font-medium">{ws.team_name || ws.team_id}</span> ({ws.team_id}) · {ws.enabled ? t('extint.on') : t('extint.off')}
-            {' '}· {t('extint.slack_register')}: {ws.default_register_key}
-            {' '}· {ws.has_bot_token ? `${t('extint.slack_bot_token_set')} …${ws.token_hint}` : t('extint.slack_bot_token_missing')}
-            {' '}· {ws.token_verified_at ? t('extint.slack_token_verified') : t('extint.slack_token_unverified')}
-            <span className="mt-1 flex flex-wrap gap-1">
-              <button className="btn text-sm" type="button" onClick={() => startEdit(ws)}>{t('extint.slack_edit_workspace')}</button>
-              <button className="btn text-sm" type="button" disabled={act.isPending} onClick={async () => { await act.mutateAsync({ id: ws.id, action: 'verification' }); toast(t('settings.audited')); }}>{t('extint.slack_verify_token')}</button>
-              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'rotation', ws })}>{t('extint.slack_rotate_token')}</button>
-              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'revocation', ws })}>{t('extint.slack_revoke_token')}</button>
-              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'removal', ws })}>{t('extint.delete_config')}</button>
-            </span>
-            <span className="mt-2 grid gap-1 sm:grid-cols-3">
-              <input className="input" placeholder={t('extint.slack_user_id')} value={linkForm.slack_user_id} onChange={(e) => setLinkForm({ ...linkForm, slack_user_id: e.target.value })} />
-              <input className="input" placeholder={t('extint.slack_system_user_id')} value={linkForm.user_id} onChange={(e) => setLinkForm({ ...linkForm, user_id: e.target.value })} />
-              <button className="btn text-sm" type="button" disabled={link.isPending || !linkForm.slack_user_id || !linkForm.user_id}
-                onClick={async () => { await link.mutateAsync({ id: ws.id, ...linkForm }); setLinkForm({ slack_user_id: '', user_id: '' }); toast(t('settings.audited')); }}>{t('extint.slack_link_user')}</button>
-              <input className="input" placeholder={t('extint.channel')} value={postForm.channel} onChange={(e) => setPostForm({ ...postForm, channel: e.target.value })} />
-              <input className="input" placeholder={t('extint.message_text')} value={postForm.text} onChange={(e) => setPostForm({ ...postForm, text: e.target.value })} />
-              <button className="btn text-sm" type="button" disabled={post.isPending || !postForm.channel || !postForm.text}
-                onClick={async () => { await post.mutateAsync({ teamId: ws.team_id, ...postForm }); setPostForm({ channel: '', text: '' }); toast(t('settings.audited')); }}>{t('extint.slack_post_message')}</button>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen({ kind: 'save' }); }}>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_team_id')}</span>
-          <input className="input w-full" required value={form.team_id} onChange={(e) => set('team_id', e.target.value)} /></label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.workspace_name')}</span>
-          <input className="input w-full" value={form.team_name} onChange={(e) => set('team_name', e.target.value)} /></label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_bot_token')}</span>
-          <input className="input w-full" type="password" autoComplete="off" value={form.bot_token} onChange={(e) => set('bot_token', e.target.value)} /></label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_signing_secret')}</span>
-          <input className="input w-full" type="password" autoComplete="off" value={form.signing_secret} onChange={(e) => set('signing_secret', e.target.value)} /></label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_register')}</span>
-          <input className="input w-full" value={form.default_register_key} onChange={(e) => set('default_register_key', e.target.value)} /></label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_title_column')}</span>
-          <input className="input w-full" value={form.title_column} onChange={(e) => set('title_column', e.target.value)} /></label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_body_column')}</span>
-          <input className="input w-full" value={form.body_column} onChange={(e) => set('body_column', e.target.value)} /></label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} /> {t('extint.enabled')}
-        </label>
-        <button className="btn" type="submit" data-testid="extint-slack-ws-save">{editing ? t('extint.slack_edit_workspace') : t('extint.slack_add_workspace')}</button>
-        {editing && <button className="btn" type="button" onClick={() => { setEditing(null); setForm(emptyForm); setBaseline(JSON.stringify(emptyForm)); }}>{t('extint.slack_new_workspace')}</button>}
-      </form>
-      {(save.isError || act.isError || rotate.isError || link.isError || post.isError) && (
-        <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error ?? act.error ?? rotate.error ?? link.error ?? post.error, t)}</p>
-      )}
-      <FormDialog open={reasonOpen !== null} onClose={() => setReasonOpen(null)} title={t('extint.slack_workspaces')} testid="extint-slack-ws-action"
-        onSubmit={async (reason) => {
-          if (!reasonOpen) return;
-          if (reasonOpen.kind === 'save') {
-            await save.mutateAsync({ id: editing?.id, body: {
-              team_id: form.team_id, team_name: form.team_name || undefined,
-              bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined,
-              default_register_key: form.default_register_key || undefined,
-              title_column: form.title_column || null, body_column: form.body_column || null,
-              enabled: form.enabled, reason } });
-            const saved = { ...form, bot_token: '', signing_secret: '' };
-            setForm(saved);
-            setBaseline(JSON.stringify(saved));
-          } else if (reasonOpen.kind === 'rotation' && reasonOpen.ws) {
-            await rotate.mutateAsync({ id: reasonOpen.ws.id, bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined, reason });
-            const saved = { ...form, bot_token: '', signing_secret: '' };
-            setForm(saved);
-            setBaseline(JSON.stringify(saved));
-          } else if (reasonOpen.ws && (reasonOpen.kind === 'removal' || reasonOpen.kind === 'revocation')) {
-            await act.mutateAsync({ id: reasonOpen.ws.id, action: reasonOpen.kind, reason });
-          }
-          toast(t('settings.audited'));
-          setReasonOpen(null);
-        }} />
-    </div>
-  );
-}
-
-function SlackActivity({ ar }: { ar: boolean }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const list = useSlackMessages();
-  const notify = useSlackNotify();
-  const test = useSlackTest();
-  const testConnection = useSlackTestConnection();
-  const channels = useSlackChannels();
-  const oauth = useSlackOauthStart();
-  const dispatch = useSlackDispatch();
-  const [event, setEvent] = useState<string>('decision_recorded');
-  const [entity, setEntity] = useState<string>('decision');
-  const [localId, setLocalId] = useState('');
-  const [channel, setChannel] = useState('');
-  const [threadTs, setThreadTs] = useState('');
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const [action, setAction] = useState<'notify' | 'test' | 'test-connection' | 'oauth' | 'dispatch'>('notify');
-  if (!list.data) return <QueryFallback queries={[list]} testid="slack-messages-loading" />;
-  const openReason = (a: 'notify' | 'test' | 'test-connection' | 'oauth' | 'dispatch') => { setAction(a); setReasonOpen(true); };
-  return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
-      <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
-      <p className="text-sm text-mute">{t('extint.slack_note')}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button className="btn" type="button" disabled={test.isPending} onClick={() => openReason('test')}>{t('extint.test_connection')}</button>
-        <button className="btn" type="button" data-testid="extint-slack-test-connection" disabled={testConnection.isPending} onClick={() => openReason('test-connection')}>{t('extint.test_connection_real')}</button>
-        <button className="btn" type="button" disabled={oauth.isPending} onClick={() => openReason('oauth')}>{t('extint.oauth_connect')}</button>
-        <button className="btn" type="button" disabled={channels.isPending} onClick={() => channels.mutate()}>{t('extint.channels')}</button>
-        <button className="btn" type="button" disabled={dispatch.isPending} onClick={() => openReason('dispatch')}>{t('extint.dispatch')}</button>
+    <div className="rounded border border-border p-3" data-testid="extint-activity-esign">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('extint.kind_esign')}</h3>
+        <button className="btn" disabled={testSend.isPending}
+          onClick={() => ask(t('extint.test_send'), async (reason) => {
+            setLastTest(await testSend.mutateAsync({ reason }));
+          })}>
+          {t('extint.test_send')}
+        </button>
       </div>
-      {test.data && <p className="mt-2 text-sm" role="status">{test.data.ok ? t('extint.test_ok') : t('extint.test_failed')} · {test.data.detail}</p>}
-      {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
-      {testConnection.data && <p className="mt-2 text-sm" role="status">{testConnection.data.ok ? t('extint.test_ok') : t('extint.test_failed')} · {testConnection.data.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}</p>}
-      {testConnection.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(testConnection.error, t)}</p>}
-      {oauth.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(oauth.error, t)}</p>}
-      {channels.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(channels.error, t)}</p>}
-      {channels.data && (
-        <ul className="mt-2 text-sm" data-testid="extint-slack-channels">
-          {channels.data.items.map((c) => (
-            <li key={c.id}># {c.name} <span className="text-mute">({c.id})</span></li>
-          ))}
-        </ul>
-      )}
-      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); openReason('notify'); }}>
-        <EventEntityFields event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} />
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.channel')}</span>
-          <input className="input w-full" value={channel} onChange={(e) => setChannel(e.target.value)} placeholder={t('extint.channel_default')} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.thread_ts')}</span>
-          <input className="input w-full" value={threadTs} onChange={(e) => setThreadTs(e.target.value)} />
-        </label>
-        <TitleTextFields title={title} setTitle={setTitle} text={text} setText={setText} textLabel="extint.message_text" pending={notify.isPending} />
-      </form>
-      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.kind_slack')} testid="extint-slack-action" onSubmit={async (reason) => {
-        if (action === 'notify') {
-          await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, channel: channel || undefined, thread_ts: threadTs || undefined, title, text: text || undefined, reason });
-        } else if (action === 'test') {
-          await test.mutateAsync({ reason });
-        } else if (action === 'test-connection') {
-          await testConnection.mutateAsync({ reason });
-        } else if (action === 'dispatch') {
-          await dispatch.mutateAsync({ reason });
-        } else {
-          const r = await oauth.mutateAsync({ reason });
-          window.open(r.authorize_url, '_blank', 'noopener');
-        }
-        toast(t('settings.audited'));
-        setReasonOpen(false);
-      }} />
-      <MessageList items={list.data.items} ar={ar} />
-      <SlackWorkspaces />
-    </div>
-  );
-}
-
-function ZoomActivity({ ar }: { ar: boolean }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const list = useZoomMeetings();
-  const test = useZoomTest();
-  const oauth = useZoomOauthStart();
-  const create = useZoomCreateMeeting();
-  const action = useZoomMeetingAction();
-  const queue = useZoomProcessQueue();
-  const [topic, setTopic] = useState('');
-  const [startsAt, setStartsAt] = useState('');
-  const [duration, setDuration] = useState(60);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [reasonOpen, setReasonOpen] = useState<null | 'test' | 'oauth' | 'create' | 'queue'>(null);
-  if (!list.data) return <QueryFallback queries={[list]} testid="zoom-meetings-loading" />;
-  return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-zoom">
-      <h3 className="font-semibold">{t('extint.kind_zoom')}</h3>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button className="btn" onClick={() => setReasonOpen('test')} disabled={test.isPending}>{t('extint.zoom_test')}</button>
-        <button className="btn" onClick={() => setReasonOpen('oauth')} disabled={oauth.isPending}>{t('extint.zoom_connect_oauth')}</button>
-        <button className="btn" onClick={() => setReasonOpen('queue')} disabled={queue.isPending}>{t('extint.zoom_process_queue')}</button>
-      </div>
-      {test.data && <p className="mt-2 text-sm">{t('extint.zoom_test_ok')}: {test.data.email ?? test.data.account_id ?? ''}
-        {test.data.expiry && test.data.expiry !== 'unknown' ? ` · ${t('extint.secret_expires_at')}: ${test.data.expiry}` : ''}
-        {test.data.checks ? ` · ${test.data.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}` : ''}</p>}
-      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">{t('extint.zoom_webhook_url')}:</span>
-        <code data-testid="extint-zoom-webhook-url">{`${window.location.origin}/api/integrations/zoom/webhook`}</code>
-        <button type="button" className="btn text-sm" data-testid="extint-zoom-webhook-copy"
-          onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}/api/integrations/zoom/webhook`)}>{t('extint.copy')}</button>
-      </p>
-      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen('create'); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.zoom_topic')}</span>
-          <input className="input w-full" value={topic} onChange={(e) => setTopic(e.target.value)} required />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.zoom_starts_at')}</span>
-          <input className="input w-full" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.zoom_duration')}</span>
-          <input className="input w-full" type="number" min={1} max={1440} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.zoom_invite_email')}</span>
-          <input className="input w-full" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
-        </label>
-        <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!topic || !startsAt || create.isPending}>{t('extint.zoom_create_meeting')}</button>
-        </div>
-      </form>
-      <FormDialog open={reasonOpen !== null} onClose={() => setReasonOpen(null)} title={t('extint.kind_zoom')} testid="extint-zoom-action" onSubmit={async (reason) => {
-        if (reasonOpen === 'test') await test.mutateAsync({ reason });
-        else if (reasonOpen === 'oauth') {
-          const r = await oauth.mutateAsync({ redirect_uri: `${window.location.origin}/api/integrations/zoom/oauth/callback`, reason });
-          window.open(r.authorize_url, '_blank', 'noopener');
-        } else if (reasonOpen === 'queue') await queue.mutateAsync({ reason });
-        else await create.mutateAsync({
-          topic, starts_at: new Date(startsAt).toISOString(), duration_minutes: duration,
-          invites: inviteEmail ? [{ email: inviteEmail, name: '', role: 'required' }] : [], reason,
-        });
-        toast(t('settings.audited'));
-        setReasonOpen(null);
-      }} />
-      <h4 className="mt-4 font-semibold">{t('extint.zoom_meetings')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.zoom_empty_meetings')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.topic}</span>
-              <span className="text-mute"> · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-              {m.join_url && <> · <a className="underline" href={m.join_url} target="_blank" rel="noreferrer">{t('extint.zoom_join')}</a></>}
-              <span className="ms-2 inline-flex gap-2">
-                <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'sync-artifacts', reason: 'Sync Zoom recordings and transcript.' })}>{t('extint.zoom_sync_artifacts')}</button>
-                <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'sync-attendance', reason: 'Sync Zoom attendance.' })}>{t('extint.zoom_sync_attendance')}</button>
-                <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'cancel', reason: 'Cancel the Zoom meeting.' })}>{t('extint.zoom_cancel')}</button>
-              </span>
-              {(m.attendance?.length ?? 0) > 0 && (
-                <p className="mt-1 text-sm text-mute" data-testid="zoom-attendance">
-                  {t('extint.zoom_attendance')}: {m.attendance!.map((a) => a.email ?? a.name ?? '').filter(Boolean).join(', ')}
-                </p>
-              )}
-              {m.artifacts.filter((a) => a.has_transcript).map((a) => (
-                <pre key={a.id} className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 text-xs">{a.transcript_text}</pre>
-              ))}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function GoogleMeetActivity() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const test = useGoogleMeetTest();
-  const oauth = useGoogleMeetOauthStart();
-  const sync = useGoogleMeetSync();
-  const imported = useGoogleMeetImported();
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const [result, setResult] = useState<string>('');
-  return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-google_meet">
-      <h3 className="font-semibold">{t('extint.kind_google_meet')}</h3>
-      <p className="text-sm text-mute">{t('extint.desc_google_meet')}</p>
-      <div className="mt-3 flex items-center gap-3">
-        <button className="btn" disabled={test.isPending} onClick={() => setReasonOpen(true)}>{t('extint.test_connection')}</button>
-        <button className="btn" data-testid="extint-google-meet-connect" disabled={oauth.isPending}
-          onClick={() => oauth.mutate({ redirect_uri: `${window.location.origin}/api/integrations/google-meet/oauth/callback`, reason: 'Connect Google Meet account from settings.' },
-            { onSuccess: (r) => window.location.assign(r.authorize_url), onError: (e) => setResult(errText(e, t)) })}>{t('extint.meet_connect')}</button>
-        <button className="btn" data-testid="extint-google-meet-sync" disabled={sync.isPending}
-          onClick={() => sync.mutate({ reason: 'Import/sync Google Meet links and attendance from settings.' },
-            { onSuccess: (r) => setResult(`${t('extint.meet_imported')}: ${r.imported}/${r.scanned}`), onError: (e) => setResult(errText(e, t)) })}>{t('extint.meet_sync')}</button>
-        {result && <span className="text-sm" role="status">{result}</span>}
-      </div>
-      {(imported.data?.items.length ?? 0) > 0 && (
-        <div className="mt-3 text-sm" data-testid="extint-google-meet-imported">
-          <h4 className="font-semibold">{t('extint.meet_imported')}</h4>
-          <ul className="mt-1 space-y-1">
-            {imported.data!.items.slice(0, 20).map((m) => (
-              <li key={m.id}>{m.summary ?? m.google_event_id}
-                {m.join_url && <> · <a className="underline" href={m.join_url} target="_blank" rel="noreferrer">{m.join_url}</a></>}
-                {m.attendance.length > 0 && <span className="text-mute"> · {m.attendance.map((a) => `${a.email ?? ''} (${a.response_status})`).join(', ')}</span>}
+      <p className="text-sm text-mute">{t('extint.test_send_hint')}</p>
+      {lastTest?.trust_checks && (
+        <div data-testid="extint-trust-checks">
+          <h4 className="mt-4 font-semibold">{t('extint.trust_checks')}</h4>
+          <ul className="mt-2 divide-y divide-border">
+            {lastTest.trust_checks.map((c) => (
+              <li key={c.service} className="py-2 text-sm">
+                <span className="font-medium">{c.service}</span>
+                <span className="text-mute"> · {c.ok ? t('extint.test_ok') : t('extint.test_failed')} · {c.detail}</span>
               </li>
             ))}
           </ul>
         </div>
       )}
-      {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.test_connection')} testid="extint-google-meet-test" onSubmit={async (reason) => {
-        const r = await test.mutateAsync({ reason });
-        setResult(r.ok ? t('extint.test_ok') : `${t('extint.test_failed')}${r.missing.length ? `: ${r.missing.join(', ')}` : ''}`);
-        toast(t('settings.audited'));
-        setReasonOpen(false);
-      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.adapter')}</h4>
+      {adapterRows.length === 0 ? <p className="text-sm text-mute">{t('extint.desc_esign')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {adapterRows.map((a) => (
+            <EsignToggleRow key={a.id} title={t(`extint.provider_${a.provider}`)}
+              detail={` · ${a.scope_kind}${a.scope_id ? `:${a.scope_id}` : ''} · ${a.enabled ? t('extint.on') : t('extint.off')}`}
+              enabled={a.enabled} disabled={saveAdapter.isPending}
+              onToggle={() => ask(t('extint.adapter'), (reason) =>
+                saveAdapter.mutateAsync({ scope_kind: a.scope_kind, scope_id: a.scope_id || undefined,
+                  provider: a.provider, enabled: !a.enabled, config: a.config, reason }))} />
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.policy')}</h4>
+      {policyRows.length === 0 ? <p className="text-sm text-mute">{t('extint.policy')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {policyRows.map((p) => (
+            <EsignToggleRow key={p.id} title={`${p.scope_kind}${p.scope_id ? `:${p.scope_id}` : ''}`}
+              detail={` · ${p.requirement ?? ''} · ${t('extint.quorum')} ${p.quorum ?? ''} · ${p.routing_mode === 'parallel' ? t('extint.routing_parallel') : t('extint.routing_sequential')} · ${p.enabled ? t('extint.on') : t('extint.off')}`}
+              enabled={p.enabled ?? false} disabled={savePolicy.isPending}
+              onToggle={() => ask(t('extint.policy'), (reason) =>
+                savePolicy.mutateAsync({ scope_kind: p.scope_kind, scope_id: p.scope_id || undefined,
+                  enabled: !(p.enabled ?? false), reason }))} />
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.tests')}</h4>
+      {runs.length === 0 ? <p className="text-sm text-mute">{t('extint.empty_tests')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {runs.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <span className="font-medium">{r.ok ? t('extint.test_ok') : t('extint.test_failed')}</span>
+              <span className="text-mute">
+                {' · '}{t(`extint.provider_${r.provider}`)}{' · '}{r.auth_mode}{' · '}{r.endpoint_host}
+                {' · '}{fmtDateTime(r.created_at, ar ? 'ar' : 'en')}{r.error ? ` · ${r.error}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(testSend.isError || saveAdapter.isError || savePolicy.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">
+          {errText(testSend.error ?? saveAdapter.error ?? savePolicy.error, t)}
+        </p>
+      )}
+      <FormDialog open={pending !== null} onClose={() => setPending(null)}
+        title={pending?.title ?? ''} testid="extint-esign-action" onSubmit={async (reason) => {
+          await pending?.run(reason);
+          toast(t('settings.audited'));
+          setPending(null);
+        }} />
     </div>
   );
 }
 
-function ErpActivity() {
-  const { t, i18n } = useTranslation();
-  const toast = useToast();
-  const status = useErpSyncStatus();
-  const test = useErpSyncTest();
-  const run = useErpSyncRun();
-  const deleteConnection = useDeleteErpConnection();
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const s = status.data;
-  return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-erp">
-      <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
-      {s && (
-        <p className="mt-1 text-sm text-mute">
-          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
-        </p>
-      )}
-      {s?.health && (
-        <p className="mt-1 text-sm text-mute" data-testid="erp-health">
-          {t('extint.erp_health')}: {t(`extint.health_${s.health.state}`)} · {s.protocol ?? ''} · {t('extint.sync_mode')}: {s.sync_mode ?? 'full'}
-          {' · '}{t('extint.erp_last_sync')}: {s.health.last_sync_at ? fmtDateTime(s.health.last_sync_at, i18n.language) : '—'}
-          {' · '}{t('extint.erp_last_success')}: {s.health.last_success_at ? fmtDateTime(s.health.last_success_at, i18n.language) : '—'}
-          {s.health.last_error ? ` · ${t('extint.erp_last_error')}: ${s.health.last_error}` : ''}
-        </p>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button className="btn" data-testid="erp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, {
-          onSuccess: (r) => toast(r.ok ? t('extint.erp_test_ok', { count: r.items }) : t('extint.erp_test_fail')),
-          onError: () => toast(t('extint.erp_test_fail')),
-        })}>{t('extint.erp_test')}</button>
-        <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
-        <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
-      </div>
-      {test.data && (
-        <p className="mt-2 text-sm" role="status" data-testid="erp-preview-result">
-          {test.data.provider} · {test.data.provider_pack} · {test.data.company_field} · {test.data.company_mismatch ? t('extint.erp_test_fail') : t('ui.preview')}: {test.data.preview?.previewed ?? 0} · {t('registers.duplicate')}: {test.data.preview?.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {test.data.preview?.conflicts ?? 0}
-        </p>
-      )}
-      {test.data?.probe && (
-        <p className="mt-2 text-sm" role="status" data-testid="erp-probe-result">
-          {test.data.protocol} · {test.data.probe.status} · {test.data.probe.detail}
-        </p>
-      )}
-      {test.data?.sample && (
-        <p className="mt-2 text-sm" role="status" data-testid="erp-test-sample">
-          {t('extint.erp_test_sample', { code: test.data.sample.item_code, name: test.data.sample.name, quantity: test.data.sample.quantity_on_hand ?? '—', unit: test.data.sample.unit ?? '' })}
-        </p>
-      )}
-      {run.data && (
-        <p className="mt-2 text-sm" role="status">
-          {t('extint.erp_run_done', { fetched: run.data.fetched, stored: run.data.stored, skipped: run.data.skipped, conflicts: run.data.conflicts, pushed: run.data.pushed })}
-        </p>
-      )}
-      {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
-        await run.mutateAsync({ reason, confirm: true });
-        setReasonOpen(false);
-      }} />
-      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.erp_delete_connection')} testid="extint-erp-delete" onSubmit={async (reason) => {
-        await deleteConnection.mutateAsync({ reason });
-        toast(t('extint.erp_connection_deleted'));
-        setDeleteOpen(false);
-      }} />
-    </div>
-  );
-}
-
-function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {  if (kind === 'teams') return <TeamsActivity ar={ar} />;
-  if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
-  if (kind === 'slack') return <SlackActivity ar={ar} />;
-  if (kind === 'zoom') return <ZoomActivity ar={ar} />;
-  if (kind === 'google_meet') return <GoogleMeetActivity />;
-  if (kind === 'jira') return <JiraActivity ar={ar} />;
-  if (kind === 'erp') return <ErpActivity />;
+function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
+  if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'esign') return <EsignActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }

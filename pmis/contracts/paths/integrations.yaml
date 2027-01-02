@@ -427,7 +427,22 @@
                       name: {type: string, minLength: 1, maxLength: 200}
                       email: {type: string, format: email, maxLength: 320}
                       role: {type: string, maxLength: 60}
+                      user_id: {type: string, format: uuid}
                     additionalProperties: false
+                routing_mode: {type: string, enum: [sequential, parallel]}
+                quorum: {type: integer, minimum: 1, maximum: 20}
+                requirement: {type: string, enum: [mandatory, optional, conditional]}
+                assurance_level: {type: integer, minimum: 0, maximum: 3}
+                expiry_days: {type: integer, minimum: 1, maximum: 365}
+                reminder_interval_hours: {type: integer, minimum: 1, maximum: 720}
+                max_reminders: {type: integer, minimum: 0, maximum: 20}
+                party_ref: {type: string, maxLength: 200}
+                project_ref: {type: string, maxLength: 200}
+                document_type_code: {type: string, maxLength: 200}
+                policy_role: {type: string, maxLength: 200}
+                approval_level: {type: string, maxLength: 80}
+                document_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+                source_file_id: {type: string, format: uuid}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:
@@ -487,6 +502,8 @@
       security: []
       parameters:
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Timestamp, in: header, required: false, schema: {type: string}}
+      - {name: X-Idempotency-Key, in: header, required: false, schema: {type: string}}
       requestBody:
         required: true
         content:
@@ -644,6 +661,195 @@
           content:
             application/json:
               schema: {$ref: '#/components/schemas/JiraRunResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /integrations/esign/test-send:
+    post:
+      tags: [integrations]
+      operationId: testEsignSend
+      summary: Validate the e-signature provider credentials without sending (reason, audited)
+      description: |
+        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). Connection test before and after activation: the entered data is probed exactly as stored, on or off. The provider auth (bearer, OAuth client-credentials or DocuSign JWT) is resolved and the provider account/userinfo endpoint called when a provider is configured; the trust services (certificates, PAdES/CAdES engine self-test, RFC 3161 TSA, OCSP, CRL) are tested independently, so a trust-only setup tests without a provider. No envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned with `provider_check` and `trust_checks` (never a secret or token). `reason` 3 to 1000 characters.
+      x-db-path: esign_test_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Tested (ok or failed, recorded).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /integrations/esign/tests:
+    get:
+      tags: [integrations]
+      operationId: listEsignTests
+      summary: The e-signature test-send runs
+      description: |
+        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The test runs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2683
+  /integrations/esign/envelopes/{envelope_id}/void:
+    post:
+      tags: [integrations]
+      operationId: voidEsignEnvelope
+      summary: Void an e-signature envelope (reason, audited; second approver when required)
+      description: |
+        0.15.12314. Void never erases evidence; the envelope returns to the raising level with a reason and later callbacks are rejected.
+      x-db-path: esign_envelope_void
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                second_approver_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Voided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /integrations/esign/envelopes/{envelope_id}/supersede:
+    post:
+      tags: [integrations]
+      operationId: supersedeEsignEnvelope
+      summary: Replace an envelope and re-request signing (reason, audited)
+      description: |
+        0.15.12314. The old envelope is superseded (linked both ways); the replacement inherits subject, document, scope and signers unless overridden.
+      x-db-path: esign_envelope_supersede
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: true}
+      responses:
+        '200': {description: Superseded., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /integrations/esign/envelopes/{envelope_id}/verify:
+    get:
+      tags: [integrations]
+      operationId: verifyEsignEnvelope
+      summary: Verify envelope evidence and read the approval level and approving entity
+      description: |
+        0.15.12314. Valid only when completed with quorum; independent of the provider adapter still being enabled. `Cache-Control: no-store`.
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Verification., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2686
+  /integrations/esign/envelopes/{envelope_id}/events:
+    get:
+      tags: [integrations]
+      operationId: listEsignEnvelopeEvents
+      summary: The provider webhook ledger of one envelope
+      description: |
+        0.15.12314. Processed and rejected deliveries with idempotency outcome. `Cache-Control: no-store`.
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Events., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2687
+  /integrations/esign/sweep:
+    post:
+      tags: [integrations]
+      operationId: sweepEsignEnvelopes
+      summary: Run the expiry, reminder, escalation and landing sweep now
+      description: |
+        0.15.12314. The same pass the hourly esign_sweep job runs automatically.
+      x-db-path: esign_envelope_reminder
+      responses:
+        '200': {description: Swept., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2688
+  /integrations/esign/adapters:
+    get:
+      tags: [integrations]
+      operationId: listEsignAdapters
+      summary: Provider adapters per scope
+      description: |
+        0.15.12314. Secrets are never returned. `Cache-Control: no-store`.
+      responses:
+        '200': {description: Adapters., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [integrations]
+      operationId: saveEsignAdapter
+      summary: Save a provider adapter for a scope (System Admin, reason, audited)
+      description: |
+        0.15.12314. Scope party/project/document_type/role/global; disabling blocks new envelopes only.
+      x-db-path: esign_adapter_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, reason], additionalProperties: true}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2689
+  /integrations/esign/policies:
+    get:
+      tags: [integrations]
+      operationId: listEsignPolicies
+      summary: Signing policy rules per scope with resolved defaults
+      description: |
+        0.15.12314. `Cache-Control: no-store`.
+      responses:
+        '200': {description: Policies., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [integrations]
+      operationId: saveEsignPolicy
+      summary: Save a signing policy rule for a scope (System Admin, reason, audited)
+      description: |
+        0.15.12314. Requirement, assurance 0-3, routing, quorum, deadline, reminders, automation and approval level.
+      x-db-path: esign_policy_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: true}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
