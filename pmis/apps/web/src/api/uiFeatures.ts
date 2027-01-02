@@ -54,6 +54,9 @@ export const UI_FEATURES_SEED: UiFeatures = {
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
   // 0.15.11990: quality failure -> NCR -> root cause -> CAPA -> retest -> independent verification.
   quality_capa: QUALITY_CAPA_SEED,
+  // 0.15.10031 (M5-3): per-user and per-project field defaults fill new forms; on by default.
+  // 0.15.10501 (C5-3): the per-type, clear-fill, suggestion, portfolio and applied-audit toggles, present even while inactive and off by default.
+  field_defaults: { enabled: true, per_record_type: false, clear_fill_button: false, suggest_alternative: false, portfolio_inheritance: false, audit_applied: false },
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>

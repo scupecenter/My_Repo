@@ -40908,7 +40908,7 @@ export interface paths {
         put?: never;
         /**
          * Hide a template (0.15.621)
-         * @description Stays stored, drops out of the list. Never deleted.
+         * @description Stays stored, drops out of the list. Never deleted. Hiding a default revokes it (0.15.10031) and answers a suggested alternative for the same scope, or no_alternative (0.15.10501).
          */
         post: operations["archiveRecordTemplate"];
         delete?: never;
@@ -58056,6 +58056,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/record-templates/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of my templates as the default for its register or one record type of it (0.15.10031, scoped 0.15.10501)
+         * @description Migration 10031, scoped by 10501. One active default per person, register and scope; the previous default of the scope is cleared in the same write and the switch is audited. No record_type in the body means the template's own record type (none = register-wide); record_type null means register-wide explicitly. A template of someone else answers 404.
+         */
+        post: operations["setRecordTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/clear-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear my default for a register or one record type of it (0.15.10031, scoped 0.15.10501)
+         * @description Migration 10031, scoped by 10501. No record_type clears the register-wide default. A no-op when none is set.
+         */
+        post: operations["clearRecordTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/project-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The program-level default of a register, if one is set (0.15.10031)
+         * @description Migration 10031 (P5-2). One program-level default per register; null when none is set.
+         */
+        get: operations["getProjectRecordDefault"];
+        put?: never;
+        /**
+         * Set the program-level default of a register (0.15.10031)
+         * @description Migration 10031 (P5-2). System Admin, or an all-regions delegate of settings edit, with a reason; audited. The values are stored as a snapshot, not a reference to a template.
+         */
+        post: operations["setProjectRecordDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/project-default/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear the program-level default of a register (0.15.10031)
+         * @description Migration 10031 (P5-2). System Admin, or an all-regions delegate of settings edit, with a reason; audited. A no-op when none is set.
+         */
+        post: operations["clearProjectRecordDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/resolved-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The resolved default and the inheritance chain for a register and record type (0.15.10501)
+         * @description Migration 10501. Most specific first - explicit template, my default for this record type, my register-wide default, the project default, the portfolio default, empty. The chain carries every level that is set, so the form can apply the first level its settings allow and name the level it used.
+         */
+        get: operations["getResolvedRecordDefault"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report that a default filled a form (0.15.10501)
+         * @description Migration 10501. Counts the use of the template (the suggestion ranking) and audits the source level. The web sends it only while the field_defaults.audit_applied setting is on. Another person's template answers 404.
+         */
+        post: operations["markRecordDefaultApplied"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/portfolio-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio default inherited by projects, for a register and record type (0.15.10501)
+         * @description Migration 10501. The record-type scope first, then the register-wide scope; null when neither is set.
+         */
+        get: operations["getPortfolioRecordDefault"];
+        put?: never;
+        /**
+         * Set the portfolio default of a register or one record type of it (0.15.10501)
+         * @description Migration 10501. System Admin, or an all-regions delegate of settings edit, with a reason; audited. The values are stored as a snapshot, not a reference to a template. Projects inherit it unless they set their own default.
+         */
+        post: operations["setPortfolioRecordDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/portfolio-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every portfolio default of a register, both scopes (0.15.10501) */
+        get: operations["listPortfolioRecordDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/portfolio-default/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear a portfolio default of one scope (0.15.10501)
+         * @description Migration 10501. System Admin, or an all-regions delegate of settings edit, with a reason; audited. A no-op when none is set.
+         */
+        post: operations["clearPortfolioRecordDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -60927,6 +61112,17 @@ export interface components {
             };
             /** Format: date-time */
             created_at: string;
+            is_default?: boolean;
+            /** @description The scope of the default (0.15.10501): a record type, or null for the whole register. */
+            default_record_type?: string | null;
+            /** @description How often the template filled a form (0.15.10501); ranks the alternative suggestion. */
+            use_count?: number;
+            /** @description Archive answer only (0.15.10501): the hidden template was a default. */
+            was_default?: boolean;
+            /** @description Archive answer only (0.15.10501): the suggested replacement default, or null. */
+            suggested_alternative?: components["schemas"]["RecordTemplate"] | null;
+            /** @description Archive answer only (0.15.10501): it was a default and no alternative exists. */
+            no_alternative?: boolean;
         };
         RecordTemplateInput: {
             register_key: string;
@@ -71260,30 +71456,22 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
-            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
-            due_dates?: components["schemas"]["UiDueDates"];
             field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
-            view_pills: components["schemas"]["UiViewPills"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
-            site_hub?: components["schemas"]["UiSiteHub"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
-            notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
-            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
-            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
-            whatif?: components["schemas"]["UiWhatIf"];
             field_first: components["schemas"]["UiFieldFirst"];
-            pmo_wbs: components["schemas"]["UiPmoWbs"];
+            field_defaults?: components["schemas"]["UiFieldDefaults"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -71299,30 +71487,22 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
-            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
-            due_dates?: components["schemas"]["UiDueDates"];
             field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
-            view_pills?: components["schemas"]["UiViewPills"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
-            site_hub?: components["schemas"]["UiSiteHub"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
-            notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
-            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
-            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
-            whatif?: components["schemas"]["UiWhatIf"];
             field_first?: components["schemas"]["UiFieldFirst"];
-            pmo_wbs?: components["schemas"]["UiPmoWbs"];
+            field_defaults?: components["schemas"]["UiFieldDefaults"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -90017,6 +90197,92 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        ProjectRecordDefault: {
+            register_key: string;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            /** Format: uuid */
+            set_by: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProjectRecordDefaultInput: {
+            register_key: string;
+            record_type?: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            reason: string;
+        };
+        PortfolioRecordDefault: {
+            register_key: string;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            /** Format: uuid */
+            set_by: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @enum {string} */
+            scope: "register" | "record_type";
+            /** @enum {boolean} */
+            inherited: true;
+        };
+        PortfolioRecordDefaultInput: {
+            register_key: string;
+            record_type?: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            reason: string;
+        };
+        ResolvedDefaultEntry: {
+            /** @enum {string} */
+            source: "user_type" | "user_register" | "project" | "portfolio";
+            /** Format: uuid */
+            template_id: string | null;
+            name: string | null;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            /** @enum {string} */
+            scope?: "register" | "record_type";
+            inherited?: boolean;
+        };
+        ResolvedRecordDefault: {
+            register_key: string;
+            record_type: string | null;
+            precedence: string[];
+            chain: components["schemas"]["ResolvedDefaultEntry"][];
+            resolved: components["schemas"]["ResolvedDefaultEntry"] | null;
+        };
+        RecordDefaultAppliedInput: {
+            register_key: string;
+            record_type?: string | null;
+            /** @enum {string} */
+            source: "explicit_template" | "user_type" | "user_register" | "project" | "portfolio";
+            /** Format: uuid */
+            template_id?: string | null;
+        };
+        /** @description 0.15.10031 (M5-3), completed 0.15.10501 (C5-3): field defaults fill new forms (Settings > Screens > Interface). Every toggle is present even while inactive. */
+        UiFieldDefaults: {
+            /** @description Fill new forms from the default template (on by default). */
+            enabled?: boolean;
+            /** @description A default per record type within a register (off by default). */
+            per_record_type?: boolean;
+            /** @description The clear-the-fill button on a form filled by the default (off by default). */
+            clear_fill_button?: boolean;
+            /** @description Suggest an alternative when the default template is hidden (off by default). */
+            suggest_alternative?: boolean;
+            /** @description Portfolio defaults inherited by projects (off by default). */
+            portfolio_inheritance?: boolean;
+            /** @description Report and audit every applied default fill (off by default). */
+            audit_applied?: boolean;
         };
     };
     responses: {
@@ -189617,6 +189883,299 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecordTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    record_type?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The template, now the default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    clearRecordTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                    record_type?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The register, the cleared scope and whether a default was cleared */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectRecordDefault: {
+        parameters: {
+            query: {
+                register_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project default, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRecordDefault"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setProjectRecordDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRecordDefaultInput"];
+            };
+        };
+        responses: {
+            /** @description The project default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRecordDefault"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearProjectRecordDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The register, with no values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getResolvedRecordDefault: {
+        parameters: {
+            query: {
+                register_key: string;
+                record_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chain and the resolved (first) entry, or null when nothing is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedRecordDefault"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    markRecordDefaultApplied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordDefaultAppliedInput"];
+            };
+        };
+        responses: {
+            /** @description The register, source and use count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPortfolioRecordDefault: {
+        parameters: {
+            query: {
+                register_key: string;
+                record_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolio default, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioRecordDefault"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPortfolioRecordDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioRecordDefaultInput"];
+            };
+        };
+        responses: {
+            /** @description The portfolio default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioRecordDefault"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPortfolioRecordDefaults: {
+        parameters: {
+            query: {
+                register_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolio defaults of the register. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PortfolioRecordDefault"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearPortfolioRecordDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                    record_type?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The register and scope, with no values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

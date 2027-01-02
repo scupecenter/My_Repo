@@ -218,6 +218,16 @@
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
     "ce_enabled": "Use the shared comment engine",
     "extra_health_chip": "Health score chip",
-    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors."
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors.",
+    "fd_title": "Field defaults",
+    "fd_note": "A default template fills a new form of its register. The fill only touches fields that are still empty, and choosing another template always wins over the default.",
+    "fd_enabled": "Fill new forms from my default template",
+    "fd_hint": "Off stops the automatic fill for everyone. Your own default and the project default stay saved.",
+    "fd_per_record_type": "A default per record type within a register",
+    "fd_clear_fill_button": "\"Clear the fill\" button on a form filled by the default",
+    "fd_suggest_alternative": "Suggest an alternative when the default template is hidden",
+    "fd_portfolio_inheritance": "Portfolio defaults inherited by projects",
+    "fd_audit_applied": "Audit every applied default fill",
+    "fd_chain_hint": "Each switch is off until it is turned on here. Fill order, most specific first: your default for the record type, your register-wide default, the project default, the portfolio default."
   }
 }
