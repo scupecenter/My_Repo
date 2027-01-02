@@ -710,6 +710,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 |---|---|---|
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| payment_transactions | KEEP | Payments checkout ledger (row 54): financial record, kept by a reset. |
+| payment_webhook_events | LOG | Payments signed-webhook event log (row 54): append-only, kept by a reset. |
+| cat_outbound_channel_provider | KEEP | Outbound channel provider catalogue (row 7): configuration rows, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |

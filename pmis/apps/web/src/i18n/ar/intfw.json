@@ -1,5 +1,9 @@
 {
   "intfw": {
+    "payments_title": "المدفوعات (Stripe / PayPal)",
+    "payments_note": "متوقفة افتراضيًا. أدخل مظروف الأسرار المختوم بصيغة JSON (stripe_secret_key وstripe_webhook_secret وpaypal_client_id وpaypal_client_secret وpaypal_webhook_id)، وفعّل Stripe أو PayPal في الإعدادات، واختبر، ثم فعّل. لا تدخل بيانات بطاقات إلى هذا النظام.",
+    "payments_checkout": "إنشاء عملية دفع",
+    "payments_webhook": "Webhook دفع موقّع",
     "health": "الصحة",
     "template": "قالب الموصل",
     "template_none": "— بدون —",

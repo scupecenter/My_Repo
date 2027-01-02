@@ -508,9 +508,13 @@
       description: |
         0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
         redelivery safe.
+        Kinds payments-stripe / payments-paypal are the signed Stripe/PayPal payment webhooks (row 54): verified by the provider
+        signature over the raw body (stripe-signature HMAC, 5-minute tolerance; PayPal verify-webhook-signature API), never by
+        X-Signature. Unverified = 401, records nothing. Verified events are recorded exactly once by provider + event id; replays answer
+        duplicate: true.
       security: []
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira, payments-stripe, payments-paypal]}}
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
       - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
       requestBody:
@@ -646,4 +650,40 @@
               schema: {$ref: '#/components/schemas/JiraRunResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /integrations/payments/checkout:
+    post:
+      tags: [integrations]
+      operationId: createPaymentsCheckout
+      summary: Create one Stripe PaymentIntent or PayPal order (payments connection, OFF by default)
+      description: |
+        Row 54. SEC-VIDEO14-P4: `admin.settings` is checked before any provider call, and the amount is derived server-side from the payment guard stamp (`server_payable_amount`, capped at the claimed invoice amount) on the canonical invoice (`invoice_entity_id`) with no fallback to a client or registered amount: an unstamped invoice, a guard status other than ok/exception, or a Paid/Cancelled/Disputed invoice is refused; a client `amount_minor` is a claimed value only and is refused on mismatch. The `payments` connection is configured in Settings > Integrations > Connections (template `payments`, sealed secret envelope, OFF by default) and the chosen provider must be enabled there; otherwise 409. Amount is in minor units; no card data is accepted or stored. Stripe answers `client_secret` for payer confirmation with Stripe; PayPal answers `checkout_url` for payer approval on PayPal. The checkout is recorded in `payment_transactions` and audited; `reference` is the idempotency and webhook match key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, invoice_entity_id, reference, reason]
+              additionalProperties: false
+              properties:
+                provider: {type: string, enum: [stripe, paypal]}
+                invoice_entity_id: {type: string, format: uuid, description: 'SEC-VIDEO14-P4: the canonical invoice; the amount is derived server-side from its payment guard stamp only, never trusted from the client; unstamped or Paid invoices are refused.'}
+                amount_minor: {type: integer, minimum: 1, maximum: 100000000, description: 'Optional claimed amount only; refused when it differs from the server-derived amount.'}
+                currency: {type: string, pattern: '^[A-Za-z]{3}$'}
+                reference: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{2,119}$'}
+                description: {type: string, minLength: 1, maxLength: 500}
+                return_url: {type: string, format: uri, pattern: '^https://'}
+                cancel_url: {type: string, format: uri, pattern: '^https://'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The created checkout.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}

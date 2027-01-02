@@ -18,12 +18,22 @@ export type MessengerChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
 /** The maximum text length of a channel (SMS 480, the others 1000). */
 export const CHANNEL_MAX_TEXT: Record<MessengerChannelKey, number> = { whatsapp: 1000, sms: 480, telegram: 1000, mock: 1000 };
 
+/** SMS local gateway definition (row 7): explicit opt-in, exact allowlist. */
+export interface SmsLocalGatewayConfig {
+  enabled: boolean;
+  endpoint: string;
+  allowlist: { host: string; port: number }[];
+  auth: "bearer" | "basic";
+}
+
 export interface ChannelConfig {
   provider: string;
   sender: string;
   templates: Record<string, string>;
   max_attempts: number;
   backoff_minutes: number[];
+  /** SMS local gateway definition (row 7), present only for provider `local_http`. */
+  local_gateway?: SmsLocalGatewayConfig | null;
 }
 
 export interface SendInput {

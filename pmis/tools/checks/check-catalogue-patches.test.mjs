@@ -77,3 +77,37 @@ test('prosrc name inventory and quoted allow-list names are not patching (ARC-03
   assert.deepEqual(defectsIn('12931_x',
     "SELECT ARRAY['outbound_deliveries', 'audit_log'];"), []);
 });
+
+test('provider catalogue type is known and checked whole (ARC-03 Q21)', () => {
+  const complete = [
+    'CREATE TABLE IF NOT EXISTS public.cat_outbound_channel_provider (channel text, provider text, ord integer, added_in text, PRIMARY KEY (channel, provider));',
+    'ALTER TABLE public.cat_outbound_channel_provider ENABLE ROW LEVEL SECURITY;',
+    'ALTER TABLE public.cat_outbound_channel_provider FORCE ROW LEVEL SECURITY;',
+    "CREATE POLICY cat_owner ON public.cat_outbound_channel_provider FOR ALL TO sham_definer USING (current_user = 'sham_definer') WITH CHECK (current_user = 'sham_definer');",
+    'CREATE OR REPLACE FUNCTION public.cat_outbound_channel_provider_upsert(p_channel text, p_provider text, p_ord integer, p_added_in text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN INSERT INTO public.cat_outbound_channel_provider (channel, provider, ord, added_in) VALUES (p_channel, p_provider, p_ord, p_added_in) ON CONFLICT (channel, provider) DO UPDATE SET ord = EXCLUDED.ord; END $$;',
+    "DO $$ BEGIN EXECUTE 'REVOKE ALL ON FUNCTION public.cat_outbound_channel_provider_upsert(text,text,integer,text) FROM PUBLIC, sham_app'; END $$;",
+    "SELECT public.cat_outbound_channel_provider_upsert('whatsapp', 'default', 0, '4038');",
+    "SELECT public.cat_outbound_channel_provider_upsert('telegram', 'default', 0, '4038');",
+    "SELECT public.cat_outbound_channel_provider_upsert('mock', 'default', 0, '4038');",
+    "SELECT public.cat_outbound_channel_provider_upsert('sms', 'default', 0, '4038');",
+    "SELECT public.cat_outbound_channel_provider_upsert('sms', 'twilio', 1, '9650');",
+    "SELECT public.cat_outbound_channel_provider_upsert('sms', 'vonage', 2, '9650');",
+    "SELECT public.cat_outbound_channel_provider_upsert('sms', 'local_http', 3, '202701011413');",
+    'CREATE OR REPLACE FUNCTION public.admin_save_outbound_channel(p_key text) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN PERFORM 1 FROM public.cat_outbound_channel_provider c WHERE c.channel = p_key; RETURN NULL; END $$;',
+  ].join('\n');
+  assert.deepEqual(defectsIn('202701011413_x', complete), []);
+  // Negatives: direct row write, missing seed, unconditional policy,
+  // writer not revoked, door redefined on a hardcoded list.
+  assert.ok(defectsIn('202701011413_x',
+    "INSERT INTO public.cat_outbound_channel_provider (channel, provider) VALUES ('sms', 'x');").length >= 1);
+  assert.ok(defectsIn('202701011413_x',
+    complete.replace("SELECT public.cat_outbound_channel_provider_upsert('sms', 'local_http', 3, '202701011413');", '')).length >= 1);
+  assert.ok(defectsIn('202701011413_x',
+    complete.replace("USING (current_user = 'sham_definer')", 'USING (true)')).length >= 1);
+  assert.ok(defectsIn('202701011413_x',
+    complete.replace('FROM PUBLIC, sham_app', 'FROM PUBLIC')).length >= 1);
+  assert.ok(defectsIn('202701011413_x',
+    "CREATE OR REPLACE FUNCTION public.admin_save_outbound_channel(p_key text) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN IF p_key = 'sms' THEN RETURN NULL; END IF; RETURN NULL; END $$;").length >= 1);
+  assert.deepEqual(defectsIn('202701011413_x',
+    "SELECT public.cat_outbound_channel_provider_upsert('sms', 'future_provider', 4, 'x');"), []);
+});

@@ -10249,6 +10249,10 @@
     "opt_both": "Both"
   },
   "intfw": {
+    "payments_title": "Payments (Stripe / PayPal)",
+    "payments_note": "Off by default. Enter the sealed secret envelope JSON (stripe_secret_key, stripe_webhook_secret, paypal_client_id, paypal_client_secret, paypal_webhook_id), enable Stripe or PayPal in config, test, then enable. No card data enters this system.",
+    "payments_checkout": "Create checkout",
+    "payments_webhook": "Signed payment webhook",
     "health": "Health",
     "template": "Connector template",
     "template_none": "— none —",
@@ -20588,6 +20592,16 @@
     "not_required": "Not required"
   },
   "sms": {
+    "provider_local_http": "Local gateway (http on your network)",
+    "key_hint_local_http": "The local gateway key (user:password for basic auth). Stored sealed, never shown back.",
+    "local_gateway": "Local gateway mode",
+    "local_gateway_hint": "Explicit opt-in: plain http only to the exact allowlisted host and port on a private or loopback address. Metadata and public addresses are refused; saving is audited.",
+    "local_endpoint": "Gateway endpoint (http://host:port/path)",
+    "local_allow_host": "Allowlisted host (exact)",
+    "local_allow_port": "Allowlisted port",
+    "local_auth": "Gateway auth",
+    "local_auth_bearer": "Bearer key",
+    "local_auth_basic": "Basic user:password",
     "title": "SMS",
     "note": "Direct SMS delivery from here. Off by default: nothing is sent until the master switch is on, the channel is on, and a provider key is saved. The provider key is write-only and never shown back.",
     "not_installed": "SMS settings appear once the channels foundation is installed.",

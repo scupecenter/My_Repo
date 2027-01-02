@@ -3970,26 +3970,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/connections/{key}/smoke-test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
-         * @description Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
-         */
-        post: operations["smokeTestIntegrationConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/integrations/connections/{key}/activation": {
         parameters: {
             query?: never;
@@ -4101,7 +4081,7 @@ export interface paths {
         put?: never;
         /**
          * Run the Smoke Test Gate (reason, audited)
-         * @description 0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass.
+         * @description 0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass. With `gate: true` in the body it runs the full Smoke Test Gate (real test plus scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on) without enabling; absent or false runs the plain smoke checks. `reason` 3 to 1000 characters.
          */
         post: operations["runConnectorSmokeGate"];
         delete?: never;
@@ -5865,6 +5845,10 @@ export interface paths {
          * Inbound ERP/tracker sync webhook (public, HMAC-signed)
          * @description 0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
          *     redelivery safe.
+         *     Kinds payments-stripe / payments-paypal are the signed Stripe/PayPal payment webhooks (row 54): verified by the provider
+         *     signature over the raw body (stripe-signature HMAC, 5-minute tolerance; PayPal verify-webhook-signature API), never by
+         *     X-Signature. Unverified = 401, records nothing. Verified events are recorded exactly once by provider + event id; replays answer
+         *     duplicate: true.
          */
         post: operations["syncWebhook"];
         delete?: never;
@@ -31574,7 +31558,7 @@ export interface paths {
         get?: never;
         /**
          * Save one channel (reason, audited, key write-only)
-         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key. SMS provider `local_http` (row 7) additionally takes `local_gateway` (explicit opt-in, exact allowlisted private/loopback host+port, metadata/public refused), stored on the sms row and audited as `sms_local_gateway_save`.
          */
         put: operations["saveOutboundChannel"];
         post?: never;
@@ -58056,6 +58040,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/payments/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create one Stripe PaymentIntent or PayPal order (payments connection, OFF by default)
+         * @description Row 54. SEC-VIDEO14-P4: `admin.settings` is checked before any provider call, and the amount is derived server-side from the payment guard stamp (`server_payable_amount`, capped at the claimed invoice amount) on the canonical invoice (`invoice_entity_id`) with no fallback to a client or registered amount: an unstamped invoice, a guard status other than ok/exception, or a Paid/Cancelled/Disputed invoice is refused; a client `amount_minor` is a claimed value only and is refused on mismatch. The `payments` connection is configured in Settings > Integrations > Connections (template `payments`, sealed secret envelope, OFF by default) and the chosen provider must be enabled there; otherwise 409. Amount is in minor units; no card data is accepted or stored. Stripe answers `client_secret` for payer confirmation with Stripe; PayPal answers `checkout_url` for payer approval on PayPal. The checkout is recorded in `payment_transactions` and audited; `reference` is the idempotency and webhook match key.
+         */
+        post: operations["createPaymentsCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -79108,10 +79112,22 @@ export interface components {
             reason: string;
             enabled: boolean;
             /**
+             * @description sms: default/twilio/vonage/local_http; custom_* channels: custom. local_http is the explicit SMS local-gateway mode (row 7).
              * @default default
              * @enum {string}
              */
-            provider: "default" | "custom";
+            provider: "default" | "twilio" | "vonage" | "local_http" | "custom";
+            /** @description SMS local gateway (row 7): explicit opt-in, http only to an exact allowlisted private/loopback host+port; metadata/public refused; saving audited. */
+            local_gateway?: {
+                enabled: boolean;
+                endpoint: string;
+                allowlist: {
+                    host: string;
+                    port: number;
+                }[];
+                /** @enum {string} */
+                auth: "bearer" | "basic";
+            };
             sender?: string;
             /** @description Write-only. Optional on update (kept when absent). */
             secret?: string;
@@ -96929,40 +96945,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    smokeTestIntegrationConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     enableIntegrationConnection: {
         parameters: {
             query?: never;
@@ -100113,7 +100095,7 @@ export interface operations {
                 "X-Delivery-Id"?: string;
             };
             path: {
-                kind: "erp" | "jira";
+                kind: "erp" | "jira" | "payments-stripe" | "payments-paypal";
             };
             cookie?: never;
         };
@@ -189617,6 +189599,54 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    createPaymentsCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "stripe" | "paypal";
+                    /**
+                     * Format: uuid
+                     * @description SEC-VIDEO14-P4: the canonical invoice; the amount is derived server-side from its payment guard stamp only, never trusted from the client; unstamped or Paid invoices are refused.
+                     */
+                    invoice_entity_id: string;
+                    /** @description Optional claimed amount only; refused when it differs from the server-derived amount. */
+                    amount_minor?: number;
+                    currency?: string;
+                    reference: string;
+                    description?: string;
+                    /** Format: uri */
+                    return_url?: string;
+                    /** Format: uri */
+                    cancel_url?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The created checkout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

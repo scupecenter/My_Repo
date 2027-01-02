@@ -172,10 +172,21 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const ck = parse(outboundChannelKeySchema, key);
     const b = parse(outboundChannelSchema, raw);
     if (CUSTOM_KEY.test(ck) && b.provider !== "custom") throw problems.validation([{ path: "/provider", code: "invalid", message: "custom." }]);
-    if (ck === "sms" && !["default", "twilio", "vonage"].includes(b.provider)) throw problems.validation([{ path: "/provider", code: "invalid", message: "default, twilio or vonage." }]);
-    if (!CUSTOM_KEY.test(ck) && ck !== "sms" && b.provider !== "default") throw problems.validation([{ path: "/provider", code: "invalid", message: "default." }]);
+    if (!CUSTOM_KEY.test(ck)) {
+      // Provider list is catalogue rows (cat_outbound_channel_provider, ARC-03):
+      // the API and the save door read the same rows, never a hardcoded list.
+      const rows = await this.db.tx.$queryRaw<{ provider: string }[]>(Prisma.sql`
+        SELECT provider FROM public.cat_outbound_channel_provider WHERE channel = ${ck} ORDER BY ord, provider LIMIT 100`);
+      const providers = rows.map((r) => r.provider);
+      if (!providers.includes(b.provider)) {
+        const message = providers.length === 0 ? "default."
+          : providers.length === 1 ? `${providers[0]}.`
+          : `${providers.slice(0, -1).join(", ")} or ${providers[providers.length - 1]}.`;
+        throw problems.validation([{ path: "/provider", code: "invalid", message }]);
+      }
+    }
     if (ck === "sms") {
-      const badCfg = validateSmsConfig({ provider: b.provider, sender: b.sender, templates: b.templates, max_attempts: b.max_attempts, backoff_minutes: b.backoff_minutes });
+      const badCfg = validateSmsConfig({ provider: b.provider, sender: b.sender, templates: b.templates, max_attempts: b.max_attempts, backoff_minutes: b.backoff_minutes, local_gateway: b.local_gateway ?? null });
       if (badCfg) throw problems.validation([{ path: "/provider", code: "invalid", message: badCfg }]);
     }
     if (b.secret && !CUSTOM_KEY.test(ck)) {
@@ -186,6 +197,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_save_outbound_channel(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
         ${JSON.stringify(b.templates)}::jsonb, ${b.max_attempts}::int, ${b.backoff_minutes}::int[], ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+    if (ck === "sms" && b.local_gateway !== undefined) {
+      const g = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_save_sms_local_gateway(${JSON.stringify(b.local_gateway)}::jsonb, ${b.reason}::text) AS j`);
+      if (b.to_recipient === undefined) return g[0]!.j;
+    }
     if (b.to_recipient === undefined || CUSTOM_KEY.test(ck)) return r[0]!.j;
     const t = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_set_outbound_to_recipient(${ck}::text, ${b.to_recipient}::boolean, ${b.reason}::text) AS j`);
     return t[0]!.j;
@@ -383,8 +398,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const text = renderMessage(d.templates, d.payload, this.config.appBaseUrl, adapter.maxText);
       const templates: Record<string, string> = {};
       for (const [k, v] of Object.entries(d.templates ?? {})) if (typeof v === "string") templates[k] = v;
+      const localGateway = (d.definition?.local_gateway ?? null) as
+        import("../notifications/sms-local-gateway").SmsLocalGatewayConfig | null;
       return await adapter.send({ to: d.target, text, key: d.id },
-        { provider: d.provider ?? "default", sender: d.sender, templates, max_attempts: 3, backoff_minutes: [1, 5, 30] }, secret);
+        { provider: d.provider ?? "default", sender: d.sender, templates, max_attempts: 3, backoff_minutes: [1, 5, 30], local_gateway: localGateway }, secret);
     } catch (e) {
       return { ok: false, retry: true, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "send failed" };
     }

@@ -1,18 +1,18 @@
 {
  "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
  "summary": {
-  "tables": 872,
+  "tables": 875,
   "staticForeignKeys": 1383,
   "closureForeignKeys": 164,
   "static": {
-   "components": 206,
+   "components": 209,
    "largest": 641,
-   "singletons": 186
+   "singletons": 189
   },
   "runtime": {
-   "components": 176,
+   "components": 179,
    "largest": 683,
-   "singletons": 163
+   "singletons": 166
   }
  },
  "mergedByClosure": [
@@ -1583,6 +1583,27 @@
    ],
    "disposition": "intentional-standalone-domain",
    "reason": "ITSM webhook replay-nonce log keyed by connection (INT-06); append-only, no FK parent"
+  },
+  {
+   "tables": [
+    "payment_transactions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "payments checkout ledger keyed by provider/reference (row 54); written only by its definer doors, no FK parent"
+  },
+  {
+   "tables": [
+    "payment_webhook_events"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "payments signed-webhook event log keyed by provider/event id (row 54); written only by its definer door, no FK parent"
+  },
+  {
+   "tables": [
+    "cat_outbound_channel_provider"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "outbound channel provider catalogue keyed by channel/provider (row 7, ARC-03); migration-written rows read by the save door, no FK parent"
   }
  ]
 }

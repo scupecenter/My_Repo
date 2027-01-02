@@ -71,14 +71,11 @@ export class IntegrationFrameworkController {
   @Post(':key/smoke')
   @HttpCode(200)
   smoke(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.smoke(key, body);
-  }
-
-  /** Smoke Test Gate run: real test + scopes + expiry + webhook checks. */
-  @Post(':key/smoke-test')
-  @HttpCode(200)
-  smokeTest(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.smokeTest(key, body);
+    // {gate: true} = the Smoke Test Gate run (real test + scopes + expiry
+    // + webhook checks); absent/false = the plain smoke checks.
+    const gate = typeof body === 'object' && body !== null
+      && (body as Record<string, unknown>).gate === true;
+    return gate ? this.svc.smokeTest(key, body) : this.svc.smoke(key, body);
   }
 
   /** Enable immediately, only when the Smoke Test Gate passes. */

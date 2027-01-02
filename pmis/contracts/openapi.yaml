@@ -5499,39 +5499,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/connections/{key}/smoke-test:
-    post:
-      tags: [settings]
-      operationId: smokeTestIntegrationConnection
-      summary: Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
-      description: |
-        Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - reason
-              properties:
-                reason:
-                  type: string
-                  minLength: 3
-                  maxLength: 1000
-              additionalProperties: false
-      responses:
-        '200':
-          description: The result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/connections/{key}/activation:
     post:
       tags: [settings]
@@ -5670,7 +5637,7 @@ paths:
       operationId: runConnectorSmokeGate
       summary: Run the Smoke Test Gate (reason, audited)
       description: |
-        0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass.
+        0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass. With `gate: true` in the body it runs the full Smoke Test Gate (real test plus scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on) without enabling; absent or false runs the plain smoke checks. `reason` 3 to 1000 characters.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -8325,9 +8292,13 @@ paths:
       description: |
         0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
         redelivery safe.
+        Kinds payments-stripe / payments-paypal are the signed Stripe/PayPal payment webhooks (row 54): verified by the provider
+        signature over the raw body (stripe-signature HMAC, 5-minute tolerance; PayPal verify-webhook-signature API), never by
+        X-Signature. Unverified = 401, records nothing. Verified events are recorded exactly once by provider + event id; replays answer
+        duplicate: true.
       security: []
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira, payments-stripe, payments-paypal]}}
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
       - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
       requestBody:
@@ -42427,7 +42398,7 @@ paths:
       tags: [settings]
       operationId: saveOutboundChannel
       summary: Save one channel (reason, audited, key write-only)
-      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key. SMS provider `local_http` (row 7) additionally takes `local_gateway` (explicit opt-in, exact allowlisted private/loopback host+port, metadata/public refused), stored on the sms row and audited as `sms_local_gateway_save`.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
       requestBody:
@@ -76728,6 +76699,41 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /integrations/payments/checkout:
+    post:
+      tags: [integrations]
+      operationId: createPaymentsCheckout
+      summary: Create one Stripe PaymentIntent or PayPal order (payments connection, OFF by default)
+      description: |
+        Row 54. SEC-VIDEO14-P4: `admin.settings` is checked before any provider call, and the amount is derived server-side from the payment guard stamp (`server_payable_amount`, capped at the claimed invoice amount) on the canonical invoice (`invoice_entity_id`) with no fallback to a client or registered amount: an unstamped invoice, a guard status other than ok/exception, or a Paid/Cancelled/Disputed invoice is refused; a client `amount_minor` is a claimed value only and is refused on mismatch. The `payments` connection is configured in Settings > Integrations > Connections (template `payments`, sealed secret envelope, OFF by default) and the chosen provider must be enabled there; otherwise 409. Amount is in minor units; no card data is accepted or stored. Stripe answers `client_secret` for payer confirmation with Stripe; PayPal answers `checkout_url` for payer approval on PayPal. The checkout is recorded in `payment_transactions` and audited; `reference` is the idempotency and webhook match key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, invoice_entity_id, reference, reason]
+              additionalProperties: false
+              properties:
+                provider: {type: string, enum: [stripe, paypal]}
+                invoice_entity_id: {type: string, format: uuid, description: 'SEC-VIDEO14-P4: the canonical invoice; the amount is derived server-side from its payment guard stamp only, never trusted from the client; unstamped or Paid invoices are refused.'}
+                amount_minor: {type: integer, minimum: 1, maximum: 100000000, description: 'Optional claimed amount only; refused when it differs from the server-derived amount.'}
+                currency: {type: string, pattern: '^[A-Za-z]{3}$'}
+                reference: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{2,119}$'}
+                description: {type: string, minLength: 1, maxLength: 500}
+                return_url: {type: string, format: uri, pattern: '^https://'}
+                cancel_url: {type: string, format: uri, pattern: '^https://'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The created checkout.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -97880,7 +97886,27 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         enabled: {type: boolean}
-        provider: {type: string, enum: [default, custom], default: default}
+        provider: {type: string, enum: [default, twilio, vonage, local_http, custom], default: default, description: 'sms: default/twilio/vonage/local_http; custom_* channels: custom. local_http is the explicit SMS local-gateway mode (row 7).'}
+        local_gateway:
+          type: object
+          required: [enabled, endpoint, allowlist, auth]
+          additionalProperties: false
+          description: 'SMS local gateway (row 7): explicit opt-in, http only to an exact allowlisted private/loopback host+port; metadata/public refused; saving audited.'
+          properties:
+            enabled: {type: boolean}
+            endpoint: {type: string, maxLength: 500}
+            allowlist:
+              type: array
+              minItems: 1
+              maxItems: 8
+              items:
+                type: object
+                required: [host, port]
+                additionalProperties: false
+                properties:
+                  host: {type: string, minLength: 1, maxLength: 253}
+                  port: {type: integer, minimum: 1, maximum: 65535}
+            auth: {type: string, enum: [bearer, basic]}
         sender: {type: string, maxLength: 100}
         secret: {type: string, minLength: 8, maxLength: 500, description: 'Write-only. Optional on update (kept when absent).'}
         clear_key: {type: boolean, default: false}

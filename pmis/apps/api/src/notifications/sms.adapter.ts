@@ -37,6 +37,12 @@ import {
   type SendInput,
   type SendResult,
 } from "./channel-registry";
+import {
+  sendViaSmsLocalGateway,
+  validateSmsLocalGateway,
+  type LocalGatewayResolver,
+  type LocalGatewayTransport,
+} from "./sms-local-gateway";
 /** The SMS text limit (N-063). */
 export const SMS_MAX_TEXT = 480;
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
@@ -81,6 +87,11 @@ const SENDER_RE = /^(\+[1-9][0-9]{6,14}|[A-Za-z0-9 ]{3,11})$/;
 
 /** The key-shape check for one provider (also used when the key alone is saved). */
 export function validateSmsSecret(provider: string, secret: string): string | null {
+  if (provider === "local_http") {
+    return secret.length >= 8 && secret.length <= 500 && !/\s/.test(secret)
+      ? null
+      : "The local gateway key (8 to 500 characters, no spaces; user:password for basic auth).";
+  }
   if (provider === "vonage") {
     return /^[A-Za-z0-9]{6,32}:[A-Za-z0-9]{8,64}$/.test(secret) ? null : "The key as KEY:SECRET.";
   }
@@ -98,7 +109,11 @@ export function validateSmsSecret(provider: string, secret: string): string | nu
  */
 export function validateSmsConfig(cfg: SmsChannelConfig): string | null {
   if (!cfg || typeof cfg !== "object") return "The SMS settings are missing.";
-  if (cfg.provider !== "default" && cfg.provider !== "twilio" && cfg.provider !== "vonage") return "Unknown SMS provider.";
+  if (cfg.provider !== "default" && cfg.provider !== "twilio" && cfg.provider !== "vonage" && cfg.provider !== "local_http") return "Unknown SMS provider.";
+  if (cfg.provider === "local_http") {
+    const badGateway = validateSmsLocalGateway(cfg.local_gateway);
+    if (badGateway) return badGateway;
+  }
   if (typeof cfg.sender !== "string") return "The sender is missing.";
   if (cfg.sender !== "" && !SENDER_RE.test(cfg.sender)) {
     return "A number in international form or a sender name of 3 to 11 letters and digits.";
@@ -191,12 +206,16 @@ async function sendViaVonage(fetchFn: SmsFetchLike, m: SmsSendInput, cfg: SmsCha
 /** One SMS adapter for the channel: the provider comes from the channel config, so one registration covers both providers. */
 export function createSmsAdapter(
   fetchFn: SmsFetchLike = (url, init) => fetch(url, init) as ReturnType<SmsFetchLike>,
+  localGatewayDeps: { resolve?: LocalGatewayResolver; transport?: LocalGatewayTransport } = {},
 ): SmsProviderAdapter {
   return {
     channel: "sms",
     maxText: SMS_MAX_TEXT,
     validate: (cfg) => validateSmsConfig(cfg),
     validateSecret: (secret) => {
+      // Provider-specific shapes only: the local_http gateway key is
+      // validated with its provider at save time (validateSmsSecret), never
+      // through this provider-less union, or any short string would pass.
       if (validateSmsSecret("twilio", secret) === null || validateSmsSecret("vonage", secret) === null) return null;
       return "The key as ACCOUNT:TOKEN or KEY:SECRET.";
     },
@@ -204,6 +223,7 @@ export function createSmsAdapter(
       if (!secret) return { ok: false, retry: false, error: "no key" };
       if (!cfg.sender) return { ok: false, retry: false, error: "sender not set" };
       if (!smsRecipientOk(m.to)) return { ok: false, retry: false, error: "recipient not valid" };
+      if (cfg.provider === "local_http") return sendViaSmsLocalGateway(m, cfg.sender, cfg.local_gateway, secret, localGatewayDeps);
       if (cfg.provider === "vonage") return sendViaVonage(fetchFn, m, cfg, secret);
       if (cfg.provider === "default" || cfg.provider === "twilio") return sendViaTwilio(fetchFn, m, cfg, secret);
       return { ok: false, retry: false, error: "unknown provider" };

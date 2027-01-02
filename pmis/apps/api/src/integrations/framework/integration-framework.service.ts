@@ -23,6 +23,12 @@ import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
+import { egressGet, egressPost } from '../egress';
+import {
+  createPayPalOrder, createStripePaymentIntent, parsePaymentsSecret, paymentsProbe,
+  verifyPayPalWebhook, verifyStripeWebhook,
+  type PaymentsConfig, type PaymentsEgress, type PaymentsEgressGet,
+} from './payments';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -191,6 +197,12 @@ const configSchema = z.object({
   transcript_enabled: z.boolean().optional(),
   waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  // Payments (row 54): provider switches + PayPal environment; credentials
+  // live only in the sealed secret envelope, never in config.
+  stripe_enabled: z.boolean().optional(),
+  paypal_enabled: z.boolean().optional(),
+  paypal_mode: z.enum(['sandbox', 'live']).optional(),
+  default_currency: z.string().trim().regex(/^[A-Za-z]{3}$/).optional(),
   // Central connector contract (package 1) + KMS/HSM template fields: the
   // template defaults must round-trip through this strict schema on save.
   imposed: z.boolean().optional(),
@@ -224,7 +236,7 @@ const saveBody = z.object({
   clear_secret: z.boolean().default(false),
   reason,
 }).strict();
-const reasonBody = z.object({ reason }).strict();
+const reasonBody = z.object({ reason, gate: z.boolean().optional() }).strict();
 const webhookRenewBody = z.object({ reason, force: z.boolean().default(false) }).strict();
 const previewBody = z.object({
   rows: z.array(z.record(z.string(), z.unknown())).min(1).max(500),
@@ -246,6 +258,9 @@ const callbackBody = z.object({
 @Injectable()
 export class IntegrationFrameworkService extends TickingJobService {
   private readonly itsmLog = new Logger('ItsmSync');
+  /** Payments egress seams (row 54): pinned-https in production, mock HTTP in tests. */
+  paymentsEgress: PaymentsEgress = egressPost;
+  paymentsEgressGet: PaymentsEgressGet = egressGet;
   constructor(
     private readonly doorSvc: DbDoorService,
     @Inject(APP_CONFIG) config: AppConfig,
@@ -291,6 +306,125 @@ export class IntegrationFrameworkService extends TickingJobService {
       }
     }
     return out;
+  }
+
+
+  /** Payments (row 54): the enabled payments connection + unsealed envelope, or a refusal. OFF by default. */
+  private async paymentsConnection(job = false): Promise<{ cfg: PaymentsConfig; secret: ReturnType<typeof parsePaymentsSecret> }> {
+    const c = await this.connectionFor('payments', job);
+    if (c.enabled !== true) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'Payments are switched off. Configure and enable the payments connection in Settings first.' });
+    }
+    const cfg = ((c.config as Json | null) ?? {}) as PaymentsConfig;
+    const secret = parsePaymentsSecret(this.decrypt('payments', c.secret_enc));
+    return { cfg, secret };
+  }
+
+  /**
+   * Create one checkout (Stripe PaymentIntent or PayPal order) for the
+   * signed-in admin caller; recorded in payment_transactions before the
+   * answer returns. No card data is accepted or stored.
+   */
+  async paymentsCheckout(raw: unknown): Promise<Json> {
+    // SEC-VIDEO14-P4: admin.settings is checked BEFORE any provider call, and
+    // the amount is derived server-side from the payment guard stamp on the
+    // canonical invoice record (server_payable_amount, capped at the claimed
+    // invoice amount). There is no fallback to a client or registered amount:
+    // an unstamped invoice, a guard status other than ok/exception, a missing
+    // stamp currency, or a Paid/Cancelled/Disputed invoice is refused. A
+    // client amount_minor is a claimed value only and is refused when it
+    // differs from the derived amount.
+    await this.door(Prisma.sql`SELECT public.payments_checkout_guard() AS j`);
+    const b = parse(z.object({
+      provider: z.enum(['stripe', 'paypal']),
+      invoice_entity_id: z.string().uuid(),
+      amount_minor: z.number().int().min(1).max(100_000_000).optional(),
+      currency: z.string().trim().regex(/^[A-Za-z]{3}$/).optional(),
+      reference: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,119}$/),
+      description: z.string().trim().min(1).max(500).optional(),
+      return_url: httpsUrl.optional(),
+      cancel_url: httpsUrl.optional(),
+      reason,
+    }).strict(), raw);
+    const inv = await this.door(Prisma.sql`
+      SELECT jsonb_build_object(
+        'amount', CASE WHEN r.data ->> 'server_payable_amount' ~ '^[0-9]+([.][0-9]+)?$'
+                        AND r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
+                        AND r.data ->> 'payment_guard_status' IN ('ok', 'exception')
+                        AND nullif(r.data ->> 'server_payable_currency', '') IS NOT NULL
+                       THEN least((r.data ->> 'server_payable_amount')::numeric,
+                                  (r.data ->> 'amount')::numeric) END,
+        'currency', nullif(r.data ->> 'server_payable_currency', ''),
+        'state', r.data ->> 'invoice_state') AS j
+        FROM public.register_records r
+       WHERE r.register_key = 'invoices' AND r.entity_id = ${b.invoice_entity_id}::uuid
+         AND r.is_current AND r.state <> 'voided'
+         AND public.app_region_read(r.is_global, r.region_id)`);
+    const canonical = (inv ?? {}) as { amount?: number | string | null; currency?: string | null; state?: string | null };
+    const derivedMinor = canonical.amount == null ? null : Math.round(Number(canonical.amount) * 100);
+    if (derivedMinor === null || !(derivedMinor > 0) || !canonical.currency
+        || !canonical.state || ['Paid', 'Cancelled', 'Disputed'].includes(canonical.state)) {
+      throw problems.validation([{ path: '/invoice_entity_id', code: 'invoice_not_payable',
+        message: 'The invoice does not exist, is already Paid/Cancelled/Disputed, or has no payment guard stamp.' }]);
+    }
+    if (b.amount_minor !== undefined && b.amount_minor !== derivedMinor) {
+      throw problems.validation([{ path: '/amount_minor', code: 'amount_mismatch',
+        message: `The claimed amount differs from the server-derived payable amount (${derivedMinor} minor units).` }]);
+    }
+    const currency = String(canonical.currency).toUpperCase();
+    if (b.currency !== undefined && b.currency.toUpperCase() !== currency) {
+      throw problems.validation([{ path: '/currency', code: 'currency_mismatch',
+        message: 'The claimed currency differs from the invoice currency.' }]);
+    }
+    const { cfg, secret } = await this.paymentsConnection();
+    if (b.provider === 'stripe' && cfg.stripe_enabled !== true) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'Stripe is switched off in the payments settings.' });
+    }
+    if (b.provider === 'paypal' && cfg.paypal_enabled !== true) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'PayPal is switched off in the payments settings.' });
+    }
+    const input = { ...b, amount_minor: derivedMinor, currency };
+    let result;
+    try {
+      result = b.provider === 'stripe'
+        ? await createStripePaymentIntent(secret, input, this.paymentsEgress)
+        : await createPayPalOrder(secret, cfg, input, this.paymentsEgress);
+    } catch (e) {
+      throw new ProblemException(502, 'internal_error', { detail: e instanceof Error ? e.message : 'The payment provider did not answer.' });
+    }
+    const recorded = await this.door(Prisma.sql`SELECT payments_record_checkout(
+      ${JSON.stringify({ ...result, amount_minor: derivedMinor, currency, reference: b.reference })}::jsonb,
+      ${b.reason}::text) AS j`);
+    return { ...result, amount_minor: derivedMinor, currency, reference: b.reference, recorded };
+  }
+
+  /**
+   * Public payments webhook: signature verified first (Stripe HMAC over the
+   * raw body; PayPal verify API), then recorded idempotently by event id.
+   * An unverified delivery records nothing and answers 401.
+   */
+  async paymentsWebhook(rawProvider: string, rawBody: Buffer | undefined, headers: Record<string, string>): Promise<Json> {
+    const provider = parse(z.enum(['stripe', 'paypal']), rawProvider);
+    if (!rawBody || rawBody.length === 0) {
+      throw new ProblemException(401, 'action_forbidden', { detail: 'Signed webhook required.' });
+    }
+    const { cfg, secret } = await this.paymentsConnection(true);
+    let event: { id: string; type: string; reference: string | null; providerRef: string | null;
+      status: string; amountMinor: number | null; currency: string | null } | null;
+    try {
+      event = provider === 'stripe'
+        ? verifyStripeWebhook(secret.stripe_webhook_secret ?? '', headers['stripe-signature'] ?? '', rawBody)
+        : await verifyPayPalWebhook(secret, cfg, headers, rawBody, this.paymentsEgress);
+    } catch {
+      event = null;
+    }
+    if (!event || !event.id) {
+      throw new ProblemException(401, 'action_forbidden', { detail: 'Webhook signature verification failed.' });
+    }
+    return this.doorJob(Prisma.sql`SELECT payments_webhook_record(
+      ${provider}::text, ${event.id}::text, ${event.type}::text,
+      ${event.reference}::text, ${event.providerRef}::text, ${event.status}::text,
+      ${event.amountMinor}::integer, ${event.currency}::text) AS j`);
   }
 
   /** INT-06 signed inbound webhook: HMAC over nonce+body with the sealed secret; replay refused in DB. */
@@ -903,6 +1037,23 @@ export class IntegrationFrameworkService extends TickingJobService {
       c = await this.connectionFor(key);
     }
     const cfg = (c.config as Json) ?? {};
+    if (key === 'payments') {
+      // Row 54: probe each enabled provider with the sealed envelope; the
+      // generic endpoint probe cannot speak Stripe/PayPal auth.
+      let probe: { ok: boolean; detail: string };
+      try {
+        probe = await paymentsProbe(
+          parsePaymentsSecret(this.decrypt(key, c.secret_enc)), cfg as PaymentsConfig,
+          this.paymentsEgress, this.paymentsEgressGet);
+      } catch (e) {
+        probe = { ok: false, detail: e instanceof Error ? e.message : 'Payments probe failed.' };
+      }
+      const status = probe.ok ? 'ok' : 'auth_failed';
+      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${status}::text,
+        ${probe.detail}::text, ${b.reason}::text) AS j`);
+      return { status, httpStatus: null, latencyMs: 0, detail: probe.detail,
+        checkedAt: new Date().toISOString(), connection: saved };
+    }
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const template = templateById(cfg.template) ?? templateForProvider(c.provider);
     // Embedded / credential-free connectors test internally: ready means the

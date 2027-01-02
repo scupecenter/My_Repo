@@ -72,7 +72,17 @@ export const outboundChannelSchema = z
   .object({
     reason,
     enabled: z.boolean(),
-    provider: z.enum(["default", "twilio", "vonage", "custom"]).default("default"),
+    provider: z.enum(["default", "twilio", "vonage", "local_http", "custom"]).default("default"),
+    /** SMS local gateway (row 7): explicit opt-in definition, stored on the sms row and audited; required for provider local_http. */
+    local_gateway: z.object({
+      enabled: z.boolean(),
+      endpoint: z.string().trim().min(1).max(500),
+      allowlist: z.array(z.object({
+        host: z.string().trim().min(1).max(253),
+        port: z.number().int().min(1).max(65535),
+      }).strict()).min(1).max(8),
+      auth: z.enum(["bearer", "basic"]),
+    }).strict().optional(),
     sender: z.string().trim().max(100).default(""),
     secret: z.string().min(8).max(500).optional(),
     clear_key: z.boolean().default(false),

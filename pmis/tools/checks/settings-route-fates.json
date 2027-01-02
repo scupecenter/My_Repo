@@ -1548,9 +1548,6 @@
     "POST /settings/integrations/connections/{}/smoke": {
       "fate": "ui"
     },
-    "POST /settings/integrations/connections/{}/smoke-test": {
-      "fate": "ui"
-    },
     "POST /settings/integrations/connections/{}/test": {
       "fate": "ui"
     },

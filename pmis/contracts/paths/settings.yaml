@@ -1549,40 +1549,6 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 189
-  /settings/integrations/connections/{key}/smoke-test:
-    post:
-      tags: [settings]
-      operationId: smokeTestIntegrationConnection
-      summary: Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
-      description: |
-        Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - reason
-              properties:
-                reason:
-                  type: string
-                  minLength: 3
-                  maxLength: 1000
-              additionalProperties: false
-      responses:
-        '200':
-          description: The result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 190
   /settings/integrations/connections/{key}/activation:
     post:
@@ -1727,7 +1693,7 @@
       operationId: runConnectorSmokeGate
       summary: Run the Smoke Test Gate (reason, audited)
       description: |
-        0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass.
+        0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass. With `gate: true` in the body it runs the full Smoke Test Gate (real test plus scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on) without enabling; absent or false runs the plain smoke checks. `reason` 3 to 1000 characters.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -15174,7 +15140,7 @@
       tags: [settings]
       operationId: saveOutboundChannel
       summary: Save one channel (reason, audited, key write-only)
-      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key. SMS provider `local_http` (row 7) additionally takes `local_gateway` (explicit opt-in, exact allowlisted private/loopback host+port, metadata/public refused), stored on the sms row and audited as `sms_local_gateway_save`.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
       requestBody:

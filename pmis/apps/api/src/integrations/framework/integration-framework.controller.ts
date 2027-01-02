@@ -28,3 +28,23 @@ export class IntegrationOAuthCallbackController {
     res.redirect(303, `/admin/settings/security/integrations?oauth=${connected ? 'connected' : 'failed'}`);
   }
 }
+
+/**
+ * Payments (row 54): checkout creation for the signed-in admin caller.
+ * The public signed webhook rides the existing sync door
+ * POST /integrations/sync/payments-{stripe,paypal}/webhook (engines guard 10:
+ * reuse an existing door; no new controller route). The connection itself is configured and
+ * enabled in Settings > Integrations > Connections (template `payments`),
+ * OFF by default; no card data is accepted here.
+ */
+@Controller('integrations/payments')
+export class PaymentsController {
+  constructor(private readonly svc: IntegrationFrameworkService) {}
+
+  @Post('checkout')
+  @HttpCode(200)
+  checkout(@Body() body: unknown) {
+    return this.svc.paymentsCheckout(body);
+  }
+
+}

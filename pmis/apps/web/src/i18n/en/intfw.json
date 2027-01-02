@@ -1,5 +1,9 @@
 {
   "intfw": {
+    "payments_title": "Payments (Stripe / PayPal)",
+    "payments_note": "Off by default. Enter the sealed secret envelope JSON (stripe_secret_key, stripe_webhook_secret, paypal_client_id, paypal_client_secret, paypal_webhook_id), enable Stripe or PayPal in config, test, then enable. No card data enters this system.",
+    "payments_checkout": "Create checkout",
+    "payments_webhook": "Signed payment webhook",
     "health": "Health",
     "template": "Connector template",
     "template_none": "— none —",
