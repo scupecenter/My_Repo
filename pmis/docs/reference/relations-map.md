@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1242 migration folders under `pmis/apps/api/prisma/migrations` on main
-(872 persistent tables counted at CREATE TABLE, temp tables and views excluded, 1383 foreign keys, 71 of them dynamic inside DO/EXECUTE/VALUES) by
+Generated from the 1244 migration folders under `pmis/apps/api/prisma/migrations` on main
+(872 persistent tables counted at CREATE TABLE, temp tables and views excluded, 1385 foreign keys, 71 of them dynamic inside DO/EXECUTE/VALUES) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -235,7 +235,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **client_import_runs**: `client_import_rows` (run_id)
 - **clusters**: `sites` (cluster_id)
 - **comments**: `comment_mentions` (comment_id), `comment_reactions` (comment_id), `comments` (parent_id)
-- **company_document_types**: `company_documents` (type_code)
+- **company_document_types**: `company_documents` (type_code), `document_type_placements` (party_type_code)
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
 - **connect_meeting_decisions**: `m365_decision_queue` (decision_id)
@@ -258,7 +258,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **entity_kinds**: `file_sources` (owner_kind), `link_types` (from_kind), `link_types` (to_kind), `record_links` (from_kind), `record_links` (to_kind), `register_field_targets` (target_kind), `register_links` (target_kind), `user_label_links` (kind), `watches` (entity_type)
 - **ext_integration_kinds**: `ext_integration_settings` (kind)
 - **external_assignments**: `external_submissions` (assignment_id)
-- **external_parties**: `company_contacts` (party_id), `company_documents` (party_id), `company_onboarding` (party_id), `company_score_adjustments` (party_id), `company_score_history` (party_id), `daily_plan_rows` (company_party_id), `external_assignments` (party_id), `external_identities` (party_id), `external_invitations` (party_id), `external_parties` (merged_into_party_id), `external_party_contracts` (party_id), `external_portal_audit` (party_id), `external_portal_companies` (party_id), `external_portal_date_requests` (party_id), `external_portal_download_links` (party_id), `external_portal_members` (party_id), `external_teams` (party_id), `pmo_funding_sources` (funder_party_id), `register_records` (external_party_id), `snags` (responsible_party_id), `task_delay_periods` (external_party_id), `task_instances` (external_party_id), `vendor_scorecards` (party_id), `vendor_sla_deductions` (party_id), `vendor_sla_rules` (party_id), `warehouse_item_suppliers` (supplier_party_id), `wh_rma` (supplier_party_id)
+- **external_parties**: `company_contacts` (party_id), `company_documents` (party_id), `company_onboarding` (party_id), `company_score_adjustments` (party_id), `company_score_history` (party_id), `daily_plan_rows` (company_party_id), `document_slots` (party_id), `external_assignments` (party_id), `external_identities` (party_id), `external_invitations` (party_id), `external_parties` (merged_into_party_id), `external_party_contracts` (party_id), `external_portal_audit` (party_id), `external_portal_companies` (party_id), `external_portal_date_requests` (party_id), `external_portal_download_links` (party_id), `external_portal_members` (party_id), `external_teams` (party_id), `pmo_funding_sources` (funder_party_id), `register_records` (external_party_id), `snags` (responsible_party_id), `task_delay_periods` (external_party_id), `task_instances` (external_party_id), `vendor_scorecards` (party_id), `vendor_sla_deductions` (party_id), `vendor_sla_rules` (party_id), `warehouse_item_suppliers` (supplier_party_id), `wh_rma` (supplier_party_id)
 - **external_teams**: `external_team_specializations` (team_id)
 - **field_definitions**: `field_list_values` (field_id), `field_permissions` (field_id), `master_columns` (source_field_id)
 - **field_form_submissions**: `field_form_photos` (submission_id), `field_form_qc_points` (rework_of_submission_id), `field_form_qc_points` (submission_id)
