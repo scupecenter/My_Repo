@@ -47,13 +47,15 @@ export function ScanConnectors() {
     }
   }, []);
   const { mutateAsync: readMutate } = read;
+  const load = useCallback(async () => {
+    const [scanState, vtState] = await Promise.all([readMutate(SCAN_KEY), readMutate(VT_KEY)]);
+    apply(scanState); apply(vtState);
+  }, [apply, readMutate]);
   useEffect(() => {
     let live = true;
-    Promise.all([readMutate(SCAN_KEY), readMutate(VT_KEY)])
-      .then(([scanState, vtState]) => { if (live) { apply(scanState); apply(vtState); } })
-      .catch(() => { if (live) setMessage(t("scanconn.load_failed")); });
+    load().catch(() => { if (live) setMessage(t("scanconn.load_failed")); });
     return () => { live = false; };
-  }, [apply, readMutate, t]);
+  }, [load, t]);
 
   const loadDeliveries = async (next?: string) => {
     try {

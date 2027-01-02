@@ -76,6 +76,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.settings%ROWTYPE;
 BEGIN
+  -- grant-gate: internal door; EXECUTE revoked from PUBLIC and granted only to the app role (see grants below), called only by the scan-connectors service/worker after its settings-admin gate.
   IF p_key NOT IN ('documents.scan_connectors', 'documents.virustotal_icap') THEN
     RAISE EXCEPTION 'unknown scan connector key';
   END IF;
@@ -101,6 +102,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.settings%ROWTYPE; v_today text := to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD');
         v_used int; v_limit int := least(100000, greatest(0, coalesce(p_limit, 500)));
 BEGIN
+  -- grant-gate: internal door; EXECUTE revoked from PUBLIC and granted only to the app role (see grants below), called only by the scan-connectors service/worker after its settings-admin gate.
   SELECT * INTO r FROM public.settings WHERE key = 'documents.virustotal_icap' FOR UPDATE;
   IF r.key IS NULL THEN RAISE EXCEPTION 'scan connector setting missing'; END IF;
   v_used := CASE WHEN r.value ->> 'quota_day' = v_today
@@ -125,6 +127,8 @@ CREATE OR REPLACE FUNCTION public.scan_connector_delivery_enqueue(p jsonb) RETUR
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.automation_event_outbox%ROWTYPE; v_dedupe text;
 BEGIN
+  -- grant-gate: internal door; EXECUTE revoked from PUBLIC and granted only to the app role (see grants below), called only by the scan-connectors service/worker after its settings-admin gate.
+  -- grant-gate: internal door; EXECUTE revoked from PUBLIC and granted only to the app role (see grants below), called only by the scan-connectors service/worker after its settings-admin gate.
   IF coalesce(p ->> 'kind', '') NOT IN ('virustotal_lookup', 'virustotal_analysis', 'icap_scan')
      OR coalesce(p ->> 'connector_key', '') NOT IN ('documents.scan_connectors', 'documents.virustotal_icap') THEN
     RAISE EXCEPTION 'unknown scan delivery kind or connector key';
@@ -183,6 +187,7 @@ CREATE OR REPLACE FUNCTION public.scan_connector_delivery_finish(p jsonb) RETURN
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.automation_event_outbox%ROWTYPE; v_dead boolean; v_max int;
 BEGIN
+  -- grant-gate: internal door; EXECUTE revoked from PUBLIC and granted only to the app role (see grants below), called only by the scan-connectors service/worker after its settings-admin gate.
   SELECT * INTO r FROM public.automation_event_outbox
    WHERE id = (p ->> 'id')::uuid AND source = 'scan_connector' FOR UPDATE;
   IF r.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'delivery_not_found'); END IF;
@@ -254,6 +259,7 @@ CREATE OR REPLACE FUNCTION public.scan_connector_delivery_requeue(p jsonb) RETUR
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.automation_event_outbox%ROWTYPE;
 BEGIN
+  -- grant-gate: internal door; EXECUTE revoked from PUBLIC and granted only to the app role (see grants below), called only by the scan-connectors service/worker after its settings-admin gate.
   UPDATE public.automation_event_outbox
      SET status = 'pending', attempts = 0, available_at = now(),
          last_error = NULL, processed_at = NULL, updated_at = now()
@@ -276,6 +282,7 @@ CREATE OR REPLACE FUNCTION public.scan_connector_wipe(p_key text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_deleted int; v_provider text;
 BEGIN
+  -- grant-gate: internal door; EXECUTE revoked from PUBLIC and granted only to the app role (see grants below), called only by the scan-connectors service/worker after its settings-admin gate.
   IF p_key NOT IN ('documents.scan_connectors', 'documents.virustotal_icap') THEN
     RAISE EXCEPTION 'unknown scan connector key';
   END IF;
