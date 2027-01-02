@@ -7,6 +7,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
@@ -49,12 +50,13 @@ export class ErpIntegrationService extends TickingJobService {
 
   constructor(
     db: DbService,
+    dbDoor: DbDoorService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     private readonly erpSync: ErpSyncPort,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
-    super(db, "erp-integrations", config, TICK_MS);
+    super(db, dbDoor, "erp-integrations", config, TICK_MS);
   }
 
   private key(): Buffer {
@@ -445,7 +447,7 @@ export class ErpIntegrationService extends TickingJobService {
         });
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_health"));
-          await tx.$queryRaw(Prisma.sql`UPDATE integration_links SET health = ${JSON.stringify(h)}::jsonb, updated_at = now() WHERE id = ${run.link_id}::uuid`);
+          await tx.$queryRaw(Prisma.sql`SELECT integration_link_health_store(${run.link_id}::uuid, ${JSON.stringify(h)}::jsonb) AS stored`);
         });
         await this.finish(run.id, "ok", { health: true }, null);
       } else if (run.kind === "pull" || run.kind === "reconciliation") {

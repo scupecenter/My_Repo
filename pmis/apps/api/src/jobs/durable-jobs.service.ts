@@ -9,6 +9,7 @@ import { DbCallService } from '../db/db-call.service';
 import type { Tx } from '../db/tx';
 import { applyContext, jobContext } from '../common/context';
 import { parse } from '../common/zod';
+import { sealVaultLocked } from '../trust/trust-seal';
 import { currentTrace, outgoingTraceparent, parseTraceparent, withSpan, type TraceParent } from '../common/otel-trace';
 
 /**
@@ -298,6 +299,15 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
       ${result === undefined ? null : JSON.stringify(result)}::jsonb) AS j`);
   }
 
+  /** ARC-06: pause one claimed job without burning an attempt (9999997
+   * durable_job_release): back to pending after the delay with the visible
+   * reason in last_error, attempts decremented by the claim's increment. */
+  release(job: ClaimedJob, reason: string, delaySeconds = 300): Promise<{ applied: boolean; status?: string }> {
+    return this.workerDoor(Prisma.sql`SELECT durable_job_release(
+      ${job.id}::uuid, ${job.claimToken}::uuid, ${reason.slice(0, 500)}::text,
+      ${delaySeconds}::integer) AS j`);
+  }
+
   fail(job: ClaimedJob, error: unknown): Promise<{ applied: boolean; status?: string; run_at?: string }> {
     const message = error instanceof Error ? error.message : String(error);
     return this.workerDoor(Prisma.sql`SELECT durable_job_fail(
@@ -393,6 +403,21 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
         }, (this.settings.lease_seconds * 1000) / 3);
         beat.unref();
         try {
+          const result = await handler(job);
+          if (await this.complete(job, result)) out.succeeded += 1; else out.lost += 1;
+        } catch (e) {
+          // ARC-06: a locked seal vault pauses the job with a visible reason
+          // instead of using up attempts until an admin unlocks it.
+          const msg = e instanceof Error ? e.message : String(e);
+          if (sealVaultLocked() && /seal vault is locked|unlock it in Settings/i.test(msg)) {
+            const rel = await this.release(job, 'seal vault locked: paused until an admin unlocks it in Settings > Security > Trust').catch(() => ({ applied: false }));
+            if (!rel.applied) out.lost += 1; else out.failed += 1;
+            return;
+          }
+          const marked: { applied: boolean; status?: string } = await this.fail(job, e).catch(() => ({ applied: false }));
+          if (!marked.applied) out.lost += 1;
+          else if (marked.status === 'dead') out.dead += 1;
+          else out.failed += 1;
           // Item 79: resume the enqueueing trace; the span links the job
           // (and, when it dead-letters, the dead-letter item, same id).
           await withSpan(`queue process ${job.kind}`, {

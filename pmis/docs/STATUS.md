@@ -1691,7 +1691,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | MSG-1-GAP6 | Carried by open PR | #1916 #2005 #2006 #2007 open |
 | MSG-1-GAP7 | Carried by open PR | #2008 open |
 | MSG-1-GAP8 | Carried by open PR | #1913 open |
-| MUSE-LOCAL-9 | In progress |  |
+| LOCAL-9 | In progress |  |
 | N-001 | Done |  |
 | N-002 | Done |  |
 | N-003 | Carried by open PR | #707 open |

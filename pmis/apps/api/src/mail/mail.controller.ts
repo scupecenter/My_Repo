@@ -84,15 +84,21 @@ export class HealthController {
         on('check_migrations') ? this.checks.migrations().catch(() => 'unmanaged' as const) : Promise.resolve('disabled' as const),
       ]);
       const pdf = on('check_pdf') ? await this.checks.pdf() : 'disabled' as const;
+      // ARC-06: seal vault word (ok/locked), never detail; a locked vault degrades.
+      const seal = this.checks.seal();
+      const trust = this.checks.trust();
       // Item 79: SLO burn state as one word; 'disabled' while the flag is off.
       const slo = await this.db.client.$queryRaw<{ w: string }[]>(
         Prisma.sql`SELECT slo_health_word() AS w`).then((r) => r[0]?.w ?? 'disabled').catch(() => 'disabled');
       const degraded = mail === 'failing' || integrity === 'broken'
         || (integrity === 'unknown' && cfg.integrity_unknown_degraded === true)
+        || jobs === 'failing' || storage === 'failing' || migrations === 'behind' || seal === 'locked' || trust === 'missing';
+      return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf, seal, trust } };
         || jobs === 'failing' || storage === 'failing' || migrations === 'behind' || slo === 'breached';
       return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf, slo } };
     } catch {
       res.status(503);
+      return { status: 'down', checks: { database: 'down', migrations: 'unknown', storage: 'unknown', mail: 'unknown', integrity: 'unknown', jobs: 'unknown', pdf: 'unknown', seal: 'unknown', trust: 'unknown' } };
       return { status: 'down', checks: { database: 'down', migrations: 'unknown', storage: 'unknown', mail: 'unknown', integrity: 'unknown', jobs: 'unknown', pdf: 'unknown', slo: 'unknown' } };
     }
   }

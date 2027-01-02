@@ -5,9 +5,9 @@ import { login } from './helpers';
 // Accessibility gate (axe-core): the main screens, EN/light and AR/dark, against the mock layer. The test fails on violations of impact
 // "moderate", "serious" or "critical" (engines batch 3/3); "minor" is printed in the log and does not fail. Each failure names the rule, the count and
 // the first selectors so it can be fixed without a rerun. Tags: WCAG 2.0 and 2.1 level A and AA.
-// Known issue, not fixed here: the header row of the virtual lists carries role="row" outside a grid (Sites). It is listed so the gate stays on for every
-// other rule and every other screen; remove the entry when the list header is rebuilt on a real grid.
-const KNOWN = new Set(['aria-required-parent']);
+// No known-issue exemptions: the virtual-list header (Sites) renders
+// presentation roles over its list rows (HeaderRow plain), so
+// aria-required-parent passes like every other rule.
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 async function scan(page: Page, name: string, into?: string[]) {
@@ -18,7 +18,7 @@ async function scan(page: Page, name: string, into?: string[]) {
   const violations = [...res.violations, ...scrollRes.violations.filter((v) => !res.violations.some((x) => x.id === v.id))];
   const soft = violations.filter((v) => v.id !== 'scrollable-region-focusable' && v.impact === 'minor');
   if (soft.length) console.log(`a11y ${name}: ${soft.length} minor: ${soft.map((v) => `${v.id}(${v.nodes.length})`).join(', ')}`);
-  const hard = violations.filter((v) => (v.id === 'scrollable-region-focusable' || v.impact === 'moderate' || v.impact === 'serious' || v.impact === 'critical') && !KNOWN.has(v.id));
+  const hard = violations.filter((v) => (v.id === 'scrollable-region-focusable' || v.impact === 'moderate' || v.impact === 'serious' || v.impact === 'critical'));
   const report = hard.map((v) => `${v.impact} ${v.id} x${v.nodes.length}: ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n    ')}`);
   if (into) { into.push(...report.map((r) => `[${name}] ${r}`)); return; }
   expect(report, `${name}\n${report.join('\n')}`).toEqual([]);

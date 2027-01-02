@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from './unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -53,21 +54,19 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.cycle('security_alerts', ALERT_EVERY_MS, 'alert_cadence_minutes', 60_000,
       async () => { await this.evaluateAlerts(); await this.escalateClientErrors(); await this.checkApiPerfRegression(); });
     this.cycle('log_purge', PURGE_EVERY_MS, 'purge_interval_hours', 3600_000, () => this.purgeAll());
-    const w = setInterval(() => void gated(this.db, 'historical_waiver_expire', () => this.expireHistoricalWaiver()), ALERT_EVERY_MS);
+    unifiedScheduler.register('historical_waiver_expire', ALERT_EVERY_MS, () => gated(this.db, 'historical_waiver_expire', () => this.expireHistoricalWaiver()));
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
-    const dp = setInterval(() => void gated(this.db, 'daily_plan', () => this.dailyPlanTick()), ALERT_EVERY_MS);
+    unifiedScheduler.register('daily_plan', ALERT_EVERY_MS, () => gated(this.db, 'daily_plan', () => this.dailyPlanTick()));
     // 0240: the backup check (alert `backup_missing`, one alert a day; the dedup key makes every run after the first of the day a no-op)
     this.cycle('backup_check', BACKUP_CHECK_EVERY_MS, 'backup_check_hours', 3600_000, () => this.backupMissingCheck());
     setTimeout(() => void gated(this.db, 'backup_check', () => this.backupMissingCheck()), 120_000).unref();
-    dp.unref();
-    this.timers.push(dp);
-    w.unref();
-    this.timers.push(w);
     setTimeout(() => void gated(this.db, 'log_purge', () => this.purgeAll()), 60_000).unref();
   }
 
   onModuleDestroy(): void {
-    for (const t of this.timers) { clearInterval(t); clearTimeout(t); }
+    unifiedScheduler.unregister('historical_waiver_expire');
+    unifiedScheduler.unregister('daily_plan');
+    for (const t of this.timers) { clearTimeout(t); }
     this.timers = [];
   }
 
@@ -112,12 +111,24 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
         attributes: { 'messaging.system': 'job_registry', 'app.job.name': name },
       }, () => this.db.client.$transaction(async (tx) => {
         await this.context(tx, name);
+        // Publish the job transaction as the ambient one: a pass that calls a
+        // service reading through DbService.tx (alert_rules -> dashboard KPI
+        // values) must run inside this transaction with the job context, not
+        // on the plain client with no actor and no job_name.
+        return this.db.runIn(tx, () => fn(tx), jobContext(name));
+      }, { maxWait: 10_000, timeout: 300_000 });
         return fn(tx);
       }, { maxWait: 10_000, timeout: 300_000 }));
       await this.finish(id, 'ok', n, null);
       return n;
     } catch (e) {
-      const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      const meta = (e as { meta?: { message?: string; driverAdapterError?: { message?: string } } } | null)?.meta;
+      // The first line of a Prisma error is only "Invalid `prisma.$queryRaw()`
+      // invocation:": record the database message itself, never that header.
+      const lines = e instanceof Error
+        ? e.message.split('\n').map((l) => l.trim()).filter((l) => l && !/^Invalid `prisma\./.test(l))
+        : [];
+      const msg = (meta?.driverAdapterError?.message ?? meta?.message ?? lines.join(' ') ?? '').slice(0, 500) || 'failed';
       await this.finish(id, 'failed', null, msg);
       await this.alertFailure(name, msg);
       return null;
@@ -128,7 +139,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   private async alertFailure(name: string, msg: string): Promise<void> {
     if (name === 'security_alerts') return; // the alert job itself: its failure is in job_runs and the System Log; raising from it could loop
     try {
-      await this.db.client.$executeRaw(Prisma.sql`SELECT job_failed_alert(${name}::text, ${msg}::text)`);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext(name));
+        await tx.$executeRaw(Prisma.sql`SELECT job_failed_alert(${name}::text, ${msg}::text)`);
+      });
     } catch (e) {
       this.log.warn(`job failure alert failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
     }

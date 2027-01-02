@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
@@ -7,6 +8,8 @@ import { DbCallService } from "../db/db-call.service";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "./jira-sync.providers";
 import { jiraRunSchema } from "./jira-sync.schema";
+import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../common/pinned-https";
 import { privateDestinationTransport } from "../common/private-destinations";
 import { makeVault } from "../common/secret-vault";
@@ -23,14 +26,13 @@ interface JiraConfig {
 
 /**
  * FT-42 (contract 0.15.7230): the Jira sync, off by default (system-values group `jira`). The connection (base URL, user, API token, project key)
- * comes from the environment, never the database. One-way inbound: the job reads the issues of the configured project and mirrors them in
- * jira_issues (migration 7230). The doors need admin.settings; the job_runs row `jira_sync` is the run record. Fixed env host, https only,
- * no redirect, a timeout; a failure leaves the old mirror in place.
+ * comes from the sealed Settings integration connection (INT-14), never the environment. One-way inbound: the job reads the issues of the configured project and mirrors them in
+ * jira_issues (migration 7230). The doors need admin.settings; the job_runs row `jira_sync` is the run record. Settings host, https only,
+ * pinned to the validated addresses (ARC-18, no DNS-rebinding window), no redirect, a timeout; a failure leaves the old mirror in place.
  */
 @Injectable()
 export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("jira-sync");
-  private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private busy: Promise<unknown> | null = null;
 
@@ -39,17 +41,16 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly ext: ExternalIntegrationsService,
   ) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
-    this.timer.unref();
+    unifiedScheduler.register('jira_sync', TICK_MS, () => this.tick());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('jira_sync');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -69,12 +70,13 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.jiraConfig();
+    const owner = await this.ext.jiraOwnerConnection().catch(() => ({ enabled: false, baseUrl: null, email: null, token: null, projectKey: null }));
     const r = await this.db.rows<{ j: unknown }>(Prisma.sql`SELECT jira_sync_info_json() AS j`);
     return {
       ...cfg,
-      connected: Boolean(this.config.jira?.baseUrl && this.config.jira?.email && this.config.jira?.token && this.config.jira?.projectKey),
-      base_url: this.config.jira?.baseUrl ?? null,
-      project_key: this.config.jira?.projectKey ?? null,
+      connected: Boolean(owner.baseUrl && owner.token && owner.projectKey),
+      base_url: owner.baseUrl,
+      project_key: owner.projectKey,
       mirror: r[0]!.j,
     };
   }
@@ -108,12 +110,20 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   /** One fetch of the configured project. Returns the issues, or null when Jira did not answer as expected. Never throws. */
   async fetchIssues(): Promise<JiraIssue[] | null> {
-    const j = this.config.jira;
-    if (!j?.baseUrl || !j.email || !j.token || !j.projectKey) return null;
+    const j = await this.ext.jiraOwnerConnection().catch((e: unknown) => { this.log.error(`jira owner connection read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
+    if (!j?.baseUrl || !j.token || !j.projectKey) return null;
     const cfg = await this.jiraConfig().catch(() => null);
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {
+      // ARC-18: the token rides this request, so the name is resolved once,
+      // every address validated, and the socket pinned to those addresses.
+      const resolved = await resolveWebhookUrl(url);
+      if ("error" in resolved) return null;
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: "GET",
+        timeoutMs: TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
+        headers: { accept: "application/json", authorization: jiraAuthHeader(j.email ?? '', j.token), "user-agent": USER_AGENT },
       // INT-04: pinned transport (no bare fetch); an on-premise Jira opens
       // only through an admin-approved security.private_destinations row
       // (kind 'jira', optional CA/mTLS), metadata/link-local always refused.
@@ -123,13 +133,12 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
       const transport = privateDestinationTransport(pd[0]?.value, url, "jira", new Date(),
         (enc) => { try { return makeVault(this.config.fileEnc).decrypt("security.private_destination_mtls", enc); } catch { return null; } });
       const resolved = await resolveWebhookUrl(url, transport);
-      if ("error" in resolved) return null;
-      const res = await requestPinnedHttpsBody(resolved.target, {
         method: "GET", timeoutMs: TIMEOUT_MS, maxResponseBytes: 4_000_000,
         ca: transport?.ca, mtls: transport?.mtls,
         headers: { accept: "application/json", authorization: jiraAuthHeader(j.email, j.token), "user-agent": USER_AGENT },
       });
       if (res.status !== 200) return null;
+      return parseJiraSearch(JSON.parse(res.body.toString("utf8")), j.projectKey);
       return parseJiraSearch(JSON.parse(res.body.toString("utf8")) as unknown, j.projectKey);
     } catch {
       return null;

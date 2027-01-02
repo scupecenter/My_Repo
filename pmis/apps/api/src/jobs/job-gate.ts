@@ -1,4 +1,6 @@
 import type { DbService } from '../db/db.service';
+import { Prisma } from '../generated/prisma/client';
+import type { DbDoorService } from '../platform/db-door';
 
 /**
  * Report2 A2 (migration 8040): the one gate every background loop asks before a scheduled pass, and the canonical list of
@@ -25,22 +27,27 @@ export const JOB_REGISTRY_CODES = [
   'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff', 'ai_retention', 'pmo_ticks', 'ai_ask_memory', 'pmo_report_schedules',
   'task_due', 'ext_sync', 'jira_sync', 'erp_sync', 'approval_escalation', 'm365_files', 'notifications_retention', 'zoom_sync',
   'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention', 'ai48_triggers', 'steering_committee',
+  'automation_event_bus', 'automation_reliability', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor', 'field_assignment_lifecycle', 'plc_governance', 'pmo_control_tower', 'asset_decommission', 'material_replenishment',
+  'teams_dispatch', 'slack_dispatch', 'mobile_push', 'inbound_pull', 'om_connector', 'connector_retry', 'itsm_sync', 'mailbox_sync', 'ai_eval_scheduled',
   'automation_event_bus', 'automation_reliability', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor', 'slo_evaluator', 'field_assignment_lifecycle', 'material_replenishment',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
 const FAIL_CLOSED_LOOP_CODES = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus', 'automation_reliability', 'asset_decommission', 'inbound_pull', 'om_connector', 'connector_retry', 'itsm_sync', 'mailbox_sync', 'ai_eval_scheduled']);
 const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus', 'automation_reliability', 'slo_evaluator']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
  * safety loop); seeded-OFF codes fail closed (only an explicit on row runs them). Never throws.
  */
-export async function jobEnabled(db: DbService, code: JobRegistryCode): Promise<boolean> {
+export async function jobEnabled(db: DbService | DbDoorService, code: JobRegistryCode): Promise<boolean> {
   const failClosed = SEEDED_OFF_CODES.has(code);
   try {
-    const r = await db.client.$queryRaw<{ on: boolean | null }[]>`SELECT job_enabled(${code}) AS "on"`;
+    const r = 'clientRows' in db
+      ? await db.clientRows<{ on: boolean | null }>(Prisma.sql`SELECT job_enabled(${code}) AS "on"`)
+      : await db.client.$queryRaw<{ on: boolean | null }[]>`SELECT job_enabled(${code}) AS "on"`;
     const on = r[0]?.on;
     if (typeof on === 'boolean') return on;
     return !failClosed;
@@ -64,7 +71,7 @@ export function singleOperationKey(code: JobRegistryCode): number {
  * the pass is skipped rather than run unlocked. Returns true only when the pass ran.
  */
 export async function gated(
-  db: DbService,
+  db: DbService | DbDoorService,
   code: JobRegistryCode,
   pass: () => Promise<unknown>,
   enabledCheck: (code: JobRegistryCode) => Promise<boolean> = (c) => jobEnabled(db, c),
@@ -74,13 +81,17 @@ export async function gated(
   // asks on the plain client. Either way the registry switch decides first.
   if (!(await enabledCheck(code))) return false;
   let ran = false;
+  const run = async (): Promise<void> => { ran = true; await pass(); };
   try {
-    await db.client.$transaction(async (tx) => {
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(${singleOperationKey(code)}::bigint) AS ok`;
-      if (!lock[0]?.ok) return;
-      ran = true;
-      await pass();
-    }, { maxWait: 10_000, timeout: 1_800_000 });
+    if ('withAdvisoryLock' in db) {
+      await db.withAdvisoryLock(singleOperationKey(code), run);
+    } else {
+      await db.client.$transaction(async (tx) => {
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(${singleOperationKey(code)}::bigint) AS ok`;
+        if (!lock[0]?.ok) return;
+        await run();
+      }, { maxWait: 10_000, timeout: 1_800_000 });
+    }
   } catch (e) {
     if (ran) throw e;
     return false;

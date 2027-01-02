@@ -1,4 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -109,7 +110,6 @@ interface ExcelSecurityJson extends ExcelSecuritySettings {
 export class ImportsSettingsService implements OnModuleInit {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  private refreshTimer: ReturnType<typeof setInterval> | undefined;
 
   /** The engine's process cache starts from the stored settings and re-reads them every 30 seconds, so a change saved on another instance applies here too. */
   async onModuleInit(): Promise<void> {
@@ -120,8 +120,7 @@ export class ImportsSettingsService implements OnModuleInit {
       } catch { /* before migration 10910 the defaults apply */ }
     };
     await refresh();
-    this.refreshTimer = setInterval(() => { void refresh(); }, 30_000);
-    this.refreshTimer.unref?.();
+    unifiedScheduler.register('imports_settings_refresh', 30_000, () => refresh());
   }
 
   private who(id: string | null) {

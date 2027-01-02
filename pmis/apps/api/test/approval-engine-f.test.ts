@@ -230,7 +230,7 @@ describe('approval engine (9920)', () => {
       // cannot fit this test's limit and say nothing about this loop. The
       // hourly wiring itself is pinned on the source below.
       const jobsSource = readFileSync(resolve(process.cwd(), 'src/jobs/jobs.service.ts'), 'utf8');
-      expect(jobsSource).toContain('const approvalEscalation = await this.approvalEscalationTick();');
+      expect(jobsSource).toContain('const approvalEscalation = await this.escalationEngine();');
       const task2 = await makeTask(db, site, 'A4', 'in_approval');
       await db.query(
         `UPDATE task_instances SET ball_in_court_user_id = $1, updated_at = now() - interval '30 days' WHERE id = $2`,

@@ -1,0 +1,23 @@
+{
+  "privdest": {
+    "title": "Private destinations",
+    "note": "Admin-approved on-premise hosts/CIDRs for outbound connectors, by kind, port, CA/mTLS, owner and expiry. Empty: private addresses stay refused; metadata/link-local are always refused.",
+    "empty": "No private destination is approved.",
+    "host": "Host / IP / CIDR",
+    "port": "Port",
+    "kinds": "Connector kinds (comma-separated)",
+    "owner": "Owner",
+    "expires": "Expires",
+    "ca": "CA PEM",
+    "mtls_cert": "mTLS certificate PEM",
+    "mtls_key": "mTLS private key (sealed on save)",
+    "mtls_key_set": "set",
+    "test": "Test",
+    "test_ok": "Test passed",
+    "test_fail": "Test failed",
+    "test_host": "Enter a host or IP first (a CIDR row is tested through its connector).",
+    "remove": "Remove",
+    "add": "Add destination",
+    "reason": "Reason"
+  }
+}

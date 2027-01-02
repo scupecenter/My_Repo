@@ -8,8 +8,6 @@
  * builds from the same configuration. Whether a scan is required and what
  * a failure means stay functional settings (imports.excel_security).
  */
-/** Structural twin of config/config ScanConfig (kept local so common/
- * never imports config/ and no import cycle forms). */
 export interface ScanConfig {
   mode: 'off' | 'clamd';
   socket?: string;
@@ -18,6 +16,8 @@ export interface ScanConfig {
   timeoutMs: number;
   onFailure: 'fail_closed' | 'fail_open';
 }
+/** Structural twin of config/config ScanConfig (kept local so common/
+ * never imports config/ and no import cycle forms). */
 
 let scan: ScanConfig = { mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 120_000, onFailure: 'fail_closed' };
 

@@ -2,6 +2,7 @@ import { AlertTriangle, CalendarClock, Eye, Inbox } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMyDay } from '@/api/myDay';
+import { useMyDayPmo } from '@/api/pmoTail';
 import { useUiFeatures } from '@/api/uiFeatures';
 
 /**
@@ -12,6 +13,7 @@ export function MyDayStrip() {
   const { t } = useTranslation();
   const on = useUiFeatures().my_day?.enabled !== false;
   const q = useMyDay(on);
+  const pmo = useMyDayPmo();
   if (!on || !q.data) return null;
   const d = q.data;
   const items = [
@@ -29,6 +31,15 @@ export function MyDayStrip() {
           <b className={`text-lg ${tone}`}>{n}</b>
         </Link>
       ))}
+      {/* PMO-20: benefit reviews due + my overdue risk responses, live sources. */}
+      <Link to="/pmo/benefits" data-testid="my-day-benefit-reviews" className="card flex items-center gap-2 p-3 hover:bg-hover">
+        <CalendarClock size={18} aria-hidden /><span className="min-w-0 flex-1 truncate text-sm">{t('pmoTail.benefit_reviews')}</span>
+        <b className="text-lg">{Array.isArray((pmo.data?.benefit_reviews as { items?: unknown[] })?.items) ? ((pmo.data?.benefit_reviews as { items: unknown[] }).items.length) : 0}</b>
+      </Link>
+      <Link to="/pmo/risks" data-testid="my-day-risk-escalations" className="card flex items-center gap-2 p-3 hover:bg-hover">
+        <AlertTriangle size={18} aria-hidden /><span className="min-w-0 flex-1 truncate text-sm">{t('pmoTail.risk_escalations')}</span>
+        <b className="text-lg">{Array.isArray(pmo.data?.risk_escalations) ? (pmo.data.risk_escalations as unknown[]).length : 0}</b>
+      </Link>
     </nav>
   );
 }
