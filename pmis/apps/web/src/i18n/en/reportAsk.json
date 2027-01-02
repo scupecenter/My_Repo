@@ -1,0 +1,22 @@
+{
+  "reportAsk": {
+    "open": "Ask Ask",
+    "contextual": "Ask about this report",
+    "hint": "Ask is here in Report Center, tables and reports; it does not block your work.",
+    "title": "Ask about this report",
+    "close": "Close Ask",
+    "question": "Your question",
+    "placeholder": "e.g. How many records by state?",
+    "submit": "Ask",
+    "failed": "Ask could not answer from the data you may read.",
+    "plan": "Query plan (the executed plan)",
+    "chart": "Chart",
+    "drill": "Drill down",
+    "draft": "Report draft",
+    "version": "version",
+    "filterColumn": "Filter column",
+    "filterValue": "Filter value",
+    "columns": "Columns",
+    "askOff": "The shared Ask is off; this preview comes from the draft definition alone."
+  }
+}

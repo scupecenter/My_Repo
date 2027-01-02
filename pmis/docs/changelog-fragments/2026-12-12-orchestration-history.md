@@ -1,0 +1,1 @@
+- Orchestration screen gains run history and a dead-letter (failed runs) view over job_runs, bilingual, read-only with replay through the owning engine door.

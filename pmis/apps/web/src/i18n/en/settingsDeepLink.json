@@ -1,0 +1,9 @@
+{
+  "settingsDeepLink": {
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copySection": "Copy link to this section",
+    "noAccess": "You do not have access to this setting.",
+    "noAccessNote": "Ask a System Admin for access. The setting itself is not shown here."
+  }
+}
