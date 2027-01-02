@@ -14,7 +14,8 @@
 --      next issued version carries the sheet "Excel workbook". tpl_sync then issues that
 --      version at once; the retired sheet name is accepted on upload and converted.
 --   3. Alias views. excel_columns reads the stored column catalogue and
---      excel_values reads the stored values view, so application code names only
+--      excel_values reads the stored values view, both security_invoker and read-only
+--      (SELECT only) for the application role, so application code names only
 --      the Excel workbook names. The stored objects keep their names: applied migrations,
 --      grants, policies and triggers that bind them are history and are not rewritten.
 --      The stored template kind, batch source and export job kind likewise stay as the
@@ -38,11 +39,13 @@ BEGIN
   FOR r IN SELECT p.oid, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = 'public' AND p.prokind = 'f'
               AND (position('''TPL-MASTER''' IN p.prosrc) > 0
-                   OR (p.proname LIKE '%master%' AND position('''Master''' IN p.prosrc) > 0)
+                   OR position('''Master''' IN p.prosrc) > 0
+                   OR position('''Master!''' IN p.prosrc) > 0
                    OR position('/exports/master/' IN p.prosrc) > 0)
   LOOP
     src := pg_get_functiondef(r.oid);
     src := replace(src, '''TPL-MASTER''', '''TPL-EXCEL-WORKBOOK''');
+    src := replace(src, '''Master!''', '''Excel workbook!''');
     src := replace(src, '''Master''', '''Excel workbook''');
     src := replace(src, '/exports/master/', '/exports/excel-workbook/');
     EXECUTE src;
@@ -53,8 +56,8 @@ END $$;
 -- id and sheet name; older issued versions stay readable for the converted upload.
 SELECT public.tpl_sync('TPL-EXCEL-WORKBOOK', 'excel-workbook-rename');
 
-CREATE OR REPLACE VIEW excel_columns AS SELECT * FROM master_columns;
-CREATE OR REPLACE VIEW excel_values AS SELECT * FROM site_master_values;
+CREATE OR REPLACE VIEW excel_columns WITH (security_invoker = true) AS SELECT * FROM master_columns;
+CREATE OR REPLACE VIEW excel_values WITH (security_invoker = true) AS SELECT * FROM site_master_values;
 COMMENT ON VIEW excel_columns IS 'The Excel workbook column catalogue (alias of the stored master_columns table).';
 COMMENT ON VIEW excel_values IS 'The Excel workbook values read model (alias of the stored site_master_values view).';
-GRANT SELECT, INSERT, UPDATE, DELETE ON excel_columns, excel_values TO pmis_app;
+GRANT SELECT ON excel_columns, excel_values TO pmis_app;

@@ -22,6 +22,35 @@ describe('Site Master database names (0158)', () => {
     expect((await q(`SELECT count(*)::text AS n FROM saved_views WHERE screen_key LIKE 'site360-%'`))[0]!.n).toBe('0');
   });
 
+  it('Excel workbook alias views are security_invoker, SELECT-only for the application role, and no stored function still names the retired template or sheet', async () => {
+    const views = await db.query(
+      `SELECT c.relname, coalesce(c.reloptions::text, '') AS opts,
+              has_table_privilege('pmis_app', c.oid, 'SELECT') AS can_select,
+              has_table_privilege('pmis_app', c.oid, 'INSERT') AS can_insert,
+              has_table_privilege('pmis_app', c.oid, 'UPDATE') AS can_update,
+              has_table_privilege('pmis_app', c.oid, 'DELETE') AS can_delete
+         FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace
+        WHERE ns.nspname = 'public' AND c.relname IN ('excel_columns', 'excel_values')
+        ORDER BY c.relname`,
+    );
+    expect(views.rows).toHaveLength(2);
+    for (const row of views.rows as { opts: string; can_select: boolean; can_insert: boolean; can_update: boolean; can_delete: boolean }[]) {
+      expect(row.opts).toContain('security_invoker=true');
+      expect(row.can_select).toBe(true);
+      expect(row.can_insert).toBe(false);
+      expect(row.can_update).toBe(false);
+      expect(row.can_delete).toBe(false);
+    }
+    const stale = await db.query(
+      `SELECT count(*)::text AS n FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
+        WHERE ns.nspname = 'public' AND p.prokind = 'f'
+          AND (position($1 IN p.prosrc) > 0 OR position($2 IN p.prosrc) > 0
+               OR position($3 IN p.prosrc) > 0 OR position($4 IN p.prosrc) > 0)`,
+      ["'TPL-MASTER'", "'Master'", "'Master!'", '/exports/master/'],
+    );
+    expect((stale.rows[0] as { n: string }).n).toBe('0');
+  });
+
   it('keeps the grants of the renamed functions: the door is callable by the application role and not by PUBLIC', async () => {
     const r = await db.query(
       `SELECT p.proname, p.prosecdef, has_function_privilege('public', p.oid, 'EXECUTE') AS public_exec
