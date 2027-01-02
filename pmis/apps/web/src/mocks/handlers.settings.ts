@@ -478,6 +478,20 @@ export const settingsHandlers = [
     if (i >= 0) coverageDoors[i] = row; else coverageDoors.push(row);
     return HttpResponse.json({ backend: coverageView().backend });
   }),
+  http.get(`${B}/settings/record-duplicate`, () => { const g = guard(); if (g) return g; return HttpResponse.json(recDupView(), tag(RD.version)); }),
+  http.put(`${B}/settings/record-duplicate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RD.version); if (p) return p;
+    const b = await body<{ max_copies?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.max_copies) || (b.max_copies as number) < 1 || (b.max_copies as number) > 50) errs.push({ path: '/max_copies', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (RD.max_copies === b.max_copies) return problem(409, 'invalid_transition', 'This value is already set.');
+    Object.assign(RD, { max_copies: b.max_copies as number, version: RD.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(recDupView(), tag(RD.version));
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
