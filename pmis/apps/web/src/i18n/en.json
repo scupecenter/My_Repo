@@ -16583,6 +16583,22 @@
     "button": "Print / PDF",
     "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."
   },
+  "privacy": {
+    "title": "Privacy",
+    "note": "Personal-data requests: approve as a second person, then execute. Erase anonymises every mapped location; access produces a ZIP export.",
+    "subject_email": "Subject email",
+    "kind": "Kind",
+    "erase": "Erase",
+    "access": "Access",
+    "correct": "Correct",
+    "restrict": "Restrict",
+    "reason": "Reason",
+    "create": "Create request",
+    "approve": "Approve",
+    "execute": "Execute",
+    "reject": "Reject",
+    "done": "Saved"
+  },
   "procAssign": {
     "title": "Assignment",
     "role": "Role",
@@ -19509,6 +19525,7 @@
     "section_security_staff": "Staff field visibility",
     "section_security_retention": "Log retention",
     "tab_identity": "Identity & themes",
+    "tab_privacy": "Privacy",
     "tab_display": "Display",
     "section_data_reset": "Data reset",
     "tab_my-work": "My Work",

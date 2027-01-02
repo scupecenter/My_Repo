@@ -923,8 +923,7 @@
       "reason": "embedded: the PMO allocation screen reads workforce state from GET /pmo/workforce and writes through the wired PUT; this standalone read is the contract door."
     },
     "GET /settings/privacy/requests": {
-      "fate": "api-only",
-      "reason": "operational: personal-data (DSAR) request register door for the System Admin / privacy officer; no Settings screen lists requests, intake and handling run through this audited door."
+      "fate": "ui"
     },
     "GET /settings/project-register-links": {
       "fate": "ui"
@@ -1856,12 +1855,10 @@
       "fate": "ui"
     },
     "POST /settings/privacy/requests": {
-      "fate": "api-only",
-      "reason": "operational: personal-data (DSAR) request intake door with step-up for the System Admin / privacy officer; no Settings screen creates requests."
+      "fate": "ui"
     },
     "POST /settings/privacy/requests/{}/transition": {
-      "fate": "api-only",
-      "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
+      "fate": "ui"
     },
     "POST /settings/register-links/mapping-apply": {
       "fate": "ui"
