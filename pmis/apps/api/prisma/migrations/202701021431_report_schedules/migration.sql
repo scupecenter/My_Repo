@@ -120,20 +120,13 @@ BEGIN
 END $$;
 
 -- data reset: KEEP, patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''report_schedules''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (1839 first)'; END IF;
-    EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_schedules''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021431_report_schedules).
+SELECT public.cat_reset_table_upsert('report_schedules', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021431_report_schedules)');
 
 ALTER TABLE public.report_schedules OWNER TO sham_definer;
 REVOKE ALL ON public.report_schedules FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.report_schedules TO sham_definer;
-GRANT SELECT, UPDATE ON public.report_schedules TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_schedules TO sham_reset_owner;
 
 DO $$
 DECLARE f text;
