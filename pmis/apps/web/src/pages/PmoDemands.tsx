@@ -12,6 +12,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { Select } from '@/components/ui/Select';
+import { useDemandCapacity, useDemandCreateNow, useDemandDedupe, useDemandDrain, useDemandQueue } from '@/api/pmoTail';
 
 const STATUSES = ['submitted', 'scored', 'accepted', 'deferred', 'rejected', 'withdrawn'] as const;
 const num = (s: string) => (s === '' || Number.isNaN(Number(s)) ? 0 : Number(s));
@@ -40,6 +41,7 @@ export function PmoDemands() {
   const score = useScorePmoDemand();
   const decide = useDecidePmoDemand();
   const withdraw = useWithdrawPmoDemand();
+  const queue = useDemandQueue(); const drain = useDemandDrain(); const createNow = useDemandCreateNow();
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [openId, setOpenId] = useState('');
   const detail = usePmoDemand(openId, !!openId);
@@ -53,6 +55,8 @@ export function PmoDemands() {
   const isAdmin = me.data?.is_system_admin === true;
   const myId = me.data?.user.id;
   const list = isAdmin ? all : mine;
+  const dedupe = useDemandDedupe(siteId, title);
+  const capacity = useDemandCapacity(siteId, amount);
   if (!settings.data) return <QueryFallback queries={[settings]} testid="pmodemands-loading" />;
   const criteria = settings.data.scoring_criteria;
   const close = () => setDlg(null);
@@ -172,6 +176,24 @@ export function PmoDemands() {
           <p className="text-xs text-mute">{t('pmodem.governance_note')}</p>
         </FormDialog>
       )}
+
+      {/* PMO-15: queued demands, manual drain, duplicate + capacity pre-checks. */}
+      <section className="card space-y-2 p-4" data-testid="demand-queue">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-semibold">{t('pmoTail.queued')}</h3>
+          <button type="button" className="btn btn-accent" data-testid="demand-drain" disabled={drain.isPending}
+            onClick={() => drain.mutate(undefined, { onSuccess: () => toast(t('pmoTail.create_now')) })}>{t('pmoTail.create_now')}</button>
+        </div>
+        <ul className="space-y-1">{(queue.data?.items ?? []).map((q) => (
+          <li key={String(q.demand_id)} className="flex flex-wrap gap-2 text-sm" data-testid={`queued-${String(q.demand_id)}`}>
+            <span className="mono">{String(q.demand_id)}</span><span>{String(q.status)}</span>
+            {q.project_id ? <Link className="underline" to={`/projects/${String(q.project_id)}`}>{String(q.project_id)}</Link>
+              : <button type="button" className="btn" data-testid={`create-now-${String(q.demand_id)}`}
+                  onClick={() => createNow.mutate(String(q.demand_id))}>{t('pmoTail.create_now')}</button>}
+          </li>))}</ul>
+        {dedupe.data?.duplicate === true && <p role="alert" className="text-sm text-lateInk" data-testid="demand-duplicate">{t('pmoTail.duplicate')}: {String(dedupe.data.code ?? '')}</p>}
+        {capacity.data && siteId && <p className="text-sm text-mute" data-testid="demand-capacity">{t('pmoTail.capacity')}: {String(capacity.data.open_demands ?? '')}/{String(capacity.data.max_open_per_site ?? '')}</p>}
+      </section>
 
       {dlg?.t === 'withdraw' && (
         <FormDialog open onClose={close} testid="pmodemands-withdraw-dialog" withReason={false} title={t('pmodem.withdraw')} busy={withdraw.isPending} error={withdraw.isError ? errText(withdraw.error, t) : null}

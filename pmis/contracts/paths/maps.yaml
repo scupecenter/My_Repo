@@ -1,0 +1,47 @@
+# arc20-order: 2255
+  /maps/google/status:
+    get:
+      tags: [gis]
+      operationId: getGoogleMapsStatus
+      summary: Google Maps availability
+      description: '0.15.9635. Whether Google is on and a key is stored; the key is never returned.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2256
+  /maps/google/geocode:
+    get:
+      tags: [gis]
+      operationId: googleGeocode
+      summary: Address lookup through the server
+      description: '0.15.9635. 404 while Google is off or has no key.'
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2257
+  /maps/google/tiles/{layer}/{z}/{x}/{y}:
+    get:
+      tags: [gis]
+      operationId: googleTile
+      summary: One Google tile through the server
+      description: '0.15.9635. The browser never contacts Google. The layer must equal the google_layer setting; the other layer answers 404 and spends nothing.'
+      parameters: [{ name: layer, in: path, required: true, schema: { type: string, enum: [roadmap, satellite] } }, { name: z, in: path, required: true, schema: { type: integer } }, { name: x, in: path, required: true, schema: { type: integer } }, { name: y, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

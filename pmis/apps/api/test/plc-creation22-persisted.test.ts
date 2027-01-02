@@ -88,11 +88,16 @@ describe('plc22 creation22 persisted core', () => {
   it('has RLS enabled and forced on every plc22 table', async () => {
     const rows = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
-       WHERE relname IN ('plc22_settings','plc22_settings_history','plc22_records','plc22_events','plc22_outbox')`);
-    expect(rows.rows).toHaveLength(5);
+       WHERE relname IN ('settings_scoped','settings_history','plc22_records','plc22_events')`);
+    expect(rows.rows).toHaveLength(4);
     for (const r of rows.rows) {
       expect(r.relrowsecurity).toBe(true);
       expect(r.relforcerowsecurity).toBe(true);
     }
+    // 12734: plc22_outbox is a view over the one forced-RLS outbox.
+    const view = await db.query(
+      `SELECT (SELECT relkind FROM pg_class WHERE relname = 'plc22_outbox') AS kind,
+              (SELECT relforcerowsecurity FROM pg_class WHERE relname = 'automation_event_outbox') AS forced`);
+    expect(view.rows[0]).toEqual({ kind: 'v', forced: true });
   });
 });

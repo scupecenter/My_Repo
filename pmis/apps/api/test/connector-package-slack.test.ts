@@ -78,9 +78,9 @@ describe('Slack completion: OAuth fingerprint, inbound mapping, one outbox', () 
   });
   it('migration abolishes slack_messages into automation_event_outbox', () => {
     const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
-      '999988_cleanup_ask_proposal_slack', 'migration.sql'), 'utf8');
+      '202701021217_cleanup_ask_proposal_slack', 'migration.sql'), 'utf8');
     const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
-      '999988_cleanup_ask_proposal_slack.sql'), 'utf8');
+      '202701021217_cleanup_ask_proposal_slack.sql'), 'utf8');
     expect(mirror).toBe(migration);
     expect(migration).toContain('DROP TABLE IF EXISTS public.slack_messages');
     expect(migration).toContain('automation_event_outbox');

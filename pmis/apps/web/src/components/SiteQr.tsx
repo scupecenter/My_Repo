@@ -7,7 +7,7 @@ import { QrLabelButton } from '@/components/QrLabelButton';
 import { useQrLabelsView } from '@/api/qrLabels';
 import { Tip } from '@/components/Tip';
 
-export interface SiteQrSite { id: string; site_code: string; name: string; name_ar?: string | null }
+interface SiteQrSite { id: string; site_code: string; name: string; name_ar?: string | null }
 
 /** The address a scan opens: the site page. A signed-out phone is sent to sign-in first and comes back to this page (?next=). */
 const siteLink = (siteId: string, origin = window.location.origin) => `${origin}/sites/${siteId}`;

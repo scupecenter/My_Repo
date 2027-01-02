@@ -16,7 +16,7 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
-export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
+interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
 export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
   mutationFn: (body) => api.post('/settings/ai/test', { body }),
 });
@@ -61,11 +61,11 @@ export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'docum
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
 export interface AiWriteScopeConfig { enabled: boolean; approval_required: boolean; phase?: 'off' | 'pilot' | 'general'; pilot_users?: string[]; providers?: string[]; models?: string[] }
 export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, AiWriteScopeConfig>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; qc?: { enabled: boolean; evidence_required?: boolean; quarantine_on_blocker?: boolean; anomaly_z?: number; max_age_hours?: number | null; required_fields?: string[]; duplicate_keys?: string[] }; ops?: { enabled: boolean; mode?: 'simulate_only'; max_records?: number; history_days?: number }; plc_external?: AiPlcExternalConfig; anomaly?: { enabled: boolean; refusals_per_hour: number; user_share_pct: number; off_hours: string; off_hours_max: number; provider_error_burst: number } }
-export interface AiWriteState {
+interface AiWriteState {
   can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
   write?: AiWriteConfig; qc?: AiWriteConfig['qc']; ops?: AiWriteConfig['ops']; plc_external?: AiPlcExternalConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
 }
-export interface AiWriteRequest {
+interface AiWriteRequest {
   id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected' | 'expired'; approval_required: boolean;
   target?: Record<string, unknown>; payload?: Record<string, unknown>; dry_run?: Record<string, unknown>; error_code?: string | null; created_at?: string; mine?: boolean; second_approved?: boolean;
 }
@@ -203,7 +203,7 @@ export const useAiVisualDecide = () => {
 /** Contract 0.15.9734 (migration 9734): ask memory - short multi-turn sessions for the free-form ask. A session belongs to
  *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
  *  ask_memory feature switch (default off) next to ask. */
-export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
+interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
 export const useAiAskSessions = (enabled: boolean) => useQuery({
   queryKey: ['ai-ask-sessions'], enabled, queryFn: () => api.get<AiAskSessionSummary[]>('/ai/ask/sessions'),
 });
@@ -260,7 +260,7 @@ export const useAiAskAvailability = () => useQuery({
 
 /** AI platform settings (ai.reader.platform, off by default): hierarchy, kill switch, classification,
  * citations, evaluation drift/incidents, orchestrator/tool registry/semantic layer, SEC controls. */
-export interface AiPlatformState { max_records: number; platform: Record<string, unknown>; version: number; can_edit: boolean; status?: Record<string, unknown> }
+interface AiPlatformState { max_records: number; platform: Record<string, unknown>; version: number; can_edit: boolean; status?: Record<string, unknown> }
 export const useAiPlatform = (enabled = true) => useQuery({ queryKey: ['ai-platform'], enabled, queryFn: () => api.get<AiPlatformState>('/settings/ai/platform') });
 export const useSetAiPlatform = () => {
   const qc = useQueryClient();

@@ -865,6 +865,11 @@ export class AskService extends DoorService {
       // is marked so the one daily allowance is spent once, never twice.
       await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), opts.door ?? 'ask', engine, { question, sources, portfolio_id: portfolioId, ...(countedAlready ? { cap_counted: false } : {}), ...(projectId ? { project_id: projectId } : {}) }), auth.user.id);
     };
+    const noneAnswer = async (engine: string, ar: string, en: string) => {
+      const text = lang === 'ar' ? ar : en;
+      await audit(engine, 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine, caps, portfolio_id: portfolioId, can_execute: false as const, records_read: [], bundle: this.bundle(engine, question, {}, f, input.context ?? null, text) };
+    };
     const intent = resolveAsk(question);
     if (!projectId && !portfolioId && !input.records?.length && !opts.preReadRecords && intent.engine !== 'none') {
       const out = await this.execute(auth, intent);
@@ -873,6 +878,13 @@ export class AskService extends DoorService {
       const sources = [...sample, ...links];
       const text = this.renderDeterministic(intent.engine, out, lang);
       await audit(intent.engine, sources.length);
+      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text) };
+    }
+    const ai = await this.ai(auth, projectId);
+    if (!ai) {
+      return noneAnswer('none',
+        'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.',
+        'No sourced answer: the AI engine is not available, and no records were read for this question.');
       return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text, false, { citations: citationsOf(sources) }) };
     }
     const ai = this.ai(auth, projectId);
@@ -886,11 +898,9 @@ export class AskService extends DoorService {
       // Deterministic fallback at the cap: the deterministic branch above
       // already answered what it could; a free-form question gets the sourced
       // 'none' refusal, never a bare gate throw and never a model call.
-      const text = lang === 'ar'
-        ? 'لا توجد إجابة موثقة: بلغت تكلفة الذكاء الاصطناعي حدها، ولم يُستدعَ أي نموذج لهذا السؤال.'
-        : 'No sourced answer: the AI cost cap is reached, and no model was called for this question.';
-      await audit('none', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
+      return noneAnswer('none',
+        'لا توجد إجابة موثقة: بلغت تكلفة الذكاء الاصطناعي حدها، ولم يُستدعَ أي نموذج لهذا السؤال.',
+        'No sourced answer: the AI cost cap is reached, and no model was called for this question.');
     }
     const cfg = await ai.askSettings();
     if (!cfg.allow_unanchored && !input.records?.length && !opts.preReadRecords) {
@@ -919,11 +929,9 @@ export class AskService extends DoorService {
       : cappedRead;
     const sources = sourcesOf(read.records);
     if (read.records.length === 0) {
-      const text = lang === 'ar'
-        ? 'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.'
-        : 'No matching records were read within your permissions, so there is no sourced answer.';
-      await audit('ai', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'ai', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
+      return noneAnswer('ai',
+        'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.',
+        'No matching records were read within your permissions, so there is no sourced answer.');
     }
     const lines = [
       'You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.',
@@ -1153,21 +1161,10 @@ export class AskService extends DoorService {
       // Wiring (11986): no duplicate path. When the owning proposal/decision door is merged
       // (message_task_proposals / decision register), a confirmed convert hands the proposal to
       // it; until then the draft is returned plainly with wiring status, never silently dropped.
-      let wiring: Json = { status: 'proposal_only', door: null };
-      if (b.confirm_write) {
-        const rows = await this.db.tx.$queryRaw<{ task_door: boolean; decision_door: boolean }[]>(Prisma.sql`
-          SELECT to_regprocedure('public.message_task_proposal_create(jsonb)') IS NOT NULL AS task_door,
-                 to_regprocedure('public.decision_register_create(jsonb)') IS NOT NULL AS decision_door`);
-        const door = target === 'decision' ? rows[0]?.decision_door : rows[0]?.task_door;
-        if (door) {
-          const fn = target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create';
-          const created = await this.db.tx.$queryRaw<{ id: string }[]>(
-            Prisma.sql`SELECT public.${Prisma.raw(fn)}(${JSON.stringify(proposal)}::jsonb) AS id`);
-          wiring = { status: 'handed_to_owner_door', door: fn, id: created[0]?.id ?? null };
-        } else {
-          wiring = { status: 'owner_door_not_merged', door: target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create' };
-        }
-      }
+      // AI never executes (can_execute=false, HITL): a confirmed convert
+      // still returns the proposal for a human to create through the
+      // owning screen; no absent owner door is called.
+      const wiring: Json = { status: 'proposal_only', door: null, confirm_write: b.confirm_write === true };
       out = { action: b.action, proposal: proposal as unknown as Json, wiring };
     } else if (b.action === 'save_share') {
       const op = b.op ?? 'save';

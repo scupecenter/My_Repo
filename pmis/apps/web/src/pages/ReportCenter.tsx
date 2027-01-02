@@ -15,6 +15,7 @@ import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 import { Select } from '@/components/ui/Select';
+import { UpdaterReportPanel } from '@/components/UpdaterSurfacesPanel';
 import { useSlackReportCenter } from '@/api/settings';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
@@ -121,6 +122,7 @@ export function ReportCenter() {
         {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
       </section>
 
+      <UpdaterReportPanel />
 {!!slackReport.data?.rows.length && (
         <section className="card space-y-2 p-4" data-testid="rc-slack-connector">
           <h2 className="font-semibold">{ar ? 'سلاك' : 'Slack'}</h2>

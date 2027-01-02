@@ -96,6 +96,7 @@
       "typescript": "$typescript"
     },
     "tar": "8.1.8",
-    "plist": "5.2.2"
+    "plist": "5.2.2",
+    "js-yaml": "4.3.3"
   }
 }
