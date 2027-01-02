@@ -9,7 +9,7 @@ Extracted from the diff against `feat/report-canvas-v2`. It adds no scope. Spec 
 4. Land through the final review only, in stacked order where the base is another branch (`feat/report-canvas-v2`).
 
 ## Rollback
-Revert the PR. The migration 1820_report_company_contacts.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021812_report_company_contacts.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

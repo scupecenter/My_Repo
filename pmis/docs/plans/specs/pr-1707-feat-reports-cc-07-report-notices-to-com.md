@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/report-canvas-v2`
 - Size: 32 files changed, 1248 insertions(+), 39 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1820_report_company_contacts.sql
+- Migration: 202701021812_report_company_contacts.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -46,7 +46,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1820_report_company_contacts/migration.sql`
+- `apps/api/prisma/migrations/202701021812_report_company_contacts/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/reports/report-schedules.service.ts`
 - `apps/api/src/reports/reports.controller.ts`
@@ -63,7 +63,7 @@ Code:
 - `apps/web/src/mocks/realApi.ts`
 - `apps/web/src/pages/settings/ReportsSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1820_report_company_contacts.sql`
+- `db/sql/202701021812_report_company_contacts.sql`
 Tests:
 - `apps/api/test/report-company-contacts.test.ts`
 - `apps/web/e2e/reportCompanyContacts.spec.ts`

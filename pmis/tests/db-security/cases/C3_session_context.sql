@@ -311,7 +311,7 @@ SELECT :'past' || '|' || app_ctx_stepup()::text;
 -- @category session-context
 -- @actor ALICE
 -- @expect error 42501 permission denied
-SELECT count(*) FROM pmis_context_keys;
+SELECT count(*) FROM sham_context_keys;
 -- @end
 
 -- @case CX-61

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSendReport, useSendReportToContacts, type ReportSendInput } from '@/api/reports';
+import { useSendReport, type ReportSendInput } from '@/api/reports';
 import type { UserPickerItem } from '@/api/types';
-import { CompanyContactsPicker, type PickedContact } from './CompanyContactsPicker';
 import { FormDialog } from './FormDialog';
 import { RecipientPicker } from './RecipientPicker';
 
@@ -14,25 +13,14 @@ export function ReportSendDialog({ reportKey, params, open, onClose, onSent }: {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const [note, setNote] = useState('');
-  const [contacts, setContacts] = useState<PickedContact[]>([]);
   const send = useSendReport();
-  const sendContacts = useSendReportToContacts();
-  const close = () => { setPicked([]); setContacts([]); setNote(''); send.reset(); sendContacts.reset(); onClose(); };
-  const body = note.trim() ? { note: note.trim() } : {};
-  const failed = send.isError || sendContacts.isError;
-  // users first, then the contacts' notice (each its own request; a refusal of the contacts, for example while the switch is OFF, is shown and nothing else is hidden)
-  const submit = () => {
-    const toContacts = () => (contacts.length ? sendContacts.mutate({ key: reportKey, input: { ...params, contact_ids: contacts.map((c) => c.id), ...body } }, { onSuccess: () => { close(); onSent(); } }) : undefined);
-    if (picked.length) send.mutate({ key: reportKey, input: { ...params, recipients: picked.map((p) => p.id), ...body } }, { onSuccess: () => { if (contacts.length) toContacts(); else { close(); onSent(); } } });
-    else toContacts();
-  };
+  const close = () => { setPicked([]); setNote(''); send.reset(); onClose(); };
   return (
-    <FormDialog open={open} onClose={close} title={t('reportCenter.send_title')} testid="rc-send" withReason={false} busy={send.isPending || sendContacts.isPending} disabled={!picked.length && !contacts.length}
-      submitLabel={t('reportCenter.send')} error={failed ? t('reportCenter.send_failed') : null}
-      onSubmit={submit}>
+    <FormDialog open={open} onClose={close} title={t('reportCenter.send_title')} testid="rc-send" withReason={false} busy={send.isPending} disabled={!picked.length}
+      submitLabel={t('reportCenter.send')} error={send.isError ? t('reportCenter.send_failed') : null}
+      onSubmit={() => send.mutate({ key: reportKey, input: { ...params, recipients: picked.map((p) => p.id), ...(note.trim() ? { note: note.trim() } : {}) } }, { onSuccess: () => { close(); onSent(); } })}>
       <p className="text-sm text-mute">{t('reportCenter.send_note')}</p>
       <RecipientPicker picked={picked} onChange={setPicked} testid="rc-send" />
-      <CompanyContactsPicker picked={contacts} onChange={setContacts} testid="rc-send" />
       <label className="block text-sm">{t('reportCenter.note')}
         <textarea className="input block min-h-16 w-full" maxLength={500} data-testid="rc-send-note" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>

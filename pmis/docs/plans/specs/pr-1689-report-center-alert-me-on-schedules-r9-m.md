@@ -1,4 +1,4 @@
-# Report Center: alert me on schedules (R9, migration 9425)
+# Report Center: alert me on schedules (R9, migration 1634)
 
 Spec note for PR #1689, extracted from the diff against its base branch (`feat/report-formats-v2`). It states what the PR contains and adds no scope.
 
@@ -6,11 +6,11 @@ Spec note for PR #1689, extracted from the diff against its base branch (`feat/r
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: Report Center: alert me on schedules (R9, migration 9425)
+- Title: Report Center: alert me on schedules (R9, migration 1634)
 - Base branch: `feat/report-formats-v2`
 - Size: 17 files changed, 557 insertions(+), 275 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 9425_report_alerts.sql
+- Migration: 1634_report_alerts.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -39,7 +39,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/9425_report_alerts/migration.sql`
+- `apps/api/prisma/migrations/1634_report_alerts/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/reports/report-schedules.service.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -49,7 +49,7 @@ Code:
 - `apps/web/src/mocks/handlers.reports.ts`
 - `apps/web/src/pages/ReportCenter.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/9425_report_alerts.sql`
+- `db/sql/1634_report_alerts.sql`
 Tests:
 - `apps/api/test/report-schedules.test.ts`
 - `apps/web/src/pages/ReportCenter.test.tsx`
