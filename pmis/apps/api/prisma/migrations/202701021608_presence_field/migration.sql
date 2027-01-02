@@ -1,10 +1,10 @@
--- 1381_presence_field: Who is working, the field-level phase (spec docs/plans/specs/who-is-working.md; contract 0.15.1381).
+-- 202701021608_presence_field: Who is working, the field-level phase (spec docs/plans/specs/who-is-working.md; contract 0.15.1381).
 -- Advisory only: nothing is locked, hidden or widened. A reader sees only the field code of a record they could already open.
 --   1. record_edit_presence gains field_code (null = the whole record): the field the editor is on. A register grid cell edit
 --      pings it; a drawer edit stays whole-record.
 --   2. edit_presence_ping(text, uuid, text): replaces the 2-arg ping (the default keeps every old call valid); the roster
 --      edit_presence_register and the record list edit_presence_list return the field with each editor.
--- No grant, role, permission, visibility or audit change. Mirror: apps/api/prisma/migrations/1381_presence_field/migration.sql (kept identical).
+-- No grant, role, permission, visibility or audit change. Mirror: apps/api/prisma/migrations/202701021608_presence_field/migration.sql (kept identical).
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 1. The field the editor is on (null = the whole record)
@@ -64,10 +64,10 @@ $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 BEGIN
-  ALTER FUNCTION edit_presence_ping(text, uuid, text) OWNER TO pmis_definer;
+  ALTER FUNCTION edit_presence_ping(text, uuid, text) OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION edit_presence_ping(text, uuid, text) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION edit_presence_ping(text, uuid, text) TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION edit_presence_ping(text, uuid, text) TO pmis_app;
+  GRANT EXECUTE ON FUNCTION edit_presence_ping(text, uuid, text) TO sham_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION edit_presence_ping(text, uuid, text) TO sham_app;
   END IF;
 END $$;

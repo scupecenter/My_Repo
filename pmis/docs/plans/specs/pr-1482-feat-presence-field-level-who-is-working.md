@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/who-working-b3`
 - Size: 18 files changed, 286 insertions(+), 25 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1381_presence_field.sql
+- Migration: 202701021608_presence_field.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -39,7 +39,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1381_presence_field/migration.sql`
+- `apps/api/prisma/migrations/202701021608_presence_field/migration.sql`
 - `apps/api/src/presence/presence.controller.ts`
 - `apps/web/src/api/presence.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -49,7 +49,7 @@ Code:
 - `apps/web/src/mocks/handlers.presence.ts`
 - `apps/web/src/pages/Register.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1381_presence_field.sql`
+- `db/sql/202701021608_presence_field.sql`
 Tests:
 - `apps/api/test/presence.test.ts`
 - `apps/web/e2e/presence-field.spec.ts`
