@@ -23,11 +23,9 @@ export function HomeScreenCard() {
         <h2 className="font-bold">{t('homeScreen.title')}</h2>
         <p className="text-sm text-mute">{t('homeScreen.note')}</p>
       </div>
-      <Select className="input w-72" data-testid="ui-home-select" aria-label={t('homeScreen.title')} value={choices.some((c) => c.to === to) ? (to as string) : ''} onChange={(e) => setTo(e.target.value === '' ? null : e.target.value)}>
       <select className="input w-72" data-testid="ui-home-select" aria-label={t('homeScreen.title')} disabled={!choice} value={choices.some((c) => c.to === to) ? (to as string) : ''} onChange={(e) => setTo(e.target.value === '' ? null : e.target.value)}>
         <option value="">{t('homeScreen.default')}</option>
         {choices.map((c) => <option key={c.key} value={c.to}>{t(c.key === 'sites' ? 'nav.sites_all' : `nav.${c.key}`)}</option>)}
-      </Select>
       </select>
       {!choice && <p className="text-xs text-mute" data-testid="ui-home-locked">{t('homeScreen.locked')}</p>}
     </section>
