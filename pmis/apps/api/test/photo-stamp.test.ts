@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { burnStamp, parseStamp, stampLines } from '../src/media/photo-stamp';
+import { burnStamp, parseStamp, stampLines } from '../src/common/photo-stamp';
 import { loadSharp } from '../src/media/thumbs';
 import { Api, adminApi, startApp, superDb } from './helpers';
 import { G, regCell } from './reg-helpers';
