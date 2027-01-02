@@ -7,7 +7,7 @@ import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 
-export const FREEZE_CONFIRM = 'structural-freeze';
+const FREEZE_CONFIRM = 'structural-freeze';
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Whether the structural freeze is on: the editor disables its structural actions and says why (decision B9, contract 0.15.16). */

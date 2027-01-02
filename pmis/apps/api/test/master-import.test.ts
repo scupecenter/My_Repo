@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { createHash, randomBytes } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import request from 'supertest';
@@ -13,7 +13,7 @@ import { taskRow } from './tpl-stream-helpers';
 import { Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0060 (work package P3): the admin-only legacy import of the real Master (Q1), the comparison report of the parallel run (Q211), the role and
+ * Migration 0060 (work package P3): the admin-only legacy import of the real Master (Q1), the comparison report (Q211), the role and
  * region aliases (Q8, Q10) and the Issue Log projection of GA:GE (Q11). The Master files are built in the test, with the three header rows of the real Master.
  * Region 3 (WM): no other suite sets matrix cells there, so a System Admin is the entry holder of last resort (no holder) and no other L1 exists.
  */
@@ -42,7 +42,7 @@ const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
 
 /** A Master workbook as the owner keeps it: three header rows, a SUBTOTAL row, data rows from row 5, the Setting sheet with Project Staff. No _tpl. */
 async function masterFile(rows: Record<string, Cell>[], o: { staff?: [string, string, string][]; dropHeader?: string; rename?: Record<string, string>; sheets?: string[]; noMaster?: boolean; tpl?: boolean } = {}): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   if (!o.noMaster) {
     const ws = wb.addWorksheet('Master');
@@ -56,7 +56,7 @@ async function masterFile(rows: Record<string, Cell>[], o: { staff?: [string, st
     rows.forEach((r, i) => {
       for (const [L, v] of Object.entries(r)) {
         const cell = ws.getCell(`${L}${5 + i}`);
-        cell.value = v as ExcelJS.CellValue;
+        cell.value = v as Xlsx.CellValue;
         if (v instanceof Date || (typeof v === 'object' && (v as { result?: unknown }).result instanceof Date)) cell.numFmt = 'yyyy-mm-dd';
       }
     });
@@ -83,7 +83,7 @@ async function issueCells(siteId: string): Promise<Record<string, unknown>> {
   }
 }
 
-function uploadMaster(api: Api, buf: Buffer, name = 'GSDN_Site_Master.xlsx'): request.Test {
+function uploadMaster(api: Api, buf: Buffer, name = 'PMIS_Site_Master.xlsx'): request.Test {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
   return t.attach('file', buf, { filename: name, contentType: 'application/octet-stream' });
@@ -107,7 +107,7 @@ async function fixture(): Promise<Fixture> {
 }
 
 describe('legacy Master import: identification, preview and the comparison report (Q1, Q211)', () => {
-  it('identifies the file by its sheets and headers, compares every cell with GSDN Workspace, writes nothing, keeps the original and logs the use', async () => {
+  it('identifies the file by its sheets and headers, compares every cell with Sham EPM, writes nothing, keeps the original and logs the use', async () => {
     const admin = await plainAdmin(app, db);
     const f = await fixture();
     const buf = await masterFile([
@@ -118,7 +118,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     const res = await uploadMaster(admin.api, buf);
     expect(res.status).toBe(201);
     const run = res.body;
-    expect(run).toMatchObject({ status: 'previewed', file_sha256: sha(buf), file_size: buf.length, has_file: true, file_name: 'GSDN_Site_Master.xlsx' });
+    expect(run).toMatchObject({ status: 'previewed', file_sha256: sha(buf), file_size: buf.length, has_file: true, file_name: 'PMIS_Site_Master.xlsx' });
     expect(run.structure).toMatchObject({ identified: true, columns_expected: 187, columns_found: 187, has_tpl: false });
     expect(run.structure.register_sheets_missing).toContain('GECOL');
     expect(run.summary).toMatchObject({ rows: 3, sites_matched: 2, sites_unknown: 1 });
@@ -126,10 +126,10 @@ describe('legacy Master import: identification, preview and the comparison repor
     const d = await diffsOf(admin.api, run.id);
     const one = (col: string, code = f.site.code) => d.find((x) => x.master_col === col && x.site_code === code);
     // a typed task column that differs: applicable through the batch flow
-    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', pmis_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
+    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', sham_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
     expect(one('AM')).toMatchObject({ kind: 'diff', reason: 'value_differs', master_value: 'Eng Legacy' });
     // a calculated column is compared with the cached Master value, never applied
-    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', pmis_value: '2026-01-02' });
+    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', sham_value: '2026-01-02' });
     // the region goes through the alias table (Q10): "WM Area" is the site's region; an unknown value is an exception
     expect(one('E')).toBeUndefined();
     expect(one('E', f.other.code)).toMatchObject({ kind: 'exception', reason: 'region_alias_unknown', master_value: 'Nowhere Area' });
@@ -141,11 +141,11 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect((await diffsOf(admin.api, run.id, '&kind=exception')).every((x) => x.kind === 'exception')).toBe(true);
     expect((await diffsOf(admin.api, run.id, `&site_code=${f.other.code}`)).every((x) => x.site_code === f.other.code)).toBe(true);
 
-    // nothing changed in GSDN Workspace
+    // nothing changed in Sham EPM
     expect(await taskRow(db, f.b4)).toMatchObject({ state: 'open', actual_date: null });
     // the use is audited and in the System Log; the original is kept as uploaded
     const au = await q<{ after: Record<string, any> }>(db, `SELECT after FROM audit_log WHERE action = 'master_import.preview' AND entity_id = $1`, [run.id]);
-    expect(au[0]!.after).toMatchObject({ file_sha256: sha(buf), file_name: 'GSDN_Site_Master.xlsx' });
+    expect(au[0]!.after).toMatchObject({ file_sha256: sha(buf), file_name: 'PMIS_Site_Master.xlsx' });
     const sl = await q<{ context: Record<string, unknown> }>(db, `SELECT context FROM system_log WHERE source = 'master-import' AND context ->> 'run_id' = $1`, [run.id]);
     expect(sl).toHaveLength(1);
     const file = await getBinary(admin.api, `/master-import/runs/${run.id}/file`);
@@ -201,10 +201,10 @@ describe('legacy Master import: identification, preview and the comparison repor
       if (done && (done.status === 'done' || done.status === 'failed')) break;
       await sleep(100);
     }
-    expect(done).toMatchObject({ status: 'done' });
+    expect(done, `full Master export job: ${JSON.stringify(done)}`).toMatchObject({ status: 'done' });
     const dl = await getBinary(admin.api, `/exports/master/${start.body.id}/download`);
     expect(dl.status).toBe(200);
-    expect(dl.headers['content-disposition']).toMatch(/GSDN_Site_Master_\d{8}\.xlsx/);
+    expect(dl.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);
     const res = await uploadMaster(admin.api, dl.buffer);
     expect(res.status).toBe(201);
     expect(res.body.structure).toMatchObject({ identified: true, columns_found: 187, missing: [], moved: [] });
@@ -273,7 +273,7 @@ describe('legacy Master import: refusals', () => {
     const deleg = await actor(app, db, { grants: [...G('templates', 'view', 'administer')], regions: null, modules: null });
     expect((await deleg.api.call('get', '/master-import/runs')).status).toBe(200);
 
-    const macro = await uploadMaster(admin.api, good, 'GSDN_Site_Master.xlsm');
+    const macro = await uploadMaster(admin.api, good, 'PMIS_Site_Master.xlsm');
     expect(macro.status).toBe(422);
     expect(macro.body).toMatchObject({ code: 'template_rejected', reason: 'macros_not_allowed' });
     const none = await uploadMaster(admin.api, await masterFile([], { noMaster: true }));
@@ -317,6 +317,17 @@ describe('legacy Master import: a known header alias (G2, migration 0070)', () =
     expect(other.body).toMatchObject({ code: 'template_rejected', reason: 'structure_mismatch' });
     // the alias list is data: the application role reads it and cannot write it
     expect(await q(db, `SELECT letter, alias FROM master_header_aliases WHERE is_active`)).toEqual([{ letter: 'CL', alias: 'IP Router' }]);
+    // U-26 (4030): the same alias is a row of entity_aliases (kind master_header), read by the import and listed on the one alias door
+    expect(await q(db, `SELECT target_key, label, alias, target_id FROM entity_aliases WHERE kind = 'master_header' AND is_active`)).toEqual([{ target_key: 'CL', label: 'IP Router', alias: 'ip router', target_id: null }]);
+    const listed = await admin.api.call('get', '/import-aliases?kind=master_header');
+    expect(listed.status).toBe(200);
+    expect(listed.body.items).toMatchObject([{ kind: 'master_header', alias: 'ip router', label: 'IP Router', target: 'CL', status: 'mapped', is_active: true }]);
+    expect(listed.body.can_edit).toBe(false); // read only here, even for an admin who may edit the other kinds
+    // mi_stage_open was patched in place (4030), not rebuilt from the 0132 copy: it reads entity_aliases and the 5000-row cap 9611 removed stays removed
+    const stageDef = (await q<{ d: string }>(db, `SELECT pg_get_functiondef('public.mi_stage_open(text,text,bigint,text,jsonb,jsonb,integer,text)'::regprocedure) AS d`))[0]!.d;
+    expect(stageDef).toContain("entity_aliases a ON a.kind = 'master_header'");
+    expect(stageDef).not.toContain('master_header_aliases');
+    expect(stageDef).not.toContain('more than 5000 rows');
   });
 });
 

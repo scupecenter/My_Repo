@@ -3,7 +3,7 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
-import { customWidgetItems } from './handlers.settings';
+import { flowConfig, customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
@@ -29,7 +29,6 @@ const COUNTERS_MOCK = {
   ],
   sites_total: 120,
 };
-
 
 /** The mock accounts see every region; the module comes from their navigation list (the real API checks `dashboard.view`). */
 const canUse = (): boolean => !!viewer()?.nav.includes('dashboard');
@@ -67,7 +66,7 @@ const S = (): State => {
 export const pipelineVariant = (): PipelineVariant => S().variant;
 
 /** The value of an item in force on a date (latest effective date on or before it, then the highest version). */
-export function manualInForce(code: string, on: string): Value | undefined {
+function manualInForce(code: string, on: string): Value | undefined {
   return S().values.filter((v) => v.item_code === code && v.effective_date <= on).sort((a, b) => (b.effective_date.localeCompare(a.effective_date)) || b.version - a.version)[0];
 }
 
@@ -104,7 +103,7 @@ function manualList() {
     without_value: items.filter((i) => i.weight > 0 && !i.current).length, without_plan: items.filter((i) => i.weight > 0 && !i.plan).length };
 }
 
-const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'];
+const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'sham'];
 const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_name: v?.name ?? 'User', employee_id: v?.employee_id ?? null }; };
 
 // Mock of GET /dashboard (contract 0.7.2, 0.11.0). An account without `dashboard` in its navigation gets the module_forbidden answer.
@@ -167,13 +166,15 @@ const widgetHandlers = [
 ];
 
 export const dashboardHandlers = [
+  // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/dashboard`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const q = new URL(request.url).searchParams;
     return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
   }),
-  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over Libya. The mock accounts see every region.
+  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {
     const g = guard(); if (g) return g;
@@ -265,6 +266,29 @@ export const dashboardHandlers = [
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
     return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
   }),
+  // 0.15.4136 (ISDP-06): EHS / Permit to Work live card, a fixed demo set in the caller's scope
+  http.get(`${B}/dashboard/ehs-ptw`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      available: true, scope_regions: null,
+      ptw_by_status: [{ status: 'Active', count: 6 }, { status: 'Approved', count: 3 }, { status: 'Requested', count: 4 }],
+      ptw_active: 6, ptw_stop_work: 1, ptw_expired_open: 1, ptw_extensions: 3, ptw_expiring_7d: 2,
+      certificates_expiring_30d: 5, certificates_expired: 2, ppe_inspection_due_30d: 7,
+    });
+  }),
+  // 0.15.4136 (ISDP-06): the AI/Ask draft summary of one Permit to Work; read only, never an approval
+  http.get(`${B}/dashboard/ehs-ptw/ai-draft/:record_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      draft: true, register_key: 'permit_to_work', record_id: String(params.record_id),
+      ptw_no: 'PTW-001', work_type: 'TowerClimb', hazard_level: 'High', status: 'Requested',
+      valid_from: tripoliToday(), valid_to: tripoliToday(), hazards: 'Fall from height', controls: 'Harness and rescue plan', executor: null, extension_count: '0',
+      checks: { jsa_tra: 'Done', toolbox_talk: 'Done', ppe_verified: 'Done', certificates_verified: 'Done', rescue_plan: 'Done', loto: 'N/A' },
+      note: 'Draft summary for AI/Ask; a person reviews and approves, the draft never approves.',
+    });
+  }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API
   http.get(`${B}/dashboard/custom-widgets/:code`, ({ params }) => {
@@ -277,6 +301,7 @@ export const dashboardHandlers = [
     return HttpResponse.json({
       code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
       available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+      ...(w.chart === 'list' ? { rows: [{ entity_id: '00000000-0000-4000-8000-000000000001', site_code: 'S-001', state: 'approved', updated_at: '2026-11-29T08:00:00Z' }, { entity_id: '00000000-0000-4000-8000-000000000002', site_code: 'S-002', state: 'entry', updated_at: '2026-11-28T08:00:00Z' }] } : {}),
     });
   }),
   http.get(`${B}/dashboard/ops`, () => {
@@ -331,7 +356,7 @@ export const dashboardHandlers = [
       // 0.15.202: the contractor and supplier scorecard, synthetic figures, no amounts
       contractor_scorecard: {
         available: true, parties: 12,
-        by_level: { ok: 7, amber: 3, red: 1, insufficient: 1 },
+        by_level: { green: 7, amber: 3, red: 1, none: 1 },
         avg_delay_days: 6.4, on_time_pct: 81.2, quality_fail_pct: 4.8,
         snags: { total: 160, open: 34, overdue: 30, returned: 12 },
         quality: { total: 125, failed: 6 },
@@ -339,8 +364,8 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_overdue: 12, quality_failed: 3 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_overdue: 7, quality_failed: 1 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_overdue: 4, quality_failed: 2 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
-          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'ok', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'green', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
         ],
       },
       // 0.15.203: quality, snags and NCR, synthetic figures
@@ -349,6 +374,7 @@ export const dashboardHandlers = [
         snags: { open: 34, closed: 126, avg_close_days: 9.6, returned_open: 5 },
         ncrs: { open: 6, closed: 41, avg_close_days: 14.2 },
         first_pass_pct: 92.4,
+        qc_points: { total: 48, kcp: 30, smart_qc: 18, pass: 41, fail: 7, pending: 5, approved: 36, rejected: 5, rework: 2, skipped: 0, critical_failed: 2, blocking_open: 3, snags_created: 7, ncrs_created: 4, pass_rate: 85.4 },
       },
       // 0.15.207: contractors side by side, synthetic figures
       compare: {
@@ -357,7 +383,7 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_open: 14, snags_overdue: 12, quality_total: 30, quality_failed: 3, quality_fail_pct: 10 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_open: 9, snags_overdue: 7, quality_total: 25, quality_failed: 1, quality_fail_pct: 4 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_open: 6, snags_overdue: 4, quality_total: 20, quality_failed: 2, quality_fail_pct: 10 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
         ],
       },
       // 0.15.206: restricted financial summary, synthetic figures (the mock viewer is a configured reader)
@@ -454,6 +480,14 @@ export const dashboardHandlers = [
       streams: SITE_STREAMS, milestones: MAP_MILESTONES, items,
     });
   }),
+  // DB-M: no invented dated history in the demo. Integration tests supply explicit date fixtures.
+  http.get(`${B}/dashboard/flow`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const q = new URL(request.url).searchParams;
+    const invalid = bad(q); if (invalid) return invalid;
+    return HttpResponse.json({ enabled: flowConfig().enabled, config: flowConfig(), ref_date: q.get('ref_date') || tripoliToday(), source: 'dated_facts', week_start: 'monday', throughput: [], cycle: [], lead: { n: 0, excluded: 0, mean_wd: null, median_wd: null } });
+  }),
   // Q116: the pipeline style; in the mock the System Admin is the `pm` account
   http.put(`${B}/dashboard/pipeline-variant`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -473,11 +507,11 @@ export const dashboardHandlers = [
     const d = buildDashboard(q);
     if (fmt === 'csv') {
       const csv = `${String.fromCharCode(0xfeff)}section,item,metric,value\r\nheadline,sites,active,${d.headline.sites_total}\r\n`;
-      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.csv"` } });
+      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.csv"` } });
     }
     // the mock does not build a workbook: a placeholder body with the real content type and name
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
-      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.xlsx"` },
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.xlsx"` },
     });
   }),
 

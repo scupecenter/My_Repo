@@ -1,11 +1,13 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
+import { RefreshingSettingService } from '../platform/refreshing-setting.service';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit } from '../ops/ops-limits';
+import { readEnvWithFallback } from '../common/env-fallback';
+import { limit } from '../common/ops-limits';
 import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
 import { fileLimitsPutSchema } from './file-limits.schema';
 
@@ -19,18 +21,17 @@ interface LimitsJson {
   updated_by: string | null;
 }
 
-const REFRESH_MS = 30_000;
-
 /** The values the server reads from the environment, shown read-only (a change needs the installer and a restart). Only numbers, never a secret. */
 function environment(): { key: string; value: number; source: 'env' | 'default' }[] {
-  const num = (name: string, fallback: number): { value: number; source: 'env' | 'default' } => {
-    const v = Number(process.env[name]);
+  const num = (newName: string, oldName: string, fallback: number): { value: number; source: 'env' | 'default' } => {
+    const raw = readEnvWithFallback(newName, oldName);
+    const v = raw === undefined ? Number.NaN : Number(raw);
     return Number.isFinite(v) && v > 0 ? { value: Math.floor(v), source: 'env' } : { value: fallback, source: 'default' };
   };
   return [
-    { key: 'PMIS_IMPORT_MAX_BYTES', ...num('PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
-    { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
-    { key: 'PMIS_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: process.env.PMIS_IMPORT_MAX_ROWS ? 'env' : 'default' },
+    { key: 'SHAM_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
+    { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
+    { key: 'SHAM_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
   ];
 }
 
@@ -39,20 +40,9 @@ function environment(): { key: string; value: number; source: 'env' | 'default' 
  * `fileLimit()` in ./file-limits. The import limits that come from the environment are listed beside them, read-only.
  */
 @Injectable()
-export class FileLimitsService implements OnModuleInit, OnModuleDestroy {
-  private readonly log = new Logger('FileLimits');
-  private timer: NodeJS.Timeout | undefined;
-
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
-
-  onModuleInit(): void {
-    void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), REFRESH_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+export class FileLimitsService extends RefreshingSettingService {
+  constructor(db: DbService, private readonly access: AccessService) {
+    super(db, 'FileLimits');
   }
 
   /** Reads the effective limits outside any request. A failure keeps the previous values. */
@@ -61,16 +51,12 @@ export class FileLimitsService implements OnModuleInit, OnModuleDestroy {
       const rows = await this.db.client.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
       if (rows[0]) applyFileLimits(rows[0].j as unknown as Record<string, unknown>);
     } catch (e) {
-      this.log.warn(`could not read the file limits, keeping the last values: ${(e as Error).message}`);
+      this.warnKeep(e, 'the file limits');
     }
   }
 
   private async dto(c: LimitsJson) {
-    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
-    if (c.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${c.updated_by}::uuid`;
-      updated_by = { id: c.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
-    }
+    const updated_by = await this.updatedBy(c.updated_by);
     const ranges = Object.fromEntries((Object.keys(FILE_LIMIT_DEFAULTS) as FileLimitKey[]).map((k) => [k, { default: FILE_LIMIT_DEFAULTS[k], min: FILE_LIMIT_RANGES[k][0], max: FILE_LIMIT_RANGES[k][1] }]));
     return { ...c, updated_by, ranges, environment: environment() };
   }

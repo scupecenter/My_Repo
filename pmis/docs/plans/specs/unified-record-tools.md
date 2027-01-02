@@ -1,5 +1,7 @@
 # FINAL-U3: one shared Export / History / Documents / Linked-records panel (batch 1)
 
+Status (checked against main 2026-12-04): appears built, 11 of 11 identifiers and paths it names exist in the code.
+
 Front end only: no migration, no contract change, no grant or permission change.
 
 ## The shared set — `apps/web/src/components/RecordTools.tsx`

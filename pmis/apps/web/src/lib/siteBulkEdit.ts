@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/client';
 import type { SiteMasterCellSave } from '@/api/siteMaster';
-import type { SiteMasterCellTarget } from '@/components/SiteMasterGrid';
+import type { SiteMasterCellTarget } from '@/lib/siteMasterCell';
 
 /**
  * Bulk edit of one Site Master column for the selected sites (owner request 2026-11-22, contract 0.15.50). No new right and no new endpoint: every eligible
@@ -21,7 +21,7 @@ export const SKIP_REASONS: SkipReason[] = ['not_editable', 'locked', 'unchanged'
 const isTrue = (x: string) => /^(true|yes|1)$/i.test(x);
 
 /** The editor of a cell: the API's `input_type`, else a date for a date key or a date-shaped value, else text (an older answer without it). */
-export function inputKind(target: SiteMasterCellTarget, stored: string): BulkInput {
+function inputKind(target: SiteMasterCellTarget, stored: string): BulkInput {
   if (target.input_type) return target.input_type;
   return target.field || /^\d{4}-\d{2}-\d{2}$/.test(stored) ? 'date' : 'text';
 }

@@ -1,6 +1,6 @@
 import { Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { Auth } from "../auth/decorators";
 import type { AuthContext } from "../auth/auth.types";

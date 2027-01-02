@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
-export interface StartChecklistItem { key: string; done: boolean; count: number; link: string }
+interface StartChecklistItem { key: string; done: boolean; count: number; link: string }
 
 /**
  * Project start checklist (contract 0.15.660, no migration): the standard set-up of a new project, computed from live state. Read only: each item

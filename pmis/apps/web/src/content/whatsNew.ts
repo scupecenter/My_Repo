@@ -4,5 +4,5 @@
  */
 export type WhatsNewEntry = { id: string; date: string; to?: string };
 export const WHATS_NEW: WhatsNewEntry[] = [
-  { id: 'register_board_preview', date: '2026-11-28', to: '/registers' },
+  { id: 'register_board_preview', date: '2026-11-28', to: '/registers/procurement?layout=board' },
 ];

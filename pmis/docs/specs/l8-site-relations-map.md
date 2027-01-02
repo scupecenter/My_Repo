@@ -1,5 +1,7 @@
 # L8: relations map of a site
 
+Status (checked against main 2026-12-04): appears built, 6 of 6 identifiers and paths it names exist in the code.
+
 Read only. Migration 0859 (mirror `db/sql/859_site_relations_map.sql`), contract 0.15.859, stacked on #445 (the Linked records tab).
 
 - What: `site_relations_map(site)` and `GET /registers/site-relations/{site_id}`. Nodes are the registers with records at the site; edges are the active declared links (`register_links`) with exact counts: records holding a link, resolved, broken.

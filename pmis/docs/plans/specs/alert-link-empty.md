@@ -1,5 +1,7 @@
 # Empty-link reminder (decision 4)
 
+Status (checked against main 2026-12-04): appears built, 9 of 9 identifiers and paths it names exist in the code.
+
 Alert kind `link_empty` in the existing alert rules (Settings > Alert rules, migration 1083, contract 0.15.929). Params `register_key?`, `field_code?`, `min_rows` (1 to 100000, default 1). Weekly, once per active declared link (`register_links`) that has at least `min_rows` current, not voided records whose link field is empty. Same audience, templates, journal and mail rule as every alert kind. Notifications only: no write to any record, no blocking.
 
 Reuse: the `alert_rules` table, `alert_rule_params_errs`, `alert_rules_run`, `alert_rule_notify` and the Settings form of `link_orphans`.

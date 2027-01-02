@@ -2,6 +2,8 @@
 
 Status: draft for the owner's review. This PR changes only this doc. The spec shows exactly what it would change in the approval path, for his review before any code.
 
+Carrier check (2026-12-04, against main and open PR heads): part 3 (migration 1420) is open in #1480; migration 1021 (payment terms) is open in #1058; neither is on main. A related approval-limits table (migration 3820) is open in #979.
+
 ## What exists today
 - Approval is by levels: a register has `approval_levels` (1..3, from its Matrix row), a record has `current_level` and `state` (`entry`, `in_review`, `in_approval`, `approved`, `voided`); transitions `submit`, `review`, `approve`, `reject` (`registers.service.ts`, `POST /registers/:key/records/:id/approve`). Who may act at a level comes from the Matrix (L1/L2/L3 per row) and delegations. There is no amount in that decision today.
 - Amounts are plain record fields (`data ->> 'amount'` on invoices, advances, orders). The Finance hub reads them under `fin_amounts_visible()`.

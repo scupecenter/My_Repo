@@ -1,5 +1,7 @@
 # Idempotency-Key store in PostgreSQL (S-4 / B5 of the security review, migration 1405, no contract change)
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/common/idempotency.service.ts`, `apps/api/test/idempotency-db.test.ts`.
+
 The in-memory store of `IdempotencyService` (`apps/api/src/common/idempotency.service.ts`) moves to one table, `idempotency_keys` (id = user | operation | key, body hash, time in ms, state `pending` or `done`, stored JSON result). No Redis, no new service.
 
 - Store it in the existing PostgreSQL database, same pattern as the rate-limit store (`docs/spec/rate-limit-store.md`). No new setting; `idempotency.max_entries` (Settings > Security > Limits, default 5000) still caps the finished entries.

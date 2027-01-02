@@ -1,0 +1,1 @@
+- Ask in Connect Chat: the /ask composer command now asks privately in the chat panel (it previously dispatched an event nobody listened to and swallowed the text); the entry honours the Connect surface exclusion and the Connect Ask switch, share uses the Connect Ask share setting, and a failed question returns to the composer.

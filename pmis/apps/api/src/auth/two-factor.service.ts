@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { Request, Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -8,12 +8,12 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { Clock, systemClock } from './rate-limiter';
 import { SyslogService } from './syslog.service';
-import { SecurityLogService } from '../logs/security-log.service';
+import { SecurityLogService } from './security-log.service';
 import { parseCookie } from './session.service';
 import {
   base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, generateSecret, hashEnrolCode, hashRecoveryCode, matchStep,
   normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S,
-} from './totp';
+} from '../common/totp';
 
 export type TwoFactorLabel = 'off' | 'pending_enrolment' | 'on';
 export type PendingKind = 'two_factor' | 'enrol';
@@ -26,8 +26,9 @@ export interface TwoFactorState {
 
 export const labelOf = (s: TwoFactorState): TwoFactorLabel => (!s.required ? 'off' : s.enrolled ? 'on' : 'pending_enrolment');
 
-export const PENDING_COOKIE = 'pmis_2fa';
-export const PENDING_COOKIE_PATH = '/api/v1/auth/local/2fa';
+const PENDING_COOKIE = 'sham_2fa';
+const LEGACY_PENDING_COOKIE = 'pmis_2fa';
+const PENDING_COOKIE_PATH = '/api/v1/auth/local/2fa';
 
 export type CodeInput = { code: string } | { recovery_code: string };
 export type CodeFailure = 'bad' | 'replay' | 'locked';
@@ -75,7 +76,7 @@ export class TwoFactorService {
 
   // ------------------------------------------------------------------ pending sign-in token (cookie pmis_2fa)
   pendingTokenFrom(req: Request): string | undefined {
-    const t = parseCookie(req.headers.cookie, PENDING_COOKIE);
+    const t = parseCookie(req.headers.cookie, PENDING_COOKIE) ?? parseCookie(req.headers.cookie, LEGACY_PENDING_COOKIE);
     return t && /^[A-Za-z0-9_-]{43}$/.test(t) ? t : undefined;
   }
 

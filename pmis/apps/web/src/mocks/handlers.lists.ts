@@ -16,12 +16,14 @@ const vals = (codes: string[]) => codes.map((c) => val(c, ++seq));
 const cat = (code: string, name_en: string, name_ar: string, o: Partial<ListCatalogue>, values: ListValue[], used: ListCatalogue['used_by'] = []): ListCatalogue => ({
   code, name_en, name_ar, description: null, critical: false, status: 'pending', allow_other: false, is_active: true, version: 1, values, used_by: used, ...o,
 });
-export function seedLists(): ListCatalogue[] {
+function seedLists(): ListCatalogue[] {
   seq = 0;
   return [
     cat('TeamSpecialization', 'Team specialization', 'تخصص الفريق', { critical: true, status: 'confirmed' },
       [...['Tower RT', 'Tower GF', 'Adaption'].map((c) => val(c, ++seq, { groups: ['CW'] })), val('TE', ++seq, { groups: ['TE'] }), ...vals(['Dismantle', 'GECOL', 'Fiber', 'Survey']), val('CW', ++seq, { groups: ['CW'], is_active: false })],
       [{ register_key: 'contractors', field_code: 'specialization' }]),
+    // audit B1 (migration 0912): the WL vendor of a region and of a need rule is a value of this list, edited in Settings
+    cat('WLVendor', 'WL vendor', 'مورد WL', { critical: true, status: 'confirmed' }, vals(['Cambium', 'Intracom'])),
     cat('StaffStatus', 'Staff status', 'حالة الموظف', { critical: true, status: 'confirmed' }, vals(['Active', 'Inactive'])),
     // Migration 0173: the flat 16-value Procurement scope list (owner design 2026-11-26), values editable in Settings.
     cat('ProcScope', 'Delivery Scope', 'نطاق التسليم', { critical: true, status: 'confirmed' },

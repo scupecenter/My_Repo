@@ -37,7 +37,7 @@ export const dueSchedules = (s: PmSchedules | undefined, registerKey?: string): 
 
 /** A new id from the English name: lower case, a-z 0-9 and hyphen, unique in the list. */
 export function scheduleId(name: string, taken: string[]): string {
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "schedule";
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").split("-").filter(Boolean).join("-").slice(0, 30) || "schedule";
   let id = base.length >= 3 ? base : `${base}-pm`;
   for (let i = 2; taken.includes(id); i++) id = `${base}-${i}`.slice(0, 40);
   return id;
