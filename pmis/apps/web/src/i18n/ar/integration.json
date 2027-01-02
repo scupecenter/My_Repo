@@ -396,6 +396,17 @@
     "auditor_threshold_inbound_rejected_count": "عدد الوارد المرفوض",
     "auditor_threshold_inbound_window_hours": "نافذة الوارد (ساعات)",
     "auditor_threshold_credential_expiry_days": "تنبيه انتهاء الاعتماد (أيام)",
-    "auditor_threshold_link_no_success_hours": "رابط بلا نجاح (ساعات)"
+    "auditor_threshold_link_no_success_hours": "رابط بلا نجاح (ساعات)",
+    "auditor_ai_title": "طبقة AI الاستشارية",
+    "auditor_ai_hint": "اختيارية ومنفصلة: تشرح النتائج وتقترح الخطوات التالية فقط. لا تنفذ أبدًا (can_execute=false)، والإنسان يقرر (HITL)، وتتطلب ai.view ونطاق ai_read.integrations. تعطيلها لا يوقف محرك التدقيق أبدًا.",
+    "auditor_ai_enabled": "تفعيل طبقة AI",
+    "auditor_ai_language": "لغة الشرح",
+    "auditor_ai_language_auto": "تلقائي",
+    "auditor_ai_language_ar": "العربية",
+    "auditor_ai_language_en": "الإنجليزية",
+    "auditor_ai_max_findings": "أقصى نتائج لكل طلب",
+    "auditor_ai_max_advice_chars": "أقصى طول للشرح (أحرف)",
+    "auditor_ai_explain": "شرح النتائج بـ AI",
+    "auditor_ai_hitl": "استشاري فقط - يجب أن يراجع إنسان ويطبق أي إجراء."
   }
 }

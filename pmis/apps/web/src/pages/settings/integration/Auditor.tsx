@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AUDITOR_DEFAULT_SETTINGS, AUDITOR_RULE_KEYS, AUDITOR_THRESHOLD_KEYS,
-  useAuditorFindingAction, useIntegrationAuditor, useRunAuditor, useSaveAuditorSettings,
+  useAuditorAiExplain, useAuditorFindingAction, useIntegrationAuditor, useRunAuditor, useSaveAuditorSettings,
   type AuditorSettings,
 } from '@/api/integrations';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
@@ -28,6 +28,7 @@ export function IntegrationAuditorSettings() {
   const save = useSaveAuditorSettings();
   const act = useAuditorFindingAction();
   const run = useRunAuditor();
+  const aiExplain = useAuditorAiExplain();
   const [draft, setDraft] = useState<AuditorSettings | null>(null);
   const [reason, setReason] = useState('');
 
@@ -110,6 +111,43 @@ export function IntegrationAuditorSettings() {
             </label>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset className="space-y-2 border-t border-line pt-3" data-testid="integration-auditor-ai">
+        <legend className="text-sm font-semibold">{t('integration.auditor_ai_title')}</legend>
+        <p className="text-sm text-mute">{t('integration.auditor_ai_hint')}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="flex items-center justify-between gap-2 text-sm" data-testid="integration-auditor-ai-enabled">
+            <span>{t('integration.auditor_ai_enabled')}</span>
+            <input type="checkbox" className="h-4 w-4" checked={!!cur.ai?.enabled}
+              onChange={(e) => patch({ ai: { ...cur.ai, enabled: e.target.checked } })} />
+          </label>
+          <label className="flex items-center justify-between gap-2 text-sm" data-testid="integration-auditor-ai-language">
+            <span>{t('integration.auditor_ai_language')}</span>
+            <select className="input w-40" value={cur.ai?.language ?? 'auto'}
+              onChange={(e) => patch({ ai: { ...cur.ai, language: e.target.value } })}>
+              {['auto', 'ar', 'en'].map((l) => <option key={l} value={l}>{t(`integration.auditor_ai_language_${l}`, l)}</option>)}
+            </select>
+          </label>
+          {(['max_findings', 'max_advice_chars'] as const).map((k) => (
+            <label key={k} className="flex items-center justify-between gap-2 text-sm" data-testid={`integration-auditor-ai-${k}`}>
+              <span>{t(`integration.auditor_ai_${k}`)}</span>
+              <input type="number" className="input w-28" value={cur.ai?.[k] ?? 0}
+                onChange={(e) => patch({ ai: { ...cur.ai, [k]: Number(e.target.value) } })} />
+            </label>
+          ))}
+        </div>
+        <button type="button" className="btn" data-testid="integration-auditor-ai-explain"
+          disabled={!cur.ai?.enabled || aiExplain.isPending}
+          onClick={() => aiExplain.mutate({}, { onError: (e) => toast(e.message) })}>
+          {t('integration.auditor_ai_explain')}
+        </button>
+        {aiExplain.data && (
+          <div className="rounded border border-line p-3 text-sm" data-testid="integration-auditor-ai-advice">
+            <p className="font-semibold">{t('integration.auditor_ai_hitl')}</p>
+            <p className="whitespace-pre-wrap">{aiExplain.data.advice}</p>
+          </div>
+        )}
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">

@@ -94,3 +94,27 @@ describe('auditor migration contract', () => {
     expect(migration).toContain('data_reset_plan');
   });
 });
+
+describe('advisory AI layer (Gemini ruling)', () => {
+  it('is optional, off by default, and never a setting for execution', () => {
+    const d = auditorDefaultSettings();
+    expect(d.ai.enabled).toBe(false);
+    expect(auditorSettingsSchema.safeParse({ ...d, ai: { ...d.ai, can_execute: true } }).success).toBe(false);
+    expect(auditorSettings({ ai: { enabled: true, max_findings: 10 } }).ai)
+      .toEqual({ enabled: true, max_findings: 10, max_advice_chars: 4000, language: 'auto' });
+  });
+
+  it('403 gate: explicit ai.view plus ai_read.integrations scope in the door', () => {
+    expect(migration).toContain("ai_can_read('integrations')");
+    expect(migration).toContain("'ai_read.integrations'");
+    expect(migration).toContain('ai.view and ai_read.integrations scope required');
+    expect(migration).toContain("USING ERRCODE = 'insufficient_privilege'");
+  });
+
+  it('execution refusal and HITL are hard constants, audited', () => {
+    expect(migration).toContain("'can_execute', false");
+    expect(migration).toContain("'hitl_required', true");
+    expect(migration).toContain('integration_auditor_ai_advice');
+    expect(migration).not.toContain("'can_execute', true");
+  });
+});

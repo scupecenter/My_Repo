@@ -648,6 +648,7 @@ export interface AuditorSettings {
   retention_days: number;
   rules: Record<string, boolean>;
   thresholds: Record<string, number>;
+  ai: { enabled: boolean; max_findings: number; max_advice_chars: number; language: string };
 }
 
 export interface AuditorFinding {
@@ -734,3 +735,15 @@ export const useRunAuditor = () => {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['integration', 'auditor'] }),
   });
 };
+
+export interface AuditorAiAdvice {
+  advice: string;
+  can_execute: false;
+  hitl_required: true;
+  findings_considered: number;
+}
+
+/** Advisory only: can_execute=false hard, HITL mandatory, ai.view + scope enforced server-side. */
+export const useAuditorAiExplain = () => useMutation<AuditorAiAdvice, ApiError, { question?: string }>({
+  mutationFn: ({ question }) => api.post('/settings/integrations/auditor/ai/explain', { body: { question } }),
+});

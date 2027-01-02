@@ -2032,6 +2032,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/auditor/settings'],
   ['post', '/settings/integrations/auditor/findings/:id/actions'],
   ['post', '/settings/integrations/auditor/runs'],
+  ['post', '/settings/integrations/auditor/ai/explain'],
   ['post', '/integrations/feedback/:channel'],
   ['post', '/inbound/:code/files'],
   ['post', '/inbound/:code'],

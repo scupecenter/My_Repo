@@ -1510,6 +1510,9 @@
     "POST /settings/integration/templates/{}/archive": {
       "fate": "ui"
     },
+    "POST /settings/integrations/auditor/ai/explain": {
+      "fate": "ui"
+    },
     "POST /settings/integrations/auditor/findings/{}/actions": {
       "fate": "ui"
     },

@@ -24,6 +24,7 @@ const AUDITOR_DEFAULTS = {
   version: 1, enabled: true, interval_minutes: 15, batch_size: 200, notify_admins: true,
   notify_min_severity: 'high', auto_resolve: true, retention_days: 180,
   rules: { stuck_run: true, failed_runs: true, dead_deliveries: true, stuck_deliveries: true, outbox_backlog: true, open_conflicts: true, inbound_dead: true, inbound_rejected: true, circuit_open: true, credential_expiry: true, link_no_success: true },
+  ai: { enabled: false, max_findings: 50, max_advice_chars: 4000, language: 'auto' },
   thresholds: { stuck_run_minutes: 120, queued_run_minutes: 240, failed_run_count: 3, failed_run_window_hours: 24, dead_delivery_count: 1, dead_window_hours: 24, stuck_delivery_minutes: 180, outbox_oldest_minutes: 120, outbox_backlog_count: 1000, conflict_age_hours: 72, inbound_dead_count: 1, inbound_rejected_count: 20, inbound_window_hours: 24, credential_expiry_days: 14, link_no_success_hours: 48 },
 };
 let auditorSettings = structuredClone(AUDITOR_DEFAULTS);
@@ -289,6 +290,11 @@ export const integrationHandlers = [
     f.state = b.action === 'acknowledge' ? 'acknowledged' : b.action === 'resolve' ? 'resolved' : b.action === 'suppress' ? 'suppressed' : 'open';
     f.row_version += 1;
     return HttpResponse.json({ id: f.id, state: f.state, row_version: f.row_version });
+  }),
+  http.post(`${B}/settings/integrations/auditor/ai/explain`, async () => {
+    const g = guard(); if (g) return g;
+    if (!auditorSettings.ai.enabled) return problem(403, 'action_forbidden', 'AI layer disabled');
+    return HttpResponse.json({ advice: 'Dead deliveries on Finance ERP: check the receiver, then requeue by hand.', can_execute: false, hitl_required: true, findings_considered: 1 });
   }),
   http.post(`${B}/settings/integrations/auditor/runs`, async ({ request }) => {
     const g = guard(); if (g) return g;

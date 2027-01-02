@@ -65,6 +65,15 @@ export const auditorSettingsSchema = z.object({
     credential_expiry_days: intIn(1, 365),
     link_no_success_hours: intIn(1, 8760),
   }).strict(),
+  // Optional advisory AI layer (Gemini ruling): separate switch, off by
+  // default; can_execute=false hard and HITL mandatory are constants of
+  // the layer, never settings, so they are not fields here.
+  ai: z.object({
+    enabled: z.boolean(),
+    max_findings: intIn(1, 500),
+    max_advice_chars: intIn(200, 20000),
+    language: z.enum(['auto', 'ar', 'en']),
+  }).strict(),
 }).strict();
 
 export type AuditorSettings = z.infer<typeof auditorSettingsSchema>;
@@ -94,6 +103,7 @@ export function auditorDefaultSettings(): AuditorSettings {
       inbound_rejected_count: 20, inbound_window_hours: 24,
       credential_expiry_days: 14, link_no_success_hours: 48,
     },
+    ai: { enabled: false, max_findings: 50, max_advice_chars: 4000, language: 'auto' },
   };
 }
 
@@ -106,6 +116,8 @@ export function auditorSettings(raw: unknown): AuditorSettings {
     ? v.rules as Record<string, unknown> : {};
   const thresholds = (v.thresholds && typeof v.thresholds === 'object' && !Array.isArray(v.thresholds))
     ? v.thresholds as Record<string, unknown> : {};
+  const ai = (v.ai && typeof v.ai === 'object' && !Array.isArray(v.ai))
+    ? v.ai as Record<string, unknown> : {};
   const merged: AuditorSettings = {
     ...d,
     ...(typeof v.version === 'number' ? { version: v.version } : {}),
@@ -120,6 +132,12 @@ export function auditorSettings(raw: unknown): AuditorSettings {
     ...(typeof v.retention_days === 'number' ? { retention_days: v.retention_days } : {}),
     rules: { ...d.rules },
     thresholds: { ...d.thresholds },
+    ai: {
+      enabled: typeof ai.enabled === 'boolean' ? ai.enabled : d.ai.enabled,
+      max_findings: typeof ai.max_findings === 'number' ? ai.max_findings : d.ai.max_findings,
+      max_advice_chars: typeof ai.max_advice_chars === 'number' ? ai.max_advice_chars : d.ai.max_advice_chars,
+      language: ai.language === 'ar' || ai.language === 'en' ? ai.language : 'auto',
+    },
   };
   for (const rule of AUDITOR_RULES) {
     if (typeof rules[rule] === 'boolean') merged.rules[rule] = rules[rule] as boolean;

@@ -80,7 +80,7 @@ END $$;
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('integrations.auditor',
-   '{"version":1,"enabled":true,"interval_minutes":15,"batch_size":200,"notify_admins":true,"notify_min_severity":"high","auto_resolve":true,"retention_days":180,"rules":{"stuck_run":true,"failed_runs":true,"dead_deliveries":true,"stuck_deliveries":true,"outbox_backlog":true,"open_conflicts":true,"inbound_dead":true,"inbound_rejected":true,"circuit_open":true,"credential_expiry":true,"link_no_success":true},"thresholds":{"stuck_run_minutes":120,"queued_run_minutes":240,"failed_run_count":3,"failed_run_window_hours":24,"dead_delivery_count":1,"dead_window_hours":24,"stuck_delivery_minutes":180,"outbox_oldest_minutes":120,"outbox_backlog_count":1000,"conflict_age_hours":72,"inbound_dead_count":1,"inbound_rejected_count":20,"inbound_window_hours":24,"credential_expiry_days":14,"link_no_success_hours":48}}'::jsonb,
+   '{"version":1,"enabled":true,"interval_minutes":15,"batch_size":200,"notify_admins":true,"notify_min_severity":"high","auto_resolve":true,"retention_days":180,"rules":{"stuck_run":true,"failed_runs":true,"dead_deliveries":true,"stuck_deliveries":true,"outbox_backlog":true,"open_conflicts":true,"inbound_dead":true,"inbound_rejected":true,"circuit_open":true,"credential_expiry":true,"link_no_success":true},"thresholds":{"stuck_run_minutes":120,"queued_run_minutes":240,"failed_run_count":3,"failed_run_window_hours":24,"dead_delivery_count":1,"dead_window_hours":24,"stuck_delivery_minutes":180,"outbox_oldest_minutes":120,"outbox_backlog_count":1000,"conflict_age_hours":72,"inbound_dead_count":1,"inbound_rejected_count":20,"inbound_window_hours":24,"credential_expiry_days":14,"link_no_success_hours":48},"ai":{"enabled":false,"max_findings":50,"max_advice_chars":4000,"language":"auto"}}'::jsonb,
    'Integration execution auditor (INT-EXEC-AUDITOR): rule switches, thresholds, interval, batch size, alert severity and retention. Changed only through admin_save_integration_auditor_settings.',
    now())
 ON CONFLICT (key) DO NOTHING;
@@ -90,12 +90,13 @@ ON CONFLICT (key) DO NOTHING;
 -- only and every one of them is set from the Settings screen.
 CREATE OR REPLACE FUNCTION public.integration_auditor_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; r jsonb; t jsonb;
+DECLARE v jsonb; r jsonb; t jsonb; a jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'integrations.auditor';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
   r := CASE WHEN jsonb_typeof(v -> 'rules') = 'object' THEN v -> 'rules' ELSE '{}'::jsonb END;
   t := CASE WHEN jsonb_typeof(v -> 'thresholds') = 'object' THEN v -> 'thresholds' ELSE '{}'::jsonb END;
+  a := CASE WHEN jsonb_typeof(v -> 'ai') = 'object' THEN v -> 'ai' ELSE '{}'::jsonb END;
   RETURN jsonb_build_object(
     'version', coalesce((v ->> 'version')::int, 1),
     'enabled', coalesce((v ->> 'enabled')::boolean, true),
@@ -133,7 +134,17 @@ BEGIN
       'inbound_rejected_count', least(greatest(coalesce((t ->> 'inbound_rejected_count')::int, 20), 1), 100000),
       'inbound_window_hours', least(greatest(coalesce((t ->> 'inbound_window_hours')::int, 24), 1), 8760),
       'credential_expiry_days', least(greatest(coalesce((t ->> 'credential_expiry_days')::int, 14), 1), 365),
-      'link_no_success_hours', least(greatest(coalesce((t ->> 'link_no_success_hours')::int, 48), 1), 8760)));
+      'link_no_success_hours', least(greatest(coalesce((t ->> 'link_no_success_hours')::int, 48), 1), 8760)),
+    -- Optional advisory AI layer (Gemini ruling): separate switch, off by
+    -- default; disabling it never stops the audit engine. can_execute is
+    -- hard false and HITL is mandatory - neither is a setting.
+    'ai', jsonb_build_object(
+      'enabled', coalesce((a ->> 'enabled')::boolean, false),
+      'max_findings', least(greatest(coalesce((a ->> 'max_findings')::int, 50), 1), 500),
+      'max_advice_chars', least(greatest(coalesce((a ->> 'max_advice_chars')::int, 4000), 200), 20000),
+      'language', CASE WHEN a ->> 'language' IN ('auto','ar','en') THEN a ->> 'language' ELSE 'auto' END,
+      'can_execute', false,
+      'hitl_required', true));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.integration_auditor_severity_rank(p text) RETURNS integer
@@ -491,6 +502,68 @@ BEGIN
   RETURN result;
 END $$;
 
+
+-- AI read scope for integrations (9592 pattern): ai.view + ai_read.integrations.
+CREATE OR REPLACE FUNCTION public.ai_read_scopes() RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce(jsonb_agg(s.scope ORDER BY s.scope), '[]'::jsonb)
+  FROM unnest(ARRAY['companies', 'dashboards', 'documents', 'integrations', 'registers', 'reports', 'sites', 'tasks', 'warehouse']) AS s(scope)
+  WHERE (public.ai_cfg() ->> 'access') <> 'off'
+    AND public.app_has_permission(public.app_actor(), 'ai', 'view')
+    AND (public.app_has_permission(public.app_actor(), 'ai_read.' || s.scope, 'view')
+         OR public.app_has_permission(public.app_actor(), 'ai_read', 'view'));
+$$;
+
+-- Advisory AI context: explicit ai.view + ai_read.integrations scope +
+-- admin.integrations view, AI layer enabled, bounded findings only
+-- (ids/counts evidence, never payloads or secrets). Refusal is 403.
+-- The AI never executes: can_execute=false hard, HITL mandatory; a
+-- human applies any proposed action through the finding-action door.
+CREATE OR REPLACE FUNCTION public.admin_integration_auditor_ai_context() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.integration_auditor_cfg();
+BEGIN
+  IF NOT (public.app_actor_is_admin('admin.integrations', 'view')
+       OR public.app_actor_is_admin('admin.integrations', 'edit')
+       OR public.app_actor_is_admin('admin.settings', 'view')
+       OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'integrations: admin.integrations view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT coalesce((cfg -> 'ai' ->> 'enabled')::boolean, false) THEN
+    RAISE EXCEPTION 'integration auditor AI layer is disabled in Settings' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT public.ai_can_read('integrations') THEN
+    RAISE EXCEPTION 'ai.view and ai_read.integrations scope required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'can_execute', false, 'hitl_required', true,
+    'max_advice_chars', (cfg -> 'ai' ->> 'max_advice_chars')::int,
+    'language', cfg -> 'ai' ->> 'language',
+    'counts', coalesce((SELECT jsonb_object_agg(state, n) FROM (
+        SELECT state, count(*)::int AS n FROM public.integration_audit_findings GROUP BY state) c), '{}'::jsonb),
+    'findings', coalesce((SELECT jsonb_agg(row ORDER BY row ->> 'last_seen_at' DESC) FROM (
+        SELECT jsonb_build_object('id', f.id, 'rule', f.rule, 'severity', f.severity,
+          'subject_type', f.subject_type, 'subject_label', f.subject_label,
+          'evidence', f.evidence, 'state', f.state, 'occurrences', f.occurrences,
+          'last_seen_at', f.last_seen_at) AS row
+        FROM public.integration_audit_findings f
+        WHERE f.state IN ('open','acknowledged')
+        ORDER BY f.last_seen_at DESC, f.id DESC
+        LIMIT (cfg -> 'ai' ->> 'max_findings')::int) s), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_integration_auditor_ai_record(p_advice_chars integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.ai_can_read('integrations') THEN
+    RAISE EXCEPTION 'ai.view and ai_read.integrations scope required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.ext_audit('integration_auditor_ai_advice', 'integration_audit_finding', NULL,
+    NULL, jsonb_build_object('advice_chars', coalesce(p_advice_chars, 0),
+      'can_execute', false, 'hitl_required', true), 'advisory AI explanation requested');
+  RETURN jsonb_build_object('recorded', true, 'can_execute', false, 'hitl_required', true);
+END $$;
+
 INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
   ('integration_auditor', 'Integration execution auditor (runs, deliveries, outbox, conflicts, inbound, circuits, credentials)',
    'مدقق تنفيذ التكامل (التشغيلات والتسليمات والصادر والتعارضات والوارد والدوائر والاعتمادات)', 'hourly', true)
@@ -502,7 +575,7 @@ BEGIN
     EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('integrations.auditor', 'integrations', 'object', '{"version":1,"enabled":true,"interval_minutes":15,"batch_size":200,"notify_admins":true,"notify_min_severity":"high","auto_resolve":true,"retention_days":180,"rules":{"stuck_run":true,"failed_runs":true,"dead_deliveries":true,"stuck_deliveries":true,"outbox_backlog":true,"open_conflicts":true,"inbound_dead":true,"inbound_rejected":true,"circuit_open":true,"credential_expiry":true,"link_no_success":true},"thresholds":{"stuck_run_minutes":120,"queued_run_minutes":240,"failed_run_count":3,"failed_run_window_hours":24,"dead_delivery_count":1,"dead_window_hours":24,"stuck_delivery_minutes":180,"outbox_oldest_minutes":120,"outbox_backlog_count":1000,"conflict_age_hours":72,"inbound_dead_count":1,"inbound_rejected_count":20,"inbound_window_hours":24,"credential_expiry_days":14,"link_no_success_hours":48}}'::jsonb, 'admin_save_integration_auditor_settings', '/settings/integrations/auditor', 'Integration execution auditor (INT-EXEC-AUDITOR): rule switches, thresholds, interval, batch size, alert severity and retention. Changed only through admin_save_integration_auditor_settings.', 'integration execution auditor (202701021300): key seeded and declared by this carrier', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"integration/auditor","label_en":"Integration execution auditor","label_ar":"مدقق تنفيذ التكامل","order":112}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/integration/auditor","en":"Execution auditor settings screen","ar":"شاشة إعدادات مدقق التنفيذ"}]'::jsonb)
+  ('integrations.auditor', 'integrations', 'object', '{"version":1,"enabled":true,"interval_minutes":15,"batch_size":200,"notify_admins":true,"notify_min_severity":"high","auto_resolve":true,"retention_days":180,"rules":{"stuck_run":true,"failed_runs":true,"dead_deliveries":true,"stuck_deliveries":true,"outbox_backlog":true,"open_conflicts":true,"inbound_dead":true,"inbound_rejected":true,"circuit_open":true,"credential_expiry":true,"link_no_success":true},"thresholds":{"stuck_run_minutes":120,"queued_run_minutes":240,"failed_run_count":3,"failed_run_window_hours":24,"dead_delivery_count":1,"dead_window_hours":24,"stuck_delivery_minutes":180,"outbox_oldest_minutes":120,"outbox_backlog_count":1000,"conflict_age_hours":72,"inbound_dead_count":1,"inbound_rejected_count":20,"inbound_window_hours":24,"credential_expiry_days":14,"link_no_success_hours":48},"ai":{"enabled":false,"max_findings":50,"max_advice_chars":4000,"language":"auto"}}'::jsonb, 'admin_save_integration_auditor_settings', '/settings/integrations/auditor', 'Integration execution auditor (INT-EXEC-AUDITOR): rule switches, thresholds, interval, batch size, alert severity and retention. Changed only through admin_save_integration_auditor_settings.', 'integration execution auditor (202701021300): key seeded and declared by this carrier', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"integration/auditor","label_en":"Integration execution auditor","label_ar":"مدقق تنفيذ التكامل","order":112}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/integration/auditor","en":"Execution auditor settings screen","ar":"شاشة إعدادات مدقق التنفيذ"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
     $reg$;
   END IF;
@@ -530,6 +603,8 @@ REVOKE ALL ON FUNCTION public.admin_integration_auditor_overview(text,text,integ
 REVOKE ALL ON FUNCTION public.admin_save_integration_auditor_settings(jsonb,text,integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_integration_auditor_finding_action(uuid,text,text,integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_integration_auditor_run(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_integration_auditor_ai_context() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_integration_auditor_ai_record(integer) FROM PUBLIC;
 DO $$
 DECLARE f text;
 BEGIN
@@ -538,7 +613,9 @@ BEGIN
     'admin_integration_auditor_overview(text,text,integer,text)',
     'admin_save_integration_auditor_settings(jsonb,text,integer)',
     'admin_integration_auditor_finding_action(uuid,text,text,integer)',
-    'admin_integration_auditor_run(text)'] LOOP
+    'admin_integration_auditor_run(text)',
+    'admin_integration_auditor_ai_context()',
+    'admin_integration_auditor_ai_record(integer)'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
     END IF;

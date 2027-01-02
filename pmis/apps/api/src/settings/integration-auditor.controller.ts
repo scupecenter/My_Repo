@@ -29,6 +29,12 @@ export class IntegrationAuditorController {
     return this.svc.findingAction(auth, id, body);
   }
 
+  @Post('ai/explain')
+  @HttpCode(200)
+  aiExplain(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.aiExplain(auth, body);
+  }
+
   @Post('runs')
   @HttpCode(200)
   run(@Auth() auth: AuthContext, @Body() body: unknown) {

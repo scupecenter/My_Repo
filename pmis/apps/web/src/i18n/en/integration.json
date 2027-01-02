@@ -396,6 +396,17 @@
     "auditor_threshold_inbound_rejected_count": "Rejected inbound count",
     "auditor_threshold_inbound_window_hours": "Inbound window (hours)",
     "auditor_threshold_credential_expiry_days": "Credential expiry warning (days)",
-    "auditor_threshold_link_no_success_hours": "Link without success (hours)"
+    "auditor_threshold_link_no_success_hours": "Link without success (hours)",
+    "auditor_ai_title": "Advisory AI layer",
+    "auditor_ai_hint": "Optional and separate: explains findings and proposes next steps only. It never executes (can_execute=false), a human decides (HITL), and it requires ai.view plus the ai_read.integrations scope. Disabling it never stops the audit engine.",
+    "auditor_ai_enabled": "AI layer enabled",
+    "auditor_ai_language": "Advice language",
+    "auditor_ai_language_auto": "Automatic",
+    "auditor_ai_language_ar": "Arabic",
+    "auditor_ai_language_en": "English",
+    "auditor_ai_max_findings": "Max findings per request",
+    "auditor_ai_max_advice_chars": "Max advice length (characters)",
+    "auditor_ai_explain": "Explain findings with AI",
+    "auditor_ai_hitl": "Advisory only - a human must review and apply any action."
   }
 }

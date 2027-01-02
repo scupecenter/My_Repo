@@ -11,6 +11,7 @@ import { gated } from '../../jobs/job-gate';
 import { JobRunsService } from '../../jobs/job-runs.service';
 import { unifiedScheduler } from '../../jobs/unified-scheduler';
 import { DbDoorService } from '../../platform/db-door';
+import { AiService } from '../../ai/ai.service';
 import { AUDITOR_RULES, auditorSettingsSchema } from './auditor-settings';
 
 type Json = Record<string, unknown>;
@@ -54,6 +55,7 @@ export class IntegrationAuditorService implements OnApplicationBootstrap, OnModu
     private readonly doorSvc: DbDoorService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
+    private readonly ai: AiService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -116,6 +118,42 @@ export class IntegrationAuditorService implements OnApplicationBootstrap, OnModu
     return this.doorSvc.doorJ<Json>(Prisma.sql`
       SELECT admin_integration_auditor_finding_action(${fid}::uuid, ${b.action}::text,
         ${b.reason}::text, ${b.suppress_days ?? null}::int) AS j`);
+  }
+
+  /**
+   * Advisory AI explanation of the open findings (Gemini ruling):
+   * optional separate layer, explicit ai.view + ai_read.integrations
+   * scope enforced by the context door (403 without them), bounded by
+   * the ai settings caps, can_execute=false hard, HITL mandatory - the
+   * answer only proposes; a human applies actions through the
+   * finding-action door. Disabling the layer never stops the engine.
+   */
+  async aiExplain(_auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.integrations', 'view')
+      .catch(() => this.access.requireAdmin('admin.settings', 'view'));
+    const b = parse(z.object({
+      question: z.string().trim().max(1000).optional(),
+    }).strict(), raw ?? {});
+    const ctx = await this.doorSvc.doorJ<Json>(Prisma.sql`
+      SELECT admin_integration_auditor_ai_context() AS j`);
+    const language = ctx.language === 'ar' || ctx.language === 'en' ? ctx.language : undefined;
+    const prompt = [
+      'You are an advisory assistant for an integration execution auditor.',
+      'Explain the findings, rank the likely root causes, and propose next steps for a human operator.',
+      'You must never execute, approve, resolve, suppress or change anything: can_execute=false, human-in-the-loop is mandatory.',
+      'Use only the ids, counts and evidence given; never invent payloads, secrets or records.',
+      b.question ? `Operator question: ${b.question}` : '',
+      `Findings context: ${JSON.stringify({ counts: ctx.counts, findings: ctx.findings })}`,
+    ].filter(Boolean).join('\n');
+    const r = await this.ai.runFeature('summarize', prompt, [], [],
+      language ? { language } : {});
+    const advice = r.text.slice(0, Number(ctx.max_advice_chars ?? 4000));
+    await this.doorSvc.doorJ<Json>(Prisma.sql`
+      SELECT admin_integration_auditor_ai_record(${advice.length}::int) AS j`);
+    return {
+      advice, can_execute: false, hitl_required: true,
+      findings_considered: Array.isArray(ctx.findings) ? ctx.findings.length : 0,
+    };
   }
 
   /** Run one audit scan now (admin override; same door as the tick). */
