@@ -291,18 +291,18 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS dg_owner ON public.%I', t);
     EXECUTE format('CREATE POLICY dg_owner ON public.%I FOR ALL TO sham_definer USING (current_user = ''sham_definer'') WITH CHECK (current_user = ''sham_definer'')', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER TABLE public.%I OWNER TO sham_definer', t);
     END IF;
   END LOOP;
   DROP POLICY IF EXISTS dg_assignee_read ON public.data_gap_findings;
-  CREATE POLICY dg_assignee_read ON public.data_gap_findings FOR SELECT
+  CREATE POLICY dg_assignee_read ON public.data_gap_findings FOR SELECT TO sham_app
     USING (public.app_actor() IS NOT NULL AND assignee_id = public.app_actor());
   -- Narrow read-only rights the engine owner needs on the ten domains and
   -- the settings/audit stores it writes through their own doors.

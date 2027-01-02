@@ -159,11 +159,11 @@ export class DataGapsService extends SettingsDoorService {
     let id: string | null = null;
     let total = 0;
     for (;;) {
-      const raw = await this.one<{ items: Record<string, unknown>[]; limit: number; has_more: boolean }>(
+      const raw: { items: Record<string, unknown>[]; limit: number; has_more: boolean } = await this.one(
         Prisma.sql`SELECT data_gap_export_batch(${JSON.stringify(filters)}::jsonb, ${created}::timestamptz, ${id}::uuid, ${1000}::int) AS r`);
-      const items = raw.items.slice(0, raw.limit);
+      const items: Record<string, unknown>[] = raw.items.slice(0, raw.limit);
       for (const row of items) { write(csvRow(row)); total += 1; }
-      const last = items[items.length - 1];
+      const last: Record<string, unknown> | undefined = items[items.length - 1];
       if (!raw.has_more || !last) return total;
       created = String(last.created_at);
       id = String(last.id);
