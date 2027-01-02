@@ -456,6 +456,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
 | report_delivery_subscriptions | KEEP | Delivery subscriptions (migration 11712): a subscriber's own cadence, format, channel, digest and saved-layout descriptor for a report, design or pack. Door table; hidden, never deleted. |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
+| register_chain_rules | KEEP | On-approval chain rules (4116): which approved record opens a prefilled draft in another register. Configuration, seeded empty, every rule off until an admin switches it on. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | automation_flows | KEEP | Automation rules (configuration, 4297): one rule = trigger + conditions + actions, a Settings row a System Admin manages; rules start OFF. |
@@ -757,6 +758,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_level_actors | of kept records | Same. |
 | register_level_voters | of kept records | Same. |
 | register_record_locks | of kept records | Record locks follow their record. |
+| register_chain_log | of kept records | The drafts opened by a chain rule (4116): one row per source record and rule, the idempotency key. Follows its target record (ON DELETE CASCADE). |
 | team_scope_checks | of kept records | Scope checks of procurement orders go with them. |
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
