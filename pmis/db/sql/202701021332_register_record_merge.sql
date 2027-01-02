@@ -59,7 +59,7 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT, UPDATE ON public.register_record_merges TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.register_record_merges TO sham_reset_owner;
 
 -- read only: the counts of what a merge of p_duplicate into p_keep would move, and the conflicts that make it refuse
 CREATE OR REPLACE FUNCTION reg_record_merge_preview(p_keep uuid, p_duplicate uuid) RETURNS jsonb
