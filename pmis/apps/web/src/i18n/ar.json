@@ -13806,7 +13806,8 @@
     "kind_teams": "Microsoft Teams",
     "format_slack": "Slack",
     "format_teams": "Microsoft Teams",
-    "format_signed": "ويب هوك موقّع"
+    "format_signed": "ويب هوك موقّع",
+    "event_message_sent": "رسالة مرسلة (معرّفات فقط، مطفأة ما لم تُدرج)"
   },
   "override": {
     "badge": "تجاوز إداري",

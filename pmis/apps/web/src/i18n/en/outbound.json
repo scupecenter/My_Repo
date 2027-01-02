@@ -152,6 +152,7 @@
     "kind_teams": "Microsoft Teams",
     "format_slack": "Slack",
     "format_teams": "Microsoft Teams",
-    "format_signed": "Signed webhook"
+    "format_signed": "Signed webhook",
+    "event_message_sent": "Message sent (ids only, off unless listed)"
   }
 }
