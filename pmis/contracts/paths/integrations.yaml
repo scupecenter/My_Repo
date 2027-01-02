@@ -1,0 +1,785 @@
+# arc20-order: 17
+  /integrations/erp/status:
+    get:
+      tags: [settings]
+      operationId: getErpSyncStatus
+      summary: The ERP sync status
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret. Native adapters: `erp_provider: sap` speaks SAP S/4HANA OData (config `sap_client`, `sap_language`, `sap_odata_version` v2/v4, `sap_service_path`, `sap_entity_set`; protocol `sap_odata_v2`/`sap_odata_v4`) and `erp_provider: oracle` speaks Oracle Fusion REST (config `oracle_api_version`, `oracle_organization_code` required to enable, `oracle_resource`; protocol `oracle_fusion_rest`), never the generic POST /sync contract; `sync_mode` is `full` or `delta`. Status also answers `protocol`, `sync_mode`, the applied `native` settings and connector `health` (state off/not_configured/healthy/degraded/failing/unknown, last sync, last success, last error, consecutive failures). Enabling a native adapter requires a sealed credential (auth type `none` is refused). Odoo speaks the real JSON-RPC external API: config `odoo_database` + `odoo_username` with the sealed password/API key authenticate through `common.authenticate` on `/jsonrpc`, then every read/write rides `object.execute_kw` (search_read/create/write/unlink). NetSuite reads through SuiteQL and writes through the SuiteTalk REST record API, upserting by externalId (`PATCH /services/rest/record/v1/<type>/eid:<key>`); status answers `odoo_database` and `odoo_username` (never the secret). On-premise SAP/Oracle: config `lan_allowlist` (exact hostname/IP/CIDR entries) opens LAN addresses through the pinned transport (loopback/link-local/metadata stay blocked) and `mtls_enabled` presents the client certificate sealed in the secret envelope ({secret, mtls_cert, mtls_key, mtls_ca}, never returned); status answers `lan_allowlist`, `mtls_enabled`, `mtls_configured`. The mirror snapshot is the whole mirror (migration 999505): no per-run item cap remains in the read, the apply or the push. Status also answers `entities` (the complete entity catalogue with effective EDI format and custom field mapping), `entity_mirror`, `framework`, `oauth`, `report_source` and `test_gate`.
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 18
+  /integrations/erp/items:
+    get:
+      tags: [settings]
+      operationId: getErpSyncItems
+      summary: The synced ERP items
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+      x-db-path: erp_items_json
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 19
+  /integrations/erp/test:
+    post:
+      tags: [settings]
+      operationId: testErpSync
+      summary: Test the configured ERP connection (provider-protocol probe plus one read through the saved mapping; result recorded against the configuration fingerprint)
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`. For the native SAP S/4HANA OData / Oracle Fusion REST adapters the test first probes the provider protocol itself (SAP OData `$metadata`, Oracle Fusion items page) with the sealed credential: a wrong secret answers 401/403 and the test fails with probe status `auth_failed`, and auth type `none` or a missing secret fails as `not_configured` without any anonymous call. The answer carries `protocol`, `sync_mode`, `probe`, per-check results, `entities` and `test_gate`. The result is recorded against the configuration fingerprint (`erp_test_record`): enabling, editing while enabled, or running requires a recent (24h) successful test of exactly the current configuration and secret; any edit invalidates it.
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 20
+  /integrations/erp/run:
+    post:
+      tags: [settings]
+      operationId: runErpSync
+      summary: Run the ERP sync now (reason, audited)
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). `reason` 3 to 1000 characters, like
+        every admin write, plus `confirm: true`: the one explicit confirmation after the preview (test door).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, confirm]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                confirm: {type: boolean, enum: [true]}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The run result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 21
+  /integrations/erp/connection:
+    delete:
+      tags: [settings]
+      operationId: deleteErpConnection
+      summary: Delete the ERP connection completely (config, secret, mirrors, links, events and central registration, reason, audited)
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config, sealed secret, item and entity mirrors, sync links, sync/delivery events and the central link/connector/outbox/conflicts in one audited write and answers the deleted counts. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 152
+  /integrations/jira/webhook:
+    post:
+      tags: [integrations]
+      operationId: jiraNativeWebhook
+      summary: Native Jira webhook delivery (public, X-Hub-Signature verified)
+      description: |
+        Public. A Jira dynamic-webhook delivery (webhookEvent, issue, changelog, comment) signed with X-Hub-Signature sha256 HMAC over the raw body with the sealed webhook secret, and X-Atlassian-Webhook-Identifier. Refused 401 when Jira or config webhook_enabled is off, no webhook secret is stored, or the signature does not match; 422 when the payload carries no issue identity or belongs to another project. The issue type and status translate through issue_type_map/status_map into the policy-aware sync inbound door; replay of the same signed bytes is a duplicate, never applied twice. Events outside config webhook_events are acknowledged and ignored.
+      parameters:
+      - {name: X-Hub-Signature, in: header, required: true, schema: {type: string}}
+      - {name: X-Atlassian-Webhook-Identifier, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Applied, duplicate, conflict or ignored per the conflict policy.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 163
+  /integrations/slack/events:
+    post:
+      tags: [integrations]
+      operationId: slackEvents
+      summary: Inbound channel events (public, v0-signed)
+      description: |
+        0.15.99959. Public. X-Slack-Signature v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret, at most 300 seconds old (401 on a bad, stale or missing signature, or when inbound is not configured). url_verification is answered; link_shared is unfurled (as the linked user with the native app 0.15.4268 when a workspace matches the team, else the generic channel-chat card); a redelivery is a duplicate.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed (or the url_verification challenge).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 164
+  /integrations/slack/interactions:
+    post:
+      tags: [integrations]
+      operationId: slackInteractions
+      summary: Inbound channel interactions (public, v0-signed)
+      description: |
+        0.15.99959. Public. Form-encoded payload, v0-signed like the events endpoint (401 on a bad signature). Shortcuts and block actions are captured in the log and acknowledged ephemerally; with the native app (0.15.4268) the Assign-to-me button and the create-from-message shortcut act as the linked user.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Captured.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 165
+  /integrations/slack/commands:
+    post:
+      tags: [integrations]
+      operationId: slackCommands
+      summary: Inbound slash commands (public, v0-signed)
+      description: |
+        0.15.99959. Public. Form-encoded slash command (command, text, user_id, channel_id, team_id, trigger_id, response_url), v0-signed like the events endpoint (401 on a bad signature). The configured command name (Settings, default /epm) answers help/status/ping ephemerally and records each command once in the message log; with the native app (0.15.4268) an enabled workspace also answers create/task/assign as the linked user. No secret is returned.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Ephemeral slash-command answer.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 166
+  /integrations/slack/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: slackOauthCallback
+      summary: OAuth callback (public, signed state)
+      description: |
+        0.15.99959. Public. The signed, expiring, single-use state is verified (401 on a bad or expired state), the code is exchanged, and the bot token is stored encrypted through the signed slack_oauth job door. No token is returned.
+      security: []
+      parameters:
+      - {name: code, in: query, required: false, schema: {type: string}}
+      - {name: state, in: query, required: false, schema: {type: string}}
+      - {name: error, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Connected (workspace identity only).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 200
+  /integrations/google-meet/oauth/callback:
+    get:
+      tags: [settings]
+      operationId: googleMeetOauthCallback
+      summary: Google Meet OAuth callback (signed state)
+      description: |
+        0.15.99999. Public. Seals the refresh token in the vault after the signed-state proof.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 211
+  /integrations/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: integrationOauthCallbackRedirect
+      summary: OAuth browser callback for a generic connection (public, fixed redirect)
+      description: |
+        0.15.9991. Public. The provider redirects the browser here with `code` and the single-use hashed `state`; the code is exchanged, tokens are vault-stored, and the answer is always a 303 to the fixed in-app integrations settings page (`?oauth=connected` or `?oauth=failed`). The destination is never taken from the query and carries no code, state or secret.
+      security: []
+      parameters:
+      - {name: code, in: query, required: false, schema: {type: string, maxLength: 4000}}
+      - {name: state, in: query, required: false, schema: {type: string, maxLength: 500}}
+      - {name: error, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '303':
+          description: Fixed redirect to the integrations settings page.
+          headers:
+            Location:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [integrations]
+      operationId: integrationOauthCallback
+      summary: OAuth callback for a generic connection (public, single-use state)
+      description: |
+        0.15.9991. Public. The single-use hashed `state` is the proof; the `code` is exchanged and the tokens are vault-stored, never returned.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              - state
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 220
+  /integrations/zoom/webhook:
+    post:
+      tags: [integrations]
+      operationId: zoomWebhook
+      summary: Inbound Zoom webhook (public, HMAC-signed)
+      description: |
+        0.15.99988. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
+      security: []
+      parameters:
+      - {name: x-zm-signature, in: header, required: false, schema: {type: string}}
+      - {name: x-zm-request-timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 221
+  /integrations/zoom/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: zoomOauthCallback
+      summary: Zoom OAuth callback (public, single-use state)
+      description: |
+        0.15.99988. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
+      security: []
+      parameters:
+      - {name: code, in: query, required: true, schema: {type: string}}
+      - {name: state, in: query, required: true, schema: {type: string}}
+      - {name: redirect_uri, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 245
+  /integrations/teams/webhook:
+    get:
+      tags: [integrations]
+      operationId: validateTeamsSubscription
+      summary: Graph subscription validation handshake
+      description: |
+        0.15.99999. Public. Echoes the validationToken as plain text.
+      parameters:
+      - {name: validationToken, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The validation token.
+          content:
+            text/plain:
+              schema: {type: string}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [integrations]
+      operationId: teamsWebhook
+      summary: Inbound team channel webhook (public, HMAC-signed)
+      description: |
+        0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
+      security: []
+      parameters:
+      - {name: Authorization, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 252
+  /integrations/esign/envelopes:
+    get:
+      tags: [integrations]
+      operationId: listEsignEnvelopes
+      summary: The e-signature envelopes
+      description: |
+        0.15.4296. FT-39. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The envelopes.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [integrations]
+      operationId: createEsignEnvelope
+      summary: Create an e-signature envelope (reason, audited)
+      description: |
+        0.15.4296. FT-39. Subject, a document reference, an optional register record (`record_register` + `record_id`) and 1 to 20 signers (name,
+        email, optional role). `reason` 3 to 1000 characters.
+      x-db-path: esign_envelope_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, document_ref, signers, reason]
+              properties:
+                subject: {type: string, minLength: 1, maxLength: 300}
+                document_ref: {type: string, minLength: 1, maxLength: 1000}
+                record_register: {type: string, pattern: '^[a-z][a-z_]{1,30}$'}
+                record_id: {type: string, format: uuid}
+                signers:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [name, email]
+                    properties:
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      email: {type: string, format: email, maxLength: 320}
+                      role: {type: string, maxLength: 60}
+                    additionalProperties: false
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 275
+  /integrations/esign/envelopes/{envelope_id}:
+    get:
+      tags: [integrations]
+      operationId: getEsignEnvelope
+      summary: One e-signature envelope
+      description: |
+        0.15.4296. FT-39. 404 `not_found` for an unknown id. `Cache-Control: no-store`.
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The envelope.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 276
+  /integrations/esign/envelopes/{envelope_id}/send:
+    post:
+      tags: [integrations]
+      operationId: sendEsignEnvelope
+      summary: Send an e-signature envelope to its signers
+      description: |
+        0.15.4296. FT-39. 404 `not_found` for an unknown id.
+      x-db-path: esign_envelope_send
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 277
+  /integrations/esign/callback:
+    post:
+      tags: [integrations]
+      operationId: esignCallback
+      summary: The e-signature provider callback (public, HMAC-signed)
+      description: |
+        0.15.4296. FT-39. Public. The provider signs the raw body with the configured secret (`X-Signature`); 401 on a bad signature.
+      security: []
+      parameters:
+      - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 278
+  /integrations/sync/{kind}/webhook:
+    post:
+      tags: [integrations]
+      operationId: syncWebhook
+      summary: Inbound ERP/tracker sync webhook (public, HMAC-signed)
+      description: |
+        0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
+        redelivery safe.
+      security: []
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 657
+  /integrations/github/webhook:
+    post:
+      tags: [integrations]
+      operationId: githubWebhook
+      summary: The GitHub webhook (public, signed deliveries only)
+      description: |
+        0.15.4263. FT-14. Public, no session. GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive
+        repository answers 200 `ignored`, a known repository with a bad signature answers 401. PR and CI events are linked to tasks and register records
+        by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body).
+      parameters:
+      - {name: X-GitHub-Event, in: header, required: false, schema: {type: string}}
+      - {name: X-GitHub-Delivery, in: header, required: false, schema: {type: string}}
+      - {name: X-Hub-Signature-256, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed or ignored.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 658
+  /integrations/github/links:
+    get:
+      tags: [integrations]
+      operationId: getGithubLinks
+      summary: The PRs linked to a task or a register record
+      description: |
+        0.15.4263. FT-14. `Cache-Control: no-store`. Use `?task_id=` or `?register=&record_id=`; 422 `validation_failed` `invalid` otherwise.
+      parameters:
+      - {name: task_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: register, in: query, required: false, schema: {type: string}}
+      - {name: record_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1460
+  /integrations/feedback/{channel}:
+    post:
+      tags: [settings]
+      operationId: outboundFeedback
+      summary: Signed provider bounce/feedback intake for one channel (0.15.12702)
+      description: "0.15.12702. Public route; proof is `x-feedback-signature: sha256=<HMAC>` over `<x-feedback-timestamp>.<raw body>` with the sealed secret from Settings, 5-minute window, rate-limited, off until enabled. Unknown payload shapes are refused 422."
+      parameters:
+      - {name: channel, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Recorded.}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1918
+  /integrations/jira/status:
+    get:
+      tags: [settings]
+      operationId: getJiraSyncStatus
+      summary: The state of the external issue tracker sync (0.15.7230)
+      description: |
+        0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
+      x-db-path: jira_sync_info_json
+      responses:
+        '200':
+          description: The sync state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraSyncStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1919
+  /integrations/jira/issues:
+    get:
+      tags: [settings]
+      operationId: getJiraIssues
+      summary: The mirrored tracker issues, newest first (0.15.7230)
+      description: |
+        0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
+      x-db-path: jira_issues_json
+      responses:
+        '200':
+          description: The mirrored issues.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraIssueList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1920
+  /integrations/jira/run:
+    post:
+      tags: [settings]
+      operationId: runJiraSync
+      summary: Run the external issue tracker sync now (reason required)
+      description: |
+        0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
+      x-db-path: jira_mirror_upsert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JiraRunInput'}
+      responses:
+        '200':
+          description: The run outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraRunResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /integrations/erp/entities:
+    get:
+      tags: [settings]
+      operationId: getErpEntities
+      summary: The complete ERP entity catalogue with effective EDI format and custom field mapping
+      description: |
+        0.15.999502. Needs `admin.settings` view. Answers every entity (items, vendors, customers,
+        purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts,
+        assets, warehouses, cost_centers) with enabled flag, read/push paths, format
+        (json/csv/xml/edifact/x12), records_path, record_segment, field_map and custom_fields,
+        plus per-entity mirror counts. Config `erp_entity_mappings` (JSON array or JSON text)
+        overrides provider presets; entities are off until enabled. Never the secret.
+      x-db-path: erp_entities_info_json
+      responses:
+        '200':
+          description: The entity catalogue.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2682
+  /integrations/erp/records:
+    get:
+      tags: [settings]
+      operationId: getErpEntityRecords
+      summary: Mirrored ERP entity records
+      description: |
+        0.15.999502. Needs `admin.settings` view. Optional `entity` query filters one entity;
+        an unknown entity is refused by the database door.
+      x-db-path: erp_entity_records_json
+      parameters:
+      - {name: entity, in: query, required: false, schema: {type: string, enum: [items, vendors, customers, purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts, assets, warehouses, cost_centers]}}
+      responses:
+        '200':
+          description: The records.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2683
+  /integrations/erp/framework:
+    get:
+      tags: [settings]
+      operationId: getErpFramework
+      summary: The central integration registration of the ERP sync
+      description: |
+        0.15.999503. Needs `admin.settings` view. Answers the connector/link registration,
+        native protocol, OAuth grant shape and live outbox/dead-letter counts. Never the secret.
+      x-db-path: erp_framework_json
+      responses:
+        '200': {description: The framework state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2684
+  /integrations/erp/deliveries:
+    get:
+      tags: [settings]
+      operationId: getErpDeadLetters
+      summary: ERP dead letters (failed outbound deliveries)
+      description: |
+        0.15.999503. Needs `admin.settings` view.
+      x-db-path: erp_dlq_json
+      responses:
+        '200': {description: The dead letters., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2685
+  /integrations/erp/deliveries/{id}/resend:
+    post:
+      tags: [settings]
+      operationId: resendErpDeadLetter
+      summary: Resend one ERP dead letter under its original idempotency key
+      description: |
+        0.15.999503. Needs `admin.settings` edit, `reason` 3 to 1000 plus `confirm: true`.
+        Capped at 10 resends; audited.
+      x-db-path: erp_dlq_claim_resend
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, confirm]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                confirm: {type: boolean, enum: [true]}
+              additionalProperties: false
+      responses:
+        '200': {description: The resend result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /integrations/erp/report:
+    get:
+      tags: [settings]
+      operationId: getErpReport
+      summary: The Report Center ERP sync overview source
+      description: |
+        0.15.999503. Needs `admin.settings` view. Source `erp_sync_overview`.
+      x-db-path: erp_report_json
+      responses:
+        '200': {description: The report., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2687
+  /integrations/erp/mobile-summary:
+    get:
+      tags: [settings]
+      operationId: getErpMobileSummary
+      summary: Compact ERP sync counts for Mobile
+      description: |
+        0.15.999503. Needs `admin.settings` view. Counts only, no payload, no secret.
+      x-db-path: erp_mobile_summary_json
+      responses:
+        '200': {description: The summary., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2688
+  /integrations/erp/relations:
+    get:
+      tags: [settings]
+      operationId: getErpRelations
+      summary: ERP entity to local register relations and live sync links
+      description: |
+        0.15.999503. Needs `admin.settings` view.
+      x-db-path: erp_relations_json
+      responses:
+        '200': {description: The relations., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

@@ -9,8 +9,8 @@ import { ERP_PROVIDER_PRESETS, erpConfigFingerprint, erpIdempotencyKey, erpProvi
   erpRetryDelayMs, erpTestGate, parseErpItems, erpEffectiveMapping } from '../src/common/erp-providers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999502_erp_entities_edi', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '999502_erp_entities_edi.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021532_erp_entities_edi', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021532_erp_entities_edi.sql'), 'utf8');
 
 describe('erp complete entities + EDI + custom field mapping (#3336)', () => {
   it('1 catalogue covers the complete ERP entity set for every provider', () => {

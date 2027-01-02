@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
@@ -80,7 +81,6 @@ interface ErpApplyResult {
 @Injectable()
 export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("erp-sync");
-  private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private busy: Promise<ErpRunResult> | null = null;
   private oauthToken: ErpOAuthToken | null = null;
@@ -96,13 +96,11 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   ) {}
 
   onApplicationBootstrap(): void {
-    this.timer = setInterval(() => void this.runs.gatedPass("erp_sync", () => this.tick()), TICK_MS);
-    this.timer.unref();
+    unifiedScheduler.register('erp_sync', TICK_MS, () => this.runs.gatedPass("erp_sync", () => this.tick()));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('erp_sync');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -664,6 +662,22 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         since, cfg.transport);
       return items ? { items, companyMismatch: false } : null;
     }
+    const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
+    if (!url) return null;
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return null;
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: cfg.readMethod,
+        timeoutMs: TIMEOUT_MS,
+        maxResponseBytes: MAX_BODY_BYTES,
+        headers: {
+          accept: "application/json",
+          ...(cfg.readMethod === "POST" ? { "content-type": "application/json" } : {}),
+          ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+          "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)",
+        },
+        ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: cfg.maxItemsPerRun }) } : {}),
     // Full native pagination followed to the end (no total cap): provider
     // offset parameter ($skip/offset/startposition/page), page size 500,
     // until a short page; a repeated/full runaway list fails closed.
@@ -684,7 +698,6 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       if (native.bodyKind === "netsuite_suiteql") {
         if (!suiteql) return null;
         url = suiteql.url;
-      }
       const resolved = await resolveWebhookUrl(url, cfg.transport);
       if ("error" in resolved) return null;
       const odooSession = native.bodyKind === "odoo_jsonrpc"
@@ -902,6 +915,19 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!url) return { ok: false, pushed: 0, errors: ["ERP push URL refused"] };
     const resolved = await resolveWebhookUrl(url, cfg.transport);
     if ("error" in resolved) return { ok: false, pushed: 0, errors: [`provider URL refused: ${resolved.error}`] };
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: "POST",
+        timeoutMs: TIMEOUT_MS,
+        maxResponseBytes: MAX_BODY_BYTES,
+        headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)" },
+        body: JSON.stringify(erpPushPayload(items, cfg.companyCode, cfg.mapping)),
+      });
+      const ok = res.status >= 200 && res.status < 300;
+      return { ok, pushed: ok ? items.length : 0, errors: ok ? [] : [`provider answered ${res.status}`] };
+    } catch {
+      return { ok: false, pushed: 0, errors: ["provider request failed"] };
+    }
     const body = body0;
     const key = key0;
     const sent = await this.withRetry(async () => {

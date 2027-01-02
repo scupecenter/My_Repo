@@ -90,8 +90,8 @@ export const useSetMailKinds = () => {
 };
 
 /** 0.15.261 (migration 0364): the mail policy (global switch, internal or external recipients, per kind). System Admin only; step-up on save. */
-export type MailPolicyDoc = import('./schema').components['schemas']['MailPolicy'];
-export type MailPolicySave = import('./schema').components['schemas']['MailPolicyInput'] & { reason: string };
+type MailPolicyDoc = import('./schema').components['schemas']['MailPolicy'];
+type MailPolicySave = import('./schema').components['schemas']['MailPolicyInput'] & { reason: string };
 export const useMailPolicy = () => useQuery({ queryKey: ['mail-policy'], retry: false, queryFn: () => api.get<MailPolicyDoc>('/settings/mail-policy') });
 export const useSetMailPolicy = () => {
   const qc = useQueryClient();
@@ -232,9 +232,9 @@ export const useSetGuestAccess = () => {
   });
 };
 /** Contractors/vendors gateway (migration 12708, setting security.external_gateway): external identities bound to a contractors-register company. System Admin only; off by default; MFA always required. */
-export interface ExternalGatewaySetting { enabled: boolean; invite_ttl_hours: number; default_assignment_days: number; max_assignment_days: number; require_mfa: boolean; version: number; can_edit: boolean }
-export interface ExternalIdentity { user_id: string; display_name: string; email: string; party_id: string; party_name: string; kind: string; role_code: string; status: string; open_assignments: number }
-export interface ExternalInvitation { id: string; email: string; party_name: string; kind: string; role_code: string; status: string; expires_at: string }
+interface ExternalGatewaySetting { enabled: boolean; invite_ttl_hours: number; default_assignment_days: number; max_assignment_days: number; require_mfa: boolean; version: number; can_edit: boolean }
+interface ExternalIdentity { user_id: string; display_name: string; email: string; party_id: string; party_name: string; kind: string; role_code: string; status: string; open_assignments: number }
+interface ExternalInvitation { id: string; email: string; party_name: string; kind: string; role_code: string; status: string; expires_at: string }
 export const useExternalGateway = () => useQuery({ queryKey: ['external-gateway-setting'], queryFn: () => api.get<ExternalGatewaySetting>('/settings/external-gateway') });
 export const useSetExternalGateway = () => {
   const qc = useQueryClient();
@@ -436,7 +436,7 @@ export const useSetImportsUploadPolicy = () => {
 };
 
 /** 10910 (Excel security items 4-9): signed identity, allowlist/limits, worker, scan, rate, retention, audit. */
-export type ExcelSecuritySettings = {
+type ExcelSecuritySettings = {
   [K in 'enabled' | 'require_signed_template' | 'allow_legacy_unsigned' | 'accept_compatible_versions'
     | 'worker_enabled' | 'virus_scan_required' | 'audit_rejections' | 'audit_acceptances']: boolean;
 } & {
@@ -461,8 +461,8 @@ export const useSetExcelSecuritySettings = () => {
 };
 
 /** 0.15.931 (DI-2): the score thresholds of the data intake match engine (imports.match), and a test of written names against the engine (templates edit for all regions). */
-export type ImportsMatch = import('./schema').components['schemas']['ImportsMatch'];
-export type ImportsMatchTest = import('./schema').components['schemas']['ImportsMatchTest'];
+type ImportsMatch = import('./schema').components['schemas']['ImportsMatch'];
+type ImportsMatchTest = import('./schema').components['schemas']['ImportsMatchTest'];
 export const useImportsMatch = () => useQuery({ queryKey: ['imports-match'], queryFn: () => api.get<ImportsMatch>('/settings/imports/match') });
 export const useSetImportsMatch = () => {
   const qc = useQueryClient();
@@ -625,7 +625,7 @@ export const useHideStaffFields = () => {
 
 // ---------------------------------------------------------------- staff registry admin (list/create/edit, 9102)
 export type StaffRow = StaffCard & { notes?: string | null; main_role?: string | null };
-export type StaffListQuery = { q?: string; team?: string; region?: string; status?: string; limit?: number; cursor?: number };
+type StaffListQuery = { q?: string; team?: string; region?: string; status?: string; limit?: number; cursor?: number };
 export const useStaffRegistry = (p: StaffListQuery) =>
   useQuery({ queryKey: ['staff-registry', p], placeholderData: keepPreviousData, queryFn: () => api.get<Page<StaffRow> & { page: { total?: number } }>('/staff-registry', { query: { q: p.q || undefined, team: p.team || undefined, region: p.region || undefined, status: p.status || undefined, limit: p.limit ?? 50, cursor: p.cursor || undefined } }) });
 export const useCreateStaff = () => {
@@ -637,7 +637,7 @@ export const useCreateStaff = () => {
 };
 type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
 export type StaffImportResult = { batch_id: string | null; applied: boolean; template_id: string; template_version: number; summary: { new: number; changed: number; unchanged: number; error: number }; rows: StaffImportRow[] };
-export type StaffBulkResult = { bulk_action_id: string; summary: { requested: number; done: number; skipped: number; failed: number }; done: { employee_id: string; version: number; already_inactive: boolean; sessions_revoked: number }[]; skipped: { employee_id: string; code: string; message: string }[]; failed: { employee_id: string; code: string; message: string }[] };
+type StaffBulkResult = { bulk_action_id: string; summary: { requested: number; done: number; skipped: number; failed: number }; done: { employee_id: string; version: number; already_inactive: boolean; sessions_revoked: number }[]; skipped: { employee_id: string; code: string; message: string }[]; failed: { employee_id: string; code: string; message: string }[] };
 /** Deactivate or reactivate one row (9103): If-Match from the card version, reason, step-up; audited server side. */
 export const useSetStaffStatus = () => {
   const qc = useQueryClient();
@@ -708,12 +708,12 @@ export async function exportSecurityLog(f: SecFilter, onStart?: () => void) {
   throw new Error('export timeout');
 }
 
-/** Polls every 15 s with X-Sham-Live so the poll never counts as activity (cannot extend the session). */
+/** Polls every 15 s with X-Workspace-Live so the poll never counts as activity (cannot extend the session). */
 export const LIVE_POLL_MS = 15_000;
 export const useActiveSessions = (f: { q: string; status: string }) =>
   useQuery({
     queryKey: ['sessions', f], refetchInterval: LIVE_POLL_MS, refetchIntervalInBackground: false,
-    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-Sham-Live': '1' } }).then((r) => r.items),
+    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-Workspace-Live': '1' } }).then((r) => r.items),
   });
 export function useRevokeSessions() {
   const qc = useQueryClient();
@@ -790,7 +790,7 @@ export function useActOnBehalf() {
 
 // ---------------------------------------------------------------- SLA rule sets and weight sets (contract 0.2.6)
 /** A body with the ETag it came with; the ETag goes back as If-Match on the next write. */
-export type Tagged<T> = { data: T; etag: number };
+type Tagged<T> = { data: T; etag: number };
 const tag = async <T,>(call: (o: RequestOptions) => Promise<T>, o: RequestOptions = {}): Promise<Tagged<T>> => {
   let etag = 0;
   const data = await call({ ...o, onHeaders: (h) => { etag = Number((h.get('ETag') ?? '').replace(/\D/g, '')); } });
@@ -925,14 +925,27 @@ export type AutomationFlowLog = import('./schema').components['schemas']['Automa
 export const useAutomationFlows = () => useQuery({ queryKey: ['automationFlows'], queryFn: () => api.get<AutomationFlowsData>('/settings/automation-flows') });
 export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPreview>(`/settings/automation-flows/${id}/preview`);
 export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
-export type RecordAutomations = import('./schema').components['schemas']['RecordAutomations'];
+
+/** 999606 automation core (AUTO-13/21/22): unified list/log, converter, test-with-record, chain packs. */
+export interface AutomationCoreRun { kind: string; code?: string; period_key?: string; target?: string; status?: string; reason?: string; detail?: string; correlation_id?: string; at?: string }
+export interface AutomationChainPack { id: string; name_en: string; name_ar: string; description_en: string; description_ar: string; required_switches: string[]; registers: string[]; roles: string[]; jobs: string[]; links: string[]; readiness?: { ready: boolean; missing: { kind: string; key: string }[] } }
+interface ChainPackParams { pack_id: string; instance_code: string; source_register: string | null; target_register: string | null; link_field: string | null; enabled_on_apply: boolean; reason?: string }
+export const getAutomationAllRules = () => api.get<{ flows: unknown[]; alert_rules: unknown; link_triggers: unknown[]; recipes: unknown[] }>('/settings/automation-flows/core/all-rules');
+export const getAutomationRunLog = () => api.get<{ runs: AutomationCoreRun[]; skipped_conditions: number }>('/settings/automation-flows/core/run-log');
+export const retryAutomationRun = (correlation_id: string, reason: string) => api.post('/settings/automation-flows/core/run-log/retry', { body: { correlation_id, reason } });
+export const convertLegacyRule = (kind: 'alert_rule' | 'recipe', row: Record<string, unknown>) => api.post<Record<string, unknown>>('/settings/automation-flows/core/convert', { body: { kind, row } });
+export const testAutomationFlowWithRecord = (id: string, record_id: string | null) => api.post<{ matched: boolean; actions_that_would_run: unknown[] }>(`/settings/automation-flows/${id}/test-with-record`, { body: { record_id, subject: {} } });
+export const getAutomationChainPacks = () => api.get<{ packs: AutomationChainPack[] }>('/settings/automation-flows/core/chain-packs');
+export const previewAutomationChainPack = (body: ChainPackParams) => api.post<{ pack_id: string; readiness: { ready: boolean; missing: { kind: string; key: string }[] }; flows: Record<string, unknown>[] }>('/settings/automation-flows/core/chain-packs/preview', { body });
+export const setAutomationChainPackActive = (body: ChainPackParams, active: boolean) => api.post(`/settings/automation-flows/core/chain-packs/${active ? 'activation' : 'deactivation'}`, { body });
+type RecordAutomations = import('./schema').components['schemas']['RecordAutomations'];
 /** 99982: the Automations tab of a record (fired + watching); any reader of the record, not admin-only. */
 export const useRecordAutomations = (recordId: string | null, enabled: boolean) => useQuery({
   queryKey: ['recordAutomations', recordId],
   queryFn: () => api.get<RecordAutomations>(`/register-records/${recordId}/automations`),
   enabled: enabled && !!recordId,
 });
-export type AutomationEventReplay = import('./schema').components['schemas']['AutomationEventReplay'];
+type AutomationEventReplay = import('./schema').components['schemas']['AutomationEventReplay'];
 export const useReplayAutomationEvent = () => {
   const qc = useQueryClient();
   return useMutation<AutomationEventReplay, ApiError, { seq: number; reason: string }>({
@@ -947,10 +960,10 @@ export const useCreateAutomationFlow = () => {
     onSettled: () => refresh(qc, 'automationFlows'),
   });
 };
-export type OrchestrationSettings = import('./schema').components['schemas']['OrchestrationSettings'];
+type OrchestrationSettings = import('./schema').components['schemas']['OrchestrationSettings'];
 export const useSetOrchestrationSettings = () => {
   const qc = useQueryClient();
-  return useMutation<OrchestrationSettings, ApiError, Omit<OrchestrationSettings, 'version'> & { reason: string }>({
+  return useMutation<OrchestrationSettings, ApiError, Omit<OrchestrationSettings, 'version'> & { reason: string; activation_level?: 'off' | 'notify_only' | 'assist' | 'full' }>({
     mutationFn: (body) => api.put('/settings/automation-flows/orchestration-settings', { body }),
     onSettled: () => refresh(qc, 'automationFlows'),
   });
@@ -974,10 +987,10 @@ export const useUpdateAutomationFlow = () => {
 };
 
 // ---------------------------------------------------------------- link triggers (0.15.488, migration 0629): proposals only
-export type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
-export type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
+type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
+type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
 export type LinkTriggerPreview = import('./schema').components['schemas']['LinkTriggerPreview'];
-export type LinkProposal = import('./schema').components['schemas']['LinkProposal'];
+type LinkProposal = import('./schema').components['schemas']['LinkProposal'];
 export const useLinkTriggers = () => useQuery({ queryKey: ['linkTriggers'], queryFn: () => api.get<LinkTriggersData>('/settings/link-triggers') });
 export const useSaveLinkTrigger = () => {
   const qc = useQueryClient();
@@ -1466,8 +1479,8 @@ export const useReviewEmailInDraft = () => {
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
 interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
-export interface BiFeedSettingView { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
-export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
+interface BiFeedSettingView { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
 export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
 export const useSetBiFeedSetting = () => {
   const qc = useQueryClient();
@@ -1501,8 +1514,8 @@ export interface StartChecklist { done: number; total: number; items: { key: str
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
 
 /** 0.15.935 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
-export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
-export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
+type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
+type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
 export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });
 export const useSetImportsMerge = () => {
   const qc = useQueryClient();
@@ -1522,7 +1535,7 @@ export const useSetReminderDays = () => {
 }; 
 
 // 0.15.1420 (FINAL-S5): approval limits per register, role, level and amount
-export type ApprovalLimitsDoc = import('./schema').components['schemas']['ApprovalLimits'];
+type ApprovalLimitsDoc = import('./schema').components['schemas']['ApprovalLimits'];
 export type ApprovalLimitRow = import('./schema').components['schemas']['ApprovalLimitRow'];
 export const useApprovalLimits = () => useQuery({ queryKey: ['approval-limits'], retry: false, queryFn: () => api.get<ApprovalLimitsDoc>('/settings/approvals/limits') });
 export const useSetApprovalLimits = () => {

@@ -42,13 +42,13 @@ describe('selection status bar (C3-4)', () => {
     renderApp(<SelectionStatusBar registerKey="procurement" columns={columns} rows={rows} loaded={2} filtered={2} />);
     fireEvent.click(screen.getByTestId('status-bar-fn-avg'));
     expect(screen.queryByTestId('status-bar-probability-avg')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('sham.statusbar.fns')!)).not.toContain('avg');
+    expect(JSON.parse(localStorage.getItem('workspace.statusbar.fns')!)).not.toContain('avg');
   });
 
   it('stays hidden with no selection and when totals_row is off on this device', () => {
     const { rerender } = renderApp(<SelectionStatusBar registerKey="risks" columns={columns} rows={[]} loaded={10} filtered={10} />);
     expect(screen.queryByTestId('selection-status-bar')).toBeNull();
-    localStorage.setItem('sham.extra.totals_row', 'false');
+    localStorage.setItem('workspace.extra.totals_row', 'false');
     rerender(<SelectionStatusBar registerKey="risks" columns={columns} rows={rows} loaded={10} filtered={10} />);
     expect(screen.queryByTestId('selection-status-bar')).toBeNull();
   });

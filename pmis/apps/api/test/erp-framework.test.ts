@@ -12,8 +12,8 @@ import { erpEntityConfigsFromConfig } from '../src/erp-sync/erp-sync.entities';
 import { erpAuthFromConfig, erpAuthHeaders } from '../src/common/erp-providers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999503_erp_central_framework', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '999503_erp_central_framework.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021533_erp_central_framework', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021533_erp_central_framework.sql'), 'utf8');
 const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
 const ctl = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.controller.ts'), 'utf8');
 
@@ -199,8 +199,8 @@ describe('erp audit wave: native write/read wiring, caps, one outbox', () => {
     expect(ext).not.toContain('max_items_per_run: z.number().int().min(1).max(500)');
   });
   it('999506 counters/delete read automation_event_outbox only, records/relations uncapped', () => {
-    const mig2 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999506_erp_outbox_uncapped', 'migration.sql'), 'utf8');
-    const mirror2 = readFileSync(join(root, 'db', 'sql', '999506_erp_outbox_uncapped.sql'), 'utf8');
+    const mig2 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021536_erp_outbox_uncapped', 'migration.sql'), 'utf8');
+    const mirror2 = readFileSync(join(root, 'db', 'sql', '202701021536_erp_outbox_uncapped.sql'), 'utf8');
     expect(mig2).toBe(mirror2);
     expect(mig2).toContain("FROM public.automation_event_outbox");
     expect(mig2).toContain("source = 'erp'");
@@ -213,8 +213,8 @@ describe('erp audit wave: native write/read wiring, caps, one outbox', () => {
 
 describe('one outbox: non-ERP integration queue unified (9999991)', () => {
   it('9999991 moves every non-ERP user to automation_event_outbox and drops the parallel table', () => {
-    const mig3 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9999991_integration_outbox_one_queue', 'migration.sql'), 'utf8');
-    const mirror3 = readFileSync(join(root, 'db', 'sql', '9999991_integration_outbox_one_queue.sql'), 'utf8');
+    const mig3 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021537_integration_outbox_one_queue', 'migration.sql'), 'utf8');
+    const mirror3 = readFileSync(join(root, 'db', 'sql', '202701021537_integration_outbox_one_queue.sql'), 'utf8');
     expect(mig3).toBe(mirror3);
     expect(mig3).toContain('DROP TABLE IF EXISTS public.integration_outbox');
     expect(mig3).toContain("source = 'integration'");
@@ -241,7 +241,7 @@ describe('one outbox: non-ERP integration queue unified (9999991)', () => {
     expect(legacyRefs.every((l) => l.includes('FROM public.integration_outbox o WHERE'))).toBe(true);
   });
   it('999504/999506 ERP enqueue uses a real subject_key and occurred_at', () => {
-    for (const name of ['999504_erp_audit_completion', '999506_erp_outbox_uncapped']) {
+    for (const name of ['202701021534_erp_audit_completion', '202701021536_erp_outbox_uncapped']) {
       const m = readFileSync(join(__dirname, '..', 'prisma', 'migrations', name, 'migration.sql'), 'utf8');
       const mir = readFileSync(join(root, 'db', 'sql', `${name}.sql`), 'utf8');
       expect(m).toBe(mir);

@@ -1,0 +1,14 @@
+{
+  "annPopup": {
+    "kind": "Announcement. Please answer to continue.",
+    "from": "From {{name}}",
+    "more": "{{count}} more waiting",
+    "agree": "Agree",
+    "disagree": "Disagree",
+    "note": "Why do you disagree?",
+    "note_hint": "A note of at least 3 characters is required. Your answer is final.",
+    "back": "Back",
+    "send_disagree": "Send disagreement",
+    "note_required": "Write a note of at least 3 characters."
+  }
+}

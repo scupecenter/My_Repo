@@ -10,8 +10,8 @@ import {
 
 const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
-  '999505_erp_mirror_snapshot_uncapped', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '999505_erp_mirror_snapshot_uncapped.sql'), 'utf8');
+  '202701021535_erp_mirror_snapshot_uncapped', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021535_erp_mirror_snapshot_uncapped.sql'), 'utf8');
 const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
 const native = readFileSync(join(__dirname, '..', 'src', 'integrations', 'erp-native-client.ts'), 'utf8');
 const ext = readFileSync(join(__dirname, '..', 'src', 'integrations', 'external-integrations.service.ts'), 'utf8');
