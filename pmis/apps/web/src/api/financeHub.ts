@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { FinanceBudgetReport, FinanceBudgets, FinanceBudgetsSetting } from './types';
+import type { FinanceBudgetReport, FinanceBudgets, FinanceBudgetsSetting, FinanceRates, FinanceRatesSetting } from './types';
 import type { components } from './schema';
 import { useUiFeatures } from './uiFeatures';
 
@@ -43,6 +43,16 @@ export const useSetFinanceBudgets = () => {
   return useMutation<FinanceBudgetsSetting, ApiError, { version: number; body: { reason: string; budgets: FinanceBudgets } }>({
     mutationFn: ({ version, body }) => api.put('/settings/finance-budgets', { version, body }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['financeBudgets'] }); void qc.invalidateQueries({ queryKey: ['finance-hub'] }); },
+  });
+};
+
+/** 1840: the hourly rate per role (Settings, Finance hub). */
+export const useFinanceRates = () => useQuery({ queryKey: ['financeRates'], retry: false, queryFn: () => api.get<FinanceRatesSetting>('/settings/finance-rates') });
+export const useSetFinanceRates = () => {
+  const qc = useQueryClient();
+  return useMutation<FinanceRatesSetting, ApiError, { version: number; body: { reason: string; rates: FinanceRates } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/finance-rates', { version, body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['financeRates'] }); void qc.invalidateQueries({ queryKey: ['finance-hub'] }); },
   });
 };
 /** The outstanding-advances money tile (0.15.1004, B4): open advances per custodian and site, read only. */

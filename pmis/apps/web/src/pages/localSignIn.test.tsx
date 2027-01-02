@@ -497,6 +497,11 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      // routes added by this PR
+      'GET /settings/finance-rates', 'PUT /settings/finance-rates',
+      'GET /settings/sla-e2e-bounds', 'PUT /settings/sla-e2e-bounds', 'GET /sites/:id/sla-e2e',
+      'GET /staff-registry', 'POST /staff-registry', 'GET /staff-registry/import/template', 'POST /staff-registry/import',
+      'POST /staff-registry/bulk-deactivate', 'POST /staff-registry/:employeeId/deactivate', 'POST /staff-registry/:employeeId/reactivate',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
