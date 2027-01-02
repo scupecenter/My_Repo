@@ -1,3 +1,4 @@
+import { DataHubMapping } from '@/pages/DataHubMapping';
 import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +14,7 @@ const app = (route: string) => renderApp(
     <Route path="/admin/settings/*" element={<SettingsRoutes />} />
     <Route path="/settings/*" element={<SettingsAlias />} />
     <Route path="/templates/mapping" element={<MappingRedirect />} />
+    <Route path="/data-hub/mapping" element={<DataHubMapping />} />
     <Route path="/admin/logs/alerts" element={<SecurityAlerts />} />
     <Route element={<PeopleAdminLayout />}><Route path="/admin/users" element={<p>users</p>} /><Route path="/admin/matrix" element={<p>matrix</p>} /></Route>
   </Routes>, { route });
@@ -45,7 +47,7 @@ describe('Settings hub', () => {
     expect(await screen.findByTestId('screen-settings-link')).toHaveAttribute('href', '/admin/settings/security/limits');
   });
 
-  it('keeps template mapping open for the templates right: a user with Templates but no Settings entry still reaches Settings > Data > Mapping, from the old address and the Templates link', async () => {
+  it('keeps template mapping open for the templates right: a user with Templates but no Settings entry still reaches the mapping (Data hub > Column mapping, the same panel as Settings > Data > Mapping) from the old address', async () => {
     await signIn('reviewer');
     const me = await (await import('@/api/client')).api.get<{ effective: { nav: string[] } }>('/me');
     expect(me.effective.nav).toContain('templates');

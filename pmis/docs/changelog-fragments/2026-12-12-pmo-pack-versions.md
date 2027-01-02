@@ -1,0 +1,3 @@
+## 2026-12-12 (PmoPackVersions): version register and archive for scheduled PMO packs
+
+**New.** Every scheduled pack run now records one immutable version (number, as-of date, preserved snapshot) in `pmo_pack_versions` (migration 10300). Any two versions can be compared (numeric differences, percent change, major changes at or above the threshold), past packs are browsable in the archive at `/reports/packs` (scope, kind, date, text search), and an archived pack can be re-sent to its recipients in its original format after their grants are checked again. Settings: versions kept per pack (12), comparison on/off, archive retention (365 days), major-change threshold (10%), re-send on/off. Opening an archived pack and re-sending it are audited.
