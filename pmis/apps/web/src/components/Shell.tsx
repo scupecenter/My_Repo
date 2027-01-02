@@ -7,6 +7,8 @@ import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from './WhatsNewDot';
 import { BookOpen, Download, GraduationCap, MessagesSquare, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { WhatsNewDot } from '@/pages/WhatsNew';
+import { BookOpen, Download, GraduationCap, MessagesSquare, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -407,6 +409,7 @@ function ShellFrame() {
           )}
           <AskButton slot="header_end" />
           <QalAccessLayer />
+          {allowed.has('messages') && (
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>

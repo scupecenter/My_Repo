@@ -266,6 +266,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/connect-presence'],
   ['put', '/settings/connect-search'],
   ['put', '/settings/messaging-reactions'],
+  // m1 open messaging: served by the real API (realApiCoverage.test.ts).
+  ['post', '/messages/:id/forward'],
+  ['post', '/messages/:id/read'],
   ['get', '/announcements'],
   ['post', '/announcements'],
   ['get', '/announcements/:id'],

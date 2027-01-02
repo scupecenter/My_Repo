@@ -345,6 +345,14 @@ export type LocalUserCreated = S['LocalUserCreated'];
 // ---- contract 0.4.0
 export type Department = S['Department'];
 export type DepartmentInput = S['DepartmentInput'];
+export type DepartmentRef = S['DepartmentRef'];
+export type MessageAttachment = S['MessageAttachment'];
+export type MessageLink = S['MessageLink'];
+export type MessageLinkInput = S['MessageLinkInput'];
+export type MessageRead = S['MessageRead'];
+export type MessageSearchHit = S['MessageSearchHit'];
+export type MessagingFeatures = S['MessagingFeatures'];
+export type MessagingFeaturesState = S['MessagingFeaturesState'];
 export type MessageContacts = S['MessageContacts'];
 export type MessageThreadSummary = S['MessageThreadSummary'];
 export type MessageItem = S['MessageItem'];

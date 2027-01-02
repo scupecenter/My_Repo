@@ -8378,10 +8378,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Reply in a thread (participants only)
-         * @description Reply in a thread (participants only)
-         */
+        /** Reply in a thread (participants only) */
         post: operations["replyToMessageThread"];
         delete?: never;
         options?: never;
@@ -8728,8 +8725,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Chat search over the messages of my threads (door-backed)
-         * @description 0.15.9863. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.
+         * Comms search over the messages of my threads
+         * @description 0.15.8056. Row-level security keeps the result inside the caller's threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.
          */
         get: operations["searchMessages"];
         put?: never;
@@ -58056,6 +58053,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{message_id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forward a message to another user
+         * @description 0.15.8056. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.
+         */
+        post: operations["forwardMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{message_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stamp one message read by me */
+        post: operations["markMessageRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -67188,23 +67226,8 @@ export interface components {
             last_author?: components["schemas"]["UserRef"];
             reply_count?: number;
             unread: boolean;
-            /**
-             * @description A direct thread or a channel (0.15.2110).
-             * @enum {string}
-             */
-            kind?: "direct" | "channel";
-            /** @description 0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible. */
-            is_external?: boolean;
-            /** @description An archived channel is read only (0.15.2110). */
-            archived?: boolean;
-            /** @description The members of the thread (0.15.2110). */
-            member_count?: number;
             /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
             last_deleted?: boolean;
-            /** @description 0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on. */
-            pinned?: boolean;
-            /** @description 0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off. */
-            draft?: components["schemas"]["MessageDraftMark"] | null;
         };
         MessageAttachment: {
             /** Format: uuid */
@@ -67268,26 +67291,6 @@ export interface components {
             links?: components["schemas"]["MessageLink"][];
             /** @description 0.15.8056; only when the show_read_state option is on. */
             read_by?: components["schemas"]["MessageRead"][];
-            /** @description The participants this message mentions, as user refs. */
-            mentions?: components["schemas"]["UserRef"][];
-            /** @description 0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none. */
-            reactions?: components["schemas"]["MessageReactionSummary"][];
-            /** @description 0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked. */
-            pinned?: boolean;
-            /**
-             * @description 0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.
-             * @enum {string|null}
-             */
-            system_kind?: "pin" | "unpin" | null;
-            /**
-             * Format: uuid
-             * @description 0.15.9864: the message the system line is about.
-             */
-            system_message_id?: string | null;
-            /** @description 0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off. */
-            thread_mark?: components["schemas"]["ChannelThreadMark"] | null;
-            /** @description 0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload. */
-            link_previews?: components["schemas"]["LinkPreview"][];
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
@@ -67896,22 +67899,16 @@ export interface components {
             status: "available" | "busy" | "away" | "dnd";
             message: string | null;
         };
-        /** @description 0.15.9863. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass. */
         MessageSearchHit: {
             /** Format: uuid */
             message_id: string;
             /** Format: uuid */
             thread_id: string;
-            thread_subject: string | null;
-            author: components["schemas"]["UserRef"];
+            subject: string;
+            snippet: string;
             /** Format: date-time */
             created_at: string;
-            body: string;
-            ranges: number[][];
-            fuzzy: boolean;
-            has_attachment: boolean;
-            has_link: boolean;
-            has_voice: boolean;
+            author: components["schemas"]["UserRef"];
         };
         /** @description 0.15.9863. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass. */
         MessageSearchPage: {
@@ -104279,9 +104276,7 @@ export interface operations {
                     to_user_id: string;
                     subject: string;
                     body: string;
-                    /** @description Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
-                    mention_user_ids?: string[];
-                    /** @description Files staged by POST /messages/attachments, linked to the first message. */
+                    /** @description 0.15.8056: pending uploads of the sender, claimed by this message (open messaging only). */
                     attachment_ids?: string[];
                     /** @description 0.15.8056: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
@@ -104372,9 +104367,7 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
-                    /** @description Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
-                    mention_user_ids?: string[];
-                    /** @description Files uploaded by POST .../attachments, linked to this reply. */
+                    /** @description 0.15.8056: pending uploads of the sender, claimed by this message (open messaging only). */
                     attachment_ids?: string[];
                     /** @description 0.15.8056: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
@@ -104832,13 +104825,6 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
-                thread_id?: string;
-                from_user_id?: string;
-                date_from?: string;
-                date_to?: string;
-                has?: "attachment" | "link" | "voice";
-                cursor?: string;
-                limit?: number;
             };
             header?: never;
             path?: never;
@@ -104846,18 +104832,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of hits. */
+            /** @description Hits. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageSearchPage"];
+                    "application/json": {
+                        items: components["schemas"]["MessageSearchHit"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     getConnectSearchFeatures: {
@@ -189614,6 +189600,60 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    forwardMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    to_user_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread holding the forwarded copy. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    markMessageRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

@@ -20,6 +20,11 @@ export type MockMeetingRow = {
 };
 export type MockTaskProposal = { id: string; thread_id: string; message_id: string; proposed_by: string; title: string; status: 'pending' | 'linked' | 'withdrawn'; task_id: string | null; linked_by: string | null; linked_at: string | null; created_at: string };
 export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; is_external?: boolean; /* 8078 */ members?: string[]; archived?: boolean; mutedBy?: string[]; parent_channel_id?: string | null; root_message_id?: string | null };
+export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
+export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
+export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
+export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[] };
+export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null> };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
   answers: Record<string, { decision: 'agree' | 'disagree'; note: string | null; at: string }>;
@@ -118,4 +123,5 @@ export function initOrg() {
     externalGuests: {} as Record<string, { user_id: string; email: string; display_name: string; left: boolean }[]>, // 8078: channel_id -> guests
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
+    msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[] };
 }

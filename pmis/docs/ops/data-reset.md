@@ -667,6 +667,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
 | connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
 | user_presence | KEEP | Per-user status and status message (2120, personal). |
+| message_attachments | KEEP | Message attachment records: name, type, size, uploader (8056, written only through the message doors). |
+| message_links | KEEP | Links from a message to a site, register or record (8056). |
+| message_versions | KEEP | Earlier versions of an edited message (8056). |
+| message_reads | KEEP | Per-user read marks of a message (8056). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |

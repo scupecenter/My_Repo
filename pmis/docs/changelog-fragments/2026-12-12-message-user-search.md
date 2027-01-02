@@ -1,0 +1,1 @@
+- Message recipient user search: admins (can_message_anyone) and open-messaging users can find any active user by name or employee id (GET /messages/contacts/search); everyone else only finds their manager and reports, so search never widens who may be messaged.
