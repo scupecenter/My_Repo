@@ -4,16 +4,19 @@
 -- ARCH46-24 adds upload.max_concurrent (group media, default 4, 1..32: large uploads streaming at once, the excess refused 429) and ai.max_response_kb (group system, default 1024, 64..16384: one AI provider answer on the wire). Saved through the existing limits door (admin_set_ops_limits: audited, If-Match).
 -- ops_limits_catalogue() is an accumulating function, patched in place and idempotently as in 0592. No table, no grant, no setting key.
 -- Mirror: apps/api/prisma/migrations/202701021434_upload_max_mb/migration.sql (byte-identical).
-DO $$
-DECLARE
-  d text;
-  anchor text := 'jsonb_build_object(''key'', ''session.idle_hours''';
-  entry text := E'jsonb_build_object(''key'', ''upload.max_mb'', ''group'', ''media'', ''unit'', ''mb'', ''default'', 0, ''min'', 0, ''max'', 200),\n    '
-    || E'jsonb_build_object(''key'', ''upload.max_concurrent'', ''group'', ''media'', ''unit'', ''entries'', ''default'', 4, ''min'', 1, ''max'', 32),\n    '
-    || E'jsonb_build_object(''key'', ''ai.max_response_kb'', ''group'', ''system'', ''unit'', ''kb'', ''default'', 1024, ''min'', 64, ''max'', 16384),\n    ';
-BEGIN
-  d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
-  IF position('upload.max_mb' IN d) > 0 THEN RETURN; END IF;
-  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'ops_limits_catalogue(): the first key of the limit list was not found'; END IF;
-  EXECUTE replace(d, anchor, entry || anchor);
-END $$;
+-- ARC-03: ops limits as cat_ops_limit rows (ops_limits_catalogue reads the catalogue; converted in 202701021434_upload_max_mb).
+INSERT INTO public.cat_ops_limit (key, grp, unit, default_value, min, max, step_up, removable, ord, attrs)
+SELECT 'upload.max_mb', 'media', 'mb', 0, 0, 200, false, false,
+       COALESCE((SELECT min(ord) FROM public.cat_ops_limit), 0) - 3,
+       jsonb_build_object('key', 'upload.max_mb', 'group', 'media', 'unit', 'mb', 'default', 0, 'min', 0, 'max', 200)
+ON CONFLICT (key) DO UPDATE SET grp = EXCLUDED.grp, unit = EXCLUDED.unit, default_value = EXCLUDED.default_value, min = EXCLUDED.min, max = EXCLUDED.max, attrs = EXCLUDED.attrs;
+INSERT INTO public.cat_ops_limit (key, grp, unit, default_value, min, max, step_up, removable, ord, attrs)
+SELECT 'upload.max_concurrent', 'media', 'entries', 4, 1, 32, false, false,
+       COALESCE((SELECT min(ord) FROM public.cat_ops_limit), 0) - 2,
+       jsonb_build_object('key', 'upload.max_concurrent', 'group', 'media', 'unit', 'entries', 'default', 4, 'min', 1, 'max', 32)
+ON CONFLICT (key) DO UPDATE SET grp = EXCLUDED.grp, unit = EXCLUDED.unit, default_value = EXCLUDED.default_value, min = EXCLUDED.min, max = EXCLUDED.max, attrs = EXCLUDED.attrs;
+INSERT INTO public.cat_ops_limit (key, grp, unit, default_value, min, max, step_up, removable, ord, attrs)
+SELECT 'ai.max_response_kb', 'system', 'kb', 1024, 64, 16384, false, false,
+       COALESCE((SELECT min(ord) FROM public.cat_ops_limit), 0) - 1,
+       jsonb_build_object('key', 'ai.max_response_kb', 'group', 'system', 'unit', 'kb', 'default', 1024, 'min', 64, 'max', 16384)
+ON CONFLICT (key) DO UPDATE SET grp = EXCLUDED.grp, unit = EXCLUDED.unit, default_value = EXCLUDED.default_value, min = EXCLUDED.min, max = EXCLUDED.max, attrs = EXCLUDED.attrs;
