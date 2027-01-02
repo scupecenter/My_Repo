@@ -40,6 +40,12 @@ export interface ConnectorTemplate {
   smoke_checks: string[];
   /** INT-05: a tile is visible/available only when this runtime resolves. */
   runtime?: { settings_route: string; test_route: string; job_code: string | null };
+  /** Central catalogue placement (Settings -> Integrations & Connectors tab). */
+  tab?: number;
+  label_ar?: string;
+  label_en?: string;
+  /** Every catalogue entry starts OFF; activation is an admin act. */
+  default_enabled?: false;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -267,6 +273,67 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    key: 's3_storage', provider: 's3-minio', display_name: 'S3 / MinIO storage', auth_type: 'api_key',
+    tab: 6, label_ar: 'تخزين S3 / MinIO', label_en: 'S3 / MinIO storage', default_enabled: false,
+    config_defaults: { variant: 'minio', region: 'us-east-1', path_style: true, prefix: '',
+      conflict_policy: 'manual', inbound_enabled: false, document_store: true },
+    required_config: ['base_url', 'bucket', 'region'],
+    secret_fields: ['s3_credential'],
+    scopes: [
+      { name: 's3:ListBucket', purpose: 'List objects for inbound sync and health.' },
+      { name: 's3:GetObject', purpose: 'Read stored documents and exports.' },
+      { name: 's3:PutObject', purpose: 'Write stored documents and exports.' },
+      { name: 's3:DeleteObject', purpose: 'Remove objects and complete data-reset quarantine moves.' },
+    ],
+    webhook_events: ['s3:ObjectCreated:*', 's3:ObjectRemoved:*'],
+    smoke_checks: ['settings_complete', 'connection', 'bucket_access'],
+    key: 'azure_blob_storage', provider: 'azure-blob', display_name: 'Azure Blob Storage', auth_type: 'api_key',
+    tab: 6, label_ar: 'تخزين Azure Blob', label_en: 'Azure Blob Storage', default_enabled: false,
+    deployment_modes: ['cloud'],
+    config_defaults: { prefix: '', conflict_policy: 'manual', inbound_enabled: false, document_store: true },
+    required_config: ['account_name', 'container'],
+    secret_fields: ['azure_credential'],
+      { name: 'blob:List', purpose: 'List blobs for inbound sync and health.' },
+      { name: 'blob:Get', purpose: 'Read stored documents and exports.' },
+      { name: 'blob:Put', purpose: 'Write stored documents and exports.' },
+      { name: 'blob:Delete', purpose: 'Remove blobs and complete data-reset quarantine moves.' },
+    webhook_events: ['Microsoft.Storage.BlobCreated', 'Microsoft.Storage.BlobDeleted'],
+    smoke_checks: ['settings_complete', 'connection', 'container_access'],
+    key: 'gcs_storage', provider: 'google-cloud-storage', display_name: 'Google Cloud Storage', auth_type: 'api_key',
+    tab: 6, label_ar: 'تخزين Google Cloud', label_en: 'Google Cloud Storage', default_enabled: false,
+    required_config: ['bucket'],
+    secret_fields: ['gcs_credential'],
+      { name: 'storage.objects.list', purpose: 'List objects for inbound sync and health.' },
+      { name: 'storage.objects.get', purpose: 'Read stored documents and exports.' },
+      { name: 'storage.objects.create', purpose: 'Write stored documents and exports.' },
+      { name: 'storage.objects.delete', purpose: 'Remove objects and complete data-reset quarantine moves.' },
+    webhook_events: ['google.cloud.storage.object.v1.finalized', 'google.cloud.storage.object.v1.deleted'],
+    key: 'webdav_storage', provider: 'webdav', display_name: 'WebDAV storage', auth_type: 'api_key',
+    tab: 6, label_ar: 'تخزين WebDAV', label_en: 'WebDAV storage', default_enabled: false,
+    required_config: ['base_url'],
+    secret_fields: ['webdav_credential'],
+      { name: 'webdav:PROPFIND', purpose: 'List objects for inbound sync and health.' },
+      { name: 'webdav:GET', purpose: 'Read stored documents and exports.' },
+      { name: 'webdav:PUT', purpose: 'Write stored documents and exports.' },
+      { name: 'webdav:DELETE', purpose: 'Remove objects and complete data-reset quarantine moves.' },
+    key: 'ftp_storage', provider: 'ftp', display_name: 'FTP / FTPS storage', auth_type: 'api_key',
+    tab: 6, label_ar: 'تخزين FTP / FTPS', label_en: 'FTP / FTPS storage', default_enabled: false,
+    config_defaults: { port: 21, base_path: '', ftp_tls: 'explicit', prefix: '',
+    required_config: ['host', 'username'],
+    secret_fields: ['ftp_credential'],
+      { name: 'ftp:LIST', purpose: 'List files for inbound sync and health.' },
+      { name: 'ftp:RETR', purpose: 'Read stored documents and exports.' },
+      { name: 'ftp:STOR', purpose: 'Write stored documents and exports.' },
+      { name: 'ftp:DELE', purpose: 'Remove files and complete data-reset quarantine moves.' },
+    key: 'sftp_storage', provider: 'sftp', display_name: 'SFTP storage', auth_type: 'api_key',
+    tab: 6, label_ar: 'تخزين SFTP', label_en: 'SFTP storage', default_enabled: false,
+    config_defaults: { port: 22, base_path: '', prefix: '',
+    required_config: ['host', 'username', 'host_key_fingerprint'],
+    secret_fields: ['sftp_credential'],
+      { name: 'sftp:opendir', purpose: 'List files for inbound sync and health.' },
+      { name: 'sftp:read', purpose: 'Read stored documents and exports.' },
+      { name: 'sftp:write', purpose: 'Write stored documents and exports.' },
+      { name: 'sftp:remove', purpose: 'Remove files and complete data-reset quarantine moves.' },
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},

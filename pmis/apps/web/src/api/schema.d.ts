@@ -58056,6 +58056,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/connections/{key}/storage/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List every object under a prefix (continuation pagination, reason, audited)
+         * @description Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+         *     (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+         *     the central framework: sealed secret, smoke-gate fingerprint + freshness
+         *     re-proved, pinned transport, delivery-logged. Secrets are never returned.
+         */
+        post: operations["storageConnectorList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/storage/put": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put one object with metadata (reason, audited)
+         * @description Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+         *     (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+         *     the central framework: sealed secret, smoke-gate fingerprint + freshness
+         *     re-proved, pinned transport, delivery-logged. Secrets are never returned.
+         */
+        post: operations["storageConnectorPut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/storage/head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Head one object (reason, audited)
+         * @description Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+         *     (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+         *     the central framework: sealed secret, smoke-gate fingerprint + freshness
+         *     re-proved, pinned transport, delivery-logged. Secrets are never returned.
+         */
+        post: operations["storageConnectorHead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/storage/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete one object (reason, audited)
+         * @description Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+         *     (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+         *     the central framework: sealed secret, smoke-gate fingerprint + freshness
+         *     re-proved, pinned transport, delivery-logged. Secrets are never returned.
+         */
+        post: operations["storageConnectorDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/storage/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy one object inside the container (reason, audited)
+         * @description Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+         *     (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+         *     the central framework: sealed secret, smoke-gate fingerprint + freshness
+         *     re-proved, pinned transport, delivery-logged. Secrets are never returned.
+         */
+        post: operations["storageConnectorCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/storage/inbound-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound sync into the local mirror (field map + conflict policy, reason, audited)
+         * @description Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+         *     (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+         *     the central framework: sealed secret, smoke-gate fingerprint + freshness
+         *     re-proved, pinned transport, delivery-logged. Secrets are never returned.
+         */
+        post: operations["storageConnectorInboundSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/storage/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inbound mirror objects (cursor pagination)
+         * @description Packages 27/50/59 (12732/12733). System Admin. The local mirror of stored
+         *     objects with field-mapped values and sync state; cursor pagination
+         *     without a fixed cap.
+         */
+        get: operations["storageConnectorObjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -72762,8 +72922,8 @@ export interface components {
             };
             storage: {
                 /** @enum {string} */
-                driver: "local" | "s3";
-                /** @description false with S3/MinIO: a run is refused (409 `storage_not_supported`). */
+                driver: "local" | "s3" | "azure" | "gcs" | "webdav" | "ftp" | "sftp";
+                /** @description true on local disk and on every storage connector (quarantine inside the container). */
                 supported: boolean;
             };
         };
@@ -189617,6 +189777,241 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    storageConnectorList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    storageConnectorPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    storageConnectorHead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    storageConnectorDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    storageConnectorCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    storageConnectorInboundSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    storageConnectorObjects: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

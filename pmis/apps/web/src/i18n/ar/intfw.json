@@ -86,6 +86,27 @@
     "subscriptions": "اشتراكات webhook",
     "expiry_check": "فحص الانتهاء",
     "expiring": "ينتهي خلال 30 يومًا",
-    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد."
+    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد.",
+    "bucket": "الحاوية (Bucket)",
+    "region": "المنطقة (Region)",
+    "variant": "النوع (aws-s3 / minio / s3-compatible)",
+    "prefix": "بادئة المفاتيح",
+    "conflict_policy": "سياسة التعارض (manual / external_wins / local_wins)",
+    "storage_list": "عرض الكائنات",
+    "storage_sync": "مزامنة واردة",
+    "storage_driver": "سائق التخزين",
+    "account_name": "اسم حساب تخزين Azure",
+    "container": "الحاوية (Container)",
+    "project_id": "معرف مشروع Google Cloud (اختياري)",
+    "host": "المضيف (عنوان عام)",
+    "port": "المنفذ",
+    "username": "اسم المستخدم",
+    "base_path": "المسار الأساسي (مطلق، مثال: /documents)",
+    "host_key_fingerprint": "بصمة مفتاح مضيف SSH المثبتة (SHA256)",
+    "ftp_tls": "أمان FTP (FTPS صريح افتراضيًا)",
+    "storage_secret_hint": "شكل السر المختوم (للكتابة فقط، لا يعرض أبدًا)",
+    "inbound_enabled": "المزامنة الواردة إلى المرآة المحلية",
+    "document_store": "مخزن المستندات (تقرأ المستندات وتكتب عبر هذا الاتصال)",
+    "path_style": "عنونة بأسلوب المسار (MinIO وأغلب خوادم S3 المتوافقة)"
   }
 }

@@ -40,13 +40,10 @@ const schema = z.object({
   // so an existing deployment changes nothing until it opts in. 'api' serves HTTP only (no loop timers); 'worker' runs the loops and
   // opens no HTTP port. An unknown value refuses to start instead of silently running the wrong half.
   PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
-  // Document storage (ADR 0008). S3-compatible object storage (MinIO on-prem) when all of S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY are set;
-  // otherwise a directory on local disk (small installs and tests).
-  S3_ENDPOINT: z.string().optional(),
-  S3_BUCKET: z.string().optional(),
-  S3_ACCESS_KEY: z.string().optional(),
-  S3_SECRET_KEY: z.string().optional(),
-  S3_REGION: z.string().default('us-east-1'),
+  // Document storage (ADR 0008, packages 27/50/59): S3/MinIO, Azure Blob, Google Cloud
+  // Storage, WebDAV, FTP and SFTP are storage connectors in Settings (sealed secret,
+  // smoke gate), never environment variables. STORAGE_DIR is only the local-disk
+  // fallback directory when no storage connection is enabled.
   STORAGE_DIR: z.string().optional(),
   // Encryption at rest (ARC-06): FILE_ENC_KEY is the base file master ring
   // (installer-written, k1 by default) so stored files stay readable across
@@ -131,10 +128,15 @@ const schema = z.object({
 });
 
 interface StorageConfig {
-  driver: 's3' | 'local';
+  /**
+   * Packages 27/50/59: object storage is a storage connector under the
+   * central framework (Settings data + sealed secret + smoke gate), never
+   * environment variables. Local disk is the fallback when no storage
+   * connection is enabled; the driver reported here is that fallback.
+   */
+  driver: 'local';
   /** Directory of the local driver (also created when it is missing). */
   localDir: string;
-  s3?: { endpoint: string; bucket: string; accessKey: string; secretKey: string; region: string };
 }
 
 export interface MailConfig {
@@ -272,13 +274,6 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
 
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
   const localDir = v.STORAGE_DIR && v.STORAGE_DIR.trim() !== '' ? v.STORAGE_DIR : './storage';
-  const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
-  const endpoint = e(v.S3_ENDPOINT), bucket = e(v.S3_BUCKET), accessKey = e(v.S3_ACCESS_KEY), secretKey = e(v.S3_SECRET_KEY);
-  const some = [endpoint, bucket, accessKey, secretKey].filter((x) => x !== undefined).length;
-  if (some > 0 && some < 4) {
-    throw new Error('Invalid configuration:\n  S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY must all be set to use S3 storage (or none, for local disk)');
-  }
-  if (endpoint && bucket && accessKey && secretKey) return { driver: 's3', localDir, s3: { endpoint, bucket, accessKey, secretKey, region: v.S3_REGION } };
   return { driver: 'local', localDir };
 }
 

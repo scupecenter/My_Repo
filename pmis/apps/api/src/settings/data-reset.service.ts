@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { unifiedScheduler } from '../jobs/unified-scheduler';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
@@ -15,6 +16,8 @@ import { applyContext, jobContext, type RequestContext } from '../common/context
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
 import { JobRunsService } from '../jobs/job-runs.service';
+import { StorageConnectorService } from '../integrations/storage/storage-connector.service';
+import type { StorageDriver } from '../integrations/storage/storage-connector';
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
@@ -72,6 +75,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly maintenance: MaintenanceService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
+    @Optional() private readonly storageConnector?: StorageConnectorService,
   ) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {
@@ -79,9 +83,21 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     return rows[0]?.r ?? {};
   }
 
-  private storage(): { driver: 'local' | 's3'; supported: boolean } {
-    const driver = this.config.storage.driver === 's3' ? 's3' : 'local';
-    return { driver, supported: driver === 'local' };
+  /**
+   * Packages 27/50/59: the reset works on every store. When a storage
+   * connection (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or
+   * SFTP) claims the document store, files are quarantined inside its
+   * container through the storage client; otherwise on local disk.
+   */
+  private async storage(): Promise<{ driver: StorageDriver | 'local'; supported: boolean }> {
+    try {
+      const resolved = await this.storageConnector?.resolveDocumentStore();
+      return { driver: resolved ? resolved.driver : 'local', supported: true };
+    } catch {
+      // A storage connection claims the store but its gate is stale: say so
+      // instead of reporting a healthy local disk.
+      return { driver: 'local', supported: false };
+    }
   }
 
   /** If-Match with a real version: `*` is not accepted on these doors (a decision is about the request as it was read). */
@@ -127,7 +143,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
   async state(): Promise<Json> {
     await this.notifyCooloff();
     const r = await this.one(Prisma.sql`SELECT data_reset_state_json() AS r`);
-    return { ...r, storage: this.storage() };
+    return { ...r, storage: await this.storage() };
   }
 
   /** The dry run of a chosen scope (contract 0.15.71): counts per part and per table, the closure and its hash. No parts: everything. */
@@ -200,14 +216,18 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     const b = parse(runBody, raw);
     const v = this.version(ifMatch);
     await this.stepUp.require(auth);
-    if (!this.storage().supported) {
+    const resolved = await this.storageConnector?.resolveDocumentStore().catch((e: unknown) => {
       throw new ProblemException(409, 'storage_not_supported', {
-        detail: 'The documents are in S3/MinIO: the reset moves files on local disk only. Use the operator procedure in docs/ops/data-reset.md (Open: MinIO).',
+        detail: `The storage connection cannot serve the reset: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was changed.`,
       });
-    }
+    });
     let qdir: string;
     try {
-      qdir = await makeQuarantine(this.config.storage.localDir);
+      // Storage connector: the quarantine is a container prefix
+      // (.pre-reset-<stamp>/), recorded in the same quarantine_dir field;
+      // local: a directory.
+      qdir = resolved ? `${resolved.driver}://${resolved.container}/.pre-reset-pending`
+        : await makeQuarantine(this.config.storage.localDir);
     } catch (e) {
       throw new ProblemException(409, 'quarantine_unavailable', {
         detail: `The quarantine directory cannot be made inside the document store: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was changed.`,
@@ -217,7 +237,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     try {
       r = await this.one(Prisma.sql`SELECT admin_data_reset_start(${id}::uuid, ${b.confirm_text}::text, ${v}::int, ${qdir}::text) AS r`);
     } catch (e) {
-      await fs.rmdir(qdir).catch(() => undefined); // the empty directory made a moment ago; nothing was moved into it
+      // Local only: the empty directory made a moment ago; a connector
+      // quarantine prefix is not a local path. A cleanup failure is logged,
+      // never swallowed, and never masks the original error.
+      if (!resolved) await fs.rmdir(qdir).catch((e2: unknown) => this.log.warn(
+        `data reset quarantine cleanup ${qdir}: ${e2 instanceof Error ? e2.message : 'failed'}`));
       throw e;
     }
     const rc = this.db.requestContext;
@@ -233,7 +257,6 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     const id = parse(uuidSchema, rawId);
     const b = parse(reasonBody, raw);
     await this.stepUp.require(auth);
-    if (!this.storage().supported) throw new ProblemException(409, 'storage_not_supported', { detail: 'The documents are in S3/MinIO.' });
     const claim = await this.one(Prisma.sql`SELECT admin_data_reset_files_claim(${id}::uuid, true, ${b.reason}::text) AS r`);
     const rc = this.db.requestContext;
     if (!rc?.userId) throw new Error('data reset: no request context');
@@ -262,7 +285,8 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       if (r[0]?.m) break;
       if (Date.now() > until) {
         this.log.warn(`data reset ${id}: the start did not commit`);
-        await fs.rmdir(qdir).catch(() => undefined);
+        if (!qdir.includes('://')) await fs.rmdir(qdir).catch((e: unknown) => this.log.warn(
+          `data reset ${id} quarantine cleanup ${qdir}: ${e instanceof Error ? e.message : 'failed'}`));
         return;
       }
       await new Promise((res) => setTimeout(res, 25));
@@ -280,7 +304,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
         this.log.error(`data reset ${id} rolled back: ${msg}`);
         await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_fail(${id}::uuid, ${msg}::text) AS r`))
           .catch((e2) => this.log.error(`data reset ${id}: the failure could not be recorded: ${e2 instanceof Error ? e2.message : 'unknown'}`));
-        await fs.rmdir(qdir).catch(() => undefined); // nothing was reset: the empty quarantine directory goes (rmdir never removes a directory with a file)
+        // Nothing was reset: the empty local quarantine directory goes
+        // (rmdir never removes a directory with a file); a connector prefix
+        // is not a local path. Cleanup failure is logged, never swallowed.
+        if (!qdir.includes('://')) await fs.rmdir(qdir).catch((e2: unknown) => this.log.warn(
+          `data reset ${id} quarantine cleanup ${qdir}: ${e2 instanceof Error ? e2.message : 'failed'}`));
       }
     } finally {
       this.maintenance.end();
@@ -296,10 +324,34 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       const keys = Array.isArray(claim.keys) ? (claim.keys as string[]) : [];
       const qdir = typeof claim.quarantine_dir === 'string' ? claim.quarantine_dir : '';
       if (keys.length === 0 || !qdir) return;
-      const results = await quarantineFiles(this.config.storage.localDir, qdir, keys);
-      // the derived thumbnails of those files go to the same quarantine (not recorded as rows: they are not in the database)
-      const thumbs = await thumbKeysFor(this.config.storage.localDir, keys).catch(() => [] as string[]);
-      if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs).catch(() => undefined);
+      const connectorQuarantine = qdir.includes('://');
+      const resolved = connectorQuarantine
+        ? await this.storageConnector?.resolveDocumentStore()
+        : null;
+      if (connectorQuarantine && !resolved) {
+        // The files live in the storage connector: never fall back to a
+        // local move that would record them missing while they stay put.
+        throw new Error('data reset: the storage connection cannot serve the quarantine now');
+      }
+      let results: { storage_key: string; outcome: string; detail: string | null }[];
+      if (resolved) {
+        // Storage-connector quarantine through the driver client: copy
+        // under .pre-reset-<stamp>/ then delete the original.
+        const out = await this.storageConnector!.quarantine(
+          resolved, keys, `data reset ${id} file quarantine`);
+        results = out.results;
+      } else {
+        results = await quarantineFiles(this.config.storage.localDir, qdir, keys);
+        // the derived thumbnails of those files go to the same quarantine (not recorded as rows: they are not in the database)
+        const thumbs = await thumbKeysFor(this.config.storage.localDir, keys)
+          .catch((e: unknown) => {
+            this.log.warn(`data reset ${id} thumbnail scan: ${e instanceof Error ? e.message : 'failed'}`);
+            return [] as string[];
+          });
+        if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs)
+          .catch((e: unknown) => this.log.warn(
+            `data reset ${id} thumbnail quarantine: ${e instanceof Error ? e.message : 'failed'}`));
+      }
       for (let i = 0; i < results.length; i += 500) {
         const chunk = results.slice(i, i + 500);
         await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_files_record(${id}::uuid, ${JSON.stringify(chunk)}::jsonb) AS r`));

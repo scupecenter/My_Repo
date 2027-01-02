@@ -1,5 +1,4 @@
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
@@ -11,6 +10,8 @@ import { APP_CONFIG, AppConfig, ScanConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
+import { StorageConnectorService, type ResolvedStorage } from '../integrations/storage/storage-connector.service';
+import type { StorageDriver } from '../integrations/storage/storage-connector';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { attachmentPattern, retentionDue, scanRefusal } from '../engines/attachment-engine';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
@@ -26,7 +27,7 @@ import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha2
 
 /** The things the documents module needs from object storage. Keys are opaque and random; nothing in a key comes from a user. */
 export interface ObjectStorage {
-  readonly driver: 's3' | 'local';
+  readonly driver: StorageDriver | 'local';
   put(key: string, body: Buffer): Promise<void>;
   putFile(key: string, path: string, size: number): Promise<void>;
   get(key: string): Promise<Readable>;
@@ -83,46 +84,74 @@ export class LocalStorage implements ObjectStorage {
   }
 }
 
-/** S3-compatible storage (MinIO on-prem) through the AWS SDK v3 client. Path-style addressing, as MinIO expects. */
-export class S3Storage implements ObjectStorage {
-  readonly driver = 's3' as const;
-  private readonly client: S3Client;
-  constructor(private readonly cfg: NonNullable<AppConfig['storage']['s3']>) {
-    this.client = new S3Client({
-      endpoint: cfg.endpoint,
-      region: cfg.region,
-      forcePathStyle: true,
-      credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey },
-      // MinIO and other S3-compatible servers do not all accept the newer default checksum trailers.
-      requestChecksumCalculation: 'WHEN_REQUIRED',
-      responseChecksumValidation: 'WHEN_REQUIRED',
-    });
+/**
+ * Packages 27/50/59: document objects live in the enabled storage
+ * connector (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or
+ * SFTP; Settings data + sealed secret + fresh smoke gate) through its
+ * native client; otherwise on local disk. Resolution is per operation
+ * (a live resolution cached 5 s), so enabling, disabling or re-testing
+ * the connection in
+ * Settings takes effect without a restart and without any environment
+ * variable. A connection that claims the document store but fails its gate
+ * refuses the operation instead of silently falling back.
+ */
+export class ConnectorStorage implements ObjectStorage {
+  private cached: { at: number; resolved: ResolvedStorage | null } | null = null;
+  constructor(
+    private readonly local: LocalStorage,
+    private readonly connector?: StorageConnectorService,
+  ) {}
+  get driver(): StorageDriver | 'local' {
+    return this.cached?.resolved ? this.cached.resolved.driver : 'local';
+  }
+  private async resolve(): Promise<ResolvedStorage | null> {
+    if (!this.connector) return null;
+    if (this.cached?.resolved && Date.now() - this.cached.at < 5_000) {
+      return this.cached.resolved;
+    }
+    const resolved = await this.connector.resolveDocumentStore();
+    // A null resolution is never cached: enabling the connection in
+    // Settings must take effect on the very next document operation, or
+    // objects written locally in the gap would be orphaned from reads.
+    this.cached = resolved ? { at: Date.now(), resolved } : null;
+    return resolved;
   }
   async put(key: string, body: Buffer): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream' }));
+    const r = await this.resolve();
+    if (!r) return this.local.put(key, body);
+    await r.client.put(key, body);
   }
   async putFile(key: string, path: string, size: number): Promise<void> {
     await this.putStream(key, createReadStream(path), size);
   }
-  async putStream(key: string, body: Readable, size: number): Promise<void> {
+  async putStream(key: string, body: Readable, size: number, replace = false): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: size, ContentType: 'application/octet-stream' }));
+    const r = await this.resolve();
+    if (!r) return this.local.putStream(key, body, size, replace);
+    const chunks: Buffer[] = [];
+    for await (const chunk of body) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string));
+    await r.client.put(key, Buffer.concat(chunks));
   }
   async get(key: string): Promise<Readable> {
     checkKey(key);
-    const r = await this.client.send(new GetObjectCommand({ Bucket: this.cfg.bucket, Key: key }));
-    if (!r.Body) throw new Error('empty object');
-    return r.Body as Readable;
+    const r = await this.resolve();
+    if (!r) return this.local.get(key);
+    const out = await r.client.get(key);
+    return Readable.from(out.body);
   }
   async remove(key: string): Promise<void> {
     checkKey(key);
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.cfg.bucket, Key: key }));
+    const r = await this.resolve();
+    if (!r) return this.local.remove(key);
+    await r.client.remove(key);
   }
 }
 
-export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
-  return cfg.driver === 's3' && cfg.s3 ? new S3Storage(cfg.s3) : new LocalStorage(cfg.localDir);
+export function storageFor(
+  cfg: AppConfig['storage'], connector?: StorageConnectorService,
+): ObjectStorage {
+  return new ConnectorStorage(new LocalStorage(cfg.localDir), connector);
 }
 
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
@@ -133,7 +162,7 @@ export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports' | 
 /** The envelope row of an encrypted object (stored_object_meta). Binary fields are Buffers. */
 export interface Envelope {
   storage_key: string;
-  driver: 'local' | 's3';
+  driver: StorageDriver | 'local';
   key_id: string;
   wrapped_key: Buffer;
   nonce: Buffer;
@@ -175,7 +204,7 @@ export class DbMetaStore implements MetaStore {
 
   private toEnvelope(r: Record<string, unknown>): Envelope {
     return {
-      storage_key: String(r.storage_key), driver: r.driver as 'local' | 's3', key_id: String(r.key_id),
+      storage_key: String(r.storage_key), driver: r.driver as StorageDriver | 'local', key_id: String(r.key_id),
       wrapped_key: Buffer.from(r.wrapped_key as Uint8Array), nonce: Buffer.from(r.nonce as Uint8Array), tag: Buffer.from(r.tag as Uint8Array),
       plain_sha256: String(r.plain_sha256), size_bytes: Number(r.size_bytes), scan_status: r.scan_status as Envelope['scan_status'],
     };
@@ -257,7 +286,9 @@ export class DbMetaStore implements MetaStore {
 
 /** The encryption, scan and envelope layer over a raw driver. Used by StorageService and by the maintenance jobs. */
 export class ProtectedStorage implements ObjectStorage {
-  readonly driver: 's3' | 'local';
+  get driver(): StorageDriver | 'local' {
+    return this.raw.driver;
+  }
   private readonly log = new Logger('Storage');
   constructor(
     private readonly raw: ObjectStorage,
@@ -266,9 +297,7 @@ export class ProtectedStorage implements ObjectStorage {
     private readonly scanner: Scanner | null,
     private readonly scanFailure: 'fail_closed' | 'fail_open',
     private readonly events: StorageEvents,
-  ) {
-    this.driver = raw.driver;
-  }
+  ) {}
 
   get scanning(): boolean {
     return this.scanner !== null;
@@ -564,11 +593,12 @@ export class StorageService {
   readonly store: ProtectedStorage;
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
-  constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
+  constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService,
+    @Optional() connector?: StorageConnectorService) {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     this.meta = new DbMetaStore(db);
-    this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
+    this.store = new ProtectedStorage(storageFor(config.storage, connector), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
   }

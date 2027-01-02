@@ -44,6 +44,7 @@ interface ActivationTemplate {
 }
 interface ConnectorTemplate {
   key: string; provider: string; display_name: string; auth_type: string;
+  tab?: number; label_ar?: string; label_en?: string; default_enabled?: false;
   deployment_modes: string[]; required_config: string[]; secret_fields: string[];
   scopes: { name: string; purpose: string }[]; webhook_events: string[]; smoke_checks: string[];
 }
@@ -53,6 +54,29 @@ interface WebhookSubscription {
 }
 
 interface FieldMapEntry { source: string; target: string; required?: boolean }
+
+/** Storage drivers (packages 27/50/59): template, provider and the sealed-secret shape. */
+const STORAGE_DRIVERS: Record<string, { templateKey: string; template: string;
+  provider: string; displayName: string; secretHint: string }> = {
+  s3: { templateKey: 's3_storage', template: 's3-storage', provider: 's3-minio',
+    displayName: 'S3 / MinIO storage',
+    secretHint: '{"access_key_id":"...","secret_access_key":"..."}' },
+  azure: { templateKey: 'azure_blob_storage', template: 'azure-blob-storage',
+    provider: 'azure-blob', displayName: 'Azure Blob Storage',
+    secretHint: '{"account_key":"..."} or {"sas_token":"sv=...&sig=..."}' },
+  gcs: { templateKey: 'gcs_storage', template: 'gcs-storage',
+    provider: 'google-cloud-storage', displayName: 'Google Cloud Storage',
+    secretHint: '{"client_email":"...","private_key":"<service-account PEM private key>"}' },
+  webdav: { templateKey: 'webdav_storage', template: 'webdav-storage',
+    provider: 'webdav', displayName: 'WebDAV storage',
+    secretHint: '{"username":"...","password":"..."} or {"bearer_token":"..."}' },
+  ftp: { templateKey: 'ftp_storage', template: 'ftp-storage', provider: 'ftp',
+    displayName: 'FTP / FTPS storage', secretHint: '{"password":"..."}' },
+  sftp: { templateKey: 'sftp_storage', template: 'sftp-storage', provider: 'sftp',
+    displayName: 'SFTP storage',
+    secretHint: '{"password":"..."} or {"private_key":"<PEM or OpenSSH private key>"}' },
+};
+const STORAGE_PROVIDERS = new Set(Object.values(STORAGE_DRIVERS).map((d) => d.provider));
 interface PreviewResult {
   source: string; mode: string; writes: number; previewed: number; rejected: number;
   items: { row: number; status: string; values?: Record<string, unknown>; error?: string }[];
@@ -150,7 +174,7 @@ function InboundPanel() {
 }
 
 export function IntegrationFramework() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const list = useQuery({
@@ -160,7 +184,10 @@ export function IntegrationFramework() {
   const [form, setForm] = useState({
     key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/', auth_header: '',
     template: '', hosting_mode: '', tenant_id: '', account_id: '', cloud_type: '', model: '', from_address: '',
-    webhook_callback_url: '', secret_expires_at: '',
+    webhook_callback_url: '', secret_expires_at: '', bucket: '', region: '', variant: '', prefix: '', conflict_policy: '',
+    storage_driver: '', account_name: '', container: '', project_id: '', host: '', port: '',
+    username: '', base_path: '', host_key_fingerprint: '', ftp_tls: 'explicit',
+    inbound_enabled: false, document_store: true, path_style: true,
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
     circuit_threshold: '5', circuit_open_seconds: '60', circuit_half_open_probes: '1', circuit_success_threshold: '1',
   });
@@ -178,6 +205,28 @@ export function IntegrationFramework() {
         ...(form.cloud_type ? { cloud_type: form.cloud_type } : {}),
         ...(form.model ? { model: form.model } : {}),
         ...(form.from_address ? { from_address: form.from_address } : {}),
+        ...(form.bucket ? { bucket: form.bucket } : {}),
+        ...(form.storage_driver && STORAGE_DRIVERS[form.storage_driver]
+          ? { template_key: STORAGE_DRIVERS[form.storage_driver]!.templateKey,
+              template: STORAGE_DRIVERS[form.storage_driver]!.template,
+              smoke_gate: 'enforce' }
+          : form.bucket ? { template_key: 's3_storage' } : {}),
+        ...(form.account_name ? { account_name: form.account_name } : {}),
+        ...(form.container ? { container: form.container } : {}),
+        ...(form.project_id ? { project_id: form.project_id } : {}),
+        ...(form.host ? { host: form.host } : {}),
+        ...(form.port ? { port: Number(form.port) } : {}),
+        ...(form.username ? { username: form.username } : {}),
+        ...(form.base_path ? { base_path: form.base_path } : {}),
+        ...(form.host_key_fingerprint ? { host_key_fingerprint: form.host_key_fingerprint } : {}),
+        ...(form.storage_driver === 'ftp' ? { ftp_tls: form.ftp_tls } : {}),
+        ...(form.storage_driver ? { inbound_enabled: form.inbound_enabled,
+          document_store: form.document_store } : {}),
+        ...(form.storage_driver === 's3' ? { path_style: form.path_style } : {}),
+        ...(form.region ? { region: form.region } : {}),
+        ...(form.variant ? { variant: form.variant } : {}),
+        ...(form.prefix ? { prefix: form.prefix } : {}),
+        ...(form.conflict_policy ? { conflict_policy: form.conflict_policy } : {}),
         ...(form.secret_expires_at ? { secret_expires_at: form.secret_expires_at } : {}),
         ...(form.webhook_callback_url ? { webhook: { callback_url: form.webhook_callback_url, auto_renew: true } } : {}),
         ...(form.base_url ? { base_url: form.base_url } : {}),
@@ -309,6 +358,14 @@ export function IntegrationFramework() {
               <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
               <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{t('intfw.stop')}</button>
               <button className="btn" data-testid={`intfw-delete-${c.key}`} disabled={act.isPending} onClick={() => { if (window.confirm(t('intfw.delete_confirm', { name: c.display_name }))) act.mutate({ key: c.key, action: 'delete' }); }}>{t('intfw.delete')}</button>
+              {STORAGE_PROVIDERS.has(c.provider) && (
+                <>
+                  <button className="btn" data-testid={`intfw-storage-list-${c.key}`} disabled={act.isPending}
+                    onClick={() => void api.post(`/settings/integrations/connections/${c.key}/storage/list`, { body: { prefix: '', reason: form.reason || 'storage list' } }).then(() => toast(t('settings.audited'))).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))}>{t('intfw.storage_list')}</button>
+                  <button className="btn" data-testid={`intfw-storage-sync-${c.key}`} disabled={act.isPending}
+                    onClick={() => void api.post(`/settings/integrations/connections/${c.key}/storage/inbound-sync`, { body: { reason: form.reason || 'storage inbound sync' } }).then(() => toast(t('settings.audited'))).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))}>{t('intfw.storage_sync')}</button>
+                </>
+              )}
               {c.auth_type === 'oauth2' && (
                 <>
                   <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'oauth/start' })}>{t('intfw.connect')}</button>
@@ -326,9 +383,9 @@ export function IntegrationFramework() {
             {templates.data!.items.map((tpl) => (
               <button key={tpl.key} type="button" className="btn text-sm" data-testid={`intfw-template-${tpl.key}`}
                 disabled={applyTemplate.isPending}
-                title={`${tpl.deployment_modes.join('/')} · ${tpl.scopes.map((x) => x.name).join(', ')}`}
+                title={`${tpl.deployment_modes.join('/')} · ${tpl.scopes.map((x) => x.name).join(', ')}${tpl.tab ? ` · tab ${tpl.tab}` : ''}${tpl.default_enabled === false ? ' · off by default' : ''}`}
                 onClick={() => applyTemplate.mutate(tpl)}>
-                {t('intfw.apply_template')}: {tpl.display_name}
+                {t('intfw.apply_template')}: {i18n.language === 'ar' ? (tpl.label_ar ?? tpl.display_name) : (tpl.label_en ?? tpl.display_name)}
               </button>
             ))}
             <button type="button" className="btn text-sm" data-testid="intfw-expiry-check"
@@ -380,6 +437,75 @@ export function IntegrationFramework() {
         {field(t('intfw.key'), 'key')}{field(t('intfw.provider'), 'provider')}{field(t('intfw.name'), 'display_name')}
         {field(t('intfw.tenant_id'), 'tenant_id')}{field(t('intfw.account_id'), 'account_id')}
         {field(t('intfw.model'), 'model')}{field(t('intfw.from_address'), 'from_address')}
+        {field(t('intfw.bucket'), 'bucket')}{field(t('intfw.region'), 'region')}
+        {field(t('intfw.variant'), 'variant')}{field(t('intfw.prefix'), 'prefix')}
+        {field(t('intfw.conflict_policy'), 'conflict_policy')}
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('intfw.storage_driver')}</span>
+          <Select className="input w-full" data-testid="intfw-storage-driver" value={form.storage_driver}
+            onChange={(e) => {
+              const driver = STORAGE_DRIVERS[e.target.value];
+              set('storage_driver', e.target.value);
+              if (driver) {
+                set('provider', driver.provider);
+                set('display_name', driver.displayName);
+                set('auth_type', 'api_key');
+                set('hosting_mode', e.target.value === 'azure' || e.target.value === 'gcs' ? 'cloud' : 'self_hosted');
+                if (!form.key) set('key', driver.template);
+                if (e.target.value === 'sftp' && !form.port) set('port', '22');
+                if (e.target.value === 'ftp' && !form.port) set('port', '21');
+              }
+            }}>
+            <option value="">{t('intfw.template_none')}</option>
+            <option value="s3">S3 / MinIO</option>
+            <option value="azure">Azure Blob</option>
+            <option value="gcs">Google Cloud Storage</option>
+            <option value="webdav">WebDAV</option>
+            <option value="ftp">FTP / FTPS</option>
+            <option value="sftp">SFTP</option>
+          </Select>
+        </label>
+        {form.storage_driver === 'azure' && <>{field(t('intfw.account_name'), 'account_name')}{field(t('intfw.container'), 'container')}</>}
+        {form.storage_driver === 'gcs' && field(t('intfw.project_id'), 'project_id')}
+        {(form.storage_driver === 'ftp' || form.storage_driver === 'sftp') && <>
+          {field(t('intfw.host'), 'host')}{field(t('intfw.port'), 'port', 'number')}
+          {field(t('intfw.username'), 'username')}{field(t('intfw.base_path'), 'base_path')}
+        </>}
+        {form.storage_driver === 'sftp' && field(t('intfw.host_key_fingerprint'), 'host_key_fingerprint')}
+        {form.storage_driver === 'ftp' && (
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">{t('intfw.ftp_tls')}</span>
+            <Select className="input w-full" value={form.ftp_tls} onChange={(e) => set('ftp_tls', e.target.value)}>
+              <option value="explicit">explicit FTPS (AUTH TLS)</option>
+              <option value="implicit">implicit FTPS</option>
+            </Select>
+          </label>
+        )}
+        {form.storage_driver && STORAGE_DRIVERS[form.storage_driver] && (<>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="intfw-storage-inbound"
+              checked={form.inbound_enabled}
+              onChange={(e) => set('inbound_enabled', e.target.checked)} />
+            {t('intfw.inbound_enabled')}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="intfw-storage-document-store"
+              checked={form.document_store}
+              onChange={(e) => set('document_store', e.target.checked)} />
+            {t('intfw.document_store')}
+          </label>
+          {form.storage_driver === 's3' && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="intfw-storage-path-style"
+                checked={form.path_style}
+                onChange={(e) => set('path_style', e.target.checked)} />
+              {t('intfw.path_style')}
+            </label>
+          )}
+          <p className="text-sm text-mute" data-testid="intfw-storage-secret-hint">
+            {t('intfw.storage_secret_hint')}: <code>{STORAGE_DRIVERS[form.storage_driver]!.secretHint}</code>
+          </p>
+        </>)}
         {field(t('intfw.webhook_callback'), 'webhook_callback_url')}
         {field(t('intfw.secret_expires'), 'secret_expires_at')}
         <label className="block text-sm">

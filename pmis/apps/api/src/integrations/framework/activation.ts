@@ -151,6 +151,60 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     webhook: { registerPath: '/calendar/v3/calendars/primary/events/watch', renewMethod: 'POST', renewBeforeHours: 24, events: ['sync'] },
   },
   {
+    id: 's3-storage', provider: 's3-minio', displayName: 'S3 / MinIO storage',
+    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'self_hosted',
+    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['s3:ListBucket', 's3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+    requiredFields: ['base_url', 'bucket', 'region'], secretFields: ['s3_credential'],
+    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24,
+      events: ['s3:ObjectCreated:*', 's3:ObjectRemoved:*'] },
+  },
+  {
+    id: 'azure-blob-storage', provider: 'azure-blob', displayName: 'Azure Blob Storage',
+    authType: 'api_key', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
+    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['blob:List', 'blob:Get', 'blob:Put', 'blob:Delete'],
+    requiredFields: ['account_name', 'container'], secretFields: ['azure_credential'],
+    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24,
+      events: ['Microsoft.Storage.BlobCreated', 'Microsoft.Storage.BlobDeleted'] },
+  },
+  {
+    id: 'gcs-storage', provider: 'google-cloud-storage', displayName: 'Google Cloud Storage',
+    authType: 'api_key', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
+    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['storage.objects.list', 'storage.objects.get',
+      'storage.objects.create', 'storage.objects.delete'],
+    requiredFields: ['bucket'], secretFields: ['gcs_credential'],
+    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24,
+      events: ['google.cloud.storage.object.v1.finalized',
+        'google.cloud.storage.object.v1.deleted'] },
+  },
+  {
+    id: 'webdav-storage', provider: 'webdav', displayName: 'WebDAV storage',
+    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'self_hosted',
+    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['webdav:PROPFIND', 'webdav:GET', 'webdav:PUT', 'webdav:DELETE'],
+    requiredFields: ['base_url'], secretFields: ['webdav_credential'],
+    webhook: null,
+  },
+  {
+    id: 'ftp-storage', provider: 'ftp', displayName: 'FTP / FTPS storage',
+    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'self_hosted',
+    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['ftp:LIST', 'ftp:RETR', 'ftp:STOR', 'ftp:DELE'],
+    requiredFields: ['host', 'username'], secretFields: ['ftp_credential'],
+    webhook: null,
+  },
+  {
+    id: 'sftp-storage', provider: 'sftp', displayName: 'SFTP storage',
+    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'self_hosted',
+    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['sftp:opendir', 'sftp:read', 'sftp:write', 'sftp:remove'],
+    requiredFields: ['host', 'username', 'host_key_fingerprint'],
+    secretFields: ['sftp_credential'],
+    webhook: null,
+  },
+  {
     id: 'background-jobs', provider: 'background-jobs', displayName: 'Background jobs / automation',
     authType: 'none', hostingModes: ['embedded'], defaultHostingMode: 'embedded',
     baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
@@ -308,7 +362,10 @@ export function evaluateActivation(conn: ActivationConnection, now: Date = new D
   const missingFields = (template?.requiredFields ?? []).filter((f) => !asString(cfg[f]));
   if (missingFields.length > 0) {
     add('configuration', 'fail', `Missing required setting(s): ${missingFields.join(', ')}.`);
-  } else if (!embedded && authType !== 'none' && !asString(cfg.base_url) && !template?.baseUrl) {
+  } else if (!embedded && authType !== 'none' && !asString(cfg.base_url) && !template?.baseUrl
+    && !(template?.id.endsWith('-storage'))) {
+    // Storage drivers address their endpoint by account/bucket/host fields,
+    // not always by a base URL (packages 50 + 59).
     add('configuration', 'fail', 'A base URL is required for this connector.');
   } else {
     add('configuration', 'pass', embedded ? 'Embedded connector: no external address needed.' : 'Configuration is complete.');

@@ -240,6 +240,8 @@ import { SlackService } from './integrations/slack.service';
 import { M365FilesService } from './integrations/m365-files.service'; // 99966 sharepoint/onedrive (own line)
 import { IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
 import { IntegrationFrameworkService } from './integrations/framework/integration-framework.service'; // 9991 (own line)
+import { StorageConnectorService } from './integrations/storage/storage-connector.service'; // 12732 package 27 (own line)
+import { StorageConnectorController } from './integrations/storage/storage-connector.controller'; // 12732 package 27 (own line)
 import { GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
 import { SelfHealingService } from './integrations/self-healing/self-healing.service'; // 12702 (own line)
@@ -653,7 +655,7 @@ GuestAccessController,
       ZoomWebhookController, // zoom (own line)
       GoogleMeetWebhookController, // google meet oauth (99979)
       // google_meet 99989 (own line)
-      IntegrationOAuthCallbackController, // 9991 (own line)
+      IntegrationOAuthCallbackController, StorageConnectorController, // 9991 + 12732 package 27 (own line)
       FeedbackController, // 12702 (own line)
       // 0.15.474 (own line)
       // 0.15.1190 (own line)
@@ -800,6 +802,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       M365FilesService, // 99966 sharepoint/onedrive (own line)
       IntegrationFrameworkService, // 9991 (own line)
       MarketplaceService, UpdaterMarketplaceRemoteService,
+      IntegrationFrameworkService, StorageConnectorService, // 9991 + 12732 package 27 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
