@@ -241,6 +241,27 @@ import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
+export interface SettingsSection { key: string; adminOnly?: boolean }
+export interface SettingsTab { key: string; sections: SettingsSection[] }
+
+/** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
+export const SETTINGS_TABS: readonly SettingsTab[] = [
+  // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
+  { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }] },
+  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }] },
+  // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
+  { key: 'registers', sections: [{ key: 'columns' }, { key: 'lists' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'recycle', adminOnly: true }] },
+  // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
+  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
+  { key: 'data', sections: [{ key: 'imports' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'reset', adminOnly: true }] },
+  // Notification policy + Mail kinds (admin only): both are what is sent to people
+  { key: 'alerts', sections: [{ key: 'policy' }, { key: 'mail', adminOnly: true }, { key: 'rules', adminOnly: true }] },
+  // DLP months is a data-protection rule, so it moved here from SLA
+  { key: 'security', sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'support' }, { key: 'newdevice' }, { key: 'passkeys' }] },
+  // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan)
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'interface' }, { key: 'data-hub' }] },
+  { key: 'identity', sections: [] },
+];
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys
@@ -774,6 +795,7 @@ export function SettingsRoutes() {
           <Route path="archive" element={<ArchiveSettings />} />
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
           <Route path="pages" element={<WikiPagesSettings />} />
+          <Route path="media" element={<MediaSettingsScreen />} />
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="legal-holds" element={<LegalHoldsSettings />} />
           <Route path="search" element={<DocumentSearchIndex />} />

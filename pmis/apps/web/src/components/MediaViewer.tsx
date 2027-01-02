@@ -14,7 +14,7 @@ import { ResponsiveImage } from './ResponsiveImage';
 import { mobileSkeleton } from '@/lib/mobilePerf';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
-export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
+const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
 const fmtCoord = (n: number): string => n.toFixed(6);
 
 /**

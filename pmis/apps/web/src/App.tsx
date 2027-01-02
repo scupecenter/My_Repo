@@ -252,6 +252,52 @@ export function MappingRedirect() {
   const { search } = useLocation();
   return <Navigate to={{ pathname: '/data-hub/mapping', search }} replace />;
 }
+import { ForgotPassword } from '@/pages/ForgotPassword';
+import { ResetPassword } from '@/pages/ResetPassword';
+import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
+import { MatrixPage } from '@/pages/Matrix';
+import { MyWork } from '@/pages/MyWork';
+import { DailyPlan } from '@/pages/DailyPlan';
+import { RegisterPage } from '@/pages/Register';
+import { RegisterBatch } from '@/pages/RegisterBatch';
+import { DataHubPage } from '@/pages/DataHub';
+import { TemplatesPage } from '@/pages/Templates';
+import { LibraryForms } from '@/pages/library/Forms';
+import { LibraryTemplates } from '@/pages/library/Templates';
+import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
+import { LibraryMedia } from '@/pages/library/Media';
+import { ReconciliationPage } from '@/pages/Reconciliation';
+import { TemplateMappingPage } from '@/pages/TemplateMapping';
+import { AsBuiltItems } from '@/pages/AsBuiltItems';
+import { MenuGroup } from './pages/MenuGroup';
+import { Warehouse } from '@/pages/Warehouse';
+import { Site } from '@/pages/Site';
+import { Sites } from '@/pages/Sites';
+import { NewSite } from '@/pages/NewSite';
+import { Absence } from '@/pages/Absence';
+import { AnnouncementResults } from '@/pages/AnnouncementResults';
+import { Announcements } from '@/pages/Announcements';
+import { Messages } from '@/pages/Messages';
+import { Delegation } from '@/pages/Delegation';
+import { Groups } from '@/pages/Groups';
+import { Assignments } from '@/pages/Assignments';
+import { Profiles } from '@/pages/Profiles';
+import { Roles } from '@/pages/Roles';
+import { UserDetailPage } from '@/pages/UserDetail';
+import { Users } from '@/pages/Users';
+import { Pending } from '@/pages/Pending';
+import { Profile } from '@/pages/Profile';
+import { SecurityLog } from '@/pages/SecurityLog';
+import { ActivityReport } from '@/pages/logs/ActivityReport';
+import { AuditLog } from '@/pages/logs/AuditLog';
+import { FieldChanges } from '@/pages/logs/FieldChanges';
+import { Deployments, JobRuns } from '@/pages/logs/JobRuns';
+import { OnlineSessions } from '@/pages/logs/OnlineSessions';
+import { SecurityAlerts } from '@/pages/logs/SecurityAlerts';
+import { MailDelivery } from '@/pages/logs/MailDelivery';
+import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
+import { SystemLog } from '@/pages/logs/SystemLog';
+import { SettingsRoutes } from '@/pages/settings/Settings';
 
 function Soon() {
   const { t } = useTranslation();
@@ -462,6 +508,7 @@ function staffRoutes(me: Me) {
         <Route path="library/archive" element={<LibraryArchive />} />
         <Route path="library/media" element={<LibraryMedia />} />
         <Route path="library/knowledge" element={<LibraryKnowledge />} />
+        <Route path="library/media" element={<LibraryMedia />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
         <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />

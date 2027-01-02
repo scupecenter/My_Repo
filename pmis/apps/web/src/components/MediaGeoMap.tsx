@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
  * photo to its site. A small drawing in a local flat projection (no map service, no tiles): it works offline and shows the relation between the photos and
  * the site, which is what the check needs. Click a circle to pick the photo.
  */
-export interface GeoPoint { id: string; lat: number; lon: number; far: boolean | null; label: string; kind: 'photo' | 'panorama' | 'drone'; siteId: string | null }
-export interface GeoSite { id: string; code: string; lat: number; lon: number }
+interface GeoPoint { id: string; lat: number; lon: number; far: boolean | null; label: string; kind: 'photo' | 'panorama' | 'drone'; siteId: string | null }
+interface GeoSite { id: string; code: string; lat: number; lon: number }
 const W = 640, H = 380, PAD = 36;
 
 export function MediaGeoMap({ points, sites, onPick, selected, testid = 'media-map' }: { points: GeoPoint[]; sites: GeoSite[]; onPick?: (id: string) => void; selected?: string | null; testid?: string }) {
