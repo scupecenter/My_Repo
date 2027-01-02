@@ -1,15 +1,13 @@
-import { Controller, Get } from "@nestjs/common";
-import type { AuthContext } from "../auth/auth.types";
-import { Auth } from "../auth/decorators";
-import { SettingsDefaultsService } from "./settings-defaults.service";
+import { Controller, Get } from '@nestjs/common';
+import { SettingsDefaultsService } from './settings-defaults.service';
 
-/** The shipped value of each saved setting and whether it was changed (contract tag `settings`, 0.15.1391). Read only. */
-@Controller("settings/defaults")
+/** The shipped defaults (contract 0.15.10181, migration 10181). Read-only; the session guard is global, the database checks the rights. */
+@Controller('settings')
 export class SettingsDefaultsController {
-  constructor(private readonly svc: SettingsDefaultsService) {}
+  constructor(private readonly defaults: SettingsDefaultsService) {}
 
-  @Get()
-  get(@Auth() auth: AuthContext) {
-    return this.svc.get(auth);
+  @Get('defaults')
+  getDefaults() {
+    return this.defaults.defaults();
   }
 }

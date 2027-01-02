@@ -1,32 +1,43 @@
-import { Injectable } from "@nestjs/common";
-import { AccessService } from "../access/access.service";
-import type { AuthContext } from "../auth/auth.types";
-import { DbService } from "../db/db.service";
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { AccessService } from '../access/access.service';
+import { DbCallService } from '../db/db-call.service';
 
-export interface SettingDefaultItem {
+/** The shipped-defaults reader (migration 10181, contract 0.15.10181): what each setting shipped with, what it holds now, and whether it changed. */
+interface SettingDefaultRow {
   key: string;
-  default: unknown;
+  shipped: unknown;
+  current: unknown;
   changed: boolean;
+  source: 'audit' | 'seed';
+  changed_at: string | null;
+  changed_by: string | null;
+  changes: number;
+}
+
+export interface SettingsDefaults {
+  items: SettingDefaultRow[];
+  limits: {
+    retention_note: string;
+    never_saved_invisible: string;
+    creation_rows_excluded: string;
+    scoped_and_personal: string;
+  };
 }
 
 /**
- * Which settings differ from what the system shipped with (migration 1391, contract 0.15.1391). Read only: the definer function settings_defaults() reads the audit
- * rows of entity type setting that every save already writes (the value before the first change is the shipped value). Needs `admin.settings` view, the same right
- * as the Settings screens. Nothing is written; no grant, role or permission changes.
+ * Migration 10181 (contract 0.15.10181): the shipped defaults of every setting that has an audit row, read from the audit log
+ * (settings_defaults_json()). The database owns the rule (who may read: view on admin.settings; the shipped basis and its limits);
+ * the service only shapes the call. The web maps the keys to Settings sections for the Changed dots; a key with no section
+ * mapping gets no dot, never a wrong one.
  */
 @Injectable()
 export class SettingsDefaultsService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-  ) {}
+  constructor(private readonly db: DbCallService, private readonly access: AccessService) {}
 
-  /** GET /settings/defaults */
-  async get(auth: AuthContext): Promise<{ items: SettingDefaultItem[] }> {
-    await this.access.requireModuleView(auth, "admin.settings");
-    const r = await this.db.tx.$queryRaw<
-      { j: SettingDefaultItem[] }[]
-    >`SELECT settings_defaults() AS j`;
-    return { items: r[0]!.j };
+  /** GET /settings/defaults (view on admin.settings) */
+  async defaults(): Promise<SettingsDefaults> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    return this.db.doorJson<SettingsDefaults>(Prisma.sql`SELECT settings_defaults_json() AS j`);
   }
 }

@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 139 files changed, 2534 insertions(+), 346 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1390_confirmation_prefs.sql, 1391_settings_defaults.sql
+- Migration: 202701021355_confirmation_prefs.sql, 202701021356_settings_defaults.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -106,8 +106,8 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1390_confirmation_prefs/migration.sql`
-- `apps/api/prisma/migrations/1391_settings_defaults/migration.sql`
+- `apps/api/prisma/migrations/202701021355_confirmation_prefs/migration.sql`
+- `apps/api/prisma/migrations/202701021356_settings_defaults/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/settings/settings-defaults.controller.ts`
 - `apps/api/src/settings/settings-defaults.service.ts`

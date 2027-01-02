@@ -6,6 +6,7 @@ import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -34,8 +35,11 @@ export function CommentThreadsSettings() {
     <section className="card space-y-4 p-4" data-testid="page-comment-threads">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><MessagesSquare size={16} aria-hidden />{t('threads.title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('threads.note')}</p>
       </div>
+      <SwitchRow label={t('threads.enabled')} hint={t('threads.enabled_note')} checked={v.enabled} disabled={ro} testid="threads-enabled" onChange={(on) => patch({ enabled: on })} />
+      <SwitchRow label={t('threads.notify')} hint={t('threads.notify_note')} checked={v.notify_parent_author} disabled={ro || !v.enabled} testid="threads-notify" onChange={(on) => patch({ notify_parent_author: on })} />
       <SwitchRow label={t('threads.enabled')} hint={t('threads.enabled_note')} checked={v.enabled} def={fieldDefault<boolean>(defs.data, 'comments.threads', 'enabled')} disabled={ro} testid="threads-enabled" onChange={(on) => patch({ enabled: on })} />
       <SwitchRow label={t('threads.notify')} hint={t('threads.notify_note')} checked={v.notify_parent_author} def={fieldDefault<boolean>(defs.data, 'comments.threads', 'notify_parent_author')} disabled={ro || !v.enabled} testid="threads-notify" onChange={(on) => patch({ notify_parent_author: on })} />
       <p className="text-xs text-mute" data-testid="threads-updated">

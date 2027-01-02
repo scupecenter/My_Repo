@@ -1,0 +1,69 @@
+# arc20-order: 1944
+  /pmo-funding-scenarios:
+    get:
+      tags: [pmo]
+      operationId: listPmoFundingScenarios
+      summary: List funding scenarios (PMO-02)
+      description: '0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). Newest first.'
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PmoFundingScenario' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [pmo]
+      operationId: savePmoFundingScenario
+      summary: Create or update a funding scenario (step-up, reason, If-Match on update, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason; the name is unique. A scenario
+        is a named what-if funding level; it never moves money. Audited `pmo_funding_scenario_created` /
+        `pmo_funding_scenario_updated`.
+      x-step-up: true
+      x-db-path: admin_save_pmo_funding_scenario
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoFundingScenarioInput' }
+      responses:
+        '200':
+          description: Saved, with its computed allocation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1945
+  /pmo-funding-scenarios/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoFundingScenario
+      summary: One funding scenario with its computed allocation (PMO-02)
+      description: |
+        0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). The allocation is computed on read:
+        accepted demands are committed funding, then scored demands are taken in total-score order until the level
+        runs out. Each line carries its site, region and the crew count of the region from the capacity plan.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The scenario and its allocation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }

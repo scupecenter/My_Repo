@@ -34,7 +34,7 @@ export const useRevertStructure = () =>
 export const downloadStructureDifferences = (id: string): Promise<string> => downloadFile(`/structure-proposals/${id}/differences`);
 
 export type StructurePolicy = components['schemas']['StructurePolicy'];
-export type StructurePolicyInput = components['schemas']['StructurePolicyInput'];
+type StructurePolicyInput = components['schemas']['StructurePolicyInput'];
 
 /** Contract 0.15.403 (migration 0562): the rules of structure changes (who proposes, who approves, the second person, the size limit, the two notices). Every signed-in user may read them. */
 export const useStructurePolicy = () =>

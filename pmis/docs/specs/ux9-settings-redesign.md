@@ -1,6 +1,6 @@
 # UX9 - Settings redesign (grouped pages, shared components, high-risk safety)
 
-Status: draft. Contract 0.15.1391, migrations 1390 (Settings UI preferences table `settings_ui_prefs`, mirror `db/sql/1390_settings_ui_prefs.sql`) and 1391 (settings defaults view `settings_defaults_v`, mirror `db/sql/1391_settings_defaults_v.sql`).
+Status: draft. Contract 0.15.1391, migrations 1390 (Settings UI preferences table `settings_ui_prefs`, mirror `db/sql/1390_settings_ui_prefs.sql`) and 1391 (settings defaults view `settings_defaults_v`, mirror `db/sql/202701021356_settings_defaults_v.sql`).
 
 This branch groups the settings screens into a sidebar with a start page and one page per group, and rebuilds them on shared UI components. It also wires the high-risk actions behind a single safety card with typed confirmations.
 

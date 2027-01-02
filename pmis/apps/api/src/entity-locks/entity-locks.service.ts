@@ -9,8 +9,8 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 
 /** Migration 0565: the lock kinds. The Warehouse kinds are used from 0565, the Daily Plan kinds from 0566. */
-export const LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan", "daily_plan_row"] as const;
-export const COLUMN_LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan_row"] as const;
+const LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan", "daily_plan_row"] as const;
+const COLUMN_LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan_row"] as const;
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();
 const kindSchema = z.enum(LOCK_KINDS);
 const columnKindSchema = z.enum(COLUMN_LOCK_KINDS);

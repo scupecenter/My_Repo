@@ -5,6 +5,7 @@ import { approve, q } from './calc-helpers';
 import { startApp, superDbGmp } from './helpers';
 import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
+import { regRow, regPatch } from './legacy-rows';
 
 /**
  * Migration 0134 (owner decisions 2026-11-22), on ANY site (not only a historical load):
@@ -82,7 +83,7 @@ describe('0134: a gate the site moved past is open, MW alignment is N/A without 
     expect(t.D8).toMatchObject({ state: 'na', nmw: true, override: true, na_reason: 'no microwave on site (D6 MW antenna empty)', actual_date: null });
     expect(t.MS6).toMatchObject({ state: 'approved', actual_date: '2026-03-28', override: false });
     // no permit is invented
-    expect((await q<{ n: number }>(db, 'SELECT count(*)::int AS n FROM permit_records WHERE site_id = $1', [main.id]))[0]!.n).toBe(0);
+    expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM register_records WHERE register_key = 'permits_hse' AND site_id = $1`, [main.id]))[0]!.n).toBe(0);
 
     const g = await overrides(main.id, 'gate_moved_past_open');
     expect(g).toHaveLength(1);
@@ -186,7 +187,7 @@ describe('0134: a gate the site moved past is open, MW alignment is N/A without 
 
   it('(c) a stop work in force on PTW - TE still holds G5: no override, TE Completion stays locked; lifting it lets the rule open the gate', async () => {
     const s = await teSite('GMS', 'Done');
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, has_expiry, stop_work) VALUES ($1, $2, 'PTW - TE', 'Approved', false, true)`, [s.id, R]);
+    await regRow(db, 'permits_hse', s.id, R, { permit_type: 'PTW - TE', status: 'Approved', has_expiry: false, stop_work: true });
     await approve(db, s, 'D6', '2026-03-15');
     const g = await gate(s.id, 'G5');
     expect(g.status).toBe('blocked');
@@ -194,7 +195,7 @@ describe('0134: a gate the site moved past is open, MW alignment is N/A without 
     expect(await overrides(s.id, 'gate_moved_past_open')).toHaveLength(0);
     expect((await tasks(s.id)).MS5).toMatchObject({ state: 'locked', lock_reason: 'gate_closed:G5' });
     // the stop work is lifted (the permit is still not valid: the gate is blocked by its conditions only, and the site moved past it)
-    await db.query(`UPDATE permit_records SET stop_lifted_date = '2026-03-16' WHERE site_id = $1`, [s.id]);
+    await regPatch(db, 'permits_hse', s.id, { stop_lifted_date: '2026-03-16' });
     expect(await overrides(s.id, 'gate_moved_past_open')).toHaveLength(1);
     expect((await tasks(s.id)).MS5!.state).toBe('approved');
   });

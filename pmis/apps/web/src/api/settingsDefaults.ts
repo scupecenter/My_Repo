@@ -1,26 +1,65 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
-/** Contract 0.15.1391 (migration 1391): GET /settings/defaults, the shipped value of each saved setting and whether it was changed (read only, needs the Settings screen right). */
-export interface SettingDefault { key: string; default: unknown; changed: boolean }
-export const useSettingDefaults = (enabled = true) =>
-  useQuery({ queryKey: ['settings-defaults'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: SettingDefault[] }>('/settings/defaults').then((r) => r.items) });
+/** One row of GET /settings/engine/defaults (migration 9640, contract 0.15.9640), generated from the settings registry. */
+interface SettingDefaultRow {
+  key: string;
+  group: string | null;
+  section: string | null;
+  screen: string | null;
+  shipped: unknown;
+  current: unknown;
+  changed: boolean;
+  source: 'audit' | 'seed' | 'registry';
+  changed_at: string | null;
+  changed_by: string | null;
+  changes: number;
+}
+
+interface SettingsDefaults {
+  items: SettingDefaultRow[];
+  limits: {
+    retention_note: string;
+    never_saved_invisible: string;
+    creation_rows_excluded: string;
+    scoped_and_personal: string;
+  };
+}
+
+/** GET /settings/engine/defaults: the shipped value, the current value and whether it changed, per setting key. Admins only; anyone else gets no dots. */
+const useSettingsDefaults = () =>
+  useQuery({ queryKey: ['settings-defaults'], retry: false, staleTime: 60_000, queryFn: () => api.get<SettingsDefaults>('/settings/engine/defaults') });
 
 /**
- * The shipped value of one field of one setting, from GET /settings/defaults (contract 0.15.1391): a dot path reads inside the shipped blob
- * (fieldDefault(items, 'documents.marks', 'types.SIGN.signature')), no field reads a scalar setting (fieldDefault(items, 'integrations.outbound_enabled')).
- * `undefined` when the setting has no audit row (never saved: it still holds the shipped value, so there is nothing to show) or the field is not in the
- * shipped blob, so the caller shows no badge and no reset. The endpoint already strips the version counter and the catalogue from the blob.
+ * Whether a setting was never saved (must-have م-12): the defaults reader lists only settings with an audit row, so
+ * a key with no row was never saved and the page shows the shipped default. The reader is admin-only; outside an
+ * admin page the answer is "not never-saved" rather than a wrong note.
  */
-export function fieldDefault<T = unknown>(items: SettingDefault[] | undefined, key: string, field?: string): T | undefined {
-  const it = items?.find((i) => i.key === key);
-  if (!it) return undefined;
-  let v: unknown = it.default;
-  if (field !== undefined) {
-    for (const seg of field.split('.')) {
-      if (v === null || typeof v !== 'object' || Array.isArray(v)) return undefined;
-      v = (v as Record<string, unknown>)[seg];
+export function useNeverSaved(key: string): boolean {
+  const q = useSettingsDefaults();
+  return useMemo(() => {
+    if (!q.data) return false;
+    return !q.data.items.some((row) => row.key === key);
+  }, [q.data, key]);
+}
+
+/**
+ * The sections (and tabs) with a Changed dot: a setting changed when its shipped value differs from its current value.
+ * The section comes from the settings registry declaration carried on the row (the single catalogue); a key with no
+ * declared section gets no dot, never a wrong one. No key-to-section catalogue is kept in code.
+ * The sidebar reuses this same hook, so the dots move there without a second implementation.
+ */
+export function useChangedSections(): { sections: Set<string>; tabs: Set<string> } {
+  const q = useSettingsDefaults();
+  return useMemo(() => {
+    const sections = new Set<string>();
+    const tabs = new Set<string>();
+    for (const row of q.data?.items ?? []) {
+      if (!row.changed || !row.section) continue;
+      sections.add(row.section);
+      tabs.add(row.section.split('/')[0]);
     }
-  }
-  return v as T | undefined;
+    return { sections, tabs };
+  }, [q.data]);
 }
