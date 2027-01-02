@@ -1,0 +1,19 @@
+# arc20-order: 2681
+  /site-templates:
+    get:
+      tags: [sites]
+      operationId: listSiteTemplates
+      summary: The enabled site templates for the New site form (8027)
+      description: |
+        Migration 8027 (FT-20). The enabled templates (id, name, Arabic name, values). Any signed-in user; template values carry no identity or contact data.
+      responses:
+        '200':
+          description: The enabled templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SiteTemplateOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
