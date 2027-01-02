@@ -59,6 +59,8 @@ The system covers the full telecom asset lifecycle:
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens.
+- **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens. Settings > Reports sets the header and logo, the formats per role, the row limit, hidden reports and the delivery log retention.
+- **Report notice to company contacts**: a text notice (no figures, no file) to the saved contacts of a company, by hand or from a schedule. Off by default; a System Admin switches it on in Settings > Data > Reports, with a reason.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `pmis/docs/customer/shortage-draft-purchase-request.md`.
 - **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.

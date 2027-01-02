@@ -12,6 +12,11 @@ import { startFakeClamd } from './fake-clamd';
  *   2. copies it for every suite database (default sham_api_test and the _solo, _calc, ... ones) with CREATE DATABASE ... TEMPLATE,
  *   3. in each copy bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
  *   4. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
+ *   1. creates a fresh database (default pmis_api_test) as the superuser,
+ *   2. applies prisma/migrations/[0-9]*\/migration.sql in order,
+ *   3. applies db/sql/app_grants.sql (the deployment step that narrows pmis_app),
+ *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
+ *   5. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
@@ -197,6 +202,12 @@ async function cloneDatabase(adminUrl: string, dbName: string, appPassword: stri
 const RETRYABLE = /deadlock detected|tuple concurrently updated/i;
 async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<Built> {
   for (let attempt = 1; ; attempt += 1) {
+  const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
+  const dirs = readdirSync(migrationsDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && /^\d/.test(d.name))
+    .map((d) => d.name)
+    .sort();
+  for (const d of dirs) {
     try {
       return await cloneDatabase(adminUrl, dbName, appPassword, withLibrary);
     } catch (e) {

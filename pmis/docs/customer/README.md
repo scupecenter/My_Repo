@@ -125,3 +125,4 @@ Sources: `CHANGELOG.md`, `docs/adr/`, `docs/spec/`, `db/erd.md`, `contracts/open
 | `sla-clocks-warnings.md` | SLA clocks per register, warnings and escalation |
 | `status-update-teams.md` | Status update teams as a Settings list |
 | [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |
+| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |

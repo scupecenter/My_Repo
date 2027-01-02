@@ -34,7 +34,7 @@
               type: object
               required: [points, reason]
               properties:
-                points: {type: integer, minimum: -100, maximum: 100}
+                points: {type: integer, minimum: -50, maximum: 50}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
         '200': {description: Saved.}
