@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DocumentEngineService } from '../src/document-lifecycle/document-engine.service';
+import { unifiedScheduler } from '../src/jobs/unified-scheduler';
 import { DOCUMENT_ENGINE_DEFAULTS } from '../src/document-lifecycle/document-engine.rules';
 import {
   FakeDb, UNIT_UUID, UNIT_UUID2, adminAuth, fakeAccess, fakeCallDoor, fakeConfig,
@@ -356,13 +357,26 @@ describe('DocumentEngineService exports and schedules (unit)', () => {
   });
 
   it('bootstrap registers only with jobs on; destroy unregisters', () => {
-    const off = setup();
-    off.svc.onApplicationBootstrap();
-    off.svc.onModuleDestroy();
-    const on = new DocumentEngineService(
-      fakeCallDoor(new FakeDb()), fakeAccess(), {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, {} as never, fakeConfig({ jobsEnabled: true }));
-    on.onApplicationBootstrap();
-    on.onModuleDestroy();
+    const register = vi.spyOn(unifiedScheduler, 'register');
+    const unregister = vi.spyOn(unifiedScheduler, 'unregister');
+    try {
+      const off = setup();
+      off.svc.onApplicationBootstrap();
+      expect(register).not.toHaveBeenCalled();
+      off.svc.onModuleDestroy();
+      const on = new DocumentEngineService(
+        fakeCallDoor(new FakeDb()), fakeAccess(), {} as never, {} as never, {} as never,
+        {} as never, {} as never, {} as never, {} as never, fakeConfig({ jobsEnabled: true }));
+      on.onApplicationBootstrap();
+      expect(register).toHaveBeenCalledTimes(1);
+      expect(register).toHaveBeenCalledWith(
+        'document_engine_schedules', expect.any(Number), expect.any(Function));
+      on.onModuleDestroy();
+      expect(unregister.mock.calls.map((c) => c[0]))
+        .toEqual(['document_engine_schedules', 'document_engine_schedules']);
+    } finally {
+      register.mockRestore();
+      unregister.mockRestore();
+    }
   });
 });
