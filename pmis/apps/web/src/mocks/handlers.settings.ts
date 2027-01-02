@@ -441,6 +441,7 @@ let mpReadOnly = false;
 export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
 let mpExternalSuspended = { suspended: false, version: 0 };
 let updFeedSecretConfigured = false;
+let omFacCfg = { version: 0, enabled: false, retention_release_pct: 100, require_dlp_end: true, require_zero_critical_snags: true, auto_route_dlp_fault_to_contractor: true, default_retention_pct: 0, cost_class_rules: { warranty: 'OPEX', post_warranty: 'OPEX', capital_replacement: 'CAPEX' }, material_variance_tolerance_qty: 0, ai: { can_execute: false }, updated_at: null as string | null, updated_by: null as string | null };
 export const settingsHandlers = [
   http.get(`${B}/settings/om-fac`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(omFacCfg, tag(omFacCfg.version)); }),
   http.put(`${B}/settings/om-fac`, async ({ request }) => {

@@ -495,6 +495,7 @@ CREATE OR REPLACE FUNCTION public.om_fac_emit(
 ) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('om_fac_emit');
   INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after, reason)
   VALUES ('om_' || p_event, 'pmo_contract', p_contract::text, p_actor,
           coalesce(p_payload,'{}'::jsonb) || jsonb_build_object('can_execute', false),
@@ -907,8 +908,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO sham_definer', t);
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-      EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, DELETE ON public.%I TO sham_reset_owner', t);
     END IF;
   END LOOP;
 END $$;
@@ -1566,7 +1567,8 @@ DO $$ BEGIN
                   AND tablename = 'escalation_events'
                   AND policyname = 'escalation_events_door') THEN
     CREATE POLICY escalation_events_door ON public.escalation_events
-      USING (public.app_actor() IS NOT NULL
+      TO sham_app, pmis_app
+  USING (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '')
       WITH CHECK (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '');
@@ -2245,3 +2247,13 @@ END $$;
 
 $t12894body$;
 END $t12894$;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021251_om_fac_retention_warranty); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.om_fac_certificates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_fac_certificates FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_fac_certificates FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_retention_releases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_retention_releases FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_retention_releases FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_cost_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_cost_lines FORCE ROW LEVEL SECURITY;

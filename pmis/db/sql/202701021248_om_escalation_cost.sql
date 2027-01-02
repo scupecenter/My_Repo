@@ -41,7 +41,8 @@ DO $$ BEGIN
                   AND tablename = 'escalation_events'
                   AND policyname = 'escalation_events_door') THEN
     CREATE POLICY escalation_events_door ON public.escalation_events
-      USING (public.app_actor() IS NOT NULL
+      TO sham_app, pmis_app
+  USING (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '')
       WITH CHECK (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '');

@@ -382,7 +382,13 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT om_escalation_cost_tick() AS j`;
       const esc = (r[0]?.j?.escalation ?? {}) as Record<string, unknown>;
       return Number(esc.escalated ?? 0) + Number(r[0]?.j?.cost_lines ?? 0);
+    });
+    if (n === null) {
       this.log.warn('om escalation cost tick failed');
+      return 0;
+    }
+    return n;
+  }
 
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
     // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.

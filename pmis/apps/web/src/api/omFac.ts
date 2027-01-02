@@ -2,27 +2,27 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
 /** O&M FAC/costs (999737, PR7): FAC, retention, warranty routing, CAPEX/OPEX. */
-export interface OmFac {
+interface OmFac {
   id: string; project_id: string; site_id: string | null;
   contractor_record_id: string; custody_holder_id: string;
   status: 'draft' | 'issued' | 'rejected'; dlp_end: string | null;
   retention_total: number; currency: string; issued_at: string | null;
   ai_can_execute: false; version: number;
 }
-export interface OmRetentionRelease {
+interface OmRetentionRelease {
   id: string; fac_id: string; project_id: string; amount: number; currency: string;
   po_ref: string | null; ipc_no: string | null;
   status: 'requested' | 'approved' | 'released' | 'rejected';
   ai_can_execute: false; version: number;
 }
-export interface OmCostLine {
+interface OmCostLine {
   id: string; project_id: string; fault_id: string | null;
   cost_class: 'CAPEX' | 'OPEX'; description: string; amount: number; currency: string;
   material_ref: string | null; qty_issued: number; qty_returned: number;
   qty_consumed: number; unit_cost: number; variance_qty: number; variance_value: number;
   status: 'open' | 'reconciled' | 'closed'; ai_can_execute: false; version: number;
 }
-export interface OmCostSummary {
+interface OmCostSummary {
   project_id: string; capex_total: number; opex_total: number;
   open_variance_value: number; retention_released: number; ai_can_execute: false;
 }
