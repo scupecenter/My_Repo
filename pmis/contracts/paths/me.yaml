@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -969,6 +969,7 @@
                 properties:
                   approvals: { type: [integer, 'null'] }
                   my_work: { type: [integer, 'null'] }
+                  link_proposals: { type: [integer, 'null'], description: '9111: open link proposals visible to the caller (menu badge).' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 # arc20-order: 547
   /me/tasks:

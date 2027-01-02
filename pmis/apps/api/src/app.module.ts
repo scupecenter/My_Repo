@@ -407,6 +407,8 @@ import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
 import { AutomationTowerController } from './settings/automation-tower.controller';
 import { AutomationTowerService } from './automation-tower/automation-tower.service';
+import { RelationshipsController } from './settings/relationships.controller';
+import { RelationshipsService } from './settings/relationships.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
 import { HistoricalWaiverService } from './settings/historical-waiver.service';
 import { DataResetController } from './settings/data-reset.controller';
@@ -608,6 +610,9 @@ CapacityController,
 StartChecklistController,
       ...APPROVAL_ENGINE_CONTROLLERS, ...GOVERNANCE_CONTROLLERS, ...METHODOLOGY_CONTROLLERS, WeeklyDraftController, 
 LinkTriggersController, AutomationTowerController, 
+      JobRegistryController, LinkFillsController,
+      WeeklyDraftController, 
+LinkTriggersController, RelationshipsController, 
 GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
@@ -764,6 +769,9 @@ StartChecklistService,
 LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
+LinkTriggersService, RelationshipsService, 
+GuestAccessService,
+      CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)

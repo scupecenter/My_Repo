@@ -7,4 +7,5 @@
     "total": 60,
     "max_save_trigger_ms": 250
   }
+  "register_records": { "total": 53, "insert": 34, "update": 47, "data_save": 35, "delete": 1, "max_save_trigger_ms": 250 }
 }
