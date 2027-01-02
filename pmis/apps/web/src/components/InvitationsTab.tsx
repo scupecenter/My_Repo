@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type UserInvitation, useInvitationAction, useInvitations } from '@/api/invitations';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
@@ -28,40 +29,29 @@ export function InvitationsTab() {
   const [act, setAct] = useState<{ kind: 'resend' | 'revoke'; inv: UserInvitation } | null>(null);
   const q = useInvitations(f);
   const items = q.data?.items ?? [];
+  const cols: StdCol<UserInvitation>[] = [
+    { id: 'name', label: t('users.name'), w: 220, min: 120, cell: (i) => <>{i.display_name}{i.elevated && <span className="chip ms-1 bg-lateBg text-lateInk">{t('invite.elevated')}</span>}</>, text: (i) => i.display_name },
+    { id: 'email', label: t('users.email'), w: 240, min: 120, cell: (i) => <span className="text-mute" dir="ltr">{i.email}</span>, text: (i) => i.email },
+    { id: 'roles', label: t('invite.roles'), w: 220, min: 100, multi: true, cell: (i) => <span className="text-mute">{i.assignments.map((a) => (ar && a.role?.name_ar) || a.role?.name_en).filter(Boolean).join(', ') || '-'}</span>, text: (i) => i.assignments.map((a) => a.role?.name_en).filter(Boolean).join(', ') },
+    { id: 'status', label: t('users.status'), w: 130, min: 90, cell: (i) => <span className={`chip ${TONE[i.status]}`} data-testid={`invitation-status-${i.email}`}>{t(`invite.status.${i.status}`)}</span>, text: (i) => t(`invite.status.${i.status}`) },
+    { id: 'expires', label: t('invite.expires'), w: 170, min: 100, cell: (i) => <span className="mono text-xs">{fmtDateTime(i.expires_at, i18n.language)}</span>, text: (i) => fmtDateTime(i.expires_at, i18n.language) },
+    { id: 'by', label: t('invite.invited_by'), w: 160, min: 90, cell: (i) => i.invited_by.name, text: (i) => i.invited_by.name },
+    { id: 'actions', label: '', w: 240, min: 140, multi: true, action: true, text: () => '', cell: (i) => (
+      <span className="inline-flex gap-1">
+        {(i.status === 'pending' || i.status === 'expired') && <button className="btn" data-testid={`invitation-resend-${i.email}`} onClick={() => setAct({ kind: 'resend', inv: i })}><Send size={14} />{t('invite.resend')}</button>}
+        {i.status === 'pending' && <button className="btn" data-testid={`invitation-revoke-${i.email}`} onClick={() => setAct({ kind: 'revoke', inv: i })}><X size={14} />{t('invite.revoke')}</button>}
+      </span>) },
+  ];
   return (
     <div data-testid="invitations-tab">
-      <div className="mb-3 flex flex-wrap gap-2">
-        <input className="input max-w-64" data-testid="invitations-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+      <StandardTable<UserInvitation> screen="users-invitations" testid="invitations" noun="items" cols={cols} rows={items} rowId={(i) => i.id} rowTestId={(i) => `invitation-row-${i.email}`}
+        loading={q.isLoading} empty={t('invite.empty')} exportName="invitations" query={f.q} onQuery={(v) => setF({ ...f, q: v })} searchTestId="invitations-search"
+        extra={<>
         <select className="input w-auto" data-testid="invitations-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('users.all_statuses')}</option>
           {['pending', 'accepted', 'revoked', 'expired'].map((s) => <option key={s} value={s}>{t(`invite.status.${s}`)}</option>)}
         </select>
-      </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('users.email')}</th><th className="p-2 text-start">{t('invite.roles')}</th>
-            <th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('invite.expires')}</th><th className="p-2 text-start">{t('invite.invited_by')}</th><th className="p-2" />
-          </tr></thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id} className="border-b border-line" data-testid={`invitation-row-${i.email}`}>
-                <td className="p-2">{i.display_name}{i.elevated && <span className="chip ms-1 bg-lateBg text-lateInk">{t('invite.elevated')}</span>}</td>
-                <td className="p-2 text-mute" dir="ltr">{i.email}</td>
-                <td className="p-2 text-mute">{i.assignments.map((a) => (ar && a.role?.name_ar) || a.role?.name_en).filter(Boolean).join(', ') || '-'}</td>
-                <td className="p-2"><span className={`chip ${TONE[i.status]}`} data-testid={`invitation-status-${i.email}`}>{t(`invite.status.${i.status}`)}</span></td>
-                <td className="mono p-2 text-xs">{fmtDateTime(i.expires_at, i18n.language)}</td>
-                <td className="p-2">{i.invited_by.name}</td>
-                <td className="p-2 text-end"><span className="inline-flex gap-1">
-                  {(i.status === 'pending' || i.status === 'expired') && <button className="btn" data-testid={`invitation-resend-${i.email}`} onClick={() => setAct({ kind: 'resend', inv: i })}><Send size={14} />{t('invite.resend')}</button>}
-                  {i.status === 'pending' && <button className="btn" data-testid={`invitation-revoke-${i.email}`} onClick={() => setAct({ kind: 'revoke', inv: i })}><X size={14} />{t('invite.revoke')}</button>}
-                </span></td>
-              </tr>
-            ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="invitations-empty">{t('invite.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+        </>} />
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
     </div>
   );

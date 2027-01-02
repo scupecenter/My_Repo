@@ -508,7 +508,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("record events (contract 0.15.860): kinds and registers are validated, one signed-queue row per event without field values, none for another register or while off", async () => {
     const admin = await plainAdmin(app, db);
-    const base = { kind: "webhook", label: "Record hook", target: "https://example.com/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
+    const base = { kind: "webhook", label: "Record hook", target: "https://8.8.8.8/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
     expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: ["no_such_register"] })).status).toBe(422);
     const keys = await q<{ register_key: string }>(db, `SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`);
     const mine = keys[0]!.register_key;

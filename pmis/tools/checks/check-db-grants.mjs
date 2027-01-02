@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Database grant gate (security review v3, 2026-12-08). Two rules, checked statically over the migrations in order:
 //  1. A table without row-level security (allow-listed in tools/rls-allowlist.txt) must also lose its write grants:
-//     db/sql/app_grants.sql grants every table to pmis_app, so an allow-list entry alone leaves the table writable.
-//     Pass: a REVOKE of INSERT/UPDATE/DELETE (or ALL) on the table FROM pmis_app in app_grants.sql.
+//     db/sql/app_grants.sql grants every table to sham_app (pmis_app is the NOLOGIN alias whose rights flow to it), so an allow-list entry alone leaves the table writable.
+//     Pass: a REVOKE of INSERT/UPDATE/DELETE (or ALL) on the table FROM sham_app, pmis_app (both roles) in app_grants.sql.
 //  2. A SECURITY DEFINER function that writes (INSERT / UPDATE / DELETE) must check its caller in its body
 //     (app_actor(), the signed context, an admin/right/region helper). Pass: such a call, or the comment
 //     "-- grant-gate: <reason>" in the body for a reviewed internal function.
@@ -31,7 +31,7 @@ const baseline = list('tools/checks/db-grants-baseline.txt');
 const grantsSql = strip(read('db/sql/app_grants.sql'));
 const narrowed = new Set();
 const topLevel = new Set(); // REVOKEs at column 0 run unguarded; an indented one sits in a DO block that may check to_regclass first
-for (const m of grantsSql.matchAll(/^([ \t]*)REVOKE\s+([A-Z, ]+?)\s+ON\s+(?:TABLE\s+)?([\w\s,."]+?)\s+FROM\s+(?:pmis|sham)_app/gim)) {
+for (const m of grantsSql.matchAll(/^([ \t]*)REVOKE\s+([A-Z, ]+?)\s+ON\s+(?:TABLE\s+)?([\w\s,."]+?)\s+FROM\s+(?=[^;]*\bsham_app\b)(?=[^;]*\bpmis_app\b)/gim)) {
   if (!/\bALL\b|INSERT|UPDATE|DELETE/i.test(m[2])) continue;
   for (const t of m[3].split(',')) {
     const name = t.trim().replace(/^public\./, '').replace(/"/g, '');
@@ -157,7 +157,7 @@ if (blocking.length) {
   console.error(`db grants: ${blocking.length} new finding(s):`);
   for (const f of blocking) {
     if (f.startsWith('table:'))
-      console.error(`  - ${f}: no RLS and still writable by pmis_app. Enable RLS, or add "REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ${f.slice(6)} FROM pmis_app;" to db/sql/app_grants.sql.`);
+      console.error(`  - ${f}: no RLS and still writable by pmis_app. Enable RLS, or add "REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ${f.slice(6)} FROM sham_app, pmis_app;" to db/sql/app_grants.sql.`);
     else if (f.startsWith('revoke_missing_table:'))
       console.error(`  - ${f}: app_grants.sql revokes on a table that no longer exists (renamed or dropped). The script stops there after granting every table. Rename the REVOKE in the same change.`);
     else if (f.startsWith('search_path:'))
