@@ -33,22 +33,22 @@ const qualityDef = z.object({
   decision_sla_days: z.number().int().min(0).max(365),
   sample_rate_pct: z.number().int().min(0).max(100).optional(),
   min_pass_rate_pct: z.number().int().min(0).max(100).optional(),
-  max_critical_failed: z.number().int().min(0).max(100).optional(),
+  max_critical_failed: z.number().int().min(0).optional(),
   ai_draft_enabled: z.boolean(),
   notify_on_submit: z.boolean(), notify_on_decision: z.boolean(),
 }).strict();
 const fieldDef = z.object({
   key: code, label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().max(80),
-  type: z.enum(['text', 'longtext', 'number', 'yesno', 'choice', 'check']), required: z.boolean(), options: z.array(z.string().trim().min(1).max(60)).max(20),
+  type: z.enum(['text', 'longtext', 'number', 'yesno', 'choice', 'check']), required: z.boolean(), options: z.array(z.string().trim().min(1).max(60)),
   photo: z.enum(['none', 'optional', 'required']).optional(),
   qc: qcDef.optional(),
 }).strict().refine((f) => f.photo === undefined || f.photo === 'none' || f.type === 'check', { message: 'Only a check item takes a photo.', path: ['photo'] })
   .refine((f) => !f.qc || (f.type === 'check' && f.photo === 'required' && (f.required || f.qc.optional === true) && !(f.qc.optional && f.qc.severity === 'critical')),
     { message: 'A KCP/Smart QC control point is a check item with a mandatory photo; only a non-critical point may be optional.', path: ['qc'] });
 const formDef = z.object({
-  code, name_en: z.string().trim().min(1).max(80), name_ar: z.string().trim().max(80), enabled: z.boolean(), signature: z.boolean(), fields: z.array(fieldDef).max(30), quality: qualityDef.optional(),
+  code, name_en: z.string().trim().min(1).max(80), name_ar: z.string().trim().max(80), enabled: z.boolean(), signature: z.boolean(), fields: z.array(fieldDef), quality: qualityDef.optional(),
 }).strict();
-const putBody = z.object({ forms: z.array(formDef).max(20), reason: z.string().trim().min(3).max(1000) }).strict();
+const putBody = z.object({ forms: z.array(formDef), reason: z.string().trim().min(3).max(1000) }).strict();
 
 const uuid = z.string().uuid();
 const submitBody = z.object({

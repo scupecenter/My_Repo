@@ -881,7 +881,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     this.svcMacMaterial(); // a client created while token signing cannot run would be half-activated
     const b = parse(z.object({
       name: z.string().trim().min(1).max(120),
-      scopes: z.array(z.string().trim().min(1).max(80)).min(1).max(50),
+      scopes: z.array(z.string().trim().min(1).max(80)).min(1),
       quota_per_minute: z.number().int().min(1).max(100000).optional(),
     }).strict(), raw);
     const { secret, hash } = newClientSecret();
@@ -962,7 +962,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       vc_signing_key_pem: z.string().trim().min(1).max(8000).optional(),
       vc_generate_key: z.boolean().optional(),
       excel_signing_key: z.string().trim().min(16).max(500).optional(),
-      excel_signing_old_keys: z.array(z.string().trim().min(16).max(500)).max(20).optional(),
+      excel_signing_old_keys: z.array(z.string().trim().min(16).max(500)).optional(),
       vendor_public_key_pem: z.string().trim().min(1).max(8000).optional(),
       license_public_key_pem: z.string().trim().min(1).max(8000).optional(),
       clear_vc_secret: z.boolean().optional(),

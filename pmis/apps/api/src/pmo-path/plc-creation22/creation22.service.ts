@@ -23,13 +23,13 @@ const PLC22_OUT_OF_SCOPE = ['acceptance of a request is never project approval o
 const uuid = z.string().uuid();
 const link = z.object({ kind: z.enum(['evidence', 'business_case', 'charter']),
   ref: uuid, ownerId: uuid.optional() }).strict();
-const decisionLinks = z.array(link).min(3).max(100)
+const decisionLinks = z.array(link).min(3)
   .refine((links) => ['evidence', 'business_case', 'charter']
     .every((kind) => links.some((l) => l.kind === kind)),
     { message: 'decision links need evidence, business_case and charter records' });
 const followUp = z.object({ title: z.string().trim().min(1).max(300), ownerId: uuid,
   dueAt: z.string().datetime(), link: z.string().max(300).optional() }).strict();
-const decisionFollowUps = z.array(followUp).min(1).max(100);
+const decisionFollowUps = z.array(followUp).min(1);
 const initiationSave = z.object({ id: uuid.optional(),
   payload: z.record(z.string(), z.unknown()), idempotencyKey: z.string().max(128).optional() }).strict();
 const initiationDecide = z.object({ decision: z.enum(['approved','returned','rejected']),
@@ -49,12 +49,12 @@ const steeringVote = z.object({
   quorumPolicyId: uuid.optional(), quorumRound: z.number().int().min(1).optional() }).strict();
 const steeringMeeting = z.object({ meetingId: uuid.optional(),
   title: z.string().trim().min(1).max(300), scheduledAt: z.string().datetime(),
-  agenda: z.array(z.string().trim().min(1).max(500)).max(100).default([]),
+  agenda: z.array(z.string().trim().min(1).max(500)).default([]),
   status: z.enum(['scheduled','held','cancelled']).default('scheduled'),
   minutes: z.string().max(20000).optional(),
   pack: z.record(z.string(), z.unknown()).default({}),
   attendance: z.array(z.object({ seatUserId: uuid, userId: uuid.optional(),
-    present: z.boolean().default(false), conflictDeclared: z.boolean().default(false) }).strict()).max(200).default([]),
+    present: z.boolean().default(false), conflictDeclared: z.boolean().default(false) }).strict()).default([]),
   idempotencyKey: z.string().max(128).optional() }).strict();
 // A prior escalation record, read back verbatim for the decision pack:
 // its escalating actor and time are the server-recorded ones.
@@ -113,10 +113,10 @@ const gateDecisionBody = z.object({
 const aiDraftSave = z.object({ baseVersion: z.number().int().min(1),
   changes: z.array(z.object({ path: z.string().trim().min(1).max(300), before: z.unknown().optional(),
     after: z.unknown().optional(), source: z.string().trim().max(1000).optional(),
-    confidence: z.number().min(0).max(1).optional(), rationale: z.string().trim().max(2000).optional() }).strict()).min(1).max(200),
+    confidence: z.number().min(0).max(1).optional(), rationale: z.string().trim().max(2000).optional() }).strict()).min(1),
   idempotencyKey: z.string().max(128).optional() }).strict();
 const aiDraftApply = z.object({ action: z.enum(['apply','reject','undo']),
-  selectedPaths: z.array(z.string().trim().min(1).max(300)).max(200).optional() }).strict();
+  selectedPaths: z.array(z.string().trim().min(1).max(300)).optional() }).strict();
 
 /**
  * Persisted plc-creation22 surface for PLC-041..PLC-062: stored hierarchical

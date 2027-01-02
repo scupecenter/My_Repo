@@ -18,8 +18,8 @@ const configSchema = z
   .object({
     enabled: z.boolean().optional(),
     transcript: z.boolean().optional(),
-    max_seconds: z.number().int().min(10).max(600).optional(),
-    max_mb: z.number().int().min(1).max(25).optional(),
+    max_seconds: z.number().int().min(10).optional(),
+    max_mb: z.number().int().min(1).optional(),
     retention_days: z.number().int().min(30).max(3650).nullable().optional(),
     dictation_enabled: z.boolean().optional(),
     commands_enabled: z.boolean().optional(),

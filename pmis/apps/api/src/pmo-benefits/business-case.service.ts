@@ -30,7 +30,7 @@ const option = z.object({
   key: z.string().trim().min(1).max(60),
   is_do_nothing: z.boolean(),
   cost: money, benefit: money,
-  cash_flows: z.array(cashFlow).max(31).optional(),
+  cash_flows: z.array(cashFlow).optional(),
 }).strict();
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const benefitLine = z.object({
@@ -107,7 +107,7 @@ const ethicsReview = z.object({
     next_due_date: dateOnly.nullable().optional(),
     conflict_status: z.enum(['none', 'declared']),
     evidence_ref: z.string().trim().max(500).nullable().optional(),
-  }).strict()).max(500).optional(),
+  }).strict()).optional(),
   conflicts: z.array(z.object({
     id: z.string().trim().min(1).max(80), person_id: uuidSchema,
     related_party_type: z.enum(['supplier', 'user', 'organisation']),
@@ -122,14 +122,14 @@ const ethicsReview = z.object({
     escalated_at: dateOnly.nullable().optional(),
     due_date: dateOnly.nullable().optional(),
     decision: z.string().trim().max(1000).nullable().optional(),
-  }).strict()).max(500).optional(),
+  }).strict()).optional(),
   supplier_criteria: z.array(z.object({
     key: z.string().trim().min(1).max(80), label: z.string().trim().min(1).max(200),
     category: z.enum(['environmental', 'social', 'governance', 'supplier']),
     weight: z.number().min(0).max(100), threshold: z.number().nullable().optional(),
     unit: z.string().trim().max(40).nullable().optional(),
     method: z.string().trim().min(3).max(500), required: z.boolean().optional(),
-  }).strict()).max(100).optional(),
+  }).strict()).optional(),
   supplier_assessments: z.array(z.object({
     supplier_id: uuidSchema, criterion_key: z.string().trim().min(1).max(80),
     score: z.number().nullable().optional(),
@@ -138,7 +138,7 @@ const ethicsReview = z.object({
     assessed_at: dateOnly.nullable().optional(),
     evidence_ref: z.string().trim().max(500).nullable().optional(),
     valid_until: dateOnly.nullable().optional(),
-  }).strict()).max(1000).optional(),
+  }).strict()).optional(),
   escalation_owner_id: uuidSchema.nullable().optional(),
 }).strict();
 const sponsor = z.object({
@@ -150,8 +150,8 @@ const initiation = z.object({
   assumptions: z.array(z.object({
     key: z.string().trim().min(1).max(80), text: z.string().trim().max(1000),
     source: z.string().trim().max(500), owner_role: z.string().trim().max(60),
-  }).strict()).max(50).optional(),
-  sponsors: z.array(sponsor).max(20).optional(),
+  }).strict()).optional(),
+  sponsors: z.array(sponsor).optional(),
   charter: z.object({
     purpose: z.string().trim().max(2000), scope_in: z.string().trim().max(2000),
     scope_out: z.string().trim().max(2000).optional(),
@@ -183,15 +183,15 @@ const saveSchema = z.object({
   portfolio_code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/).nullable().optional(),
   title_en: z.string().trim().min(1).max(200),
   title_ar: z.string().trim().max(200).nullable().optional(),
-  options: z.array(option).max(12),
+  options: z.array(option),
   recommended_key: z.string().trim().max(60).nullable().optional(),
-  risks: z.array(z.string().trim().min(1).max(500)).max(50),
+  risks: z.array(z.string().trim().min(1).max(500)),
   rationale: z.string().trim().max(4000),
-  benefit_lines: z.array(benefitLine).max(100).optional(),
-  assumptions: z.array(assumption).max(100).optional(),
+  benefit_lines: z.array(benefitLine).optional(),
+  assumptions: z.array(assumption).optional(),
   funding: funding.nullable().optional(),
-  feasibility: z.array(feasibility).max(20).optional(),
-  sustainability_metrics: z.array(sustainabilityMetric).max(50).optional(),
+  feasibility: z.array(feasibility).optional(),
+  sustainability_metrics: z.array(sustainabilityMetric).optional(),
   ethics_review: ethicsReview.nullable().optional(),
   initiation: initiation.nullable().optional(),
   go_live_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
@@ -204,7 +204,7 @@ const decideSchema = z.object({
   gate_decision: z.enum(['reaffirmed', 'rejected', 'deferred']).nullable().optional(),
   proposed: z.object({
     recommended_key: z.string().trim().max(60).nullable().optional(),
-    options: z.array(option).max(12), funding: funding.nullable().optional(),
+    options: z.array(option), funding: funding.nullable().optional(),
   }).strict().nullable().optional(),
   go_live_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   pir_closed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
@@ -237,9 +237,9 @@ const settingsSchema = z.object({
   code_of_conduct_version: z.string().trim().max(60).optional(),
   // in_app + email are the notification rows this producer can emit;
   // sms/whatsapp follow the unified notification policy and user prefs.
-  ethics_notify_channels: z.array(z.enum(['in_app', 'email'])).min(1).max(2).optional(),
-  require_esg_categories: z.array(z.enum(['environmental', 'social', 'governance', 'supplier'])).max(4).optional(),
-  conflict_escalation_severities: z.array(z.enum(['low', 'medium', 'high', 'critical'])).min(1).max(4).optional(),
+  ethics_notify_channels: z.array(z.enum(['in_app', 'email'])).min(1).optional(),
+  require_esg_categories: z.array(z.enum(['environmental', 'social', 'governance', 'supplier'])).optional(),
+  conflict_escalation_severities: z.array(z.enum(['low', 'medium', 'high', 'critical'])).min(1).optional(),
   require_feasibility: z.boolean().optional(),
   require_funding: z.boolean().optional(),
   change_materiality_pct: z.number().min(0).max(100).optional(),
@@ -257,14 +257,14 @@ const aiDraftSchema = z.object({
   current_values: z.record(z.string(), z.unknown()).optional(),
   attributes: z.record(z.string(), z.unknown()).optional(),
   relations: z.array(z.object({ type: z.string().trim().min(1).max(80),
-    ref: z.string().trim().min(3).max(500) }).strict()).max(50).optional(),
+    ref: z.string().trim().min(3).max(500) }).strict()).optional(),
   owner_id: uuidSchema,
   due_date: dateOnly.nullable().optional(),
-  evidence: z.array(z.string().trim().min(3).max(500)).max(50).optional(),
+  evidence: z.array(z.string().trim().min(3).max(500)).optional(),
   sources: z.array(z.object({ ref: z.string().trim().min(3).max(500),
     title: z.string().trim().max(300).optional(),
-    read_at: z.string().trim().max(60).optional() }).strict()).min(1).max(100),
-  context_refs: z.array(z.string().trim().min(3).max(500)).min(1).max(100),
+    read_at: z.string().trim().max(60).optional() }).strict()).min(1),
+  context_refs: z.array(z.string().trim().min(3).max(500)).min(1),
   idempotency_key: z.string().trim().min(8).max(160),
 }).strict();
 const aiDraftDecideSchema = z.object({

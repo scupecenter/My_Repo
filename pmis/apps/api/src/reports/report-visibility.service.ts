@@ -16,7 +16,7 @@ const DOMAINS = ['portfolio', 'project_health', 'earned_value', 'risk', 'benefit
 const depthBody = z
   .object({
     domains: z.array(z.enum(DOMAINS)),
-    max_drill_depth: z.number().int().min(1).max(5),
+    max_drill_depth: z.number().int().min(1),
     show_variances: z.boolean(),
     show_audit: z.boolean(),
     allow_record_drill: z.boolean(),

@@ -51,7 +51,7 @@ const ruleSchema = z.object({
   name_ar: z.string().max(200),
   trigger: z.record(z.string(), z.unknown()),
   conditions: z.record(z.string(), z.unknown()).nullish(),
-  actions: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
+  actions: z.array(z.record(z.string(), z.unknown())).min(1),
   enabled: z.boolean().optional(),
 }).strict();
 
@@ -116,7 +116,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
     const schedules = (await this.db.tx.$queryRaw<{ j: { schedules: unknown[] } }[]>(Prisma.sql`SELECT pm_schedules_json() AS j`))[0]!.j.schedules;
     const users = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`
       SELECT id::text AS id, coalesce(email, id::text) AS name
-      FROM users WHERE status = 'active' AND deleted_at IS NULL AND NOT is_break_glass ORDER BY name LIMIT 500`);
+      FROM users WHERE status = 'active' AND deleted_at IS NULL AND NOT is_break_glass ORDER BY name`);
     const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
       SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
        WHERE d.is_active AND d.enabled AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
@@ -210,12 +210,12 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       enabled: z.boolean(), assign: z.boolean(), transition: z.boolean(), create: z.boolean(), fill: z.boolean(),
       comment: z.boolean(), escalate: z.boolean(), email: z.boolean(), webhook: z.boolean(), event_intake: z.boolean(),
       outbox: z.boolean().default(false),
-      outbox_max_attempts: z.number().int().min(1).max(20).default(5),
+      outbox_max_attempts: z.number().int().min(1).default(5),
       outbox_retry_minutes: z.number().int().min(1).max(1440).default(15),
       outbox_batch: z.number().int().min(1).max(500).default(100),
       outbox_dead_letter_auto: z.boolean().default(false),
       outbox_dead_letter_delay_minutes: z.number().int().min(1).max(10080).default(60),
-      outbox_dead_letter_max_replays: z.number().int().min(0).max(10).default(3),
+      outbox_dead_letter_max_replays: z.number().int().min(0).default(3),
       activation_level: z.enum(['off', 'notify_only', 'assist', 'full']).optional(),
       reason,
     }).strict();
@@ -237,18 +237,18 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
   /** PUT /settings/automation-flows/governance-settings: five governance automations, complete settings, all OFF by default. */
   async setGovernance(raw: unknown) {
     await this.requireAdmin();
-    const strings = z.array(z.string().trim().min(1).max(100)).max(200);
-    const base = { enabled: z.boolean(), max_per_run: z.number().int().min(1).max(1000) };
+    const strings = z.array(z.string().trim().min(1).max(100));
+    const base = { enabled: z.boolean(), max_per_run: z.number().int().min(1) };
     const schema = z.object({
-      enabled: z.boolean(), notify_admins: z.boolean(), max_actions_per_run: z.number().int().min(1).max(1000),
+      enabled: z.boolean(), notify_admins: z.boolean(), max_actions_per_run: z.number().int().min(1),
       approval: z.object({ ...base, escalate_after_days: z.number().int().min(0).max(365), auto_approve_after_days: z.number().int().min(0).max(365),
-        allow_final: z.boolean(), registers: strings, max_level: z.number().int().min(1).max(9), exclude_returned: z.boolean(), notify_ball_holder: z.boolean() }).strict(),
+        allow_final: z.boolean(), registers: strings, max_level: z.number().int().min(1), exclude_returned: z.boolean(), notify_ball_holder: z.boolean() }).strict(),
       duplicate: z.object({ ...base, min_confidence: z.number().int().min(50).max(100), party_types: strings }).strict(),
-      data_quality: z.object({ ...base, registers: strings, states: z.array(z.enum(['entry', 'in_review'])).max(2),
+      data_quality: z.object({ ...base, registers: strings, states: z.array(z.enum(['entry', 'in_review'])),
         trim: z.boolean(), collapse_spaces: z.boolean(), empty_to_null: z.boolean(), lower_email: z.boolean() }).strict(),
       quarantine: z.object({ ...base, min_age_hours: z.number().int().min(0).max(8760), profiles: strings, allow_skipped: z.boolean() }).strict(),
       permission: z.object({ ...base, renew_within_days: z.number().int().min(0).max(365), extend_days: z.number().int().min(1).max(365),
-        max_renewals: z.number().int().min(0).max(99), include_assignments: z.boolean(), include_delegations: z.boolean(), exclude_system_admins: z.boolean() }).strict(),
+        max_renewals: z.number().int().min(0), include_assignments: z.boolean(), include_delegations: z.boolean(), exclude_system_admins: z.boolean() }).strict(),
       reason,
     }).strict();
     const b = parse(schema, raw);

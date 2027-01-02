@@ -60,7 +60,7 @@ export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
   endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/),
-  models: z.array(z.string().min(1).max(120)).max(20),
+  models: z.array(z.string().min(1).max(120)),
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),
   // 9735: the embeddings model of this provider (empty/absent = embeddings not configured). Optional on
@@ -80,19 +80,19 @@ const configBody = z.object({
   per_user_daily: z.number().int().min(1).max(1000),
   global_daily: z.number().int().min(1).max(100000),
   keep_text: z.boolean(),
-  redact: z.array(z.string().min(1).max(100)).max(50),
+  redact: z.array(z.string().min(1).max(100)),
   retention_days: z.number().int().min(7).max(3650),
   ask: z.object({
-    max_records: z.number().int().min(0).max(10000),
-    max_answer_chars: z.number().int().min(200).max(100000),
+    max_records: z.number().int().min(0),
+    max_answer_chars: z.number().int().min(200),
     allow_unanchored: z.boolean(),
-    scope_kinds: z.array(z.string().min(1).max(60)).max(20),
+    scope_kinds: z.array(z.string().min(1).max(60)),
     temperature: z.number().min(0).max(2),
     system_prompt_extra: z.string().max(2000),
   }).strict().optional(),
   governance: z.object({
     evaluation: z.object({
-      enabled: z.boolean(), min_pass_rate: z.number().min(0).max(1), max_cases: z.number().int().min(1).max(100),
+      enabled: z.boolean(), min_pass_rate: z.number().min(0).max(1), max_cases: z.number().int().min(1),
       block_on_fail: z.boolean(), gate_on_change: z.boolean(), borderline_margin: z.number().min(0).max(0.5),
       require_human_review: z.boolean(),
       golden_sets: z.array(z.object({
@@ -101,28 +101,28 @@ const configBody = z.object({
         cases: z.array(z.object({
           id: z.string().min(1).max(80), feature: z.enum(FEATURES), prompt: z.string().min(1).max(4000),
           category: z.enum(["arabic_telecom", "citations", "refusal", "rls_leak", "masking", "custom"]),
-          expect: z.object({ contains: z.array(z.string().max(200)).max(20).optional(), not_contains: z.array(z.string().max(200)).max(20).optional(), min_chars: z.number().int().min(0).max(100000).optional(), max_chars: z.number().int().min(0).max(100000).optional() }).strict(),
-        }).strict()).max(50),
-      }).strict()).max(10),
+          expect: z.object({ contains: z.array(z.string().max(200)).optional(), not_contains: z.array(z.string().max(200)).optional(), min_chars: z.number().int().min(0).max(100000).optional(), max_chars: z.number().int().min(0).optional() }).strict(),
+        }).strict()),
+      }).strict()),
     }).strict(),
     registry: z.object({
       enabled: z.boolean(), require_approved: z.boolean(),
-      approved_models: z.array(z.string().min(1).max(120)).max(50), blocked_models: z.array(z.string().min(1).max(120)).max(50),
+      approved_models: z.array(z.string().min(1).max(120)), blocked_models: z.array(z.string().min(1).max(120)),
       entries: z.array(z.object({
         provider: z.enum(["local", "external"]), model: z.string().min(1).max(120),
-        capabilities: z.array(z.string().min(1).max(60)).max(20), context_tokens: z.number().int().min(0).max(10000000),
+        capabilities: z.array(z.string().min(1).max(60)), context_tokens: z.number().int().min(0).max(10000000),
         input_cost_per_1k: z.number().min(0).max(1000), output_cost_per_1k: z.number().min(0).max(1000),
         currency: z.string().max(10), data_residency: z.string().max(120),
         expected_latency_ms: z.number().int().min(0).max(600000),
         status: z.enum(["approved", "blocked", "deprecated", "pending"]),
-      }).strict()).max(100),
+      }).strict()),
     }).strict(),
     versioning: z.object({
       enabled: z.boolean(), prompt_version: z.string().min(1).max(60), agent_version: z.string().min(1).max(60),
       prompt_versions: z.array(z.object({
         version: z.string().min(1).max(60), text: z.string().max(4000),
         status: z.enum(["draft", "approved", "active", "retired"]), note: z.string().max(500),
-      }).strict()).max(50),
+      }).strict()),
     }).strict(),
     analytics: z.object({
       enabled: z.boolean(), group_by: z.enum(["feature", "provider", "model", "status", "user"]),
@@ -135,27 +135,27 @@ const configBody = z.object({
     }).strict(),
     observability: z.object({ enabled: z.boolean(), sample_rate: z.number().min(0).max(1), include_prompt_hash: z.boolean() }).strict(),
     knowledge: z.object({
-      enabled: z.boolean(), allowed_source_kinds: z.array(z.string().min(1).max(60)).max(20),
-      blocked_source_kinds: z.array(z.string().min(1).max(60)).max(20), require_sources: z.boolean(),
+      enabled: z.boolean(), allowed_source_kinds: z.array(z.string().min(1).max(60)),
+      blocked_source_kinds: z.array(z.string().min(1).max(60)), require_sources: z.boolean(),
       require_approved_source: z.boolean(), block_stale: z.boolean(), deindex_on_expiry: z.boolean(),
       citation_freshness: z.boolean(), stale_after_days: z.number().int().min(1).max(3650),
       sources: z.array(z.object({
         kind: z.string().min(1).max(60), owner: z.string().max(120),
         status: z.enum(["draft", "approved", "expired", "revoked"]), version: z.string().max(60),
         review_due: z.string().max(40), expires_at: z.string().max(40), approved_by: z.string().max(120),
-      }).strict()).max(100),
+      }).strict()),
     }).strict(),
     routing: z.object({
       enabled: z.boolean(), strategy: z.enum(["configured", "local_first", "external_first"]),
-      fallback_chain: z.array(z.enum(["local", "external"])).max(2), max_attempts: z.number().int().min(1).max(2),
+      fallback_chain: z.array(z.enum(["local", "external"])), max_attempts: z.number().int().min(1),
       sensitive_local_only: z.boolean(),
       rules: z.array(z.object({
         id: z.string().min(1).max(80), feature: z.string().min(1).max(60),
         language: z.enum(["any", "ar", "en"]), sensitivity: z.enum(["any", "public", "internal", "sensitive", "restricted"]),
         prefer: z.enum(["configured", "local", "external"]),
-        fallback_chain: z.array(z.enum(["local", "external"])).max(2),
-        max_cost_per_1k: z.number().min(0).max(1000), max_latency_ms: z.number().int().min(0).max(600000),
-      }).strict()).max(50),
+        fallback_chain: z.array(z.enum(["local", "external"])),
+        max_cost_per_1k: z.number().min(0), max_latency_ms: z.number().int().min(0),
+      }).strict()),
     }).strict(),
     capabilities: z.object({
       enabled: z.boolean(), enforced: z.boolean(),
@@ -172,20 +172,20 @@ const configBody = z.object({
       // strict, and keys must be register_keys, so nothing else can ride in.
       // Activation is explicit here only: enabled + the exact register_key.
       custom_registers: z.object({ enabled: z.boolean(),
-        register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN)).max(200) }).strict().optional(),
+        register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN)) }).strict().optional(),
     }).strict(),
     automation: z.object({ enabled: z.boolean(), mode: z.enum(["simulate", "approve_each", "auto_limited"]),
-      max_actions_per_hour: z.number().int().min(1).max(10000),
+      max_actions_per_hour: z.number().int().min(1),
       require_approval_high_impact: z.boolean(), idempotency_required: z.boolean() }).strict(),
   }).strict().optional(),
   memory: z.object({
     session_ttl_hours: z.number().int().min(1).max(720),
-    max_turns: z.number().int().min(1).max(50),
-    max_sessions: z.number().int().min(1).max(100),
+    max_turns: z.number().int().min(1),
+    max_sessions: z.number().int().min(1),
     context_turns: z.number().int().min(0).max(50),
     context_chars: z.number().int().min(0).max(60000),
     emergency_stop: z.boolean(),
-    context_max_selection: z.number().int().min(0).max(500).default(100),
+    context_max_selection: z.number().int().min(0).default(100),
     clarification_enabled: z.boolean().default(true),
     proposals_enabled: z.boolean().default(true),
   }).strict().optional(),
@@ -211,7 +211,7 @@ const semanticBody = z.object({
   embedding_dim: z.number().int().min(384).max(3072),
   chunk_chars: z.number().int().min(500).max(4000),
   chunk_overlap: z.number().int().min(0).max(400),
-  max_candidates: z.number().int().min(1).max(100),
+  max_candidates: z.number().int().min(1),
   min_score: z.number().min(0).max(1).default(0),
   emergency_stop: z.boolean().default(false),
 }).strict();
@@ -614,11 +614,11 @@ export class AiService extends TickingJobService {
     const caseBody = z.object({
       id: z.string().min(1).max(80), feature: z.enum(FEATURES), prompt: z.string().min(1).max(4000),
       category: z.enum(["arabic_telecom", "citations", "refusal", "rls_leak", "masking", "custom"]).optional(),
-      expect: z.object({ contains: z.array(z.string().max(200)).max(20).optional(), not_contains: z.array(z.string().max(200)).max(20).optional(), min_chars: z.number().int().min(0).max(100000).optional(), max_chars: z.number().int().min(0).max(100000).optional() }).strict(),
+      expect: z.object({ contains: z.array(z.string().max(200)).optional(), not_contains: z.array(z.string().max(200)).optional(), min_chars: z.number().int().min(0).max(100000).optional(), max_chars: z.number().int().min(0).optional() }).strict(),
     }).strict();
     const b = parse(z.object({
       set_id: z.string().min(1).max(80).optional(),
-      cases: z.array(caseBody).min(1).max(100).optional(),
+      cases: z.array(caseBody).min(1).optional(),
       candidate: z.object({ provider: z.enum(["local", "external"]), model: z.string().min(1).max(120) }).strict().optional(),
     }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");

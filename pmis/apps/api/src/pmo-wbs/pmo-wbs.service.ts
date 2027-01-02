@@ -49,7 +49,7 @@ const dependencySchema = z.object({
 const simulateSchema = z.object({
   baseline_version_id: uuidSchema.nullable().optional(),
   scenario_id: uuidSchema.nullable().optional(),
-  adjustments: z.array(z.record(z.string(), z.unknown())).max(20).optional(),
+  adjustments: z.array(z.record(z.string(), z.unknown())).optional(),
 }).strict();
 const levelSchema = z.object({
   baseline_version_id: uuidSchema.nullable().optional(),
@@ -58,7 +58,7 @@ const levelSchema = z.object({
 // PLC-031/034/035/036 previews: compute only, never write the plan.
 const plcTaskContextSchema = z.object({
   project_id: uuidSchema,
-  copy_stage_codes: z.array(z.string().trim().min(1).max(80)).min(1).max(64),
+  copy_stage_codes: z.array(z.string().trim().min(1).max(80)).min(1),
   origin: z.object({
     kind: z.enum(['stage', 'wbs_package', 'template', 'milestone', 'gate_condition']),
     origin_id: z.string().trim().min(1).max(200),
@@ -77,11 +77,11 @@ const init03Scalar = z.union([z.string().max(2000), z.number(), z.boolean(), z.n
 const init03DraftSchema = z.object({
   project_id: z.string().trim().min(1).max(100),
   schedule_shift_days: z.number().min(-3650).max(3650).optional(),
-  existing_ids: z.array(z.string().trim().min(1).max(200)).max(2000).optional(),
+  existing_ids: z.array(z.string().trim().min(1).max(200)).optional(),
   assignments: z.array(z.object({
     ...roleAssignmentShape,
-    actions: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
-  }).strict()).max(200),
+    actions: z.array(z.string().trim().min(1).max(40)).optional(),
+  }).strict()),
   items: z.array(z.object({
     id: z.string().trim().min(1).max(200),
     kind: z.enum(['task', 'milestone', 'wbs_node', 'sequence_link', 'workflow_transition']),
@@ -96,36 +96,36 @@ const init03DraftSchema = z.object({
     relations: z.array(z.object({
       type: z.string().trim().min(1).max(80),
       target_id: z.string().trim().min(1).max(200),
-    }).strict()).max(100).optional(),
+    }).strict()).optional(),
     owner_id: z.string().trim().min(1).max(100),
-    assignee_ids: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
+    assignee_ids: z.array(z.string().trim().min(1).max(100)).optional(),
     planned_start: z.string().trim().max(40).nullable().optional(),
     planned_finish: z.string().trim().max(40).nullable().optional(),
     dependencies: z.array(z.object({
       from_id: z.string().trim().min(1).max(200),
       type: z.enum(['FS', 'SS', 'FF', 'SF']),
       lag_days: z.number().min(-365).max(365),
-    }).strict()).max(100).optional(),
-    verification_criteria: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
+    }).strict()).optional(),
+    verification_criteria: z.array(z.string().trim().min(1).max(500)).optional(),
     verifier_id: z.string().trim().min(1).max(100).nullable().optional(),
     workflow_from: z.string().trim().min(1).max(80).nullable().optional(),
     workflow_to: z.string().trim().min(1).max(80).nullable().optional(),
-    workflow_roles: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    workflow_roles: z.array(z.string().trim().min(1).max(40)).optional(),
     touches_frozen_baseline: z.boolean().optional(),
     change_request_id: z.string().trim().min(1).max(100).nullable().optional(),
     sources: z.array(z.object({
       ref: z.string().trim().min(1).max(500),
       title: z.string().trim().max(500).optional(),
       retrieved_at: z.string().trim().max(40).optional(),
-    }).strict()).max(50),
+    }).strict()),
     confidence: z.number().min(0).max(1),
     current: z.record(z.string(), init03Scalar).nullable().optional(),
-  }).strict()).min(1).max(200),
+  }).strict()).min(1),
 }).strict();
 const launchScenarioPreviewSchema = z.object({
   material_lines: z.array(z.object({
     required: z.number().min(0), delivered: z.number().min(0),
-  }).strict()).max(2000).optional(),
+  }).strict()).optional(),
   scenarios: z.array(z.object({
     code: z.string().trim().min(1).max(80),
     cost: z.number().nullable().optional(),
@@ -134,7 +134,7 @@ const launchScenarioPreviewSchema = z.object({
     risk_score: z.number().nullable().optional(),
     benefit_score: z.number().nullable().optional(),
     status: z.string().trim().min(1).max(40).optional(),
-  }).strict()).min(1).max(50),
+  }).strict()).min(1),
   baseline_code: z.string().trim().min(1).max(80).optional(),
   can_approve: z.boolean().optional(),
 }).strict();
@@ -144,23 +144,23 @@ const plcSequencePreviewSchema = z.object({
     stage_code: z.string().trim().min(1).max(80),
     duration_days: z.number().min(0).max(3650),
     owner_id: z.string().trim().min(1).max(200),
-  }).strict()).min(1).max(500),
+  }).strict()).min(1),
   links: z.array(z.object({
     from_id: z.string().trim().min(1).max(200),
     to_id: z.string().trim().min(1).max(200),
     type: z.enum(['FS', 'SS', 'FF', 'SF']),
     lag_days: z.number().min(-365).max(365),
-  }).strict()).max(2000),
+  }).strict()),
   calendar: z.object({
     timezone: z.string().trim().min(1).max(80),
-    working_weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-    holidays: z.array(dateSchema).max(366),
+    working_weekdays: z.array(z.number().int().min(0).max(6)).min(1),
+    holidays: z.array(dateSchema),
   }).strict(),
   date_constraints: z.array(z.object({
     node_id: z.string().trim().min(1).max(200),
     kind: z.enum(['not_before', 'not_after']),
     date: z.string().trim().min(1).max(40),
-  }).strict()).max(500).optional(),
+  }).strict()).optional(),
   ai_draft: init03DraftSchema.optional(),
 }).strict();
 

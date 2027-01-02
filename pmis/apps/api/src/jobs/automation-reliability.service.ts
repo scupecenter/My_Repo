@@ -40,15 +40,15 @@ export interface EventEnvelope {
 const settingsSchema = z.object({
   enabled: z.boolean(),
   echo_guard_enabled: z.boolean(),
-  default_max_hop_depth: z.number().int().min(0).max(64),
-  max_hop_depth_ceiling: z.number().int().min(0).max(64),
+  default_max_hop_depth: z.number().int().min(0),
+  max_hop_depth_ceiling: z.number().int().min(0),
   conflict_default_strategy: z.enum(['pmis_wins', 'external_wins', 'manual_review']),
   conflict_review_sla_hours: z.number().int().min(1).max(8760),
-  saga_max_attempts_default: z.number().int().min(1).max(20),
+  saga_max_attempts_default: z.number().int().min(1),
   saga_retry_minutes: z.number().int().min(1).max(1440),
   saga_compensation_alert: z.boolean(),
   ownership_transfer_enabled: z.boolean(),
-  dry_run_max_targets: z.number().int().min(1).max(5000),
+  dry_run_max_targets: z.number().int().min(1),
   dry_run_required_before_activation: z.boolean(),
   dry_run_valid_hours: z.number().int().min(1).max(720),
   reason,
@@ -70,7 +70,7 @@ const identitySchema = z.object({
   name_ar: z.string().trim().min(1).max(200),
   owner_user_id: optUuid,
   fallback_owner_user_id: optUuid,
-  scopes: z.array(z.string().trim().min(1).max(80)).max(20),
+  scopes: z.array(z.string().trim().min(1).max(80)),
   enabled: z.boolean().default(false),
   expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/).nullable().optional(),
   version: z.number().int().min(1).optional(),
@@ -142,7 +142,7 @@ export class AutomationReliabilityService {
       event: z.string().trim().min(1).max(120),
       subject_key: z.string().trim().min(1).max(240),
       hop_depth: z.number().int().min(0).max(1000).default(0),
-      max_hop_depth: z.number().int().min(0).max(64).optional(),
+      max_hop_depth: z.number().int().min(0).optional(),
     }).strict(), raw);
     return this.guardEvent(b);
   }
@@ -221,8 +221,8 @@ export class AutomationReliabilityService {
       steps: z.array(z.object({
         step_key: z.string().trim().min(1).max(120),
         compensation_key: z.string().trim().min(1).max(120).optional(),
-        max_attempts: z.number().int().min(1).max(20).optional(),
-      }).strict()).min(1).max(50),
+        max_attempts: z.number().int().min(1).optional(),
+      }).strict()).min(1),
     }).strict(), raw);
     return this.sagaStart(b);
   }
@@ -304,7 +304,7 @@ export class AutomationReliabilityService {
     const b = parse(z.object({
       rule_id: uuidSchema.optional(),
       trigger: z.record(z.string(), z.unknown()).optional(),
-      actions: z.array(z.record(z.string(), z.unknown())).max(10).optional(),
+      actions: z.array(z.record(z.string(), z.unknown())).optional(),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT automation_dry_run(${JSON.stringify(b)}::jsonb) AS j`);
   }

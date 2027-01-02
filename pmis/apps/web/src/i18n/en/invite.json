@@ -27,7 +27,7 @@
     "domains_enabled": "Invitations are on (Settings > Security > Limits).",
     "domains_disabled": "Invitations are switched off in Settings > Security > Limits; new and resent invitations are refused.",
     "domains_label": "Domains (comma separated)",
-    "domains_invalid": "Use domains such as example.com, at most 50.",
+    "domains_invalid": "Use domains such as example.com, any number of them.",
     "domains_readonly": "Only a System Admin changes the allowed domains.",
     "domains_clear": "Allow every domain",
     "domains_test_label": "Test an email address",

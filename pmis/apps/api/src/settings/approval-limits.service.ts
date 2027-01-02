@@ -16,7 +16,7 @@ const row = z
     amount_field: z.string().min(1).max(60),
   })
   .strict();
-const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), rows: z.array(row).max(200) }).strict();
+const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), rows: z.array(row) }).strict();
 
 interface LimitsJson {
   version: number;

@@ -29,7 +29,7 @@ const settingsBody = z.object({
   signed_links_enabled: z.boolean(), notify_enabled: z.boolean(), require_gps_for_photos: z.boolean(),
   ipc_enabled: z.boolean(), rfi_enabled: z.boolean(), submittal_enabled: z.boolean(),
   signed_link_ttl_minutes: z.number().int().min(1).max(1440),
-  max_tasks: z.number().int().min(1).max(2000),
+  max_tasks: z.number().int().min(1),
 }).strict();
 
 const memberBody = z.object({
@@ -50,7 +50,7 @@ const flushBody = z.object({
   actions: z.array(z.object({
     id: z.string().min(1).max(120), kind: z.string().min(1).max(80),
     po_ref: z.string().max(200).nullable().optional(),
-  }).strict()).max(200),
+  }).strict()),
 }).strict();
 
 export interface PortalMe {

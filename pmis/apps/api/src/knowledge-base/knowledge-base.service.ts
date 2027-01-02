@@ -14,7 +14,7 @@ const reason = z.string().trim().min(3).max(1000);
 const fields = {
   slug: z.string().max(80), title_en: z.string().max(400), title_ar: z.string().max(400).nullable(), summary_en: z.string().max(1000).nullable(),
   summary_ar: z.string().max(1000).nullable(), body_en: z.string().max(200000), body_ar: z.string().max(200000).nullable(), category: z.string().max(60),
-  route: z.string().max(300).nullable(), roles: z.array(z.string().max(60)).max(60), sort: z.number().int().min(0).max(100000),
+  route: z.string().max(300).nullable(), roles: z.array(z.string().max(60)), sort: z.number().int().min(0).max(100000),
 };
 const createSchema = z.object({ reason, slug: fields.slug, title_en: fields.title_en, title_ar: fields.title_ar.optional(), summary_en: fields.summary_en.optional(),
   summary_ar: fields.summary_ar.optional(), body_en: fields.body_en.optional(), body_ar: fields.body_ar.optional(), category: fields.category.optional(),
@@ -31,7 +31,7 @@ const governanceSource = z.object({
   approved_at: z.string().datetime({ offset: true }).nullable(),
   expires_at: z.string().datetime({ offset: true }).nullable(),
   updated_at: z.string().datetime({ offset: true }),
-  conflicts_with: z.array(z.string().trim().min(1).max(120)).max(100),
+  conflicts_with: z.array(z.string().trim().min(1).max(120)),
   approved_version: z.number().int().min(1).nullable().optional(),
   version: z.number().int().min(1).nullable().optional(),
   review_at: z.string().datetime({ offset: true }).nullable().optional(),
@@ -40,7 +40,7 @@ const governanceSource = z.object({
   status: z.enum(['draft', 'published', 'archived']).nullable().optional(),
 }).strict();
 /** Settings are never taken from the request: the stored knowledge_base.governance setting decides. */
-const governanceSchema = z.object({ sources: z.array(governanceSource).min(1).max(500).optional() }).strict();
+const governanceSchema = z.object({ sources: z.array(governanceSource).min(1).optional() }).strict();
 const governanceSettingsSchema = z.object({
   reason, enabled: z.boolean(),
   stale_after_days: z.number().int().min(1).max(3650),
@@ -53,7 +53,7 @@ const governanceSetSchema = z.object({
   owner_id: z.guid().nullable().optional(),
   review_at: z.string().datetime({ offset: true }).nullable().optional(),
   expires_at: z.string().datetime({ offset: true }).nullable().optional(),
-  conflicts_with: z.array(z.guid()).max(50).optional(),
+  conflicts_with: z.array(z.guid()).optional(),
   action: z.enum(['approve', 'revoke', 'restore']).optional(),
 }).strict();
 const settingsSchema = z.object({ reason, enabled: z.boolean(), help_button: z.boolean() }).strict();

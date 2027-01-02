@@ -24,16 +24,16 @@ const settingsBody = z.object({
   ask_position: z.enum(['auto', 'header', 'navigation']).default('auto'),
   ask_size: z.enum(['compact', 'standard', 'large']).default('standard'),
   ask_shortcut: z.string().trim().min(1).max(20).default('ctrl+/'),
-  ask_excluded_surfaces: z.array(z.string().trim().min(1).max(60)).max(50).default([]),
+  ask_excluded_surfaces: z.array(z.string().trim().min(1).max(60)).default([]),
   ask_mobile_position: z.enum(['bottom', 'navigation', 'hidden']).default('bottom'),
-  max_versions: z.number().int().min(1).max(500), max_definitions_per_owner: z.number().int().min(1).max(1000),
-  max_rows: z.number().int().min(10).max(5000), require_maker_checker: z.boolean(),
+  max_versions: z.number().int().min(1), max_definitions_per_owner: z.number().int().min(1),
+  max_rows: z.number().int().min(10), require_maker_checker: z.boolean(),
   bulk_threshold: z.number().int().min(1).max(10000), data_change_enabled: z.boolean(),
   share_enabled: z.boolean(), schedule_enabled: z.boolean(), export_appendix: z.boolean(),
   snapshot_retention_days: z.number().int().min(1).max(3650),
   mobile_mini_rows: z.number().int().min(1).max(100), mobile_mini_columns: z.number().int().min(1).max(12),
   citation_required: z.literal(true), qc_block_publish: z.boolean(),
-  sensitive_fields: z.array(z.string().max(80)).max(100),
+  sensitive_fields: z.array(z.string().max(80)),
   drill_enabled: z.boolean().default(true),
   data_change_expiry_hours: z.number().int().min(1).max(8760).default(72),
   reason: z.string().trim().min(3).max(1000),
@@ -52,14 +52,14 @@ const askDraftBody = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   definition: customDefinitionSchema.optional(),
   patch: z.object({
-    columns: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,59}$/)).max(60).optional(),
+    columns: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,59}$/)).optional(),
     filters: customDefinitionSchema.shape.filters.optional(),
     group_by: z.enum(['state','region','record_type','site_code']).nullable().optional(),
     title_en: z.string().trim().min(1).max(120).optional(),
     title_ar: z.string().trim().max(120).optional(),
   }).strict().default({}),
   history: z.array(z.object({ role: z.enum(['question','answer']),
-    text: z.string().max(8000) }).strict()).max(40).optional(),
+    text: z.string().max(8000) }).strict()).optional(),
 }).strict();
 const drillBody = previewBody.extend({
   group_key: z.string().max(200).nullable().default(null),
@@ -67,7 +67,7 @@ const drillBody = previewBody.extend({
 const scheduleBody = z.object({ cron: z.string().trim().min(1).max(120),
   timezone: z.string().trim().min(1).max(60).default('Africa/Tripoli'),
   format: z.enum(['pdf','xlsx','csv']).default('pdf'), enabled: z.boolean().default(true),
-  recipients: z.array(z.string().uuid()).max(50).default([]) }).strict();
+  recipients: z.array(z.string().uuid()).default([]) }).strict();
 const proposeBody = z.object({ register_key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
   record_id: z.string().uuid(), field: z.string().trim().min(1).max(80), after: z.unknown(),
   reason: z.string().trim().min(3).max(1000) }).strict();

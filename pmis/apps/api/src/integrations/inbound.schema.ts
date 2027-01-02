@@ -12,12 +12,12 @@ export const inboundSourceSchema = z
     register_key: z.string().trim().min(1).max(80),
     record_type: z.string().trim().min(1).max(80).nullable().default(null),
     site_id: z.string().uuid().nullable().default(null),
-    field_map: z.array(z.object({ from: fieldKey, to: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/) }).strict()).max(40).default([]),
+    field_map: z.array(z.object({ from: fieldKey, to: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/) }).strict()).default([]),
     enabled: z.boolean().default(false),
     dry_run: z.boolean().default(true),
-    daily_cap: z.number().int().min(1).max(5000).default(200),
+    daily_cap: z.number().int().min(1).default(200),
     rate_per_min: z.number().int().min(1).max(600).default(60),
-    ip_allowlist: z.array(z.string().trim().min(3).max(64)).max(50).default([]),
+    ip_allowlist: z.array(z.string().trim().min(3).max(64)).default([]),
   })
   .strict();
 
@@ -31,10 +31,10 @@ export const inboundRetryPolicySchema = z
   .object({
     reason,
     retry_policy_enabled: z.boolean().default(false),
-    retry_max_attempts: z.number().int().min(1).max(20).default(5),
+    retry_max_attempts: z.number().int().min(1).default(5),
     retry_backoff_base_seconds: z.number().int().min(5).max(86400).default(60),
     retry_backoff_multiplier: z.number().min(1).max(10).default(3),
-    retry_backoff_max_seconds: z.number().int().min(5).max(604800).default(1620),
+    retry_backoff_max_seconds: z.number().int().min(5).default(1620),
     retry_jitter_percent: z.number().int().min(0).max(50).default(0),
     retry_dead_letter_enabled: z.boolean().default(true),
     retry_alert_enabled: z.boolean().default(false),

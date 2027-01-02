@@ -57,7 +57,7 @@ const cataloguePatch = z
 const valueFields = {
   label_en: text(200).optional(),
   label_ar: text(200).nullable().optional(),
-  aliases: z.array(text(80)).max(20).optional(),
+  aliases: z.array(text(80)).optional(),
   groups: z
     .array(z.string().regex(/^[A-Za-z][A-Za-z0-9_ -]{0,30}$/))
     .max(10)

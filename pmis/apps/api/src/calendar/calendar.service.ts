@@ -57,7 +57,7 @@ interface ConfirmationJson {
 const weekendSchema = z.object({
   reason,
   calendar_code: z.string().min(1).max(60).optional(),
-  weekend_days: z.array(z.number().int().min(0).max(6)).min(1).max(6),
+  weekend_days: z.array(z.number().int().min(0).max(6)).min(1),
 }).strict().refine((b) => new Set(b.weekend_days).size === b.weekend_days.length, { message: 'A day appears twice.', path: ['weekend_days'] });
 
 export interface HolidayDto {

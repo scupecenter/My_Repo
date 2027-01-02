@@ -7,7 +7,7 @@ import { showValue, type Change } from '@/lib/changeDiff';
 export const PREVIEW_KEY = 'workspace.settingsPreview';
 /** Personal, per browser: on unless switched off in Settings. */
 const previewOn = (): boolean => localStorage.getItem(PREVIEW_KEY) !== 'off';
-const MAX_ROWS = 40;
+const MAX_ROWS = Number.POSITIVE_INFINITY; // every change is previewed
 
 /** Shows "what changes" before a setting is saved (spec settings-change-preview). Mount once, inside the router and i18n. */
 export function ChangePreviewProvider({ children }: { children: ReactNode }) {

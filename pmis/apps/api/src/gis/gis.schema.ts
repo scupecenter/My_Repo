@@ -21,7 +21,7 @@ export const gisNetworkSchema = z.object({
 }).strict();
 
 export const gisAssignSchema = z.object({
-  site_ids: z.array(uuid).min(1).max(500),
+  site_ids: z.array(uuid).min(1),
   role: z.enum(['hub', 'node', 'leaf', 'gateway']).optional(),
 }).strict();
 
@@ -34,13 +34,13 @@ export const gisLayersSchema = z.object({
     kind: z.enum(['networks', 'sites', 'tasks', 'geofence', 'routes', 'field', 'custom']),
     visible_default: z.boolean().optional(),
     min_zoom: z.number().int().min(0).max(19).optional(),
-    max_zoom: z.number().int().min(0).max(19).optional(),
+    max_zoom: z.number().int().min(0).optional(),
     opacity: z.number().min(0).max(1).optional(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
     sort_order: z.number().int().min(-1000).max(1000).optional(),
     settings: z.record(z.string(), z.unknown()).optional(),
     is_active: z.boolean().optional(),
-  }).strict()).max(50),
+  }).strict()),
 }).strict();
 
 export const gisFieldCollectSchema = z.object({

@@ -19,7 +19,7 @@ const SUPPORT_PREFIX = '[support-access] ';
 const GRANTS_PER_MINUTE = 10;
 
 const reason = z.string().trim().min(3).max(900);
-const putBody = z.object({ enabled: z.boolean(), max_hours: z.number().int().min(1).max(168), default_hours: z.number().int().min(1).max(168), reason }).strict();
+const putBody = z.object({ enabled: z.boolean(), max_hours: z.number().int().min(1), default_hours: z.number().int().min(1).max(168), reason }).strict();
 const grantBody = z.object({
   to_user_id: z.guid(),
   rights: z.array(z.enum(SUPPORT_RIGHTS)).min(1).max(SUPPORT_RIGHTS.length),
@@ -68,7 +68,7 @@ export class SupportAccessService {
   async list(): Promise<{ items: DelegationDto[] }> {
     await this.getSetting(); // refuses a caller who is not a System Admin (403 action_forbidden)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT d.id::text AS id FROM delegations d
-      WHERE d.reason LIKE ${SUPPORT_PREFIX + '%'} ORDER BY d.created_at DESC, d.id::text DESC LIMIT 200`);
+      WHERE d.reason LIKE ${SUPPORT_PREFIX + '%'} ORDER BY d.created_at DESC, d.id::text DESC`);
     return { items: await this.delegations.dtos(ids.map((r) => r.id)) };
   }
 

@@ -16,12 +16,12 @@ export const integrationLinkSaveSchema = z.object({
   code,
   label: z.string().trim().min(1).max(120),
   channel: channel.optional(),
-  registers: z.array(z.string().trim().min(1).max(120)).max(100).optional(),
+  registers: z.array(z.string().trim().min(1).max(120)).optional(),
   mode: z.enum(["test", "live"]).optional(),
   enabled: z.boolean().optional(),
   contract_version: z.string().trim().min(1).max(40).optional(),
   retry: z.object({
-    max_attempts: z.number().int().min(1).max(10).optional(),
+    max_attempts: z.number().int().min(1).optional(),
     backoff: z.enum(["fixed", "exponential"]).optional(),
     base_seconds: z.number().int().min(5).max(86400).optional(),
     jitter: z.boolean().optional(),
@@ -29,7 +29,7 @@ export const integrationLinkSaveSchema = z.object({
   dlq: z.object({
     requeue: z.enum(["never", "interval"]).optional(),
     interval_hours: z.number().int().min(1).max(720).optional(),
-    cap: z.number().int().min(0).max(10).optional(),
+    cap: z.number().int().min(0).optional(),
   }).strict().optional(),
   circuit: circuitSettingsSchema.partial().strict().optional(),
   schedule: z.object({
@@ -41,9 +41,9 @@ export const integrationLinkSaveSchema = z.object({
   conflict_policy: z.enum(["queue", "system_wins", "newest_wins"]).optional(),
   transforms: z.object({
     enabled: z.boolean().optional(),
-    allowed_ops: z.array(z.enum(["constant", "format", "concat"])).max(10).optional(),
+    allowed_ops: z.array(z.enum(["constant", "format", "concat"])).optional(),
   }).strict().optional(),
-  mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_list: z.array(z.string().trim().min(1).max(120)).optional(),
   mask_mode: z.enum(["drop", "hash"]).optional(),
   entity_map: z.record(z.string(), z.unknown()).optional(),
   fiscal_periods: z.record(z.string(), z.unknown()).optional(),
@@ -59,9 +59,9 @@ export const integrationArchiveSchema = z.object({ archived: z.boolean(), reason
 export const integrationIdentitySchema = z.object({
   link_id: z.string().uuid(),
   label: z.string().trim().min(1).max(120),
-  prefixes: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+  prefixes: z.array(z.string().trim().min(1).max(200)).optional(),
   expires_at: z.string().datetime(),
-  ip_allowlist: z.array(z.string().trim().min(1).max(64)).max(100).optional(),
+  ip_allowlist: z.array(z.string().trim().min(1).max(64)).optional(),
   reason,
 }).strict();
 
@@ -75,7 +75,7 @@ export const integrationValueMapsPutSchema = z.object({
     to_value: z.string().min(1).max(200),
     precision: z.number().int().min(0).max(6).nullable().optional(),
     sort: z.number().int().min(0).max(10000).optional(),
-  }).strict()).max(2000),
+  }).strict()),
   reason,
 }).strict();
 
@@ -84,9 +84,9 @@ export const integrationSubscriptionSchema = z.object({
   label: z.string().trim().min(1).max(120),
   target: z.string().regex(/^https:\/\/[^/\s]/).max(500),
   secret: z.string().min(8).max(200).optional(),
-  events: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+  events: z.array(z.string().trim().min(1).max(60)).min(1),
   active: z.boolean().optional(),
-  masked_fields: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  masked_fields: z.array(z.string().trim().min(1).max(120)).optional(),
   reason,
 }).strict();
 
@@ -137,13 +137,13 @@ export const integrationLinkPoliciesPutSchema = z.object({
   dlq: z.object({
     requeue: z.enum(["never", "interval"]).optional(),
     interval_hours: z.number().int().min(1).max(720).optional(),
-    cap: z.number().int().min(0).max(10).optional(),
+    cap: z.number().int().min(0).optional(),
   }).strict().nullable().optional(),
   circuit: circuitSettingsSchema.partial().strict().nullable().optional(),
   idempotency_required: z.boolean().optional(),
   provenance_enabled: z.boolean().optional(),
   conflict_policy: z.enum(["queue", "erp_wins", "system_wins", "newest_wins"]).optional(),
-  mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_list: z.array(z.string().trim().min(1).max(120)).optional(),
   mask_mode: z.enum(["drop", "hash"]).optional(),
   reason,
 }).strict();
@@ -153,7 +153,7 @@ export const integrationReconcileSchema = z.object({
   rows: z.array(z.object({
     ref: z.string().min(1).max(200),
     fields: z.record(z.string(), z.unknown()).optional(),
-  }).strict()).min(1).max(5000),
+  }).strict()).min(1),
   reason,
 }).strict();
 
@@ -171,7 +171,7 @@ export const connectorBody = z.object({
   label_en: z.string().trim().min(1).max(80),
   label_ar: z.string().trim().min(1).max(80),
   category: z.enum(['erp', 'tracker', 'messaging', 'calendar', 'schedule', 'identity', 'signing', 'release', 'generic']),
-  capabilities: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  capabilities: z.array(z.string().trim().min(1).max(40)).default([]),
   settings_key: z.string().trim().min(1).max(80).nullable().optional(),
   owner_engine: z.string().trim().min(1).max(40).optional(),
   enabled: z.boolean().optional(),

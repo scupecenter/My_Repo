@@ -30,7 +30,7 @@ const saveBody = z
     title: z.string().trim().min(1).max(200),
     question: z.string().trim().min(1).max(2000),
     answer: z.string().min(1).max(50000),
-    sources: z.array(sourceItem).max(200).default([]),
+    sources: z.array(sourceItem).default([]),
     ai_call_id: z.string().uuid().nullish(),
   })
   .strict();

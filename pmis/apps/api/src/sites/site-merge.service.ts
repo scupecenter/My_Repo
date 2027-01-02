@@ -11,7 +11,7 @@ import { DbService } from '../db/db.service';
 type Json = Record<string, unknown>;
 const uuid = z.string().uuid();
 const choice = z.object({ table: z.enum(['task_instances', 'baseline_entries']), key: z.string().min(1).max(200), choice: z.enum(['keep', 'duplicate', 'progress', 'newest']) }).strict();
-const resolutions = z.array(choice).max(5000);
+const resolutions = z.array(choice);
 const pair = z.object({ keep: uuid, duplicate: uuid, resolutions: z.string().max(400000).optional() }).strict();
 const named = z.string().trim().min(1).max(200);
 const cpair = z.object({ keep: named, duplicate: named }).strict();

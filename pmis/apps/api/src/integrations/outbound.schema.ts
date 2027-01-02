@@ -60,7 +60,7 @@ export const outboundDestinationSchema = z
     secret: z.string().min(16).max(200).optional(),
     events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
     /** Registers a record event applies to; empty means every register. The database checks the keys exist. */
-    registers: z.array(z.string().trim().min(1).max(80)).max(100).default([]),
+    registers: z.array(z.string().trim().min(1).max(80)).default([]),
     active: z.boolean().default(true),
   })
   .strict();
@@ -79,8 +79,8 @@ export const outboundChannelSchema = z
     /** send to the profile phone of the person a notice is for (whatsapp and sms only); kept when absent */
     to_recipient: z.boolean().optional(),
     templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),
-    max_attempts: z.number().int().min(1).max(8),
-    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(8),
+    max_attempts: z.number().int().min(1),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1),
     version: z.number().int().min(0).optional(),
   })
   .strict();
@@ -105,9 +105,9 @@ export const outboundCustomChannelSchema = z.object({
     payload_template: z.string().min(1).max(2000),
     templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),
     events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
-    max_text: z.number().int().min(1).max(4000).default(1000),
-    max_attempts: z.number().int().min(1).max(8).default(3),
-    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(8).default([1, 5, 30]),
+    max_text: z.number().int().min(1).default(1000),
+    max_attempts: z.number().int().min(1).default(3),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).default([1, 5, 30]),
     headers: z.record(z.string().max(64), z.string().max(200)).optional(),
   }).strict(),
   secret: z.string().min(1).max(500).optional(),

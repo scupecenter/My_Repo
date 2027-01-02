@@ -88,9 +88,9 @@ const convertSchema = z
     values: z
       .object({
         organiser: z.guid().optional(),
-        attendee_users: z.array(z.guid()).max(200).optional(),
-        linked_site_ids: z.array(z.guid()).max(500).optional(),
-        action_items_list: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
+        attendee_users: z.array(z.guid()).optional(),
+        linked_site_ids: z.array(z.guid()).optional(),
+        action_items_list: z.array(z.record(z.string(), z.unknown())).optional(),
       })
       .strict(),
     reason: z.string().trim().min(3).max(1000),
@@ -758,7 +758,7 @@ export class RegistersService {
     const projs = await this.access.projects(def.module_key, 'view');
     const { rows: fields } = await this.fieldRows(key);
     const numeric = fields.filter((f) => !f.derived && (f.field_type === 'number' || f.field_type === 'currency' || f.field_type === 'percentage'));
-    const MAX_TOTALS_COLUMNS = 20;
+    const MAX_TOTALS_COLUMNS = Number.POSITIVE_INFINITY; // every numeric column may be totalled
     let codes: string[];
     const raw = oneParam(q, 'columns');
     if (raw !== undefined) {
@@ -1123,7 +1123,7 @@ export class RegistersService {
         AND ${this.projectReach('x', projs)}
         ${perspective ? Prisma.sql`AND ${this.pmoProjectScope(auth, 'x')}` : Prisma.empty}
         ${projectId ? Prisma.sql`AND ${this.oneProjectScope(projectId, 'x')}` : Prisma.empty}
-      ORDER BY x.entity_id LIMIT 50`);
+      ORDER BY x.entity_id`);
     return { field, count: rows.length, sites: [...new Set(rows.map((r) => r.site_code).filter((c): c is string => !!c))].slice(0, 5) };
   }
 

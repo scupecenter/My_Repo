@@ -7,10 +7,10 @@ const listBody = z.object({
   kind: kindParam,
   q: z.string().max(200).optional(),
   cursor: z.number().int().min(0).default(0),
-  limit: z.number().int().min(1).max(10000).optional(),
+  limit: z.number().int().min(1).optional(),
 });
 const openBody = z.object({
-  items: z.array(z.object({ kind: kindParam, id: z.string().max(64) })).min(1).max(10000),
+  items: z.array(z.object({ kind: kindParam, id: z.string().max(64) })).min(1),
 });
 const aggregateBody = z.object({
   kind: kindParam,

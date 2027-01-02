@@ -41,7 +41,7 @@
     "weak_password": "This password does not meet the policy.",
     "rate_limited": "Too many attempts. Wait a minute and try again.",
     "precondition_required": "Reload and try again.",
-    "too_many_rows": "Too many rows in one request (at most 2000 assignments). Split the selection.",
+    "too_many_rows": "Too many rows for the limit set in Settings. Split the selection or raise the limit.",
     "not_supported": "This option is not supported yet.",
     "invalid": "A value is not valid.",
     "not_found": "Not found.",

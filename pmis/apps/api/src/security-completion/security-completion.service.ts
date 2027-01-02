@@ -35,7 +35,7 @@ const bounceCfgBody = z.object({
   notify_admins: z.boolean(),
   exempt_mandatory: z.boolean(),
   suppression_days: z.number().int().min(0).max(3650),
-  rate_limit_per_minute: z.number().int().min(1).max(10000),
+  rate_limit_per_minute: z.number().int().min(1),
 }).strict();
 const buildGuardBody = z.object({
   reason,
@@ -45,7 +45,7 @@ const buildGuardBody = z.object({
   token_ttl_minutes: z.number().int().min(5).max(30),
   // The only production origins a dispatched build may bake in (exact match,
   // fail closed when empty) and the one repository the build token may touch.
-  server_url_allowlist: z.array(z.string().trim().max(300)).max(20).default([]),
+  server_url_allowlist: z.array(z.string().trim().max(300)).default([]),
   build_repository: z.string().trim().max(140).default(''),
   pat_expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
 }).strict();

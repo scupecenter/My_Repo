@@ -25,7 +25,7 @@ const planSchema = z.object({
   points: z.array(z.object({
     date: z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.'),
     planned_pct: z.number().min(0).max(100).refine(threeDecimals, 'At most 3 decimals.'),
-  }).strict()).min(1).max(120).optional(),
+  }).strict()).min(1).optional(),
   target_date: z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.').optional(),
   start_date: z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.').optional(),
   reason: z.string().trim().min(3).max(1000),

@@ -19,7 +19,7 @@ const settingBody = z.object({
   enabled: z.boolean(),
   invite_ttl_hours: z.number().int().min(1).max(72),
   default_assignment_days: z.number().int().min(1).max(730),
-  max_assignment_days: z.number().int().min(1).max(730),
+  max_assignment_days: z.number().int().min(1),
   reason,
 }).strict();
 const inviteBody = z.object({

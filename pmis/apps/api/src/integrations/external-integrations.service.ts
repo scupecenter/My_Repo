@@ -93,10 +93,10 @@ const configSchema = z.object({
   auth_email: z.string().trim().email().max(320).optional(),
   webhook_enabled: z.boolean().optional(),
   webhook_url: httpsUrl.optional(),
-  webhook_events: z.array(z.enum(['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'])).max(11).optional(),
+  webhook_events: z.array(z.enum(['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'])).optional(),
   webhook_jql: z.string().trim().min(1).max(1000).optional(),
   erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
-  max_items_per_run: z.number().int().min(1).max(500).optional(),
+  max_items_per_run: z.number().int().min(1).optional(),
   // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
   // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
   // unset keeps the original contract (GET /api/v1/items?limit=N, legacy field names, Bearer).
@@ -151,7 +151,7 @@ const configSchema = z.object({
   // Teams Graph (99986) + Google Meet (99989) + Microsoft 365 files (99966): ids are data,
   // secrets live in the sealed secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
   // notify_on overrides the adopted shape with the Teams meeting and Slack decision events added.
-  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'])).max(20).optional(),
+  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'])).optional(),
   message_format: z.enum(['card', 'text']).optional(),
   graph_enabled: z.boolean().optional(),
   tenant_id: z.string().trim().min(1).max(200).optional(),
@@ -194,14 +194,14 @@ const configSchema = z.object({
   auto_link_on_decision: z.boolean().optional(),
   sharing_scope: z.enum(['anonymous', 'organization', 'users']).optional(),
   sharing_type: z.enum(['view', 'edit', 'embed']).optional(),
-  max_upload_mb: z.number().int().min(1).max(100).optional(),
-  file_events: z.array(z.enum(['decision_created', 'document_linked', 'file_uploaded', 'file_shared', 'file_copied'])).max(10).optional(),
+  max_upload_mb: z.number().int().min(1).optional(),
+  file_events: z.array(z.enum(['decision_created', 'document_linked', 'file_uploaded', 'file_shared', 'file_copied'])).optional(),
   // SharePoint/OneDrive libraries, default folders and two-way sync rules (point 22).
   library_name: z.string().trim().min(1).max(200).optional(),
   sync_enabled: z.boolean().optional(),
   sync_delete_propagation: z.boolean().optional(),
   sync_folder: z.string().trim().max(500).optional(),
-  sync_max_items: z.number().int().min(1).max(1000).optional(),
+  sync_max_items: z.number().int().min(1).optional(),
   project_folder_template: z.string().trim().min(1).max(300).optional(),
   record_folder_template: z.string().trim().min(1).max(300).optional(),
   register_folder_template: z.string().trim().min(1).max(300).optional(),
@@ -227,14 +227,14 @@ const scimBody = z.object({
   userName: z.string().trim().min(1).max(320),
   displayName: z.string().trim().max(200).optional(),
   active: z.boolean().default(true),
-  emails: z.array(z.object({ value: z.string().trim().max(320), primary: z.boolean().optional() }).passthrough()).max(10).optional(),
+  emails: z.array(z.object({ value: z.string().trim().max(320), primary: z.boolean().optional() }).passthrough()).optional(),
 }).passthrough();
 const scimPatchBody = z.object({
   Operations: z.array(z.object({
     op: z.string().trim().max(20),
     path: z.string().trim().max(120).optional(),
     value: z.unknown().optional(),
-  }).passthrough()).min(1).max(50),
+  }).passthrough()).min(1),
 }).passthrough();
 /** A SCIM group member as Entra sends it: `{ value: "<user resource id>" }`; a bare string is accepted too. */
 const scimMember = z.union([
@@ -247,7 +247,7 @@ const scimGroupBody = z.object({
   externalId: z.string().trim().min(1).max(512),
   displayName: z.string().trim().min(1).max(200),
   active: z.boolean().default(true),
-  members: z.array(scimMember).max(5000).optional(),
+  members: z.array(scimMember).optional(),
 }).passthrough();
 /** Group PATCH carries the same Operations envelope as user PATCH: one schema, no copy. */
 const scimGroupPatchBody = scimPatchBody;
@@ -260,7 +260,7 @@ const envelopeBody = z.object({
     name: z.string().trim().min(1).max(200),
     email: z.string().trim().email().max(320),
     role: z.string().trim().max(60).optional(),
-  }).strict()).min(1).max(20),
+  }).strict()).min(1),
   reason,
 }).strict();
 const linkFields = {
@@ -292,7 +292,7 @@ const jiraImportBody = z.object({
   mode: z.enum(['preview', 'apply']).default('apply'),
   // One explicit confirmation for the writing door: apply without it writes nothing.
   confirm: z.boolean().default(false),
-  rows: z.array(z.unknown()).min(1).max(500),
+  rows: z.array(z.unknown()).min(1),
   reason,
 }).strict();
 const releaseBody = z.object({
@@ -382,7 +382,7 @@ const zoomMeetingBody = z.object({
     email: z.string().trim().email().max(320),
     name: z.string().trim().max(200).default(''),
     role: z.enum(['organizer', 'required', 'optional']).default('required'),
-  }).strict()).max(200).default([]),
+  }).strict()).default([]),
   reason,
 }).strict();
 

@@ -21,7 +21,7 @@ import { askCapabilityGateRefusal } from "./ai-governance";
 const askBody = z
   .object({
     question: z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS),
-    records: z.array(z.object({ kind: kindParam, id: z.string().max(64) }).strict()).min(1).max(10000).optional(),
+    records: z.array(z.object({ kind: kindParam, id: z.string().max(64) }).strict()).min(1).optional(),
     /** 9734: continue an ask session (ITEM-ASK-MEMORY); without it the ask is stateless, exactly as before. */
     session_id: z.string().uuid().optional(),
     /** 9735: rank candidates through the semantic index first; every hit is re-read as the caller before it joins the prompt. */

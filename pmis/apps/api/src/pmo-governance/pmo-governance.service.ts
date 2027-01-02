@@ -19,43 +19,43 @@ const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({ reason, enabled: z.boolean(), discount_rate_pct: z.number().min(0).max(50),
   cost_of_delay_per_week_pct: z.number().min(0).max(20), readiness_require_all: z.boolean(),
   workforce: z.object({ horizon_periods: z.number().int().min(1).max(24), target_utilisation_pct: z.number().min(1).max(100),
-    overload_pct: z.number().min(50).max(200), contractor_share_cap_pct: z.number().min(0).max(100), succession_cover_min: z.number().int().min(0).max(5) }).strict(),
+    overload_pct: z.number().min(50).max(200), contractor_share_cap_pct: z.number().min(0), succession_cover_min: z.number().int().min(0).max(5) }).strict(),
   reprioritization: z.object({ require_human_approval: z.boolean(), min_score_delta: z.number().min(0).max(100) }).strict(),
   business_case: z.object({ leakage_warn_pct: z.number().min(0).max(100), pir_due_days: z.number().int().min(1).max(1095) }).strict(),
   authority_matrix: z.object({ enabled: z.boolean(), rows: z.array(z.object({
-    kind: z.enum(AUTHORITY_DECISION_KINDS), approver_roles: z.array(z.string().trim().min(1).max(60)).max(20),
-    recommender_roles: z.array(z.string().trim().min(1).max(60)).max(20), notify_roles: z.array(z.string().trim().min(1).max(60)).max(20),
+    kind: z.enum(AUTHORITY_DECISION_KINDS), approver_roles: z.array(z.string().trim().min(1).max(60)),
+    recommender_roles: z.array(z.string().trim().min(1).max(60)), notify_roles: z.array(z.string().trim().min(1).max(60)),
     max_amount: z.number().min(0).nullable(), currency: z.string().trim().regex(/^[A-Z]{3}$/).nullable(),
-    max_schedule_days: z.number().min(0).max(3650).nullable(), tolerance_pct: z.number().min(0).max(100),
-    always_committee: z.boolean() }).strict()).max(30) }).strict().optional() }).strict();
+    max_schedule_days: z.number().min(0).nullable(), tolerance_pct: z.number().min(0).max(100),
+    always_committee: z.boolean() }).strict()) }).strict().optional() }).strict();
 const cashflow = z.object({ period: z.number().int().min(0).max(50), amount: z.number() }).strict();
 const businessCaseBody = z.object({ reason, code: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),
   title_ar: z.string().trim().max(200).nullable().optional(), project_id: uuid.nullable().optional(), goal_id: uuid.nullable().optional(),
   funding_source_id: uuid.nullable().optional(), currency: z.string().trim().regex(/^[A-Z]{3}$/).default("LYD"),
-  cashflows: z.array(cashflow).max(100).default([]), planned_benefit: z.number().min(0).default(0), realized_benefit: z.number().min(0).default(0),
+  cashflows: z.array(cashflow).default([]), planned_benefit: z.number().min(0).default(0), realized_benefit: z.number().min(0).default(0),
   planned_cost: z.number().min(0).default(0), actual_cost: z.number().min(0).default(0), weekly_benefit: z.number().min(0).default(0),
   delay_weeks: z.number().min(0).max(520).default(0), completed_on: z.string().date().nullable().optional(),
   pir_completed_on: z.string().date().nullable().optional() }).strict();
 const readinessBody = z.object({ reason, project_id: uuid.nullable().optional(), site_id: uuid.nullable().optional(),
   subject_key: z.string().trim().min(1).max(120), checks: z.object({ grid_power: z.boolean().optional(), optical_fiber: z.boolean().optional(),
     materials: z.boolean().optional(), permits: z.boolean().optional() }).strict(),
-  evidence_links: z.array(z.string().trim().min(1).max(500)).max(50).default([]) }).strict();
+  evidence_links: z.array(z.string().trim().min(1).max(500)).default([]) }).strict();
 const assuranceBody = z.object({ reason, gate_key: z.string().trim().min(1).max(80), criterion_key: z.string().trim().min(1).max(80),
   project_id: uuid.nullable().optional(), submitted_by: uuid, assured_by: uuid.nullable().optional(), assured_at: z.string().date().nullable().optional(),
   outcome: z.enum(["assured", "assured_with_conditions", "not_assured"]).nullable().optional(), conditions: z.string().trim().max(2000).nullable().optional() }).strict();
 const decisionBody = z.object({ reason, kind: z.enum(["gate", "waiver", "reprioritization", "investment", "other"]),
   subject_key: z.string().trim().min(1).max(120), project_id: uuid.nullable().optional(),
   outcome: z.enum(["approved", "approved_with_conditions", "rejected", "deferred"]), rationale: z.string().trim().min(10).max(4000),
-  evidence_links: z.array(z.string().trim().min(1).max(500)).max(50).default([]), conditions: z.string().trim().max(2000).nullable().optional(),
+  evidence_links: z.array(z.string().trim().min(1).max(500)).default([]), conditions: z.string().trim().max(2000).nullable().optional(),
   amount: z.number().min(0).nullable().optional(), currency: z.string().trim().regex(/^[A-Z]{3}$/).nullable().optional(),
   schedule_delta_days: z.number().min(0).max(3650).nullable().optional() }).strict();
 const workforceBody = z.object({ reason, scenario: z.string().trim().min(1).max(60).default("base"), rows: z.array(z.object({
   skill: z.string().trim().min(1).max(80), period: z.string().regex(/^\d{4}-\d{2}$/), demand_fte: z.number().min(0), supply_fte: z.number().min(0),
   contractor_fte: z.number().min(0), skill_level: z.number().min(0).max(5).nullable().optional(), required_level: z.number().min(0).max(5).nullable().optional(),
-  successors: z.number().int().min(0).nullable().optional(), critical_roles: z.number().int().min(0).nullable().optional() }).strict()).max(500) }).strict();
+  successors: z.number().int().min(0).nullable().optional(), critical_roles: z.number().int().min(0).nullable().optional() }).strict()) }).strict();
 const reprioritizeBody = z.object({ reason, trigger: z.enum(["funding", "risk", "strategy"]), candidates: z.array(z.object({
   project_key: z.string().trim().min(1).max(120), current_rank: z.number().int().min(1), value_score: z.number().min(0).max(100),
-  risk_score: z.number().min(0).max(100), strategy_score: z.number().min(0).max(100), funding_available: z.boolean() }).strict()).min(1).max(500) }).strict();
+  risk_score: z.number().min(0).max(100), strategy_score: z.number().min(0).max(100), funding_available: z.boolean() }).strict()).min(1) }).strict();
 type GovernanceSettings = Omit<z.infer<typeof settingsBody>, "reason">;
 interface BusinessCaseRow extends BusinessCaseInput {
   cashflows?: Cashflow[]; weekly_benefit?: number; delay_weeks?: number;
@@ -145,7 +145,7 @@ export class PmoGovernanceService {
   }
   async appraiseOnly(auth: AuthContext, raw: unknown) {
     await this.access.requireModuleView(auth, "dashboard"); const cfg = await this.requireEnabled();
-    const b = parse(z.object({ cashflows: z.array(cashflow).max(100), weekly_benefit: z.number().min(0).default(0), delay_weeks: z.number().min(0).default(0) }).strict(), raw);
+    const b = parse(z.object({ cashflows: z.array(cashflow), weekly_benefit: z.number().min(0).default(0), delay_weeks: z.number().min(0).default(0) }).strict(), raw);
     return appraise(b.cashflows, cfg.discount_rate_pct, b.weekly_benefit, b.delay_weeks);
   }
   async listReadiness(auth: AuthContext) {

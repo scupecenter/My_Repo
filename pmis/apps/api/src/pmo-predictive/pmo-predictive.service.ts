@@ -18,7 +18,7 @@ const settingsBody = z.object({ reason, enabled: z.boolean(), forecast_weeks: z.
   health_weights: z.object({ spi: z.number().min(0).max(100), cpi: z.number().min(0).max(100).optional(), risk_exposure: z.number().min(0).max(100),
     overdue_responses: z.number().min(0).max(100), exceptions: z.number().min(0).max(100), freshness: z.number().min(0).max(100) }).strict(),
   control_tower: z.object({ ack_sla_hours: z.number().min(1).max(720), escalation_sla_hours: z.number().min(1).max(2160),
-    max_escalation_level: z.number().int().min(0).max(10), notify_channels: z.array(z.enum(["in_app", "email", "sms", "whatsapp"])).max(4) }).strict() }).strict();
+    max_escalation_level: z.number().int().min(0), notify_channels: z.array(z.enum(["in_app", "email", "sms", "whatsapp"])) }).strict() }).strict();
 const exceptionBody = z.object({ reason, subject_key: z.string().trim().min(1).max(120), title_en: z.string().trim().min(1).max(200),
   title_ar: z.string().trim().max(200).nullable().optional(), owner: z.string().trim().max(200).nullable().optional(),
   severity: z.enum(["low", "medium", "high", "critical"]).default("medium"), project_id: z.string().uuid().nullable().optional(),

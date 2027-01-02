@@ -21,7 +21,7 @@ const loopTestBody = z.object({ reason: z.string().trim().min(3).max(2000) }).st
 const loopSetBody = z.object({ is_active: z.boolean(), ...registrySaveTail }).strict();
 
 const saveBody = z.object({
-  jobs: z.array(z.object({ code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), is_active: z.boolean() }).strip()).max(100),
+  jobs: z.array(z.object({ code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), is_active: z.boolean() }).strip()),
   ...registrySaveTail,
 }).strict();
 

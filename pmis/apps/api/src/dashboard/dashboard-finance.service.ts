@@ -9,7 +9,7 @@ import { StepUpSettingService } from "./versioned-setting.service";
 const putBody = z
   .object({
     enabled: z.boolean(),
-    role_codes: z.array(z.string().min(1).max(60)).max(60),
+    role_codes: z.array(z.string().min(1).max(60)),
     reason: z.string().trim().min(3).max(1000),
   })
   .strict();

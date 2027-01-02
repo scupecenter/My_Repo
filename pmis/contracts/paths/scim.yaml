@@ -231,7 +231,6 @@
                 Operations:
                   type: array
                   minItems: 1
-                  maxItems: 50
                   items:
                     type: object
                     required: [op]
@@ -247,7 +246,6 @@
                 Operations:
                   type: array
                   minItems: 1
-                  maxItems: 50
                   items:
                     type: object
                     required: [op]

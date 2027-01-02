@@ -13,13 +13,13 @@ import { UsersService } from '../users/users.service';
 
 const GUESTS_PER_MINUTE = 10;
 const reason = z.string().trim().min(3).max(900);
-const putBody = z.object({ enabled: z.boolean(), max_days: z.number().int().min(1).max(365), default_days: z.number().int().min(1).max(365), reason }).strict();
+const putBody = z.object({ enabled: z.boolean(), max_days: z.number().int().min(1), default_days: z.number().int().min(1).max(365), reason }).strict();
 const createBody = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   display_name: z.string().trim().min(1).max(200),
   note: z.string().trim().max(500).optional(),
-  regions: z.array(z.number().int().min(1)).min(1).max(100),
-  modules: z.array(z.string().regex(/^[a-z_]{1,40}$/)).min(1).max(40),
+  regions: z.array(z.number().int().min(1)).min(1),
+  modules: z.array(z.string().regex(/^[a-z_]{1,40}$/)).min(1),
   expires_at: z.iso.datetime({ offset: true }).optional(),
   days: z.number().int().min(1).max(365).optional(),
   temporary_password: z.string().max(1024).optional(),

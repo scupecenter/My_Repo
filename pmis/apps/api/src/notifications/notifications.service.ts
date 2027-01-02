@@ -35,7 +35,7 @@ const KINDS = new Set([
 const weightMap = z.record(z.string().min(1).max(80), z.number().int().min(-100).max(100));
 const intelligenceSettingsBody = z.object({
   enabled: z.boolean(),
-  fatigue_cap_per_day: z.number().int().min(1).max(10000),
+  fatigue_cap_per_day: z.number().int().min(1),
   collapse_window_minutes: z.number().int().min(1).max(10080),
   urgent_score_floor: z.number().int().min(0).max(100),
   kind_weights: z.record(z.string().min(1).max(80), z.number().int().min(0).max(100)),
@@ -47,7 +47,7 @@ const intelligenceSettingsBody = z.object({
   quiet_start_hour: z.number().int().min(0).max(23).optional(),
   quiet_end_hour: z.number().int().min(0).max(23).optional(),
   send_step_minutes: z.number().int().min(1).max(1440).optional(),
-  max_defer_hours: z.number().int().min(0).max(168).optional(),
+  max_defer_hours: z.number().int().min(0).optional(),
   conflict_notify_owner: z.boolean().optional(),
   conflict_dedupe_window_hours: z.number().int().min(1).max(720).optional(),
   reason: z.string().trim().min(3).max(1000),
@@ -62,8 +62,8 @@ const conflictResolutionBody = z.object({
     field: z.string().trim().min(1).max(120),
     choice: z.enum(['mine', 'theirs', 'merge']),
     attachment: z.boolean().optional(),
-  }).strict()).min(1).max(200),
-  recovered_fields: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  }).strict()).min(1),
+  recovered_fields: z.array(z.string().trim().min(1).max(120)).optional(),
   keep_both: z.boolean().optional(),
   link: z.string().trim().max(500).nullable().optional(),
 }).strict();
@@ -127,7 +127,7 @@ const stakeholderSchema = z.object({
   group: z.string().trim().min(1).max(120),
   influence: z.number().min(0).max(5).nullable(),
   interest: z.number().min(0).max(5).nullable(),
-  channels: z.array(z.string().max(40)).max(8).optional(),
+  channels: z.array(z.string().max(40)).optional(),
   language: z.enum(['ar', 'en']).optional(),
   owner_id: z.string().max(200).optional(),
   last_contact_at: z.string().datetime({ offset: true }).nullable().optional(),
@@ -247,7 +247,7 @@ export class NotificationsService {
       FROM notifications n LEFT JOIN task_instances ti ON ti.id = n.task_id
       WHERE n.user_id = ${auth.user.id}::uuid AND n.channel = 'in_app'
         AND (n.snoozed_until IS NULL OR n.snoozed_until <= now()) AND ${seen}
-      ORDER BY n.created_at DESC, n.id DESC LIMIT 500`);
+      ORDER BY n.created_at DESC, n.id DESC`);
     const items: IntelligenceItem[] = inbox.map((r) => ({
       id: r.id, kind: KINDS.has(r.kind) ? r.kind : 'system', title: r.title, link: r.link,
       created_at: new Date(r.created_at).toISOString(),
@@ -315,15 +315,15 @@ export class NotificationsService {
     const quadrant = z.enum(['manage_closely', 'keep_satisfied', 'keep_informed', 'monitor']);
     const b = parse(z.object({
       enabled: z.boolean(),
-      channels: z.array(z.string().max(40)).min(1).max(8),
+      channels: z.array(z.string().max(40)).min(1),
       cadence_days: z.object({
         manage_closely: z.number().int().min(1).max(365), keep_satisfied: z.number().int().min(1).max(365),
         keep_informed: z.number().int().min(1).max(365), monitor: z.number().int().min(1).max(365),
       }).strict(),
-      ack_required_quadrants: z.array(quadrant).max(4),
+      ack_required_quadrants: z.array(quadrant),
       escalation_sla_hours: z.number().int().min(1).max(720),
       quiet_hours_respected: z.boolean(),
-      fatigue_cap_per_day: z.number().int().min(1).max(1000),
+      fatigue_cap_per_day: z.number().int().min(1),
       connect_thread_enabled: z.boolean(),
       ask_context_enabled: z.boolean(),
       mobile_enabled: z.boolean(),
@@ -363,10 +363,10 @@ export class NotificationsService {
         decision_ref: z.string().trim().max(200).optional(),
         critical: z.boolean().optional(),
         elapsed_hours: z.number().min(0).max(100000).optional(),
-        sent_keys: z.array(z.string().max(400)).max(2000).optional(),
-        acknowledged_ids: z.array(z.string().max(200)).max(2000).optional(),
+        sent_keys: z.array(z.string().max(400)).optional(),
+        acknowledged_ids: z.array(z.string().max(200)).optional(),
       }).strict(),
-      stakeholders: z.array(stakeholderSchema).min(1).max(1000),
+      stakeholders: z.array(stakeholderSchema).min(1),
       title: z.string().trim().max(300).optional(),
       body: z.string().trim().max(4000).optional(),
       link: z.string().trim().max(500).optional(),
@@ -424,16 +424,16 @@ export class NotificationsService {
       plc_stage_ref: z.string().trim().max(200).nullable().optional(),
       plc_gate_ref: z.string().trim().max(200).nullable().optional(),
       plan_owner_id: z.string().trim().max(200).nullable().optional(),
-      stakeholders: z.array(stakeholderSchema).max(1000),
-      channels: z.array(z.string().trim().min(1).max(40)).max(8),
-      events: z.array(z.enum(INITIATION_COMMUNICATION_EVENTS)).max(8),
+      stakeholders: z.array(stakeholderSchema),
+      channels: z.array(z.string().trim().min(1).max(40)),
+      events: z.array(z.enum(INITIATION_COMMUNICATION_EVENTS)),
       audiences: z.array(z.object({
         role: z.enum(COMMUNICATION_ROLES),
-        user_ids: z.array(z.string().trim().min(1).max(200)).max(200),
+        user_ids: z.array(z.string().trim().min(1).max(200)),
         lead_user_id: z.string().trim().max(200).nullable().optional(),
         deputy_user_id: z.string().trim().max(200).nullable().optional(),
         lead_available: z.boolean().optional(),
-      }).strict()).max(20).optional(),
+      }).strict()).optional(),
       pmo_mode: z.enum(['controlling', 'directive']).optional(),
       directive_activated_by_admin: z.boolean().optional(),
     }).strict(), raw);

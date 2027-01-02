@@ -15,7 +15,7 @@ const reason = z.string().trim().min(3).max(1000);
 const putBody = z.object({
   mode: z.enum(['off', 'check_only', 'manual_approve', 'auto_in_window']),
   feed_url: z.string().trim().max(500),
-  maintenance_window: z.object({ days: z.array(z.number().int().min(0).max(6)).max(7), start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }).strict(),
+  maintenance_window: z.object({ days: z.array(z.number().int().min(0).max(6)), start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }).strict(),
   require_backup: z.boolean(),
   allow_airgapped_import: z.boolean(),
   signing_public_key: z.string().trim().max(4000),

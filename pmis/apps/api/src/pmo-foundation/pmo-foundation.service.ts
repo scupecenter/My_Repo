@@ -224,7 +224,7 @@ export class PmoFoundationService extends PmoJsonDoorService {
       trailing_weeks: z.number().min(0).optional(), horizon_weeks: z.number().min(0).optional(),
       total_cost: z.number().min(0).nullable().optional(),
       goals: z.array(z.object({ investments: z.number().int().min(0), funding_sources: z.number().int().min(0),
-        benefits: z.number().int().min(0), projects: z.number().int().min(0) }).strict()).max(1000).optional(),
+        benefits: z.number().int().min(0), projects: z.number().int().min(0) }).strict()).optional(),
     }).strict(), raw);
     return {
       ...(b.scope_complete !== undefined && b.scope_in_scope !== undefined

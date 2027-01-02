@@ -26,8 +26,8 @@ export const marketplaceReleasePostSchema = z.object({
   scan_status: z.enum(['scan_pending', 'scan_pass', 'scan_fail']),
   scan_result: z.string().max(1000).nullish(),
   scanned_at: z.string().datetime().nullish(),
-  depends_on: z.array(z.string()).max(50).nullish(),
-  conflicts: z.array(z.string()).max(50).nullish(),
+  depends_on: z.array(z.string()).nullish(),
+  conflicts: z.array(z.string()).nullish(),
   settings_snapshot: z.record(z.string(), z.unknown()).nullish(),
   reason: z.string().min(3).max(1000),
 }).strict();

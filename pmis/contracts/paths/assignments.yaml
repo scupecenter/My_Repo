@@ -114,7 +114,6 @@
                 items:
                   type: array
                   minItems: 1
-                  maxItems: 500
                   items: { $ref: '#/components/schemas/VersionedRef' }
                 patch: { $ref: '#/components/schemas/AssignmentPatch' }
                 reason: { $ref: '#/components/schemas/Reason' }
@@ -158,7 +157,6 @@
                 items:
                   type: array
                   minItems: 1
-                  maxItems: 500
                   items: { $ref: '#/components/schemas/VersionedRef' }
                 valid_to: { type: string, format: date-time }
                 reason: { $ref: '#/components/schemas/Reason' }
@@ -200,7 +198,6 @@
                 to_user_ids:
                   type: array
                   minItems: 1
-                  maxItems: 200
                   items: { type: string, format: uuid }
                 mode: { type: string, enum: [add, replace] }
                 reason: { $ref: '#/components/schemas/Reason' }

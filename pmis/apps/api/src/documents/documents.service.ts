@@ -202,7 +202,7 @@ const photoBody = z.object({
   update_id: z.string().uuid().optional(), site_id: z.string().uuid(),
 }).passthrough();
 const addSlotBody = z.object({ doc_code: z.string().min(1).max(40), candidate_label: z.string().trim().max(100).nullable().optional() }).strict();
-const suggestBody = z.object({ file_names: z.array(z.string().max(255)).min(1).max(50) }).strict();
+const suggestBody = z.object({ file_names: z.array(z.string().max(255)).min(1) }).strict();
 
 @Injectable()
 export class DocumentsService {

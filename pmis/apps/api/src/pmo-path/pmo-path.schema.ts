@@ -132,7 +132,7 @@ export const pmoPathSettingsPutSchema = z
   .object({
     reason,
     demand: pmoPathSection({
-      intake_max_open_per_site: z.number().int().min(1).max(50),
+      intake_max_open_per_site: z.number().int().min(1),
       auto_create: z.boolean(),
       dedup_window_days: z.number().int().min(0).max(365),
     }),
@@ -181,8 +181,8 @@ const plcStageSchema = z.object({
   code: z.string().trim().regex(/^[a-z][a-z0-9_]{1,60}$/),
   nameEn: z.string().trim().min(1).max(200),
   nameAr: z.string().trim().min(1).max(200),
-  entryEvidence: z.array(z.string().trim().min(1).max(100)).max(32),
-  exitEvidence: z.array(z.string().trim().min(1).max(100)).max(32),
+  entryEvidence: z.array(z.string().trim().min(1).max(100)),
+  exitEvidence: z.array(z.string().trim().min(1).max(100)),
   gateKey: z.string().trim().min(1).max(100),
   ownerRole: z.string().trim().min(1).max(100),
   mandatory: z.boolean(),
@@ -204,7 +204,7 @@ export const plcTemplatePreviewSchema = z.object({
   concept_checks: z.array(z.object({
     kind: z.string().trim().min(1).max(60),
     used_as: z.string().trim().min(1).max(60),
-  }).strict()).max(16).optional(),
+  }).strict()).optional(),
   version_edit: z.object({
     current_version: z.number().int().min(1),
     current_state: z.enum(["draft", "in_review", "approved_unpublished", "published", "suspended_for_new", "archived"]),
@@ -231,16 +231,16 @@ export const plcProjectCopyPreviewSchema = z.object({
     code: z.string().trim().min(1).max(100),
     version: z.number().int().min(1),
     status: z.enum(["draft", "published", "retired"]),
-    stages: z.array(plcStageSchema).min(1).max(64),
+    stages: z.array(plcStageSchema).min(1),
   }).strict(),
-  copy_stages: z.array(plcStageSchema).min(1).max(64).optional(),
+  copy_stages: z.array(plcStageSchema).min(1).optional(),
   customisation: z.object({
     before_approval: z.boolean(),
     explicitly_permitted: z.boolean(),
-    adds_optional: z.array(z.string().trim().min(1).max(100)).max(64),
-    disables_optional: z.array(z.string().trim().min(1).max(100)).max(64),
+    adds_optional: z.array(z.string().trim().min(1).max(100)),
+    disables_optional: z.array(z.string().trim().min(1).max(100)),
     reorders: z.boolean(),
-    removes_mandatory: z.array(z.string().trim().min(1).max(100)).max(64),
+    removes_mandatory: z.array(z.string().trim().min(1).max(100)),
     quorum: z.number().min(0).max(1000),
     quorum_floor: z.number().min(0).max(1000),
     tolerance_cap: z.number().min(0),
@@ -256,8 +256,8 @@ export const plcProjectCopyPreviewSchema = z.object({
       value: z.unknown(),
       locked: z.boolean().optional(),
       precedence: z.number().int().min(0).max(1000).optional(),
-    }).strict()).min(1).max(16),
-  }).strict()).max(32),
+    }).strict()).min(1),
+  }).strict()),
   submitted_by: uuidSchema,
   submitted_at: z.string().trim().min(10).max(40),
   migration: z.object({
@@ -266,8 +266,8 @@ export const plcProjectCopyPreviewSchema = z.object({
     element_mapping: z.array(z.object({
       from: z.string().trim().min(1).max(100),
       to: z.string().trim().min(1).max(100),
-    }).strict()).max(256),
-    unmapped_elements: z.array(z.string().trim().min(1).max(100)).max(256),
+    }).strict()),
+    unmapped_elements: z.array(z.string().trim().min(1).max(100)),
     previous_version_retained: z.boolean(),
     revalidated: z.boolean(),
   }).strict().optional(),
@@ -279,7 +279,7 @@ export const plcProjectCopyPreviewSchema = z.object({
     progress_differs_within_stage: z.boolean(),
     settings_allow_divergent_progress: z.boolean(),
     gates_respected: z.boolean(),
-  }).strict()).max(256).optional(),
+  }).strict()).optional(),
 }).strict();
 
 /** Approval of the PLC project copy (migration 12416): the preview body plus the approval reason. The Site Hub definition is never in the body: the server reads the live ui.features site_hub names, pins them into the copy and stores the pin; the approver is the signed-in actor, never a body field. */
@@ -292,7 +292,7 @@ export const plcProjectCopyApproveSchema = plcProjectCopyPreviewSchema.extend({
    field is accepted, so none can be forged; the caller right is
    read live. Ids inside a plan are plan subjects, never authority. */
 const plcStr = z.string().trim().min(1).max(200);
-const plcStrs = z.array(plcStr).max(128);
+const plcStrs = z.array(plcStr);
 
 export const plcAutomationEventPreviewSchema = z.object({
   transition: z.object({
@@ -304,7 +304,7 @@ export const plcAutomationEventPreviewSchema = z.object({
     actorId: uuidSchema,
     reason: z.string().trim().min(1).max(500),
     occurredAt: z.string().trim().min(1).max(64),
-    recipientIds: z.array(uuidSchema).min(1).max(128),
+    recipientIds: z.array(uuidSchema).min(1),
     correlationId: plcStr.optional(),
     causationId: plcStr.optional(),
     kind: plcStr.optional(),
@@ -317,8 +317,8 @@ export const plcAutomationEventPreviewSchema = z.object({
       source: plcStr.optional(),
       event: plcStr.optional(),
     }).strict(),
-    actions: z.array(z.object({ type: plcStr }).strict()).max(32),
-  }).strict()).max(128).optional(),
+    actions: z.array(z.object({ type: plcStr }).strict()),
+  }).strict()).optional(),
   seenOccurrenceKeys: plcStrs.optional(),
   compensation: z.object({
     originalDecisionId: uuidSchema,
@@ -330,10 +330,10 @@ export const plcAutomationEventPreviewSchema = z.object({
 
 export const plcAutomationTriggerPlanSchema = z.object({
   operation: z.enum(["rule_graph", "draft", "submit_decision", "milestone_task", "tolerance", "version_revocation", "sync", "ai"]),
-  rules: z.array(z.object({ ruleId: plcStr, emitsEvent: plcStr, listensTo: plcStr }).strict()).max(256).optional(),
+  rules: z.array(z.object({ ruleId: plcStr, emitsEvent: plcStr, listensTo: plcStr }).strict()).optional(),
   causationDepth: z.number().int().min(0).max(1000).optional(),
   maxDepth: z.number().int().min(0).max(1000).optional(),
-  events: z.array(z.object({ id: plcStr, critical: z.boolean(), groupKey: plcStr }).strict()).max(256).optional(),
+  events: z.array(z.object({ id: plcStr, critical: z.boolean(), groupKey: plcStr }).strict()).optional(),
   templateStageCodes: plcStrs.optional(),
   gaps: plcStrs.optional(),
   submit: z.boolean().optional(),
@@ -381,7 +381,7 @@ export const plcAutomationPlanSchema = z.object({
     value: z.unknown(),
     source: plcStr,
     confidence: z.number().min(0).max(1),
-  }).strict()).max(256).optional(),
+  }).strict()).optional(),
   contradictions: plcStrs.optional(),
   sourceConflicts: plcStrs.optional(),
   gaps: plcStrs.optional(),
@@ -408,7 +408,7 @@ export const plcAutomationPlanSchema = z.object({
   ownerId: plcStr.optional(),
   slaHours: z.number().positive().max(100000).optional(),
   seenRootEventIds: plcStrs.optional(),
-  signals: z.array(z.enum(["delay", "effort", "cost", "duration", "risk", "dependency", "repeated_pattern"])).max(32).optional(),
+  signals: z.array(z.enum(["delay", "effort", "cost", "duration", "risk", "dependency", "repeated_pattern"])).optional(),
   changeBaseline: z.boolean().optional(),
   silentDecision: z.boolean().optional(),
   scenarios: z.array(z.object({
@@ -417,7 +417,7 @@ export const plcAutomationPlanSchema = z.object({
     capacityOk: z.boolean(),
     skillOk: z.boolean(),
     hardConstraintHit: z.boolean().optional(),
-  }).strict()).max(64).optional(),
+  }).strict()).optional(),
   executeScenarioId: plcStr.optional(),
   permissionOk: z.boolean().optional(),
   rollbackReady: z.boolean().optional(),
@@ -461,7 +461,7 @@ export const plcRelationsPlanSchema = z.object({
   canGenerate: z.boolean().optional(),
   canViewResult: z.boolean().optional(),
   canExport: z.boolean().optional(),
-  hits: z.array(z.object({ id: plcStr, authorized: z.boolean(), tombstoned: z.boolean() }).strict()).max(512).optional(),
+  hits: z.array(z.object({ id: plcStr, authorized: z.boolean(), tombstoned: z.boolean() }).strict()).optional(),
   recipientId: plcStr.optional(),
   rootEventId: plcStr.optional(),
   channel: plcStr.optional(),
@@ -482,7 +482,7 @@ export const plcRelationsPlanSchema = z.object({
   pinnedVersion: z.number().int().min(1).max(100000).optional(),
   relationType: plcStr.optional(),
   requesterAuthorized: z.boolean().optional(),
-  claims: z.array(z.object({ text: z.string().trim().min(1).max(2000), sourceRef: plcStr.optional() }).strict()).max(128).optional(),
+  claims: z.array(z.object({ text: z.string().trim().min(1).max(2000), sourceRef: plcStr.optional() }).strict()).optional(),
   deviceId: plcStr.optional(),
   userId: plcStr.optional(),
   baseVersion: z.number().int().min(0).max(100000).optional(),
@@ -491,7 +491,7 @@ export const plcRelationsPlanSchema = z.object({
   signatureValid: z.boolean().optional(),
   targetApproved: z.boolean().optional(),
   writeBack: z.boolean().optional(),
-  edges: z.array(z.object({ from: plcStr, to: plcStr }).strict()).max(512).optional(),
+  edges: z.array(z.object({ from: plcStr, to: plcStr }).strict()).optional(),
   baselineFrozen: z.boolean().optional(),
   editBaseline: z.boolean().optional(),
   activeVersionsForPurpose: z.number().int().min(0).max(1000).optional(),
@@ -500,7 +500,7 @@ export const plcRelationsPlanSchema = z.object({
   legalHold: z.boolean().optional(),
   deleteRecord: z.boolean().optional(),
   contractValue: z.number().min(0).optional(),
-  allocations: z.array(z.number().min(0)).max(512).optional(),
+  allocations: z.array(z.number().min(0)).optional(),
   closed: z.boolean().optional(),
   newCommitment: z.boolean().optional(),
   budget: z.number().min(0).optional(),
@@ -538,7 +538,7 @@ const plcRequirementTraceSchema = z.object({
   version: z.number().int().min(1).max(100000), approved: z.boolean(),
   approvalDecisionId: plcStr.optional(), stageCode: plcStr.optional(),
   gateKey: plcStr.optional(), wbsPackageCode: plcStr.optional(),
-  taskIds: plcStrs.optional(), evidence: z.array(plcTraceEvidenceSchema).max(512).optional(),
+  taskIds: plcStrs.optional(), evidence: z.array(plcTraceEvidenceSchema).optional(),
   acceptanceDecision: z.object({
     id: plcStr, requirementVersion: z.number().int().min(1).max(100000),
     verdict: z.enum(["accepted", "accepted_with_conditions", "rejected"]),
@@ -550,7 +550,7 @@ const plcRequirementTraceSchema = z.object({
 export const plcTracePlanSchema = z.object({
   operation: z.enum(["assess_trace", "version_change", "generated_charter", "handover_closure"]),
   trace: plcRequirementTraceSchema.optional(),
-  traces: z.array(plcRequirementTraceSchema).max(512).optional(),
+  traces: z.array(plcRequirementTraceSchema).optional(),
   newVersion: z.number().int().min(1).max(100000).optional(),
   changeRequestId: plcStr.optional(), changeApproved: z.boolean().optional(),
   charter: z.object({
@@ -566,8 +566,8 @@ export const plcTracePlanSchema = z.object({
   projectId: plcStr.optional(),
   operationalGoLive: z.object({ evidenceId: plcStr, date: plcStr, operationsOwnerId: plcStr.optional() }).strict().nullable().optional(),
   technicalAcceptance: z.object({ evidenceId: plcStr, date: plcStr, decisionId: plcStr }).strict().nullable().optional(),
-  openConditions: z.array(z.object({ id: plcStr, ownerId: plcStr, dueAt: plcStr }).strict()).max(512).optional(),
-  liveExceptions: z.array(z.object({ id: plcStr, kind: plcStr, expiresAt: plcStr }).strict()).max(512).optional(),
+  openConditions: z.array(z.object({ id: plcStr, ownerId: plcStr, dueAt: plcStr }).strict()).optional(),
+  liveExceptions: z.array(z.object({ id: plcStr, kind: plcStr, expiresAt: plcStr }).strict()).optional(),
   benefitsFollowUp: z.object({ ownerId: plcStr, reviewDate: plcStr }).strict().nullable().optional(),
   /** Persist the run through the existing plc28 record doors (links,
    * events, audit); requires the real edit grant, checked server-side. */

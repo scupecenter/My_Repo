@@ -1055,19 +1055,16 @@
                   type: boolean
                 stakeholders:
                   type: array
-                  maxItems: 200
                   items:
                     type: object
                     additionalProperties: true
                 communications:
                   type: array
-                  maxItems: 200
                   items:
                     type: object
                     additionalProperties: true
                 configuration_items:
                   type: array
-                  maxItems: 500
                   items:
                     type: object
                     additionalProperties: true
@@ -1142,19 +1139,16 @@
                   type: boolean
                 stakeholders:
                   type: array
-                  maxItems: 200
                   items:
                     type: object
                     additionalProperties: true
                 communications:
                   type: array
-                  maxItems: 200
                   items:
                     type: object
                     additionalProperties: true
                 configuration_items:
                   type: array
-                  maxItems: 500
                   items:
                     type: object
                     additionalProperties: true

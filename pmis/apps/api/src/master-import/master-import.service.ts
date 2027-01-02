@@ -140,7 +140,7 @@ export class MasterImportService extends DoorService {
       guardFallback: 'The file is not accepted.',
       gate: { userId: auth.user.id, source: 'master-import' },
       onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
-      extract: { sheets: ['Master', 'Setting'], maxRow: Math.max(limit('master_import.max_rows') + 10, 2000), maxCol: 400 },
+      extract: { sheets: ['Master', 'Setting'], maxRow: limit('master_import.max_rows') > 0 ? Math.max(limit('master_import.max_rows') + 10, 2000) : 1_048_576, maxCol: 16_384 },
     });
     const wb = new OoxmlWorkbook(extracted.read);
     if (wb.sheetNames.includes(TPL_SHEET)) {
@@ -159,7 +159,7 @@ export class MasterImportService extends DoorService {
           : 'The file has no Master sheet and no readable free-layout table. Send the Site Master.',
         ctx);
     }
-    const master = wb.sheet('Master', limit('master_import.max_rows') + 10);
+    const master = wb.sheet('Master');
     const headers = master ? masterHeaders(master) : [];
     const rows: { row_no: number; cells: Record<string, SheetCell> }[] = [];
     if (master) {
@@ -167,7 +167,6 @@ export class MasterImportService extends DoorService {
         if (n <= 3) continue;
         // a row holds data when one of its cells is typed (the formula rows of an empty Master are skipped)
         if (![...cells.values()].some((c) => !c.f && c.v !== null)) continue;
-        if (rows.length >= limit('master_import.max_rows')) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The Master sheet has more than ${limit('master_import.max_rows')} rows.`, ctx);
         const out: Record<string, SheetCell> = {};
         for (const [L, c] of cells) if (c.v !== null && c.v !== '' && !c.e) out[L] = c;
         rows.push({ row_no: n, cells: out });
@@ -245,7 +244,7 @@ export class MasterImportService extends DoorService {
 
   /** The Project Staff block of the Setting sheet (Name, Role, Region, Status under the title "Project Staff"). */
   private staffRows(wb: OoxmlWorkbook): { row_no: number; name: string | null; role: string | null; region: string | null; status: string | null }[] {
-    const s = wb.sheet('Setting', 2000, 200);
+    const s = wb.sheet('Setting');
     if (!s) return [];
     const title = s.rows.get(1);
     let start: number | null = null;
@@ -263,7 +262,7 @@ export class MasterImportService extends DoorService {
       const row = { row_no: n, name: t(cells.get(L(start))), role: t(cells.get(L(start + 1))), region: t(cells.get(L(start + 2))), status: t(cells.get(L(start + 3))) };
       if (row.name || row.role) out.push(row);
     }
-    return out.sort((a, b) => a.row_no - b.row_no).slice(0, 2000);
+    return out.sort((a, b) => a.row_no - b.row_no);
   }
 
   // ------------------------------------------------------------------ reads
@@ -477,8 +476,8 @@ export class MasterImportService extends DoorService {
       gate: { userId: auth.user.id, source: 'master-import', skipRateLimit: true },
       extract: {
         sheets: registerSheetNames(maps),
-        maxRow: Math.max(...maps.map((m) => m.first_data_row + maxRows + 1), 1),
-        maxCol: 400,
+        maxRow: maxRows > 0 ? Math.max(...maps.map((m) => m.first_data_row + maxRows + 1), 1) : 1_048_576,
+        maxCol: 16_384,
       },
     });
     const wb = new OoxmlWorkbook(extracted.read);
@@ -516,7 +515,7 @@ export class MasterImportService extends DoorService {
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
         d.sham_value AS workspace_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
-      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
+      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const wb = createExcelWorkbook('master-import');

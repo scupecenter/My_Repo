@@ -25,13 +25,13 @@ const stage = z.object({
 }).strict();
 const sod = z.object({
   enabled: z.boolean(),
-  registers: z.array(z.string().trim().min(1).max(60)).max(200)
+  registers: z.array(z.string().trim().min(1).max(60))
     .refine((v) => new Set(v).size === v.length, 'duplicate scope'),
   apply_to_admins: z.boolean(), break_glass_allowed: z.boolean(),
 }).strict();
 const putBody = z.object({
   enabled: z.boolean(), escalate_workdays: z.number().int().min(1).max(365).optional(),
-  stages: z.array(stage).max(200), separation_of_duties: sod.optional(), reason: z.string().trim().min(3).max(1000),
+  stages: z.array(stage), separation_of_duties: sod.optional(), reason: z.string().trim().min(3).max(1000),
 }).strict();
 const WHEN = z.string().refine((v) => !Number.isNaN(Date.parse(v)));
 

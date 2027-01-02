@@ -23,14 +23,14 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.lock_minutes': 15,
   'invitations.enabled': 1,
   'stepup.seconds': 300,
-  'assignments.max_rows': 2000,
-  'import.max_rows': 2000,
-  'master_import.max_rows': 5000,
-  'register_import.max_rows': 5000,
-  'prefill.max_rows': 5000,
-  'prefill.max_sites': 5000,
-  'export.max_rows': 100_000,
-  'idempotency.max_entries': 5000,
+  'assignments.max_rows': 0, // 0 = no limit (no-limit carrier); adjustable in Settings
+  'import.max_rows': 0, // 0 = no limit
+  'master_import.max_rows': 0, // 0 = no limit
+  'register_import.max_rows': 0, // 0 = no limit
+  'prefill.max_rows': 0, // 0 = no limit
+  'prefill.max_sites': 0, // 0 = no limit on sites in a prefilled template (owner rule: no user/site caps)
+  'export.max_rows': 0, // 0 = no limit
+  'idempotency.max_entries': 0, // 0 = no limit (retention hours still apply)
   'idempotency.retention_hours': 24,
   'login.ip_attempts': 10,
   'login.ip_window_seconds': 900,
@@ -55,7 +55,7 @@ export const OPS_LIMIT_DEFAULTS = {
   'upload.heavy_threshold_kb': 1024,
   'upload.heavy_max_concurrent': 8,
   'upload.heavy_memory_budget_mb': 256,
-  'registers.custom_max': 20,
+  'registers.custom_max': 0, // 0 = no limit
   // 1636 (Settings deep review item 12A): the failed-jobs lookback of the admin alerts strip
   'jobs.alert_lookback_hours': 24,
 } as const;

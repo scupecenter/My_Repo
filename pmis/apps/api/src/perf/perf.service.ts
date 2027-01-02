@@ -20,8 +20,8 @@ const settingsValue = z.object({
   skeletonCards: z.number().int().min(1).max(12).optional(),
   skeletonRowHeightPx: z.number().int().min(24).max(160).optional(),
   skeletonCardHeightPx: z.number().int().min(48).max(320).optional(),
-  imageFormats: z.array(z.enum(['avif', 'webp'])).min(1).max(2).optional(),
-  imageWidths: z.array(z.number().int().min(16).max(3840)).min(1).max(12).optional(),
+  imageFormats: z.array(z.enum(['avif', 'webp'])).min(1).optional(),
+  imageWidths: z.array(z.number().int().min(16).max(3840)).min(1).optional(),
   imageSizes: z.string().trim().min(1).max(300).optional(),
   lazyNonCriticalImages: z.boolean().optional(),
 }).strict();
@@ -116,7 +116,7 @@ export class PerfService {
       }
       case 'debounce-plan': {
         const req = z.object({
-          kind: z.enum(['search', 'filter']), values: z.array(z.string().max(200)).max(50),
+          kind: z.enum(['search', 'filter']), values: z.array(z.string().max(200)),
           intervalMs: z.number().int().min(0).max(60_000),
         }).strict().parse(body);
         return { op: b.op, item: 'PERF-20261213-08', ...perfDebouncePlan(settings, req.kind, req.values, req.intervalMs) };

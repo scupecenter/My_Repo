@@ -64,7 +64,7 @@
               additionalProperties: false
               required: [procurement_entity_ids]
               properties:
-                procurement_entity_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record (scope HLC).' }
+                procurement_entity_ids: { type: array, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record (scope HLC).' }
       responses:
         '200':
           description: The record, with its `purchase_requests`.
@@ -1500,7 +1500,7 @@
                 properties:
                   field: {type: string}
                   count: {type: integer}
-                  sites: {type: array, maxItems: 5, items: {type: string}, description: 'Site IDs of up to five of those records.'}
+                  sites: {type: array, items: {type: string}, description: 'Site IDs of up to five of those records.'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 1589
   /registers/{register_key}/records:
@@ -2691,7 +2691,7 @@
               additionalProperties: false
               properties:
                 body: {type: string, minLength: 1, maxLength: 4000}
-                mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                mention_user_ids: {type: array, items: {type: string, format: uuid}}
                 parent_id: {type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).'}
                 cell_key: {type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the record this comment is about.'}
       responses:

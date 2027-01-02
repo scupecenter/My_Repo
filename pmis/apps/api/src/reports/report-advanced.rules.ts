@@ -42,7 +42,7 @@ const calculatedFieldSchema = z.object({
   decimals: z.number().int().min(0).max(6).default(2),
 }).strict();
 export type CalculatedField = z.infer<typeof calculatedFieldSchema>;
-export const calculatedFieldsSchema = z.array(calculatedFieldSchema).max(20);
+export const calculatedFieldsSchema = z.array(calculatedFieldSchema);
 
 /** One saved layout: the same column order/visibility/view everywhere. */
 export const reportLayoutSchema = z.object({
@@ -51,7 +51,7 @@ export const reportLayoutSchema = z.object({
     code: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/),
     visible: z.boolean().default(true),
     width: z.number().int().min(40).max(600).optional(),
-  }).strict()).max(60).optional(),
+  }).strict()).optional(),
   orientation: z.enum(['portrait', 'landscape']).default('landscape'),
   paper: z.enum(['A4', 'A3', 'Letter']).default('A4'),
   show_totals: z.boolean().default(true),
@@ -110,12 +110,12 @@ export const ADVANCED_DEFAULTS: AdvancedSettings = {
 };
 export const advancedSettingsSchema = z.object({
   calculated_enabled: z.boolean(),
-  max_calculated_fields: z.number().int().min(1).max(20),
+  max_calculated_fields: z.number().int().min(1),
   compare_enabled: z.boolean(),
-  compare_max_rows: z.number().int().min(100).max(5000),
+  compare_max_rows: z.number().int().min(100),
   packs_enabled: z.boolean(),
-  max_packs_per_owner: z.number().int().min(1).max(200),
-  max_pack_sections: z.number().int().min(1).max(50),
+  max_packs_per_owner: z.number().int().min(1),
+  max_pack_sections: z.number().int().min(1),
   layout_consistency_enabled: z.boolean(),
   performance_enabled: z.boolean(),
   performance_retention_days: z.number().int().min(7).max(3650),
@@ -123,7 +123,7 @@ export const advancedSettingsSchema = z.object({
   unused_days: z.number().int().min(1).max(3650),
   cache_enabled: z.boolean(),
   cache_ttl_seconds: z.number().int().min(10).max(86400),
-  cache_max_rows: z.number().int().min(1).max(5000),
+  cache_max_rows: z.number().int().min(1),
   query_budget_ms: z.number().int().min(100).max(300000),
   quality_enabled: z.boolean(),
   quality_null_ratio_pct: z.number().int().min(1).max(100),
@@ -354,7 +354,7 @@ export const packSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(80),
   name_ar: z.string().trim().max(80).optional(),
-  sections: z.array(packSectionSchema).min(1).max(50),
+  sections: z.array(packSectionSchema).min(1),
   shared: z.boolean().optional(),
 }).strict();
 

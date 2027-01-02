@@ -6,7 +6,7 @@ export const portfolioInsightSettingsPutSchema = z
     reason: z.string().trim().min(3).max(1000),
     enabled: z.boolean(),
     benchmark_min_sample: z.number().int().min(0).max(1000).optional(),
-    capability_target_maturity: z.number().int().min(0).max(5).optional(),
+    capability_target_maturity: z.number().int().min(0).optional(),
     coverage_default_radius_km: z.number().positive().max(1000).optional(),
     engagement_overdue_days: z.number().int().min(0).max(3650).optional(),
     contractor360_min_sample: z.number().int().min(0).max(1000).optional(),

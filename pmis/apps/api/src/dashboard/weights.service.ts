@@ -28,10 +28,10 @@ const itemSchema = z.object({
   }, { message: 'The measure rule is not valid JSON.' }), source: z.string().max(200).nullable().optional(),
 }).strict();
 const activitySchema = z.object({
-  code, name_en: z.string().min(1).max(200), name_ar: z.string().max(200).nullable().optional(), weight, items: z.array(itemSchema).max(200).optional(),
+  code, name_en: z.string().min(1).max(200), name_ar: z.string().max(200).nullable().optional(), weight, items: z.array(itemSchema).optional(),
 }).strict();
 const createSchema = z.object({ code: z.enum(CODES), base_set_id: z.guid().optional(), reason }).strict();
-const putSchema = z.object({ reason, activities: z.array(activitySchema).min(1).max(50) }).strict();
+const putSchema = z.object({ reason, activities: z.array(activitySchema).min(1) }).strict();
 const publishSchema = z.object({ effective_date: isoDate, reason }).strict();
 
 const userRef = (id: string | null, name: string | null, emp: string | null): Json | undefined =>

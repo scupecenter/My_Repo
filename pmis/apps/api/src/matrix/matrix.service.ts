@@ -18,15 +18,15 @@ const code = z.string().trim().min(1).max(60);
 
 const patchSchema = z.object({
   workflow_version: z.number().int().min(1).optional(),
-  stage_levels: z.array(z.object({ stage_code: code, approval_levels: z.number().int().refine((n) => n === 2, 'The number of levels is fixed at 2: L1 Data Entry and L2 Data Reviewer & Approver.') }).strict()).max(100).optional(),
+  stage_levels: z.array(z.object({ stage_code: code, approval_levels: z.number().int().refine((n) => n === 2, 'The number of levels is fixed at 2: L1 Data Entry and L2 Data Reviewer & Approver.') }).strict()).optional(),
   cells: z.array(z.object({
     stage_code: code,
     task_code: code.nullish(),
     level: z.number().int().min(1).max(3),
     region_id: z.number().int().min(1).max(99).nullish(),
     rule: z.enum(['any_one', 'all_members']),
-    assignees: z.array(z.object({ kind: z.enum(['user', 'role', 'group']), ref_id: z.guid() }).strict()).max(100),
-  }).strict()).max(300).optional(),
+    assignees: z.array(z.object({ kind: z.enum(['user', 'role', 'group']), ref_id: z.guid() }).strict()),
+  }).strict()).optional(),
   reason,
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });
 

@@ -125,9 +125,9 @@ const settingsBody = z.object({
     poll_ms: z.number().int().min(100).max(60000),
     lease_seconds: z.number().int().min(5).max(3600),
     retention_days: z.number().int().min(1).max(3650),
-    default_max_attempts: z.number().int().min(1).max(100),
+    default_max_attempts: z.number().int().min(1),
     backoff_base_seconds: z.number().int().min(1).max(3600),
-    backoff_cap_seconds: z.number().int().min(1).max(86400),
+    backoff_cap_seconds: z.number().int().min(1),
     circuit: z.object({
       enabled: z.boolean(),
       failure_threshold: z.number().int().min(1).max(100),

@@ -48,7 +48,7 @@ interface Row { [k: string]: unknown }
 export interface DataQualityCheckResult { check: Check | 'register_stale'; count: number; truncated: boolean; rows: Row[] }
 
 const putBody = z.object({
-  enabled: z.boolean(), checks: z.array(z.string()).max(20), required_site_fields: z.array(z.string()).max(20), max_rows: z.number().int(),
+  enabled: z.boolean(), checks: z.array(z.string()), required_site_fields: z.array(z.string()), max_rows: z.number().int(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
@@ -58,7 +58,7 @@ const putTrendsBody = z.object({
   thresholds: z.record(z.string(), z.number().positive().max(1000000)),
   threshold_warn_pct: z.number().int().min(1).max(99), summary_frequency: z.enum(['daily', 'weekly']),
   threshold_notify: z.boolean(), snapshot_retention_days: z.number().int().min(30).max(1825),
-  pmo_register_keys: z.array(z.string()).max(50),
+  pmo_register_keys: z.array(z.string()),
   maintenance_mute_until: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/).nullable(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();

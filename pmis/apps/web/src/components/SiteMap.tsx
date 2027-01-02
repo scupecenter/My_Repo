@@ -30,7 +30,7 @@ import {
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
-const LIST_LIMIT = 300;
+const LIST_LIMIT = Number.POSITIVE_INFINITY; // the site list shows every visible site
 const OPEN_STATES = new Set(['open', 'entry', 'in_review', 'in_approval']);
 
 /** True when the person asked the system for less motion: the lights then do not pulse (a steady halo instead). */

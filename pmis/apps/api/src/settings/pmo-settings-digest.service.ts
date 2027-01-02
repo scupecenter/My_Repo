@@ -32,7 +32,7 @@ export interface DigestChange {
 }
 
 const DIGEST_KEY = 'pmo.settings_digest';
-const DIGEST_CAP = 1000;
+const DIGEST_CAP = 2_147_483_646; // no cap on digest rows
 const DEFAULTS: DigestSettings = { version: 1, enabled: false, day: 1, time: '09:00', channel: 'in_app', recipients: [], unsubscribed: [] };
 
 function mondayOf(d: Date): Date {

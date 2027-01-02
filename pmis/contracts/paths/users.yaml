@@ -338,7 +338,7 @@
                   - $ref: '#/components/schemas/PageEnvelope'
                   - type: object
                     properties:
-                      items: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/UserPickerItem' } }
+                      items: { type: array, items: { $ref: '#/components/schemas/UserPickerItem' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
 # arc20-order: 565
   /users/{user_id}:

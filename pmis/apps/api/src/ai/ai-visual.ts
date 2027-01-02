@@ -52,14 +52,14 @@ export const AI_VISUAL_DEFAULTS: AiVisualSettings = {
 };
 
 export const visualSettingsBody = z.object({
-  scope_kinds: z.array(z.enum(VISUAL_SCOPE_KINDS)).min(1).max(4),
+  scope_kinds: z.array(z.enum(VISUAL_SCOPE_KINDS)).min(1),
   model: z.string().max(120),
-  max_images: z.number().int().min(1).max(4),
-  max_image_mb: z.number().int().min(1).max(10),
+  max_images: z.number().int().min(1),
+  max_image_mb: z.number().int().min(1),
   min_confidence: z.number().min(0).max(1),
   retention_days: z.number().int().min(7).max(3650),
   draft_ttl_days: z.number().int().min(1).max(365),
-  daily_cost_cap: z.number().min(0).max(1000000),
+  daily_cost_cap: z.number().min(0),
   cost_per_call: z.number().min(0).max(10000),
   cost_unit: z.string().min(1).max(10),
   allow_external: z.boolean(),
@@ -89,7 +89,7 @@ type VisualFinding = z.infer<typeof finding>;
 const modelReply = z.object({
   summary: z.string().trim().min(1).max(4000),
   overall_confidence: z.number().min(0).max(1),
-  findings: z.array(finding).min(1).max(100),
+  findings: z.array(finding).min(1),
 }).strict();
 
 export interface VisualDraft {

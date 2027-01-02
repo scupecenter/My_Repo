@@ -40,7 +40,7 @@
     "odata": "OData datasets",
     "odata_note": "The list of dataset keys a BI tool may read over OData. Empty: every dataset is off. The feed's own sources decide which datasets exist; this list only allows them.",
     "odata_placeholder": "one dataset key per line",
-    "odata_items": "One dataset key per line, at most 200 keys, each up to 100 characters.",
+    "odata_items": "One dataset key per line, any number of keys, each up to 100 characters.",
     "odata_save": "Save the OData datasets",
     "odata_confirm": "Allow {count} dataset(s) over OData?"
   }

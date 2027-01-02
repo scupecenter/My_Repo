@@ -196,7 +196,7 @@
               type: object
               required: [employee_ids, reason]
               properties:
-                employee_ids: {type: array, items: {type: string}, minItems: 1, maxItems: 200}
+                employee_ids: {type: array, items: {type: string}, minItems: 1}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
         '200':

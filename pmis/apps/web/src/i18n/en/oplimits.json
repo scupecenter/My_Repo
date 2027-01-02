@@ -27,7 +27,7 @@
     "prefill_max_rows": "Rows in a prefilled template",
     "prefill_max_rows_hint": "Rows the system writes into a template it prefills with existing data.",
     "prefill_max_sites": "Sites in a prefilled template",
-    "prefill_max_sites_hint": "Sites taken from the Sites list filters when a template is prefilled.",
+    "prefill_max_sites_hint": "Sites taken from the Sites list filters when a template is prefilled. 0 means no limit.",
     "export_max_rows": "Rows per log export",
     "export_max_rows_hint": "Audit log and security log exports are refused above this many rows; narrow the dates or export in parts.",
     "idempotency_max_entries": "Remembered repeat-protection keys",

@@ -35,7 +35,7 @@ const policyBody = z.object({
   project_board_mode: z.enum(['off', 'optional', 'required_by_tier']).nullable().optional(),
   ccb_mode: z.enum(['separate', 'project_board', 'authority_matrix_only']).nullable().optional(),
   fallback_authority: z.enum(['steering_committee', 'pmo', 'sponsor']).nullable().optional(),
-  tier_rules: z.array(tierRule).max(50).nullable().optional(),
+  tier_rules: z.array(tierRule).nullable().optional(),
   escalation_policy: z.object({
     policy: z.enum(['parent_steering', 'pmo_then_parent', 'manual']),
     sla_hours: z.number().int().min(1).max(8760),

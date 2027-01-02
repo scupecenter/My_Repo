@@ -36,7 +36,7 @@ const sitePackageSchema = z.object({
   parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional(),
 }).strict();
 const bulkSchema = z.object({
-  site_ids: z.array(uuidSchema).min(1).max(200),
+  site_ids: z.array(uuidSchema).min(1),
   format: formatSchema.optional(),
   parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional(),
 }).strict();
@@ -52,8 +52,8 @@ const putSettingsSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   default_format: formatSchema,
   pdf_orientation: z.enum(['portrait', 'landscape']),
-  site_row_cap: z.number().int().min(100).max(5000),
-  bulk_max_sites: z.number().int().min(1).max(200),
+  site_row_cap: z.number().int().min(0), // 0 = no limit
+  bulk_max_sites: z.number().int().min(0), // 0 = no limit
   include_cover: z.boolean(),
   notify_on_done: z.boolean(),
   // DIRECT-ACT-48 (migration 99975): the PDF engine activation from the screen. Optional on save:
@@ -314,7 +314,7 @@ export class PmoExportsService extends ExportJobService {
     const settings = await this.getSettings();
     const body = parse(bulkSchema, raw ?? {});
     if (new Set(body.site_ids).size !== body.site_ids.length) throw problems.validation([{ path: '/site_ids', code: 'duplicate', message: 'A site is listed twice.' }]);
-    if (body.site_ids.length > settings.bulk_max_sites) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: `At most ${settings.bulk_max_sites} sites in one bulk export.` }]);
+    if (settings.bulk_max_sites > 0 && body.site_ids.length > settings.bulk_max_sites) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: `At most ${settings.bulk_max_sites} sites in one bulk export.` }]);
     if (body.parts && new Set(body.parts).size !== body.parts.length) throw problems.validation([{ path: '/parts', code: 'duplicate', message: 'A part is listed twice.' }]);
     const format: PmoExportFormat = body.format ?? settings.default_format;
     if (format === 'pdf' || format === 'png') await this.requirePdfEngine(settings);
@@ -395,7 +395,7 @@ export class PmoExportsService extends ExportJobService {
       const result = await this.inContext(auth, async () => {
         settings = await this.getSettings().catch(() => null);
         notifyOnDone = settings?.notify_on_done ?? false;
-        const rowCap = settings?.site_row_cap ?? 1500;
+        const rowCap = settings?.site_row_cap ? settings.site_row_cap : Number.POSITIVE_INFINITY; // 0/unset = no limit
         if (scope.export_kind === 'bulk') {
           const b = await this.buildBulk(id, auth, scope, rowCap, settings);
           await fs.writeFile(tmp, b.buffer);

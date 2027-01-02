@@ -31,8 +31,8 @@ const inputSchema = z.object({
   name_ar: z.string().trim().max(200).optional(),
   description: z.string().max(2000).optional(),
   is_active: z.boolean().default(true),
-  grants: z.array(grantSchema).max(2000),
-  field_rules: z.array(ruleSchema).max(2000).default([]),
+  grants: z.array(grantSchema),
+  field_rules: z.array(ruleSchema).default([]),
   reason,
 }).strict();
 

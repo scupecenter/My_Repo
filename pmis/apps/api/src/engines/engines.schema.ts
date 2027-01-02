@@ -119,7 +119,7 @@ export const contractSchemaSaveSchema = z
                 name: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/),
                 type: z.enum(['string', 'int', 'number', 'bool', 'array', 'object']),
                 required: z.boolean().optional(),
-                enum: z.array(z.string().max(200)).max(200).optional(),
+                enum: z.array(z.string().max(200)).optional(),
                 min: z.number().optional(),
                 max: z.number().optional(),
                 min_length: z.number().int().min(0).optional(),
@@ -154,7 +154,7 @@ export const labelUpsertSchema = z
 
 export const labelResolveBatchSchema = z
   .object({
-    keys: z.array(z.string().min(1).max(160)).min(1).max(500),
+    keys: z.array(z.string().min(1).max(160)).min(1),
     locale: z.enum(['en', 'ar']).optional(),
   })
   .strict();
@@ -167,9 +167,9 @@ export const attachmentProfileSaveSchema = z
         label_en: labelSchema,
         label_ar: labelSchema,
         module: keySchema,
-        owner_types: z.array(keySchema).max(100).optional(),
-        mime_types: z.array(z.string().min(3).max(200)).max(100).optional(),
-        extensions: z.array(z.string().regex(/^[a-z0-9]{1,20}$/)).max(100).optional(),
+        owner_types: z.array(keySchema).optional(),
+        mime_types: z.array(z.string().min(3).max(200)).optional(),
+        extensions: z.array(z.string().regex(/^[a-z0-9]{1,20}$/)).optional(),
         max_bytes: z.number().int().positive().optional(),
         require_virus_scan: z.boolean().optional(),
         strip_exif: z.boolean().optional(),
@@ -219,7 +219,7 @@ export const scoreSchemaProposeSchema = z.object({ profile_key: keySchema, subje
 /** POST /engines/platform/test-matrix/evaluate: executed case ids of one run and its exact head. */
 export const testMatrixEvaluateSchema = z
   .object({
-    executed_case_ids: z.array(z.string().trim().min(3).max(120)).max(5000),
+    executed_case_ids: z.array(z.string().trim().min(3).max(120)),
     exact_head: z.string().trim().regex(/^[0-9a-f]{7,64}$/).nullable().optional(),
   })
   .strict();

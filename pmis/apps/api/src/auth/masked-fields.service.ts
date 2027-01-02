@@ -23,7 +23,7 @@ const fieldItem = z.object({
   note_ar: z.string().max(200).default(''),
 }).strict();
 const putBody = z.object({
-  fields: z.array(fieldItem).max(200).refine((l) => new Set(l.map((f) => `${f.field}|${f.scope}`)).size === l.length, { message: 'Each field and scope pair is listed once.' }),
+  fields: z.array(fieldItem).refine((l) => new Set(l.map((f) => `${f.field}|${f.scope}`)).size === l.length, { message: 'Each field and scope pair is listed once.' }),
   reason: z.string().trim().min(3).max(900),
 }).strict();
 

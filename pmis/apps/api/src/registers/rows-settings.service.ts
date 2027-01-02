@@ -50,7 +50,7 @@ export const registerKey = z.string().regex(/^[a-z][a-z_]{1,30}$/);
 export function rowsBody<R extends ZodTypeAny>(row: R) {
   return z.object({
     reason: z.string().trim().min(3).max(1000),
-    rows: z.array(row).max(60),
+    rows: z.array(row),
   }).strict();
 }
 export const rowOrder = {

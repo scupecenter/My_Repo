@@ -8,7 +8,7 @@ import { RulesSettingService, settingCode as code, settingReason } from '../plat
 const putSchema = z.object({
   reason: settingReason,
   enabled: z.boolean(),
-  chains: z.array(z.array(code).min(2).max(20)).max(10),
+  chains: z.array(z.array(code).min(2)),
   billing_after: code.nullable(),
 }).strict();
 

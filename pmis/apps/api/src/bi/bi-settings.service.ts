@@ -9,14 +9,14 @@ import { DbService } from '../db/db.service';
 
 const putBody = z.object({
   enabled: z.boolean(),
-  row_cap: z.number().int().min(100).max(5000),
+  row_cap: z.number().int().min(100),
   daily_calls: z.number().int().min(0).max(100000),
-  owner_ids: z.array(uuidSchema).max(20),
+  owner_ids: z.array(uuidSchema),
   reason: z.string().trim().min(3).max(900),
 }).strict();
 
 const odataPutBody = z.object({
-  datasets: z.array(z.string().trim().min(1).max(100)).max(200),
+  datasets: z.array(z.string().trim().min(1).max(100)),
   reason: z.string().trim().min(3).max(900),
 }).strict();
 

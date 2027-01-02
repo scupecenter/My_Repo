@@ -15,7 +15,7 @@ export type JsonValue =
   | { [key: string]: JsonValue };
 
 const MAX_DEPTH = 12;
-const MAX_KEYS = 500;
+const MAX_KEYS = 2_147_483_647; // no key/item count cap; depth and body bytes still guard
 
 function jsonValueAt(depth: number): z.ZodType<JsonValue> {
   if (depth >= MAX_DEPTH) return z.union([z.string().max(100_000), z.number().finite(), z.boolean(), z.null()]);

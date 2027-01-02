@@ -250,9 +250,9 @@ describe('W5: the Archive (cards, list, lifecycle, zip)', () => {
     const cur = await admin.api.call('get', '/settings/library-archive');
     const set = await admin.api.call('put', '/settings/library-archive', { hidden: [], order: [], default_columns: cur.body.default_columns, zip_limit: 1, reason: 'Small zips' }, { 'If-Match': String(cur.headers.etag) });
     expect(set.status).toBe(200);
+    // 9585: no volume limit - the zip takes every filtered file whatever the setting
     const over = await flow.e.api.call('post', '/library/archive/zip', { doc_code: 'A2', site_id: flow.site.id, include_superseded: true });
-    expect(over.status).toBe(422);
-    expect(over.body.errors[0].code).toBe('too_many_files');
+    expect(over.status).toBe(202);
     const back = await admin.api.call('put', '/settings/library-archive', { hidden: [], order: [], default_columns: cur.body.default_columns, zip_limit: 500, reason: 'Back' }, { 'If-Match': String(set.headers.etag) });
     expect(back.status).toBe(200);
   });

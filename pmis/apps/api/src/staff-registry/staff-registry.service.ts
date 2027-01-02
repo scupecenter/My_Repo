@@ -58,7 +58,7 @@ const assignee = z
     member_count: z.number().int().min(0).optional(),
   })
   .strict();
-const fieldVisibility = z.object({ default_visible: z.boolean(), allow: z.array(assignee).max(500), deny: z.array(assignee).max(500) }).strict();
+const fieldVisibility = z.object({ default_visible: z.boolean(), allow: z.array(assignee), deny: z.array(assignee) }).strict();
 const visibilityBody = z
   .object({
     fields: z
@@ -82,7 +82,7 @@ const createBody = z
     main_role: z.string().trim().max(200).nullable().optional(),
     region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']),
     notes: z.string().trim().max(2000).nullable().optional(),
-    hidden_fields: z.array(field).max(2).optional(),
+    hidden_fields: z.array(field).optional(),
     reason,
   })
   .strict();
@@ -111,7 +111,7 @@ const patchBody = z
     main_role: z.string().trim().max(200).nullable().optional(),
     region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']).optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
-    hidden_fields: z.array(field).max(2).optional(),
+    hidden_fields: z.array(field).optional(),
     reason,
   })
   .strict();
@@ -251,7 +251,7 @@ export class StaffRegistryService {
    * Already-inactive rows with a live linked account still get the sign-in cascade; unknown, self, break-glass,
    * privileged and last-admin rows fail alone and never abort the batch. */
   async bulkDeactivate(auth: AuthContext, raw: unknown): Promise<Json> {
-    const b = parse(z.object({ employee_ids: z.array(z.string().max(10)).min(1).max(200), reason }).strict(), raw);
+    const b = parse(z.object({ employee_ids: z.array(z.string().max(10)).min(1), reason }).strict(), raw);
     await this.requireAdmin();
     await this.stepUp.require(auth);
     const ids = [...new Set(b.employee_ids.map((x) => x.trim()))];
@@ -377,14 +377,14 @@ export class StaffRegistryService {
     if (extraHeader || headers.some((h, i) => h !== STAFF_IMPORT_HEADERS[i])) {
       return reject('tpl_invalid', `The header row must be exactly: ${STAFF_IMPORT_HEADERS.join(', ')}.`);
     }
-    const rowCap = Math.max(1001, importMaxRows() + 1);
+    const rowCap = importMaxRows() > 0 ? Math.max(1001, importMaxRows() + 1) : Number.POSITIVE_INFINITY;
     if (data.rowCount > rowCap) return reject('size_or_rows_exceeded', `The file has more than ${importMaxRows()} data rows.`);
     const rows: Json[] = [];
     for (let n = 2; n <= data.rowCount; n++) {
       const row = data.getRow(n);
       const values = STAFF_IMPORT_HEADERS.map((_, i) => cellText(row.getCell(i + 1)));
       if (values.every((v) => v === null || v.trim() === '')) continue;
-      if (rows.length >= importMaxRows()) return reject('size_or_rows_exceeded', `The file has more than ${importMaxRows()} data rows.`);
+      if (importMaxRows() > 0 && rows.length >= importMaxRows()) return reject('size_or_rows_exceeded', `The file has more than ${importMaxRows()} data rows.`);
       const obj: Json = { row_no: n };
       STAFF_IMPORT_HEADERS.forEach((h, i) => { obj[h] = h === 'employee_id' ? padEmployeeId(values[i]) : (values[i]?.trim() ?? ''); });
       rows.push(obj);

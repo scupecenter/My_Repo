@@ -26,7 +26,7 @@ const siemBody = z.object({
   transport: z.enum(['https_json', 'syslog_tls']),
   format: z.enum(['ecs', 'cef']),
   endpoint: z.string().trim().max(500),
-  streams: z.array(z.enum(['audit', 'security', 'sign_in', 'admin'])).max(4),
+  streams: z.array(z.enum(['audit', 'security', 'sign_in', 'admin'])),
   min_severity: z.enum(['info', 'warning', 'critical']),
   lag_alert_seconds: z.number().int().min(30).max(86_400),
   reason,

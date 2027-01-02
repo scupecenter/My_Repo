@@ -408,9 +408,6 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/the clear-after time is in the past/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The clear-after time is in the past.' });
       }
-      if (/presence reads at most 200 users/.test(msg)) {
-        return new ProblemException(422, 'validation_failed', { detail: 'Presence reads at most 200 users.' });
-      }
       if (/link previews read at most 50 messages/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'Link previews read at most 50 messages.' });
       }

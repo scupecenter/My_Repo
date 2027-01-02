@@ -351,7 +351,7 @@ const syncBody = z.object({
     kind: z.string().trim().min(1).max(80),
     group_id: z.string().trim().max(128).optional(),
     payload: z.record(z.string(), z.unknown()).optional(),
-  }).strict()).min(1).max(50),
+  }).strict()).min(1),
 }).strict();
 
 const signingKeyBody = z.object({

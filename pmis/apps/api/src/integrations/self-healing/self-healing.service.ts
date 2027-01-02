@@ -40,7 +40,7 @@ const suppressBody = z.object({
   reason,
 }).strict();
 const reasonBody = z.object({ reason }).strict();
-const replayBody = z.object({ limit: z.number().int().min(1).max(500).default(50), reason }).strict();
+const replayBody = z.object({ limit: z.number().int().min(1).default(50), reason }).strict();
 
 const TICK_MS = 60_000;
 

@@ -1323,7 +1323,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
     const num = z.number().finite();
     const b = parse(z.object({
       finance: z.object({
-        cash_flows: z.array(z.object({ period: num, amount: num }).strict()).max(1000),
+        cash_flows: z.array(z.object({ period: num, amount: num }).strict()),
         discount_rate_pct: num,
       }).strict().optional(),
       delegation: z.object({
@@ -1374,7 +1374,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
   async assessSettingsDefaults(auth: AuthContext, raw: unknown) {
     const b = parse(z.object({
       sections: z.record(z.string(), z.boolean()),
-      admin_activated: z.array(z.string().min(1).max(120)).max(1000).optional(),
+      admin_activated: z.array(z.string().min(1).max(120)).optional(),
     }).strict(), raw);
     await this.settings(auth);
     const adminActivated = b.admin_activated ?? [];
@@ -1405,7 +1405,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
       health: z.array(z.object({
         key: z.enum(["schedule", "cost", "scope", "risk", "quality"]),
         score: num.min(0).max(100).nullable(), weight: num.min(0),
-      }).strict()).max(100).optional(),
+      }).strict()).optional(),
       tower: z.object({
         now: z.string().min(1).max(64),
         exceptions: z.array(z.object({
@@ -1415,7 +1415,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
           acknowledged_at: z.string().max(64).nullable(),
           resolved_at: z.string().max(64).nullable(),
           escalation_level: z.number().int().min(0),
-        }).strict()).max(1000),
+        }).strict()),
       }).strict().optional(),
       infra_readiness: z.object({
         grid_power_ready: z.boolean().nullable(),
@@ -1429,7 +1429,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
         id: z.string().min(1).max(200),
         current_rank: z.number().int().min(1),
         value_score: num, previous_value_score: num,
-      }).strict()).max(1000).optional(),
+      }).strict()).optional(),
     }).strict(), raw);
     await this.settings(auth);
     // PMO-05: stored pmo.value_control (infra_readiness + health_index only
@@ -1511,37 +1511,37 @@ export class PmoFeaturesService extends PmoInitiationContextService {
     }).strict().nullable();
     const b = parse(z.object({
       clauses: z.object({
-        items: z.array(clause).max(1000),
+        items: z.array(clause),
         now: z.string().min(1).max(64).optional(),
         within_days: z.number().int().min(0).max(3650).optional(),
       }).strict().optional(),
       clause_versions: z.object({
-        before: z.array(clause).max(1000), after: z.array(clause).max(1000),
+        before: z.array(clause), after: z.array(clause),
       }).strict().optional(),
       schedule: z.object({
-        tasks: z.array(sectorTask).max(1000),
-        dependencies: z.array(dependency).max(5000),
-        blackout_days: z.array(num).max(10000).optional(),
+        tasks: z.array(sectorTask),
+        dependencies: z.array(dependency),
+        blackout_days: z.array(num).optional(),
         what_if: z.object({
           task_id: z.string().min(1).max(200), extra_days: num,
         }).strict().optional(),
       }).strict().optional(),
       resources: z.object({
-        tasks: z.array(sectorTask).max(1000),
+        tasks: z.array(sectorTask),
         pools: z.array(z.object({
           id: z.string().min(1).max(200),
           capacity: z.number().int().min(0),
-          skills: z.array(z.string().max(200)).max(1000),
-        }).strict()).max(1000),
+          skills: z.array(z.string().max(200)),
+        }).strict()),
       }).strict().optional(),
       risk_signals: z.array(z.object({
         code: z.string().min(1).max(200),
         record_id: z.string().max(200), weight: num,
-      }).strict()).max(1000).optional(),
+      }).strict()).optional(),
       root_causes: z.array(z.object({
         code: z.string().min(1).max(200),
-        evidence_record_ids: z.array(z.string().max(200)).max(1000),
-      }).strict()).max(1000).optional(),
+        evidence_record_ids: z.array(z.string().max(200)),
+      }).strict()).optional(),
       budget: z.object({ budget: num, actual: num }).strict().optional(),
       three_way: z.object({
         order: doc, receipt: doc, invoice: doc, tolerance_pct: num.optional(),
@@ -1552,14 +1552,14 @@ export class PmoFeaturesService extends PmoInitiationContextService {
           supplier_id: z.string().min(1).max(200),
           number: z.string().max(200), amount: num,
           date: z.string().min(1).max(64),
-        }).strict()).max(5000),
+        }).strict()),
         approval_threshold: num.optional(),
       }).strict().optional(),
       bids: z.object({
         items: z.array(z.object({
           bidder_id: z.string().min(1).max(200),
           price: num, quality_score: num, delivery_days: num,
-        }).strict()).max(1000),
+        }).strict()),
         weights: z.object({ price: num, quality: num, delivery: num }).strict().optional(),
       }).strict().optional(),
       contractor_scorecard: z.object({
@@ -1567,7 +1567,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
         metric_definition_version: z.string().min(1).max(200),
         qc_pass: num, qc_total: num, on_time: num, milestones: num,
         documents_complete: num, documents_required: num,
-        record_ids: z.array(z.string().max(200)).max(1000),
+        record_ids: z.array(z.string().max(200)),
       }).strict().optional(),
     }).strict(), raw);
     await this.settings(auth);
@@ -1627,13 +1627,13 @@ export class PmoFeaturesService extends PmoInitiationContextService {
         tasks: z.array(z.object({
           key: z.string().min(1).max(200),
           start: z.string().min(1).max(64), end: z.string().min(1).max(64),
-          depends_on: z.array(z.string().max(200)).max(1000),
+          depends_on: z.array(z.string().max(200)),
           resource: z.string().min(1).max(200), units: num,
           site: z.string().max(200).optional(),
-        }).strict()).max(1000),
+        }).strict()),
         constraints: z.object({
           resource_capacity: z.record(z.string(), num),
-          non_working_days: z.array(z.string().max(64)).max(10000),
+          non_working_days: z.array(z.string().max(64)),
           site_windows: z.record(z.string(), z.object({
             from: z.string().min(1).max(64), to: z.string().min(1).max(64),
           }).strict()).optional(),
@@ -1645,19 +1645,19 @@ export class PmoFeaturesService extends PmoInitiationContextService {
           task: z.string().min(1).max(200),
           start: z.string().min(1).max(64), end: z.string().min(1).max(64),
           units: num, skill_required: z.string().max(200).optional(),
-        }).strict()).max(5000),
+        }).strict()),
         profiles: z.array(z.object({
           resource: z.string().min(1).max(200), capacity: num,
-          skills: z.array(z.string().max(200)).max(1000),
-        }).strict()).max(1000),
+          skills: z.array(z.string().max(200)),
+        }).strict()),
       }).strict().optional(),
       risk_link: z.object({
         risk_key: z.string().min(1).max(200),
         linked: z.array(z.object({
           kind: z.enum(["task", "contract", "site"]),
           id: z.string().min(1).max(200),
-        }).strict()).max(1000),
-        signals: z.array(z.string().max(500)).max(1000),
+        }).strict()),
+        signals: z.array(z.string().max(500)),
         owner: z.string().max(200).optional(),
         due: z.string().max(64).optional(),
       }).strict().optional(),

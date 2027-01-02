@@ -20,7 +20,7 @@ import { GeoCfg, readMediaGeo } from './geo';
  */
 const putBody = z.object({
   enabled: z.boolean(), max_distance_m: z.number().int(), flag_missing: z.boolean(), panorama: z.boolean(),
-  panorama_min_ratio: z.number(), panorama_min_width_px: z.number().int(), drone_makes: z.array(z.string()).max(20),
+  panorama_min_ratio: z.number(), panorama_min_width_px: z.number().int(), drone_makes: z.array(z.string()),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 

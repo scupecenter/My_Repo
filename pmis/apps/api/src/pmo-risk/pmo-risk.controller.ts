@@ -135,11 +135,11 @@ const plcRiskBody = z.object({
   row_version: z.number().int().positive(),
   content_version: z.number().int().positive(),
   realised_issue_id: z.string().trim().min(1).max(200).optional().nullable(),
-  responses: z.array(plcRiskResponseBody).max(100).optional(),
+  responses: z.array(plcRiskResponseBody).optional(),
 }).strict();
 
 const plcGateAssessmentBody = z.object({
-  risks: z.array(plcRiskBody).max(200),
+  risks: z.array(plcRiskBody),
   exceptions: z.array(z.object({
     risk_id: z.string().trim().min(1).max(200),
     reason: z.string().trim().min(3).max(1000),
@@ -147,7 +147,7 @@ const plcGateAssessmentBody = z.object({
     owner_id: z.string().trim().min(1).max(200),
     expires_at: z.string().date(),
     category: z.enum(["schedule", "cost", "scope", "quality", "safety", "technical_acceptance"]),
-  }).strict()).max(200).optional(),
+  }).strict()).optional(),
   today: z.string().date().optional(),
 }).strict();
 
@@ -197,7 +197,7 @@ const plcAiProposalBody = z.object({
   title: z.string().trim().min(1).max(500),
   probability: z.number().int().min(1).max(5),
   impact: z.number().int().min(1).max(5),
-  sources: z.array(z.string().trim().min(1).max(500)).max(50),
+  sources: z.array(z.string().trim().min(1).max(500)),
   requested_action: z.string().trim().min(1).max(100).optional(),
 }).strict();
 
@@ -213,7 +213,7 @@ const amount = z.number().finite().min(0);
 const jsonValue: z.ZodType<unknown> = z.lazy(() =>
   z.union([
     z.string().max(2000), z.number().finite(), z.boolean(), z.null(),
-    z.array(jsonValue).max(200),
+    z.array(jsonValue),
     z.record(z.string().max(200), jsonValue),
   ]));
 const jsonRecord = z.record(z.string().max(200), jsonValue)
@@ -295,7 +295,7 @@ const initiationAssessmentBody = z.object({
       response_due_date: z.string().date().optional().nullable(),
       probability_pct: z.number().finite().min(0).max(100).optional(),
       impact_amount: amount.optional(),
-    }).strict()).max(200),
+    }).strict()),
     next_review_date: z.string().date().optional().nullable(),
   }).strict(),
   raid: z.array(z.object({
@@ -306,7 +306,7 @@ const initiationAssessmentBody = z.object({
     status: z.enum(["open", "confirmed", "invalidated", "materialised", "closed"]),
     external: z.boolean().optional(), confirmed: z.boolean().optional(),
     due_date: z.string().date().optional().nullable(), linked_ref: optRef,
-  }).strict()).max(500).optional(),
+  }).strict()).optional(),
   role_holders: roleHoldersBody.optional(),
   today: z.string().date().optional(),
 }).strict();
@@ -317,11 +317,11 @@ const initiationAiDraftBody = z.object({
   plc_stage_ref: optRef, plc_gate_ref: optRef,
   current: jsonRecord, proposed: jsonRecord,
   attributes: jsonRecord.optional(),
-  relations: z.record(z.string().max(200), z.array(ref).max(200)).optional(),
+  relations: z.record(z.string().max(200), z.array(ref)).optional(),
   owner_id: optRef,
   dates: z.record(z.string().max(200), z.string().max(100).nullable()).optional(),
-  dependencies: z.array(ref).max(200).optional(),
-  evidence_refs: z.array(z.string().trim().min(1).max(500)).max(200).optional(),
+  dependencies: z.array(ref).optional(),
+  evidence_refs: z.array(z.string().trim().min(1).max(500)).optional(),
   sources: z.record(z.string().max(200), z.string().trim().min(1).max(500)),
   base_version: z.number().int().min(0),
 }).strict();

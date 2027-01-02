@@ -59,7 +59,8 @@ describe('goals and record pages (4245)', () => {
       const p2 = (await db.query(`SELECT public.record_page_save($1::uuid, $2::jsonb, 'page') AS r`, [r1, JSON.stringify([...blocks, { type: 'divider' }])])).rows[0].r;
       expect(p2.version).toBe(2);
       const many = Array.from({ length: 201 }, (_, i) => ({ type: 'paragraph', text: `p${i}` }));
-      await expectFails(db, `SELECT public.record_page_save($1::uuid, $2::jsonb, 'page')`, [r1, JSON.stringify(many)]);
+      const p3 = (await db.query(`SELECT public.record_page_save($1::uuid, $2::jsonb, 'page') AS r`, [r1, JSON.stringify(many)])).rows[0].r;
+      expect(p3.version).toBe(3);
       // one block over 20000 bytes, and a block address that is not http(s), are refused
       await expectFails(db, `SELECT public.record_page_save($1::uuid, $2::jsonb, 'page')`, [r1, JSON.stringify([{ type: 'paragraph', text: 'x'.repeat(20001) }])]);
       await expectFails(db, `SELECT public.record_page_save($1::uuid, $2::jsonb, 'page')`, [r1, JSON.stringify([{ type: 'embed', url: 'javascript:alert(1)' }])]);

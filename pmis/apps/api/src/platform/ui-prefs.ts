@@ -48,7 +48,7 @@ const uiNavSchema = z.object({
   /** 0995 (N6 part 2): a screen the person shows under another heading (menu key to heading id; at most 200). */
   moves: z.record(z.string().regex(NAV_KEY), z.string().regex(/^[a-z0-9_.-]{1,60}$/)).refine((m) => Object.keys(m).length <= 200).optional(),
   /** 0995: the person's order of the main headings (at most 100). */
-  heading_order: z.array(z.string().regex(/^[a-z0-9_.-]{1,60}$/)).max(100).optional(),
+  heading_order: z.array(z.string().regex(/^[a-z0-9_.-]{1,60}$/)).optional(),
 }).strict();
 
 /** 8072: the personal connect preferences (the presence visibility override), never an organization default. Mirrors ui_connect_check().
@@ -56,7 +56,7 @@ const uiNavSchema = z.object({
 const connectUiPrefsSchema = z.object({
   presence_visibility: z.enum(['everyone', 'organization', 'nobody']).optional(),
   preview_images: z.boolean().optional(),
-  dismissed_previews: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(200).optional(),
+  dismissed_previews: z.array(z.string().regex(/^[0-9a-f]{64}$/)).optional(),
 }).strict();
 
 /**
@@ -71,7 +71,7 @@ const GROUP_KEY = /^[a-z0-9_]+(\/[a-z0-9_]+)?$/;
 const sectionKeyList = (max: number) => z.array(z.string().regex(SECTION_KEY)).max(max);
 export const settingsSidebarSchema = z.object({
   // Groups are tabs (`alerts`), so a collapsed id may be a tab or a tab/section; read ids are always tab/section.
-  collapsed: z.array(z.string().regex(GROUP_KEY)).max(50).optional(),
+  collapsed: z.array(z.string().regex(GROUP_KEY)).optional(),
   read: sectionKeyList(500).optional(),
   last_section: z.string().regex(SECTION_KEY).nullable().optional(),
   home: z.enum(['default', 'last_section']).optional(),

@@ -46,7 +46,7 @@ const askContextSchema = z.object({
   surface: z.string().min(1).max(40).optional(),
   screen: z.string().min(1).max(120).optional(),
   entity: z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64), label: z.string().max(300).optional() }).strict().optional(),
-  selection: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64), label: z.string().max(300).optional() }).strict()).max(500).optional(),
+  selection: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64), label: z.string().max(300).optional() }).strict()).optional(),
   filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
   period: z.string().max(60).optional(),
   locale: z.string().max(10).optional(),
@@ -66,10 +66,10 @@ const askSchema = z
   .object({
     question: z.string().trim().min(2).max(ASK_MAX_QUESTION_CHARS),
     context: askContextSchema.optional(),
-    history: z.array(z.object({ role: z.enum(['question', 'answer']), text: z.string().max(8000) }).strict()).max(40).optional(),
+    history: z.array(z.object({ role: z.enum(['question', 'answer']), text: z.string().max(8000) }).strict()).optional(),
     state: askStateSchema.optional(),
-    records: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64) }).strict()).min(1).max(10000).optional(),
-    confirmed: z.object({ screen: z.enum(['sites']), filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(), note: z.string().max(300).optional() }).strict().optional(),
+    records: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64) }).strict()).min(1).optional(),
+    confirmed: z.object({ screen: z.enum(['sites']), filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1) }).strict(), note: z.string().max(300).optional() }).strict().optional(),
   })
   .strict();
 const saveSchema = z
@@ -84,14 +84,14 @@ const saveSchema = z
     require_citations: z.boolean().optional(),
     answer_language: z.enum(['auto', 'ar', 'en']).optional(),
     extensions: z.object({
-      multi_step: z.object({ enabled: z.boolean(), max_steps: z.number().int().min(1).max(10), pause_after_steps: z.number().int().min(0).max(10), require_confirm_before_write: z.boolean() }).strict(),
-      compare: z.object({ enabled: z.boolean(), max_items: z.number().int().min(2).max(10), allow_export: z.boolean(), delta_threshold_pct: z.number().min(0).max(1000) }).strict(),
-      report_from_chat: z.object({ enabled: z.boolean(), formats: z.array(z.enum(['markdown', 'text'])).min(1).max(2) }).strict(),
-      convert: z.object({ enabled: z.boolean(), targets: z.array(z.enum(['task', 'issue', 'decision'])).min(1).max(3), duplicate_check: z.boolean(), default_due_days: z.number().int().min(0).max(365) }).strict(),
-      glossary: z.object({ enabled: z.boolean(), version: z.number().int().min(1).max(100000), custom_terms: z.array(z.object({ term: z.string().min(1).max(80), ar: z.string().min(1).max(300), en: z.string().min(1).max(300), synonyms: z.array(z.string().min(1).max(80)).max(10).optional() }).strict()).max(500) }).strict(),
-      save_share: z.object({ enabled: z.boolean(), allow_share: z.boolean(), allow_external_share: z.boolean(), retention_days: z.number().int().min(1).max(3650), share_expiry_days: z.number().int().min(1).max(3650), max_shares_per_chat: z.number().int().min(1).max(200) }).strict(),
-      research: z.object({ enabled: z.boolean(), max_subquestions: z.number().int().min(1).max(10), require_sources: z.boolean(), allow_external: z.boolean(), max_sources: z.number().int().min(1).max(200) }).strict(),
-      writing: z.object({ enabled: z.boolean(), modes: z.array(z.enum(['draft', 'rewrite', 'summarize', 'translate'])).min(1).max(4), max_chars: z.number().int().min(100).max(100000) }).strict(),
+      multi_step: z.object({ enabled: z.boolean(), max_steps: z.number().int().min(1), pause_after_steps: z.number().int().min(0).max(10), require_confirm_before_write: z.boolean() }).strict(),
+      compare: z.object({ enabled: z.boolean(), max_items: z.number().int().min(2), allow_export: z.boolean(), delta_threshold_pct: z.number().min(0).max(1000) }).strict(),
+      report_from_chat: z.object({ enabled: z.boolean(), formats: z.array(z.enum(['markdown', 'text'])).min(1) }).strict(),
+      convert: z.object({ enabled: z.boolean(), targets: z.array(z.enum(['task', 'issue', 'decision'])).min(1), duplicate_check: z.boolean(), default_due_days: z.number().int().min(0).max(365) }).strict(),
+      glossary: z.object({ enabled: z.boolean(), version: z.number().int().min(1).max(100000), custom_terms: z.array(z.object({ term: z.string().min(1).max(80), ar: z.string().min(1).max(300), en: z.string().min(1).max(300), synonyms: z.array(z.string().min(1).max(80)).optional() }).strict()) }).strict(),
+      save_share: z.object({ enabled: z.boolean(), allow_share: z.boolean(), allow_external_share: z.boolean(), retention_days: z.number().int().min(1).max(3650), share_expiry_days: z.number().int().min(1).max(3650), max_shares_per_chat: z.number().int().min(1) }).strict(),
+      research: z.object({ enabled: z.boolean(), max_subquestions: z.number().int().min(1), require_sources: z.boolean(), allow_external: z.boolean(), max_sources: z.number().int().min(1) }).strict(),
+      writing: z.object({ enabled: z.boolean(), modes: z.array(z.enum(['draft', 'rewrite', 'summarize', 'translate'])).min(1), max_chars: z.number().int().min(100) }).strict(),
       voice: z.object({ enabled: z.boolean(), input: z.boolean(), output: z.boolean() }).strict(),
     }).strict().optional(),
     experience: z.object({
@@ -108,18 +108,18 @@ const saveSchema = z
         shortcut: z.enum(['ctrl+shift+k', 'ctrl+.', 'ctrl+/', 'alt+a', 'none']),
         excluded_surfaces: z.array(z.enum([
           'tables', 'forms', 'maps', 'connect', 'field', 'reports', 'settings', 'records', 'centres',
-        ])).max(9),
+        ])),
       }).strict().optional(),
     }).strict().optional(),
     initiation: z.object({
       enabled: z.boolean(),
-      topics_enabled: z.array(z.enum(INITIATION_TOPICS)).max(16),
+      topics_enabled: z.array(z.enum(INITIATION_TOPICS)),
       require_evidence: z.boolean(), require_diff_preview: z.boolean(),
       separate_copied_inferred: z.boolean(), review_required: z.boolean(),
-      approver_roles: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
-      reviewer_roles: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+      approver_roles: z.array(z.string().trim().min(1).max(60)).min(1),
+      reviewer_roles: z.array(z.string().trim().min(1).max(60)).min(1),
       idempotency_required: z.boolean(), undo_before_approval: z.boolean(),
-      audit_enabled: z.boolean(), max_proposals: z.number().int().min(1).max(500),
+      audit_enabled: z.boolean(), max_proposals: z.number().int().min(1),
     }).strict().optional(),
     reason: z.string().min(3).max(500),
   })
@@ -323,12 +323,12 @@ export class AskService extends DoorService {
       claims: z.array(z.object({
         text: z.string().trim().min(1).max(2000),
         source_ref: z.string().trim().min(1).max(300),
-      }).strict()).max(100),
+      }).strict()),
       lineage: z.array(z.object({
         report_key: z.string().trim().min(1).max(60),
         as_of: z.string().trim().min(1).max(60),
         definition_version: z.number().int().min(1),
-      }).strict()).max(50),
+      }).strict()),
       surface: z.enum(['wide', 'mobile', 'connect', 'field']).optional(),
     }).strict(), raw);
     const regions = await this.access.regions('dashboard', 'view');
@@ -368,7 +368,7 @@ export class AskService extends DoorService {
     const cfg = initiationAskSettings(f.initiation);
     const b = parse(z.object({
       action: z.enum(['propose', 'review', 'edit', 'approve', 'reject', 'undo']),
-      seen_idempotency_keys: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
+      seen_idempotency_keys: z.array(z.string().trim().min(1).max(200)).optional(),
       proposal: z.object({
         id: z.string().trim().min(1).max(120),
         topic: z.enum(INITIATION_TOPICS),
@@ -380,31 +380,31 @@ export class AskService extends DoorService {
         attributes: z.record(z.string().max(80), z.unknown()),
         relations: z.array(z.object({
           kind: z.string().trim().min(1).max(60), ref: z.string().trim().min(1).max(200),
-        }).strict()).max(200),
+        }).strict()),
         owner_ref: z.string().trim().max(200).nullable().optional(),
         dates: z.object({
           start: z.string().trim().max(60).nullable().optional(),
           due: z.string().trim().max(60).nullable().optional(),
         }).strict().optional(),
-        dependencies: z.array(z.string().trim().min(1).max(200)).max(200),
+        dependencies: z.array(z.string().trim().min(1).max(200)),
         evidence: z.array(z.object({
           ref: z.string().trim().min(1).max(300), kind: z.string().trim().min(1).max(60),
-        }).strict()).max(200),
+        }).strict()),
         claims: z.array(z.object({
           text: z.string().trim().min(1).max(2000),
           origin: z.enum(['copied', 'inferred']),
           source_ref: z.string().trim().max(300).nullable().optional(),
-        }).strict()).max(200),
+        }).strict()),
         diff: z.array(z.object({
           field: z.string().trim().min(1).max(120), from: z.unknown(), to: z.unknown(),
           source: z.string().trim().min(1).max(300), confidence: z.number().min(0).max(1),
-        }).strict()).max(500),
+        }).strict()),
         sources: z.array(z.object({
           kind: z.enum(['internal', 'external', 'inference']),
           ref: z.string().trim().max(300).nullable(),
           retrieved_at: z.string().trim().max(60).nullable().optional(),
           fresh_until: z.string().trim().max(60).nullable().optional(),
-        }).strict()).max(200),
+        }).strict()),
         confidence: z.number().min(0).max(1),
         base_hash: z.string().trim().min(1).max(200),
         expires_at: z.string().trim().min(1).max(60),
@@ -501,16 +501,16 @@ export class AskService extends DoorService {
         attributes: z.record(z.string().max(80), z.unknown()).optional(),
         relations: z.array(z.object({
           type: z.string().trim().min(1).max(60), target_ref: z.string().trim().min(1).max(200),
-        }).strict()).max(200).optional(),
+        }).strict()).optional(),
         owner_id: z.string().trim().max(200).nullable().optional(),
         starts_at: z.string().trim().max(60).nullable().optional(),
         due_at: z.string().trim().max(60).nullable().optional(),
-        dependencies: z.array(z.string().trim().min(1).max(200)).max(200).optional(),
+        dependencies: z.array(z.string().trim().min(1).max(200)).optional(),
         sources: z.record(z.string().max(80), z.string().trim().min(1).max(300)),
         diff: z.array(z.object({
           field: z.string().trim().min(1).max(120), from: z.unknown(), to: z.unknown(),
           source: z.string().trim().min(1).max(300),
-        }).strict()).min(1).max(500),
+        }).strict()).min(1),
       }).strict(),
       ai_action: z.object({
         approve: z.boolean().optional(), send: z.boolean().optional(),
@@ -1049,14 +1049,14 @@ export class AskService extends DoorService {
       op: z.enum(['save', 'list', 'open', 'share', 'revoke', 'bookmark', 'export', 'import']).optional(),
       chat_id: z.string().uuid().optional(),
       bookmarked: z.boolean().optional(),
-      grantee_user_ids: z.array(z.string().uuid()).max(50).optional(),
-      grantee_group_ids: z.array(z.string().uuid()).max(50).optional(),
+      grantee_user_ids: z.array(z.string().uuid()).optional(),
+      grantee_group_ids: z.array(z.string().uuid()).optional(),
       resume_from: z.number().int().min(0).max(10).optional(),
       confirm_write: z.boolean().optional(),
       owner_id: z.string().uuid().optional(),
       due_days: z.number().int().min(0).max(365).optional(),
       conversation_id: z.string().max(120).optional(),
-      existing_titles: z.array(z.string().max(200)).max(100).optional(),
+      existing_titles: z.array(z.string().max(200)).optional(),
       import_text: z.string().max(100000).optional(),
       mode: z.enum(['draft', 'rewrite', 'summarize', 'translate']).optional(),
       text: z.string().max(100000).optional(),
@@ -1069,9 +1069,9 @@ export class AskService extends DoorService {
         label: z.string().min(1).max(120),
         fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
         entity: z.string().max(60).optional(), id: z.string().max(64).optional(), href: z.string().max(500).optional(),
-        sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(20).optional(),
-      }).strict()).max(10).optional(),
-      sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(50).optional(),
+        sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).optional(),
+      }).strict()).optional(),
+      sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).optional(),
     }).strict(), raw);
     const ext = b.action === 'feedback'
       ? normalizeExtensions(f.extensions)

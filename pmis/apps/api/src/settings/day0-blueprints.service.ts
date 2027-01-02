@@ -29,7 +29,7 @@ const blueprintSettingsSchema = z.object({
   enabled: z.boolean(),
   require_preview: z.boolean(),
   allow_register_rules: z.boolean(),
-  max_instances: z.number().int().min(1).max(500),
+  max_instances: z.number().int().min(1),
   default_enabled_on_apply: z.boolean(),
   allow_delete: z.boolean(),
 }).strict();

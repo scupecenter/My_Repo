@@ -20,7 +20,7 @@ const prefsSchema = z
     /** the personal digest choice (FINAL-T5): default, daily, weekly, off */
     digest_frequency: z.enum(['default', 'daily', 'weekly', 'off']).optional(),
     /** channels the person does not want on their own phone (N-063): whatsapp, sms */
-    channel_optout: z.array(z.enum(['whatsapp', 'sms', 'telegram', 'web_push'])).max(4).optional(),
+    channel_optout: z.array(z.enum(['whatsapp', 'sms', 'telegram', 'web_push'])).optional(),
     /** personal digest schedule (9652): hour 0-23 and weekly weekday 0-6; null = the organisation policy */
     digest_hour: z.number().int().min(0).max(23).nullable().optional(),
     digest_weekday: z.number().int().min(0).max(6).nullable().optional(),
@@ -29,7 +29,7 @@ const prefsSchema = z
         enabled: z.boolean().optional(),
         start: z.number().int().min(0).max(1439).optional(),
         end: z.number().int().min(0).max(1439).optional(),
-        days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+        days: z.array(z.number().int().min(0).max(6)).optional(),
         timezone: z.string().max(64).nullable().optional(),
       })
       .strict()
@@ -52,7 +52,7 @@ const quietSchema = z
     quiet_summary: z.boolean().optional(), channel_digest: z.boolean().optional(),
     channel_digest_hour: z.number().int().min(0).max(23).optional(),
     channel_digest_weekday: z.number().int().min(0).max(6).optional(),
-    channel_digest_channels: z.array(z.enum(['sms', 'whatsapp', 'telegram', 'web_push'])).max(4).optional(),
+    channel_digest_channels: z.array(z.enum(['sms', 'whatsapp', 'telegram', 'web_push'])).optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
@@ -69,7 +69,7 @@ const alertDedupeSchema = z
   .object({
     enabled: z.boolean().optional(),
     window_minutes: z.number().int().min(1).max(10080).optional(),
-    grouping_keys: z.array(z.enum(['kind', 'title', 'link', 'task', 'channel', 'module', 'region'])).min(1).max(7).optional(),
+    grouping_keys: z.array(z.enum(['kind', 'title', 'link', 'task', 'channel', 'module', 'region'])).min(1).optional(),
     /** Urgent alerts and required escalation always bypass grouping; this cannot be switched off. */
     urgent_bypass: z.literal(true).optional(),
     reason: z.string().min(3).max(500),
@@ -85,9 +85,9 @@ const escSchema = z
             after_hours: z.number().int().min(1).max(720),
             to_manager: z.boolean().optional(),
             to_role: z.string().min(1).max(80).optional(),
-            max_steps: z.number().int().min(1).max(5).optional(),
+            max_steps: z.number().int().min(1).optional(),
             /** 9652 per-step channel/method + quiet-hours respect; defaults keep the 1008 behaviour (off) */
-            channels: z.array(z.string().regex(/^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$/)).max(12).optional(),
+            channels: z.array(z.string().regex(/^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$/)).optional(),
             method: z.enum(['in_app_only', 'in_app_and_channels']).optional(),
             respect_quiet_hours: z.boolean().optional(),
             quiet_hours_action: z.enum(['defer', 'in_app_only']).optional(),

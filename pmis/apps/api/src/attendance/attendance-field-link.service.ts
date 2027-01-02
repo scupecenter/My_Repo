@@ -18,7 +18,7 @@ export const attendanceFieldLinkSchema = z
     team_record_id: z.string().uuid().optional(),
     ehs_attachment_id: z.string().uuid().optional(),
     team_count: z.number().int().min(1).max(500).optional(),
-    team_member_user_ids: z.array(z.string().uuid()).max(500).optional(),
+    team_member_user_ids: z.array(z.string().uuid()).optional(),
     client_action_id: clientActionId.optional(),
     source: z.enum(['online', 'offline', 'mobile']).optional(),
   })
@@ -46,7 +46,7 @@ export const attendanceFieldLinkConfigSchema = z
     require_team_active: z.boolean().optional(),
     require_ehs_photo: z.boolean().optional(),
     require_team_count: z.boolean().optional(),
-    max_team_count: z.number().int().min(1).max(500).optional(),
+    max_team_count: z.number().int().min(1).optional(),
     link_window_days: z.number().int().min(1).max(31).optional(),
     offline_enabled: z.boolean().optional(),
     notify_on_link: z.boolean().optional(),
