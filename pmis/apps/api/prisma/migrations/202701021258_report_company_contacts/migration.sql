@@ -185,15 +185,8 @@ BEGIN
 END $$;
 
 -- data reset: KEEP (the log of what was sent), patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''report_delivery_contacts''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (0813 first)'; END IF;
-    EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_delivery_contacts''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021258_report_company_contacts).
+SELECT public.cat_reset_table_upsert('report_delivery_contacts', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021258_report_company_contacts)');
 
 ALTER TABLE public.report_delivery_contacts OWNER TO sham_definer;
 REVOKE ALL ON public.report_delivery_contacts FROM PUBLIC;
@@ -221,4 +214,4 @@ BEGIN
       report_company_delivery_send(text, jsonb, jsonb, timestamptz, integer, uuid[], text), report_company_delivery_mark(uuid, uuid, text, text, text) TO sham_app;
   END IF;
 END $$;
-GRANT SELECT, UPDATE ON public.report_delivery_contacts TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_delivery_contacts TO sham_reset_owner;

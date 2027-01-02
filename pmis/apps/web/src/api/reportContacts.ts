@@ -3,9 +3,9 @@ import { api, ApiError, postBlob } from './client';
 
 type S = import('./schema').components['schemas'];
 /** m166 (migration 0903, contract 0.15.903): reports to company contacts. The switch is off by default. */
-export type ReportContactsSetting = S['ReportContactsSetting'];
-export type ReportContactOptions = S['ReportContactOptions'];
-export type ReportContactPreview = S['ReportContactPreview'];
+type ReportContactsSetting = S['ReportContactsSetting'];
+type ReportContactOptions = S['ReportContactOptions'];
+type ReportContactPreview = S['ReportContactPreview'];
 export type ReportContactSendResult = S['ReportContactSendResult'];
 
 export const useReportContactsSetting = () =>
@@ -19,7 +19,7 @@ export const useSetReportContacts = () => {
 };
 export const useReportContactOptions = (partyId: string | undefined) =>
   useQuery({ queryKey: ['report-contacts-options', partyId], enabled: !!partyId, retry: false, queryFn: () => api.get<ReportContactOptions>('/reports/company-contacts/options', { query: { party_id: partyId } }) });
-export interface ReportContactReq { party_id: string; report: string; contact_ids: string[]; format: 'text' | 'pdf' | 'xlsx' | 'upload'; file?: File | null }
+interface ReportContactReq { party_id: string; report: string; contact_ids: string[]; format: 'text' | 'pdf' | 'xlsx' | 'upload'; file?: File | null }
 export const previewReportFile = (req: ReportContactReq) => postBlob('/reports/company-contacts/preview-file', { party_id: req.party_id, report: req.report, contact_ids: req.contact_ids, format: req.format });
 /** A request with a file goes as multipart (contact_ids as a JSON list); without a file it is plain JSON. */
 const wire = (r: ReportContactReq, extra: Record<string, unknown> = {}): unknown => {
