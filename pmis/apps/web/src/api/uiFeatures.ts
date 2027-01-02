@@ -12,7 +12,7 @@ export type UiFeaturesPatch = components['schemas']['UiFeaturesPatch'];
 /** G3-1 (migration 10010): the grid menus section — the single home for grid keys (decision 13). totals is the org-level totals switch; paste_max_cells
  * is the paste/fill size limit (decision 16: 5,000 cells by default, org-configurable). The generated OpenAPI type does not carry grid_menus yet
  * (contracts/openapi.yaml + regen is owed with the totals endpoint in G3-2), so the seed is typed as an intersection until then. */
-export interface GridMenusSetting {
+interface GridMenusSetting {
   totals: boolean;
   paste_max_cells: number;
 }

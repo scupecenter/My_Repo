@@ -15,7 +15,7 @@
  * yes_no, user and external_team are not inline-editable and are skipped.
  */
 
-export type PastedFieldType = 'text' | 'number' | 'date' | 'list' | 'yes_no' | 'user' | 'external_team';
+type PastedFieldType = 'text' | 'number' | 'date' | 'list' | 'yes_no' | 'user' | 'external_team';
 
 export interface PastedField {
   code: string;
@@ -25,9 +25,9 @@ export interface PastedField {
   derived?: boolean;
 }
 
-export type PasteFailure = 'empty' | 'type_not_pasteable' | 'not_a_number' | 'date_not_iso' | 'not_in_list';
+type PasteFailure = 'empty' | 'type_not_pasteable' | 'not_a_number' | 'date_not_iso' | 'not_in_list';
 
-export type PastedValue =
+type PastedValue =
   | { ok: true; value: unknown }
   | { ok: false; reason: PasteFailure; detail: string };
 

@@ -34,7 +34,7 @@ import { pastedValue, type PastedField } from './rangePaste';
  * bulk id (inverse PATCHes only on the legacy transport).
  */
 
-export type GridRecordState = 'entry' | 'in_review' | 'in_approval' | 'approved' | 'voided';
+type GridRecordState = 'entry' | 'in_review' | 'in_approval' | 'approved' | 'voided';
 
 export interface WriteRecord {
   id: string;
@@ -70,14 +70,14 @@ export type SkipReason =
   | 'save_failed'
   | 'cancelled';
 
-export interface SkippedCell {
+interface SkippedCell {
   recordId: string;
   fieldCode: string;
   reason: SkipReason;
   detail?: string;
 }
 
-export interface WritePatchResult {
+interface WritePatchResult {
   recordId: string;
   version: number;
 }
@@ -88,7 +88,7 @@ export interface UndoResult {
   skipped: SkippedCell[];
 }
 
-export interface WriteCellsResult {
+interface WriteCellsResult {
   bulkActionId: string;
   done: number;
   skipped: SkippedCell[];
@@ -102,8 +102,8 @@ export type WriteCellsOutcome =
   | { status: 'done'; result: WriteCellsResult };
 
 /** One cell of the single bulk-patch door (#3998 contract). */
-export interface BulkWriteCell { record: WriteRecord; fieldCode: string; value: unknown }
-export interface BulkWriteOutcome {
+interface BulkWriteCell { record: WriteRecord; fieldCode: string; value: unknown }
+interface BulkWriteOutcome {
   applied: Array<{ recordId: string; fieldCode: string; version: number }>;
   skipped: SkippedCell[];
 }
@@ -113,7 +113,7 @@ export type BulkWriteTransport = (args: {
   signal?: AbortSignal;
 }) => Promise<BulkWriteOutcome>;
 
-export interface WriteCellsOptions {
+interface WriteCellsOptions {
   /** From grid_menus.paste_max_cells (5,000 by default, org-configurable). */
   maxCells: number;
   /** Pre-write confirmation above this many writable cells (100 by default, decision 15). */
@@ -130,8 +130,8 @@ export interface WriteCellsOptions {
   revertOptimistic?: (recordId: string, before: Record<string, unknown>) => void;
 }
 
-export const DEFAULT_PASTE_MAX_CELLS = 5000;
-export const DEFAULT_CONFIRM_THRESHOLD = 100;
+const DEFAULT_PASTE_MAX_CELLS = 5000;
+const DEFAULT_CONFIRM_THRESHOLD = 100;
 
 /** One bulk id per operation. crypto.randomUUID where available, with a fallback. */
 export function newBulkActionId(): string {
