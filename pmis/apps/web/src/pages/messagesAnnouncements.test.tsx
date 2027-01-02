@@ -8,7 +8,7 @@ import { api, API_BASE } from '@/api/client';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { uid } from '@/mocks/ids';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { AnnouncementResults } from './AnnouncementResults';
 import { Announcements } from './Announcements';
 import { Messages } from './Messages';
@@ -104,11 +104,15 @@ describe('messages', () => {
     const { unmount } = messagesAt();
     await u.click(await screen.findByTestId('messages-new'));
     const dlg = await screen.findByTestId('new-message');
-    await waitFor(() => expect(within(dlg).getByTestId('new-message-opt-1001')).toBeInTheDocument()); // my manager
-    expect(within(dlg).getByTestId('new-message-opt-1103')).toBeInTheDocument(); // my report
-    expect(within(dlg).queryByTestId('new-message-opt-1204')).toBeNull(); // not my contact
+    const recipients = await waitFor(async () => {
+      const opts = await readSelectOptions(u, within(dlg).getByTestId('new-message-to'));
+      expect(opts.map((o) => o.value)).toContain(uid('1001')); // my manager
+      return opts;
+    });
+    expect(recipients.map((o) => o.value)).toContain(uid('1103')); // my report
+    expect(recipients.map((o) => o.value)).not.toContain(uid('1204')); // not my contact
     expect(screen.getByTestId('new-message-submit')).toBeDisabled();
-    await u.selectOptions(within(dlg).getByTestId('new-message-to'), uid('1001'));
+    await pickSelect(u, within(dlg).getByTestId('new-message-to'), uid('1001'));
     await u.type(within(dlg).getByTestId('new-message-subject'), 'Leave plan');
     await u.type(within(dlg).getByTestId('new-message-body'), 'I will be away on Sunday.');
     await u.click(screen.getByTestId('new-message-submit'));
@@ -160,6 +164,8 @@ describe('announcement pop-up', () => {
     expect(send).toBeEnabled();
     await u.click(send);
     await waitFor(() => expect(screen.queryByTestId('ann-popup')).toBeNull());
+    // The settled-empty marker proves the pending read answered with nothing blocking.
+    expect(screen.getByTestId('ann-popup-none')).toBeInTheDocument();
     // recorded for the sender
     await signIn('pm');
     const rows = await api.get<{ items: { user: { employee_id: string }; decision: string; note: string }[] }>(`/announcements/${A1}/responses`, { query: { decision: 'disagree' } });
@@ -179,6 +185,7 @@ describe('announcement pop-up', () => {
     expect(screen.getByTestId('ann-popup-body').className).toContain('whitespace-pre-wrap');
     await u.click(screen.getByTestId('ann-popup-agree'));
     await waitFor(() => expect(screen.queryByTestId('ann-popup')).toBeNull());
+    expect(screen.getByTestId('ann-popup-none')).toBeInTheDocument();
   });
 
   it('keeps the announcement and shows a message when the server answers note_required', async () => {
@@ -194,11 +201,11 @@ describe('announcement pop-up', () => {
     expect(screen.getByTestId('ann-popup-note')).toHaveValue('Not workable');
   });
 
-  it('polls with X-Sham-Live, and shows for a pending-assignment account too', async () => {
+  it('polls with X-Workspace-Live, and shows for a pending-assignment account too', async () => {
     await signIn('pending');
     const seen: (string | null)[] = [];
     server.use(http.get(`${API_BASE}/me/announcements/pending`, ({ request }) => {
-      seen.push(request.headers.get('X-Sham-Live'));
+      seen.push(request.headers.get('X-Workspace-Live'));
       return HttpResponse.json({ items: [{ id: A1, title: 'For everyone', body: 'Body', created_at: '2026-10-27T08:00:00Z', created_by: { id: uid('1001'), display_name: 'Demo User 01', employee_id: '1001' } }] });
     }));
     renderApp(<App />, { route: '/' });
@@ -264,9 +271,9 @@ describe('announcements (sender)', () => {
     expect(screen.getByTestId('ann-stat-disagree')).toHaveTextContent('1');
     expect(await screen.findByTestId('ann-resp-note-1306')).toHaveTextContent('night shift');
     expect(screen.getByTestId('ann-resp-decision-1204')).toHaveTextContent('Pending');
-    await u.selectOptions(screen.getByTestId('ann-filter'), 'pending');
+    await pickSelect(u, screen.getByTestId('ann-filter'), 'pending');
     await waitFor(() => expect(screen.getAllByTestId(/^ann-resp-\d{4}$/)).toHaveLength(2));
-    await u.selectOptions(screen.getByTestId('ann-filter'), 'disagree');
+    await pickSelect(u, screen.getByTestId('ann-filter'), 'disagree');
     await waitFor(() => expect(screen.getAllByTestId(/^ann-resp-\d{4}$/)).toHaveLength(1));
     await u.click(screen.getByTestId('ann-export'));
     await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('announcement-99000000-responses.csv'));
@@ -350,7 +357,7 @@ describe('departments and manager', () => {
 
     await u.click(screen.getByTestId('org-edit'));
     const dlg = await screen.findByTestId('org-dialog');
-    await u.selectOptions(within(dlg).getByTestId('org-department'), await within(dlg).findByRole('option', { name: 'Warehouse' }));
+    await pickSelect(u, within(dlg).getByTestId('org-department'), { name: 'Warehouse' });
     await u.click(within(dlg).getByTestId('org-manager-chip-1102').querySelector('button')!);
     await u.type(within(dlg).getByTestId('org-manager-search'), 'Demo');
     await u.click(await within(dlg).findByTestId('org-manager-opt-1203'));
@@ -384,5 +391,13 @@ describe('departments and manager', () => {
     await u.clear(within(dlg).getByTestId('org-manager-search'));
     await u.type(within(dlg).getByTestId('org-manager-search'), 'Demo');
     expect(await within(dlg).findByTestId('org-manager-opt-1102')).toBeDisabled();
+  });
+});
+
+describe('New message prefill (UX-1)', () => {
+  it('/messages?new=1&subject=... opens the form with the subject filled in', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/messages" element={<Messages />} /></Routes>, { route: '/messages?new=1&subject=TR101%20Tripoli%20North' });
+    expect(await screen.findByTestId('new-message-subject')).toHaveValue('TR101 Tripoli North');
   });
 });

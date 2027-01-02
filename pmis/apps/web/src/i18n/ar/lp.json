@@ -1,0 +1,18 @@
+{
+  "lp": {
+    "loading": "جارٍ تحميل المعاينة…",
+    "hide_for_everyone": "إزالة للجميع",
+    "hidden_for_everyone": "أُزيلت المعاينة للجميع",
+    "menu": "خيارات المعاينة",
+    "dismiss": "إخفاؤها عني",
+    "hide_images": "إخفاء الصور",
+    "show_images": "إظهار الصور",
+    "no_access": "لا صلاحية لك على هذا الرابط",
+    "kind_thread": "محادثة",
+    "kind_register_record": "قيد سجل",
+    "kind_dashboard": "لوحة التحكم",
+    "kind_shared_dashboard": "لوحة مشتركة",
+    "suppress": "بلا معاينة لهذا الرابط",
+    "staged_restore": "إظهار المعاينات المشطوبة ({{count}})"
+  }
+}
