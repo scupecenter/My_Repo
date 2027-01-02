@@ -387,7 +387,8 @@
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
     "section_integration_mapping": "التعيين",
-    "section_screens_marketplace": "سوق الإضافات"
+    "section_screens_marketplace": "سوق الإضافات",
+    "section_data_import_wizard": "معالج الاستيراد"
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_pmo_methodology-agile": "المنهجية والأجايل",

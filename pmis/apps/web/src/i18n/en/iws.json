@@ -1,0 +1,9 @@
+{
+  "iws": {
+    "title": "Import wizard",
+    "note": "Proposals the import wizard makes for a register file. Off by default. The wizard only proposes and writes a cleaned file; you upload it through the normal upload, so every rule runs again.",
+    "auto_map": "Propose a column for each template column (by name, alternative name or likeness)",
+    "cleanup": "Propose small fixes: spaces, dates and numbers",
+    "match_lists": "Propose the closest list value, and Yes or No for yes/no columns"
+  }
+}
