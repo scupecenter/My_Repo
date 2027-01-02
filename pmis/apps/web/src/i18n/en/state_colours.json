@@ -1,0 +1,28 @@
+{
+  "state_colours": {
+    "title": "State colours",
+    "note": "One colour per kind, or empty for the shared default tone. A kind is never colour alone: the icon and the label always stay.",
+    "kind": "Kind",
+    "preview": "Preview",
+    "override": "Override",
+    "reset": "Reset to default",
+    "kind_open": "Open",
+    "kind_progress": "In progress",
+    "kind_waiting": "Waiting",
+    "kind_done": "Done",
+    "kind_late": "Late",
+    "kind_rejected": "Rejected",
+    "kind_neutral": "Neutral",
+    "kind_lock": "Locked",
+    "kind_pmo_on_track": "Project on track",
+    "kind_pmo_at_risk": "Project at risk",
+    "kind_pmo_late": "Project late",
+    "kind_pmo_gate_pass": "Gate pass",
+    "kind_pmo_gate_conditional": "Gate conditional",
+    "kind_pmo_gate_kill": "Gate kill",
+    "kind_pmo_risk_low": "Risk low",
+    "kind_pmo_risk_medium": "Risk medium",
+    "kind_pmo_risk_high": "Risk high",
+    "kind_pmo_risk_critical": "Risk critical"
+  }
+}

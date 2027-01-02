@@ -1,7 +1,7 @@
-import { Plus, UserMinus } from 'lucide-react';
+import { CalendarClock, Pencil, Plus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAddMembers, useCreateGroup, useGroup, useGroups, useRemoveMember } from '@/api/admin';
+import { useAddMembers, useCreateGroup, useGroup, useGroups, useRemoveMember, useSetMemberEnd, useUpdateGroup } from '@/api/admin';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -16,9 +16,12 @@ export function Groups() {
   const [open, setOpen] = useState<string | null>(null);
   const sel = open ?? groups.data?.[0]?.id ?? null;
   const g = useGroup(sel);
-  const create = useCreateGroup(), add = useAddMembers(sel ?? ''), rm = useRemoveMember(sel ?? '');
+  const create = useCreateGroup(), add = useAddMembers(sel ?? ''), rm = useRemoveMember(sel ?? ''), setEnd = useSetMemberEnd(sel ?? ''), update = useUpdateGroup(sel ?? '');
+  const [endDlg, setEndDlg] = useState<null | { id: string; name: string }>(null);
+  const [endDate, setEndDate] = useState('');
   const [dlg, setDlg] = useState<null | 'new' | 'add' | { id: string; name: string }>(null);
   const [name, setName] = useState('');
+  const [edit, setEdit] = useState<null | { name: string; description: string; is_active: boolean; version: number }>(null);
   const [people, setPeople] = useState<UserPickerItem[]>([]);
   const close = () => { setDlg(null); setName(''); setPeople([]); };
   return (
@@ -37,13 +40,18 @@ export function Groups() {
         <section className="card p-4" data-testid="group-detail">
           {g.data && (<>
             <div className="mb-2 flex items-center gap-2"><h2 className="me-auto text-lg font-bold" data-testid="group-name">{g.data.name}</h2>
+              {!g.data.is_active && <span className="chip bg-card2 text-mute" data-testid="group-inactive">{t('groups.inactive')}</span>}
+              <button className="btn" data-testid="group-edit" onClick={() => setEdit({ name: g.data.name, description: g.data.description ?? '', is_active: g.data.is_active ?? true, version: g.data.version ?? 0 })}><Pencil size={16} />{t('groups.edit')}</button>
               <button className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
+            {g.data.description && <p className="mb-2 text-sm text-mute" data-testid="group-description">{g.data.description}</p>}
             <ul className="divide-y divide-line">
               {(g.data.members ?? []).map((m) => (
                 <li key={m.user.id} className="flex items-center gap-2 py-2 text-sm" data-testid={`member-${m.user.employee_id}`}>
                   <span className="inline-flex items-baseline gap-1">{m.user.display_name}{m.user.employee_id && <IdBadge employeeId={m.user.employee_id} />}</span>
                   {m.status && <span className={`chip ${STATUS_TONE[m.status]}`}>{t(`userStatus.${m.status}`)}</span>}
+                  {m.ends_on && <span className="chip bg-card2 text-mute" data-testid={`member-ends-${m.user.employee_id}`}>{t('groups.ends_on')} {m.ends_on}</span>}
                   <span className="flex-1" />
+                  <button className="btn" data-testid={`member-end-${m.user.employee_id}`} onClick={() => { setEndDate(m.ends_on ?? ''); setEndDlg({ id: m.user.id, name: m.user.display_name }); }}><CalendarClock size={14} />{t('groups.set_end')}</button>
                   <button className="btn" data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</button>
                 </li>
               ))}
@@ -58,10 +66,28 @@ export function Groups() {
           <label className="block text-sm font-semibold">{t('groups.name')}<input className="input mt-1 font-normal" data-testid="group-name-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
         </FormDialog>
       )}
+      {edit && (
+        <FormDialog open onClose={() => setEdit(null)} testid="group-edit-dialog" title={t('groups.edit')} disabled={edit.name.trim().length < 2} busy={update.isPending} error={update.isError ? errText(update.error, t) : null}
+          onSubmit={(reason) => update.mutate({ version: edit.version, name: edit.name.trim(), description: edit.description.trim() || null, is_active: edit.is_active, reason }, { onSuccess: () => { toast(t('groups.saved')); setEdit(null); } })}>
+          <label className="block text-sm font-semibold">{t('groups.name')}<input className="input mt-1 font-normal" data-testid="group-edit-name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+          <label className="block text-sm font-semibold">{t('groups.description')}<input className="input mt-1 font-normal" data-testid="group-edit-description" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
+          <label className="flex items-start gap-2 text-sm" aria-label={t('groups.active')}>
+            <input type="checkbox" className="mt-1" data-testid="group-edit-active" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />
+            <span><span className="font-semibold">{t('groups.active')}</span><span className="block text-xs text-mute">{t('groups.active_hint')}</span></span>
+          </label>
+        </FormDialog>
+      )}
       {dlg === 'add' && (
         <FormDialog open onClose={close} testid="members-dialog" title={t('groups.add_members')} disabled={!people.length} busy={add.isPending} error={add.isError ? errText(add.error, t) : null}
           onSubmit={(reason) => add.mutate({ user_ids: people.map((p) => p.id), reason }, { onSuccess: (r) => { toast(t('assign.result', { done: r.done.length, skipped: r.skipped.length })); close(); } })}>
           <PeoplePicker id="members-people" value={people} onChange={setPeople} />
+        </FormDialog>
+      )}
+      {endDlg && (
+        <FormDialog open onClose={() => setEndDlg(null)} testid="end-dialog" title={t('groups.set_end_title', { name: endDlg.name })} busy={setEnd.isPending} error={setEnd.isError ? errText(setEnd.error, t) : null}
+          onSubmit={(reason) => setEnd.mutate({ userId: endDlg.id, ends_on: endDate || null, reason }, { onSuccess: () => { toast(t('groups.end_saved')); setEndDlg(null); } })}>
+          <label className="block text-sm font-semibold">{t('groups.set_end')}<input type="date" className="input mt-1 font-normal" data-testid="end-date-input" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
+          <p className="mt-2 text-xs text-mute">{t('groups.end_hint')}</p>
         </FormDialog>
       )}
       {dlg && typeof dlg === 'object' && (

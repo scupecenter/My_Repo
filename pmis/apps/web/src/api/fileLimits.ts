@@ -5,7 +5,7 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 /** 0.15.2771 (settings review item 5): the files and exports limits. The setting is `files.limits`; the defaults are the numbers the code used before. */
-export type FileLimits = S["FileLimits"];
+type FileLimits = S["FileLimits"];
 export type FileLimitsInput = S["FileLimitsInput"];
 
 export const useFileLimits = () =>

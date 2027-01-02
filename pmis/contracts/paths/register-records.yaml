@@ -1,0 +1,20 @@
+# arc20-order: 887
+  /register-records/{record_id}/automations:
+    get:
+      tags: [registers]
+      operationId: getRecordAutomations
+      summary: The Automations tab of a record — what fired and what is watching (0.15.99977)
+      description: |
+        0.15.99977 (migration 99977): any reader of the record (view on the register's module, in its region and project scope, as the register record door decides). `fired` lists the last 50 firings for any version of the record's entity; `watching` lists the enabled rules whose trigger is a record trigger for this register or cross-register (code, names, trigger, enabled, is_starter, armed_at — never actions or conditions). A record that does not exist or is not visible to the caller answers 404; a malformed id answers 422.
+      x-db-path: record_automations_json
+      parameters:
+        - { name: record_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The fired and watching rules of the record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordAutomations'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
