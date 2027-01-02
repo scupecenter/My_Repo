@@ -1006,3 +1006,17 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2681
+  /warehouse/stock-count-settings:
+    get:
+      tags: [warehouse]
+      operationId: getStockCountView
+      summary: Whether the warehouse stock count is switched on
+      description: '0.15.1461 (migration 1461). Every signed-in user. While `enabled` is false the Stock tab shows no count button.'
+      responses:
+        '200':
+          description: The public view of the stock count setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }

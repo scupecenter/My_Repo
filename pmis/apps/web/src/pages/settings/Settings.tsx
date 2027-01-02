@@ -36,6 +36,7 @@ import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
 import { ScopeFlags } from './ScopeFlags';
 import { IssueTaskMap } from './IssueTaskMap';
+import { StockCountSettings } from './StockCountSettings';
 import { WeightSets } from './WeightSets';
 import { StaffVisibility } from './StaffVisibility';
 import { TeamScopeMatch } from './TeamScopeMatch';
@@ -764,6 +765,7 @@ export function SettingsRoutes() {
           <Route path="entity-kinds" element={<EntityKindsSettings />} />
           <Route path="link-types" element={<LinkTypesSettings />} />
           <Route path="file-sources" element={<FileSourcesSettings />} />
+          <Route path="stock-count" element={<StockCountSettings />} />
           <Route path="meeting-carry" element={<MeetingCarrySettings />} />
         </Route>
         <Route path="documents" element={<TabFrame tab="documents" />}>

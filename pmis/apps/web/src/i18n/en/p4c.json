@@ -45,7 +45,6 @@
     "legacy_menu": "Move old HLC requests to Procurement",
     "legacy_title": "Old HLC requests to Procurement drafts (one time)",
     "legacy_run": "Create the drafts",
-    "legacy_note": "Each HLC request entered before the move becomes a draft Procurement request of scope HLC, with only the number and the date it has. No approver and no HLC approval date are made up: the HLC team completes each draft and sends it for approval. Preview first.",
     "legacy_preview": "Preview",
     "legacy_counts": "{{create}} to create · {{duplicate}} already entered · {{done}} moved before",
     "legacy_done": "{{count}} drafts created.",

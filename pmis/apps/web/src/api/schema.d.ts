@@ -26502,7 +26502,6 @@ export interface paths {
         /**
          * Move the legacy fiber requests into Procurement drafts (Q139, one-time)
          * @description 0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-         *     reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
          *     only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
          *     instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
          */
@@ -58056,6 +58055,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/stock-count-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the warehouse stock count is switched on
+         * @description 0.15.1461 (migration 1461). Every signed-in user. While `enabled` is false the Stock tab shows no count button.
+         */
+        get: operations["getStockCountView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-stock-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Registers > Stock count (the switch)
+         * @description 0.15.1461 (migration 1461). System Admin.
+         */
+        get: operations["getStockCountSetting"];
+        /**
+         * Switch the warehouse stock count on or off
+         * @description 0.15.1461: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`wh_stock_count_update`, before and after).
+         */
+        put: operations["setStockCountSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -62974,7 +63017,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://workspace.example.internal/problems/note_required
+             * @example https://pmis.sham.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -73291,13 +73334,6 @@ export interface components {
             multiple_per_site?: boolean;
             /** @description For example pr, po, wo for procurement. */
             record_types?: string[];
-            /** @description 0.15.999711. Record types that carry no site (global rows). */
-            site_optional_types?: string[];
-            /**
-             * @description 0.15.999711. required/optional/none site link.
-             * @enum {string}
-             */
-            site_link?: "required" | "optional" | "none";
             /**
              * @description Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.
              * @constant
@@ -73333,8 +73369,6 @@ export interface components {
             derived?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for). */
-            procurement_contractor?: components["schemas"]["ExternalPartyRef"];
             /** @description 0.15.83. Read only. The evidence of the record: its mandatory document slots (the same rules as the Site Master cell `docs`). Absent when the record needs no document. */
             docs?: {
                 /** @enum {string} */
@@ -73454,7 +73488,6 @@ export interface components {
             /** @description ETag (If-Match). */
             version: number;
         };
-        /** @description 0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name. */
         HlcPurchaseRequests: {
             linked_explicitly: boolean;
             /** @description Every required request has an approved version with an HLC approval date (C3 closes). */
@@ -77899,15 +77932,11 @@ export interface components {
             available: boolean;
             /** @description The active, not cancelled sites with the scope. */
             in_scope: number | null;
-            /** @description power only: power_on_date set; null in the fiber part. */
-            powered: number | null;
             /** @description HLC only: in_service_date set; null in the GECOL part. */
             in_service: number | null;
             waiting: components["schemas"]["DashboardOpsAging"] | null;
             /** @description In-scope sites with no record of the register at all. */
             no_record: number | null;
-            /** @description power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part. */
-            civil_ready_no_power: number | null;
             /** @description HLC only: installation_date set but not in service yet; null in the GECOL part. */
             installed_not_in_service: number | null;
         };
@@ -80810,9 +80839,9 @@ export interface components {
         StockLevel: {
             /** Format: uuid */
             item_id: string;
-            item_code?: string;
-            item_name?: string;
-            uom?: string;
+            item_code: string;
+            item_name: string;
+            uom: string;
             /**
              * Format: uuid
              * @description null = central warehouse; set = net quantity on that site.
@@ -90017,6 +90046,18 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        StockCountView: {
+            enabled: boolean;
+        };
+        StockCountConfig: {
+            enabled: boolean;
+        };
+        StockCountSetting: components["schemas"]["StockCountConfig"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
         };
     };
     responses: {
@@ -189617,6 +189658,83 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getStockCountView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public view of the stock count setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCountView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getStockCountSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCountSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setStockCountSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["StockCountConfig"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCountSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
 }

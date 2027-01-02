@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -35923,7 +35903,6 @@ paths:
       summary: Move the legacy fiber requests into Procurement drafts (Q139, one-time)
       description: |
         0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-        reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
         only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
         instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
       x-db-path: hlc_legacy_to_drafts
@@ -45742,7 +45721,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73627,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76630,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76692,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76702,64 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /warehouse/stock-count-settings:
+    get:
+      tags: [warehouse]
+      operationId: getStockCountView
+      summary: Whether the warehouse stock count is switched on
+      description: '0.15.1461 (migration 1461). Every signed-in user. While `enabled` is false the Stock tab shows no count button.'
+      responses:
+        '200':
+          description: The public view of the stock count setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-stock-count:
+    get:
+      tags: [settings]
+      operationId: getStockCountSetting
+      summary: Settings > Registers > Stock count (the switch)
+      description: '0.15.1461 (migration 1461). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setStockCountSetting
+      summary: Switch the warehouse stock count on or off
+      description: '0.15.1461: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`wh_stock_count_update`, before and after).'
+      x-db-path: admin_save_wh_stock_count
+      parameters:
+      - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/StockCountConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
 components:
   securitySchemes:
     cookieAuth:
@@ -81880,7 +81912,7 @@ components:
       type: object
       required: [type, title, status, code]
       properties:
-        type: { type: string, format: uri-reference, examples: ['https://workspace.example.internal/problems/note_required'] }
+        type: { type: string, format: uri-reference, examples: ['https://pmis.sham.internal/problems/note_required'] }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
@@ -91942,8 +91974,6 @@ components:
         site_scoped: { type: boolean, description: 'false = global rows (risks, meetings, project-wide change requests). 0.15.69: only a site-scoped register offers the map layout (its records carry a site and its coordinates).' }
         multiple_per_site: { type: boolean }
         record_types: { type: array, items: { type: string }, description: 'For example pr, po, wo for procurement.' }
-        site_optional_types: { type: array, items: { type: string }, description: '0.15.999711. Record types that carry no site (global rows).' }
-        site_link: { type: string, enum: [required, optional, none], description: '0.15.999711. required/optional/none site link.' }
         approval_levels: { type: integer, const: 2, description: 'Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.' }
         triage_enabled: { type: boolean, description: '0.15.240. Intake triage on the register (the Issue Log and the Change Control Log): new records and new versions enter the queue (`pending`) and wait for a triage decision.' }
         fields: { type: array, items: { $ref: '#/components/schemas/RegisterField' }, description: 'Base fields plus active custom fields visible to the caller.' }
@@ -91972,7 +92002,6 @@ components:
       required: [id, register_key, state, data, version]
       properties:
         derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record.' }
-        procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for).' }
         docs:
           type: object
           additionalProperties: false
@@ -92073,7 +92102,6 @@ components:
         version: { type: integer, description: 'ETag (If-Match).' }
     HlcPurchaseRequests:
       type: object
-      description: '0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name.'
       required: [linked_explicitly, complete, required, approved_by_hlc, items, candidates]
       properties:
         linked_explicitly: { type: boolean }
@@ -96515,11 +96543,9 @@ components:
       properties:
         available: {type: boolean, description: False when the caller may not see the register; the other fields are then null.}
         in_scope: {type: [integer, 'null'], description: 'The active, not cancelled sites with the scope.'}
-        powered: {type: [integer, 'null'], description: 'power only: power_on_date set; null in the fiber part.'}
         in_service: {type: [integer, 'null'], description: 'HLC only: in_service_date set; null in the GECOL part.'}
         waiting: { anyOf: [{ $ref: '#/components/schemas/DashboardOpsAging' }, { type: 'null' }] }
         no_record: {type: [integer, 'null'], description: In-scope sites with no record of the register at all.}
-        civil_ready_no_power: {type: [integer, 'null'], description: 'power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part.'}
         installed_not_in_service: {type: [integer, 'null'], description: 'HLC only: installation_date set but not in service yet; null in the GECOL part.'}
     DashboardOpsApprovals:
       type: object
@@ -99766,7 +99792,7 @@ components:
           minProperties: 2
     StockLevel:
       type: object
-      required: [item_id, on_hand, reserved, pending_issue, pending_return, available]
+      required: [item_id, item_code, item_name, uom, on_hand, reserved, pending_issue, pending_return, available]
       properties:
         item_id: { type: string, format: uuid }
         item_code: { type: string }
@@ -112352,3 +112378,22 @@ components:
         recipe:
           type: array
           items: {type: string}
+    StockCountView:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    StockCountConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    StockCountSetting:
+      allOf:
+      - { $ref: '#/components/schemas/StockCountConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: string, format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }

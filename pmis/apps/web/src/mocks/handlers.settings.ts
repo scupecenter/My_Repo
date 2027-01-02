@@ -4106,6 +4106,21 @@ export const settingsHandlers = [
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
   }),
 
+  // ------------------------------------------------- WH-1: warehouse stock count (migration 1461, contract 0.15.1461)
+  http.get(`${B}/warehouse/stock-count-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(scPublic()); }),
+  http.get(`${B}/settings/warehouse-stock-count`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scJson(), tag(SC.version)); }),
+  http.put(`${B}/settings/warehouse-stock-count`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, SC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    Object.assign(SC, { enabled: b.enabled, version: SC.version + 1 });
+    return HttpResponse.json(scJson(), tag(SC.version));
+  }),
+
   // ------------------------------------------------------------------ freeze
   http.get(`${B}/settings/structural-freeze`, () => { const g = guard(); if (g) return g; return HttpResponse.json(C().freeze, tag(C().freeze.version)); }),
   http.put(`${B}/settings/structural-freeze`, async ({ request }) => {

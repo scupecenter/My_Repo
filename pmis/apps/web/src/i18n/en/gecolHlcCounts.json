@@ -4,7 +4,6 @@
     "note": "Read only. Counts the latest version of each record. Nothing here changes any data; it shows what is in the system before any move of GECOL or HLC data.",
     "as_of": "As of",
     "gecol": "GECOL register",
-    "hlc": "HLC register",
     "procurement": "Procurement register",
     "total": "Total",
     "by_state": "By state",
