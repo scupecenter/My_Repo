@@ -35,7 +35,9 @@ function subtle(): SubtleCrypto {
   return c.subtle;
 }
 
-/** A fresh non-extractable AES-256-GCM device key. The shell stores it in the platform keystore. */
+/** Platform contract (docs/reference/platform-contracts.md): a fresh non-extractable
+ * AES-256-GCM device key. The shell stores it in the platform keystore and returns it
+ * through DeviceKeyProvider; the store never persists the key itself. */
 export async function generateDeviceKey(): Promise<CryptoKey> {
   return subtle().generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
@@ -96,6 +98,8 @@ export interface StoredBriefcaseEntry extends BriefcaseEntry {
   data: unknown;
 }
 
+/** Platform contract (docs/reference/platform-contracts.md): the SyncStore implementation
+ * the native shell instantiates over its key/value backend; no forced in-app caller. */
 export class EncryptedOfflineStore implements SyncStore {
   constructor(
     private readonly backend: KeyValueBackend,

@@ -1,5 +1,5 @@
 /**
- * Connect Mobile App Marketplace registration.
+ * Platform contract (docs/reference/platform-contracts.md): Connect Mobile App Marketplace registration.
  *
  * Two cards, one per platform package file. A dispatched build registers
  * its finished file automatically as a marketplace release (card_key,

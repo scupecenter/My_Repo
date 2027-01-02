@@ -203,7 +203,10 @@ function canonical(m: Omit<IntegrityManifest, 'signature'>): string {
   return JSON.stringify({ format: m.format, generated_at: m.generated_at, algorithm: m.algorithm, files });
 }
 
-/** Generate + sign a manifest (vendor/packaging side; the private key never ships to a client). */
+/** Platform contract (docs/reference/platform-contracts.md): generate + sign a manifest.
+ * Vendor/packaging side only, mirrored by tools/install/code-integrity.mjs generate; the
+ * private key is supplied by the vendor flow and never ships to a client, which carries
+ * only the signed manifest and the public key. No in-app caller is wired on purpose. */
 export function buildSignedManifest(
   root: string,
   privateKeyPem: string,

@@ -65,3 +65,61 @@ describe('ARC-21 trust bundle', () => {
     expect(() => parseTrustBundle({ bundle_version: 1, keys: [{ key_id: 'x', public_key_pem: pem, status: 'active', not_before: '2026-01-01T00:00:00Z', expires_at: '2027-01-01T00:00:00Z' }] })).toThrow(/not Ed25519/);
   });
 });
+
+/** Platform contract B16 (docs/reference/platform-contracts.md): every refusal code of
+ * verifyReleaseManifest, the offline installed-copy surface. Throwaway keys only. */
+describe('verifyReleaseManifest platform contract verdicts', () => {
+  it('refuses a short signature, a too-old bundle and a from-version mismatch', () => {
+    const f = fixture();
+    expect(verifyReleaseManifest({ ...f.base, signature: Buffer.alloc(32) }))
+      .toMatchObject({ ok: false, code: 'UNSIGNED' });
+    expect(verifyReleaseManifest({
+      ...f.base, manifest: { ...f.manifest, trust_bundle_version: 4 },
+    })).toMatchObject({ ok: false, code: 'BUNDLE_TOO_OLD' });
+    expect(verifyReleaseManifest({
+      ...f.base, manifest: { ...f.manifest, from_version: '0.9.0' },
+    })).toMatchObject({ ok: false, code: 'FROM_VERSION_MISMATCH' });
+    expect(verifyReleaseManifest({
+      ...f.base, manifest: { ...f.manifest, from_version: '1.0.0' },
+    })).toEqual({ ok: true, key_id: 'vendor-2026' });
+  });
+
+  it('refuses unknown key ids, fingerprint mismatch and REPLACE placeholder keys', () => {
+    const f = fixture();
+    expect(verifyReleaseManifest({
+      ...f.base, manifest: { ...f.manifest, signing_key_id: 'vendor-1999' },
+    })).toMatchObject({ ok: false, code: 'WRONG_KEY' });
+    expect(verifyReleaseManifest({
+      ...f.base, manifest: { ...f.manifest, signing_key_fingerprint: '0'.repeat(64) },
+    })).toMatchObject({ ok: false, code: 'WRONG_KEY' });
+    const placeholder: TrustBundle = {
+      bundle_version: 3,
+      keys: [{
+        key_id: 'vendor-2026', status: 'active',
+        public_key_pem: '-----BEGIN PUBLIC KEY-----\nREPLACE\n-----END PUBLIC KEY-----',
+        not_before: '2026-01-01T00:00:00Z', expires_at: '2027-01-01T00:00:00Z',
+      }],
+    };
+    expect(verifyReleaseManifest({ ...f.base, bundle: placeholder }))
+      .toMatchObject({ ok: false, code: 'PLACEHOLDER_KEY' });
+  });
+
+  it('empty bundle is fail-closed in production; the dev bypass is explicit and non-production only', () => {
+    const f = fixture();
+    expect(verifyReleaseManifest({ ...f.base, bundle: null }))
+      .toMatchObject({ ok: false, code: 'EMPTY_BUNDLE' });
+    expect(verifyReleaseManifest({ ...f.base, bundle: null, allowReplaceDev: true }))
+      .toMatchObject({ ok: false, code: 'EMPTY_BUNDLE' });
+    expect(verifyReleaseManifest({
+      ...f.base, bundle: null, production: false, allowReplaceDev: true,
+    })).toMatchObject({ ok: false, code: 'REPLACE_DEV' });
+  });
+
+  it('version comparison: equal version is rollback, v-prefix and patch upgrades pass', () => {
+    const f = fixture();
+    expect(verifyReleaseManifest({ ...f.base, installedVersion: 'v2.0.0' }))
+      .toMatchObject({ ok: false, code: 'ROLLBACK' });
+    expect(verifyReleaseManifest({ ...f.base, installedVersion: '1.9.9' }))
+      .toEqual({ ok: true, key_id: 'vendor-2026' });
+  });
+});

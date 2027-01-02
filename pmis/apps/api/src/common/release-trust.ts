@@ -93,8 +93,10 @@ function versionCmp(a: string, b: string): number {
   return 0;
 }
 
-/** Verify a signed release/update manifest fully offline against the public
- * bundle. `manifestBytes` are the exact signed bytes; `signature` is the raw
+/** Platform contract (docs/reference/platform-contracts.md): verify a signed
+ * release/update manifest fully offline against the public bundle. The vendor
+ * private key stays in the vendor vault (tools/vendor/sign-release.sh); the
+ * installed copy carries public keys only. `manifestBytes` are the exact signed bytes; `signature` is the raw
  * 64-byte Ed25519 signature (the same bytes Cosign verify-blob and Minisign
  * consume in their encodings, emitted by sign-release.sh). */
 export function verifyReleaseManifest(input: {

@@ -18,7 +18,8 @@
  * There is deliberately no general cache, no optimistic update and no
  * streaming here (programme decision, 2026-12-13). The web runtime mirror
  * is `apps/web/src/lib/mobilePerf.ts`; the constants below are the shared
- * source both sides are tested against.
+ * source both sides are tested against. Each exported rule below is a platform
+ * contract (docs/reference/platform-contracts.md) consumed by the mobile shell.
  */
 
 export interface MobilePerfSettings {
@@ -66,7 +67,7 @@ const clampInt = (v: unknown, lo: number, hi: number, fallback: number): number 
   return Math.min(hi, Math.max(lo, n));
 };
 
-/** Any partial/unsafe input becomes a complete, safe settings object. */
+/** Platform contract: any partial/unsafe input becomes a complete, safe settings object. */
 export function resolveMobilePerfSettings(partial?: Partial<MobilePerfSettings> | null): MobilePerfSettings {
   const p = partial ?? {};
   const widths = [...new Set((p.imageWidths ?? MOBILE_PERF_DEFAULTS.imageWidths)
@@ -89,7 +90,7 @@ export function resolveMobilePerfSettings(partial?: Partial<MobilePerfSettings> 
   };
 }
 
-/** Reserved height (px) of a fixed-size skeleton; identical before and after data arrives. */
+/** Platform contract: reserved height (px) of a fixed-size skeleton; identical before and after data arrives. */
 export function skeletonHeightPx(s: MobilePerfSettings, kind: 'list' | 'cards', count?: number): number {
   const n = Math.max(1, Math.round(count ?? (kind === 'list' ? s.skeletonRows : s.skeletonCards)));
   const each = kind === 'list' ? s.skeletonRowHeightPx : s.skeletonCardHeightPx;
@@ -106,7 +107,7 @@ export interface ConnectionInfo {
   online?: boolean;
 }
 
-/** Classify the current connection; unknown information is 'normal', never a reason to block. */
+/** Platform contract: classify the current connection; unknown information is 'normal', never a reason to block. */
 export function classifyConnection(c?: ConnectionInfo | null): ConnectionClass {
   if (!c) return 'normal';
   if (c.online === false) return 'offline';
@@ -119,14 +120,14 @@ export function classifyConnection(c?: ConnectionInfo | null): ConnectionClass {
   return 'normal';
 }
 
-/** Effective debounce: slow connections wait longer so fewer, later requests are issued. */
+/** Platform contract: effective debounce; slow connections wait longer so fewer, later requests are issued. */
 export function effectiveDebounceMs(s: MobilePerfSettings, kind: 'search' | 'filter', conn: ConnectionClass): number {
   const base = kind === 'search' ? s.searchDebounceMs : s.filterDebounceMs;
   return conn === 'slow' || conn === 'offline' ? base + s.slowNetworkExtraDebounceMs : base;
 }
 
 /**
- * Smallest sufficient image variant for a display slot. On a slow
+ * Platform contract: smallest sufficient image variant for a display slot. On a slow
  * connection the device-pixel-ratio boost is dropped (a slightly softer
  * image beats a much later one); the chosen width never exceeds the
  * largest configured variant.
@@ -142,7 +143,7 @@ export function pickImageWidth(
   return s.imageWidths.find((w) => w >= need) ?? s.imageWidths[s.imageWidths.length - 1]!;
 }
 
-/** Loading policy: critical/first-viewport images are eager; everything else is lazy + async decode. */
+/** Platform contract: loading policy; critical/first-viewport images are eager, everything else is lazy + async decode. */
 export function imageLoading(critical: boolean): { loading: 'eager' | 'lazy'; decoding: 'sync' | 'async'; fetchPriority: 'high' | 'auto' } {
   return critical
     ? { loading: 'eager', decoding: 'sync', fetchPriority: 'high' }
@@ -239,6 +240,7 @@ export interface MobilePerfReport {
   overBudget: boolean;
 }
 
+/** Platform contract: warn-first p75 budget report over timing samples; empty input is null percentiles. */
 export function perfReport(s: MobilePerfSettings, samples: readonly number[]): MobilePerfReport {
   const p75 = percentile(samples, 75);
   return {
@@ -251,7 +253,7 @@ export function perfReport(s: MobilePerfSettings, samples: readonly number[]): M
   };
 }
 
-/** Time one request; the sample is reported even when the request fails. */
+/** Platform contract: time one request; the sample is reported even when the request fails. */
 export async function measureRequest<T>(
   work: () => Promise<T>,
   onSample: (ms: number, ok: boolean) => void,

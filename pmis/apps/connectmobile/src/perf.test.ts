@@ -137,3 +137,56 @@ test('sync: concurrent sync runs over one store share one pass (no duplicate sen
   const r3 = await syncActions(store, send);
   assert.equal(r3.sent, 0);
 });
+
+test('platform contract boundaries: settings clamps and fallbacks', () => {
+  const s = resolveMobilePerfSettings({
+    searchDebounceMs: 99999, filterDebounceMs: Number.NaN, skeletonCards: 0,
+    imageWidths: [], photoMaxEdgePx: 10, requestBudgetP75Ms: 1,
+  });
+  assert.equal(s.searchDebounceMs, 2000);
+  assert.equal(s.filterDebounceMs, MOBILE_PERF_DEFAULTS.filterDebounceMs);
+  assert.equal(s.skeletonCards, 1);
+  assert.deepEqual(s.imageWidths, MOBILE_PERF_DEFAULTS.imageWidths);
+  assert.equal(s.photoMaxEdgePx, 640);
+  assert.equal(s.requestBudgetP75Ms, 250);
+  assert.deepEqual(resolveMobilePerfSettings(undefined), MOBILE_PERF_DEFAULTS);
+});
+
+test('platform contract boundaries: skeleton, connection, debounce, images', () => {
+  const s = MOBILE_PERF_DEFAULTS;
+  assert.equal(skeletonHeightPx(s, 'cards', 1), 96);
+  assert.equal(skeletonHeightPx(s, 'cards', -3), 96);
+  assert.equal(classifyConnection({ online: false, saveData: true }), 'offline');
+  assert.equal(classifyConnection({ effectiveType: '2g' }), 'slow');
+  assert.equal(classifyConnection({ effectiveType: '4g', downlinkMbps: 1 }), 'slow');
+  assert.equal(classifyConnection({ effectiveType: '4g', rttMs: 900 }), 'slow');
+  assert.equal(classifyConnection({ effectiveType: '4g', downlinkMbps: 5 }), 'normal');
+  assert.equal(classifyConnection({}), 'normal');
+  assert.equal(effectiveDebounceMs(s, 'search', 'offline'), 550);
+  assert.equal(effectiveDebounceMs(s, 'filter', 'fast'), 350);
+  assert.equal(pickImageWidth(s, 160, 1), 160); // exact fit
+  assert.equal(pickImageWidth(s, 150, 2, 'offline'), 160); // DPR boost dropped offline
+  assert.equal(pickImageWidth(s, 0, 1), 160); // never below the smallest variant
+  assert.deepEqual(imageLoading(true), { loading: 'eager', decoding: 'sync', fetchPriority: 'high' });
+});
+
+test('platform contract boundaries: perf report and measurement', async () => {
+  const s = MOBILE_PERF_DEFAULTS;
+  const empty = perfReport(s, []);
+  assert.deepEqual(empty, {
+    samples: 0, p50Ms: null, p75Ms: null, p95Ms: null,
+    budgetP75Ms: s.requestBudgetP75Ms, overBudget: false,
+  });
+  const atBudget = perfReport(s, [s.requestBudgetP75Ms]);
+  assert.equal(atBudget.p75Ms, s.requestBudgetP75Ms);
+  assert.equal(atBudget.overBudget, false); // warn only above the budget
+  const report = perfReport(s, [5000, 100, 300, 200, 400]);
+  assert.equal(report.p95Ms, 5000);
+  assert.equal(report.samples, 5);
+  const samples: Array<[number, boolean]> = [];
+  let t = 100;
+  const value = await measureRequest(async () => { t = 40; return 'ok'; },
+    (ms, ok) => samples.push([ms, ok]), () => t);
+  assert.equal(value, 'ok');
+  assert.deepEqual(samples, [[0, true]]); // a backwards clock never yields a negative sample
+});
