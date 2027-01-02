@@ -40,7 +40,7 @@ DECLARE
   END IF;
   PERFORM public.calc_require_reason(p_reason);$q$],
     ARRAY['public.sync_event_mark(uuid,text,text)',
-      $q$  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)$q$,
+      $q$  PERFORM public.ext_require_write(); $q$ || ' -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)',
       $q$  -- 9626: the scheduled sync tick (signed job ext_sync_tick, no person) marks its pushes here; anyone
   -- else still needs the signed-in integration write right.
   IF public.app_actor() IS NULL THEN
