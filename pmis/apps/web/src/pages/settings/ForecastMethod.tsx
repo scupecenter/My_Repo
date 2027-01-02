@@ -1,15 +1,10 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  useSetForecastMethod,
-  useForecastMethod,
-} from "@/api/dashboardSettings";
-import { errText, FormDialog } from "@/components/FormDialog";
-import { QueryFallback } from "@/components/States";
-import { useToast } from "@/components/Toast";
-import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { useForecastMethod, useSetForecastMethod } from "@/api/dashboardSettings";
+import { VersionedSelectSetting } from "./VersionedSelectSetting";
 
 const METHODS = ["mean", "linear"] as const;
+type Method = (typeof METHODS)[number];
+const asMethod = (v: string | undefined): Method => (v === "linear" ? "linear" : "mean");
 
 /**
  * Settings, Dashboard, forecast method (contract 0.15.474, phase 5): how the progress curve forecast takes the weekly pace from the saved snapshots, the mean weekly gain (default,
@@ -18,21 +13,28 @@ const METHODS = ["mean", "linear"] as const;
  */
 export function ForecastMethod() {
   const { t } = useTranslation();
-  const toast = useToast();
   const q = useForecastMethod();
   const set = useSetForecastMethod();
-  const [draft, setDraft] = useState<"mean" | "linear" | null>(null);
-  const [open, setOpen] = useState(false);
-  if (!q.data)
-    return (
-      <fieldset className="rounded-md border border-line p-3">
-        <QueryFallback queries={[q]} testid="forecast-method-loading" />
-      </fieldset>
-    );
-  const s = q.data;
-  const cur = draft ?? (s.method === "linear" ? "linear" : "mean");
-  const changed = cur !== s.method;
   return (
+    <VersionedSelectSetting
+      prefix="forecast-method"
+      i18nPrefix="forecastMethod"
+      fieldLabelKey="forecastMethod.method"
+      fieldTestidSuffix="method"
+      loading={!q.data}
+      queries={[q]}
+      version={q.data?.version}
+      value={asMethod(q.data?.method)}
+      savedValue={(q.data?.method ?? "mean") as Method}
+      options={METHODS}
+      optionLabel={(d) => t(`forecastMethod.${d}`)}
+      parse={asMethod}
+      body={(method, reason) => ({ method, reason })}
+      mutate={set.mutate}
+      isPending={set.isPending}
+      isError={set.isError}
+      error={set.error}
+    />
     <fieldset
       className="space-y-2 rounded-md border border-line p-3"
       data-testid="forecast-method"
@@ -96,15 +98,8 @@ export function ForecastMethod() {
           busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) =>
-            set.mutate(
-              { version: s.version, body: { method: cur, reason } },
-              {
-                onSuccess: () => {
                   toast(t("settings.audited"));
                   setOpen(false);
-                  setDraft(null);
-                },
-              },
             )
           }
         />

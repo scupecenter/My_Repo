@@ -41,8 +41,8 @@ export function HealthBands() {
     );
   const s = q.data;
   const cur = draft ?? { green: String(s.green), amber: String(s.amber) };
-  const g = cur.green === "" ? NaN : Number(cur.green);
-  const a = cur.amber === "" ? NaN : Number(cur.amber);
+  const g = cur.green === "" ? Number.NaN : Number(cur.green);
+  const a = cur.amber === "" ? Number.NaN : Number(cur.amber);
   const invalid = bandsInvalid(g, a);
   const changed = g !== s.green || a !== s.amber;
   return (
@@ -113,7 +113,7 @@ export function HealthBands() {
       />
       <button type="button"
         className="btn btn-accent"
-        data-testid="health-bands-save"
+        data-testid="health-bands-save" data-sui-save=""
         disabled={!draft || !changed || invalid}
         onClick={() => setOpen(true)}
       >

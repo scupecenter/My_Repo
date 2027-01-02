@@ -1,0 +1,27 @@
+{
+  "entityPage": {
+    "links": "السجلات المرتبطة ({{count}})",
+    "no_links": "لا توجد سجلات مرتبطة.",
+    "open_count": "{{count}} مفتوح",
+    "hidden": "{{count}} سجل مرتبط غير ظاهر لك.",
+    "open_record": "فتح السجل",
+    "kind": {
+      "register_record": "سجلات",
+      "site": "مواقع",
+      "company": "شركات",
+      "task": "مهام",
+      "snag": "ملاحظات جودة",
+      "document": "مستندات",
+      "warehouse_item": "أصناف المستودع",
+      "person": "أشخاص"
+    },
+    "manual": "يدوي",
+    "manual_add": "إضافة رابط يدوي",
+    "manual_kind": "نوع السجل الآخر",
+    "manual_id": "معرّف السجل الآخر",
+    "manual_reason": "السبب",
+    "manual_delete": "حذف الرابط",
+    "manual_delete_reason": "حُذف الرابط اليدوي من صفحة الكيان",
+    "manual_delete_reason_label": "سبب حذف رابط يدوي"
+  }
+}

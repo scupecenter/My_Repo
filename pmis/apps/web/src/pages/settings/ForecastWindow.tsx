@@ -1,13 +1,5 @@
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import {
-  useSetForecastWindow,
-  useForecastWindow,
-} from "@/api/dashboardSettings";
-import { errText, FormDialog } from "@/components/FormDialog";
-import { QueryFallback } from "@/components/States";
-import { useToast } from "@/components/Toast";
-import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { useForecastWindow, useSetForecastWindow } from "@/api/dashboardSettings";
+import { VersionedSelectSetting } from "./VersionedSelectSetting";
 
 const WEEKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -17,22 +9,28 @@ const WEEKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
  * saved snapshots when the card opens, so nothing stored is recomputed or rewritten.
  */
 export function ForecastWindow() {
-  const { t } = useTranslation();
-  const toast = useToast();
   const q = useForecastWindow();
   const set = useSetForecastWindow();
-  const [draft, setDraft] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
-  if (!q.data)
-    return (
-      <fieldset className="rounded-md border border-line p-3">
-        <QueryFallback queries={[q]} testid="forecast-window-loading" />
-      </fieldset>
-    );
-  const s = q.data;
-  const cur = draft ?? s.weeks;
-  const changed = cur !== s.weeks;
   return (
+    <VersionedSelectSetting
+      prefix="forecast-window"
+      i18nPrefix="forecastWindow"
+      fieldLabelKey="forecastWindow.weeks"
+      fieldTestidSuffix="weeks"
+      loading={!q.data}
+      queries={[q]}
+      version={q.data?.version}
+      value={q.data?.weeks ?? WEEKS[0]!}
+      savedValue={q.data?.weeks ?? WEEKS[0]!}
+      options={WEEKS}
+      optionLabel={(d) => String(d)}
+      parse={Number}
+      body={(weeks, reason) => ({ weeks, reason })}
+      mutate={set.mutate}
+      isPending={set.isPending}
+      isError={set.isError}
+      error={set.error}
+    />
     <fieldset
       className="space-y-2 rounded-md border border-line p-3"
       data-testid="forecast-window"
@@ -96,15 +94,8 @@ export function ForecastWindow() {
           busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) =>
-            set.mutate(
-              { version: s.version, body: { weeks: cur, reason } },
-              {
-                onSuccess: () => {
                   toast(t("settings.audited"));
                   setOpen(false);
-                  setDraft(null);
-                },
-              },
             )
           }
         />

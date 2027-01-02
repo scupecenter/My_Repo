@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreSettings, type ScoreSettings, type ScoreSettingsInput } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -6,6 +7,7 @@ import { CustomFactorsSettings } from '@/components/CustomFactorsSettings';
 import { FreezeMonth } from '@/components/ScoreHistory';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 type Form = Record<string, string>;
 const OTHER = ['delay_ceiling', 'grace_days', 'cost_ceiling_pct'] as const;
@@ -42,14 +44,16 @@ export function CompanyScoreSettings() {
       <p className={total === 100 ? 'text-sm text-mute' : 'text-sm text-lateInk'} role={total === 100 ? undefined : 'alert'} data-testid="cscore-sum">{t('companyScore.sum', { n: total })}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-semibold">{t('companyScore.s_adjust_bound')}
-          <select disabled={ro} className="input mt-1 font-normal" data-testid="cscore-adjust_bound" value={v.adjust_bound} onChange={(e) => setF({ ...v, adjust_bound: e.target.value })}>
+          <Select disabled={ro} className="input mt-1 font-normal" data-testid="cscore-adjust_bound" value={v.adjust_bound} onChange={(e) => setF({ ...v, adjust_bound: e.target.value })}>
             {[5, 10, 20, 100].map((n) => <option key={n} value={n}>{n === 100 ? t('companyScore.cap_none') : `± ${n}`}</option>)}
-          </select></label>
+          </Select></label>
         {OTHER.map((k) => (
           <label key={k} className="text-sm font-semibold">{t(`companyScore.s_${k}`)}
             <input type="number" disabled={ro} className="input mt-1 font-normal" data-testid={`cscore-${k}`} value={v[k]} onChange={(e) => setF({ ...v, [k]: e.target.value })} /></label>
         ))}
       </div>
+      {!ro && <button className="btn btn-accent" data-testid="cscore-save" data-sui-save="" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <UnsavedGuard scope="settings" dirty={!!f && !bad && !ro} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { ...body(), reason } }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {!ro && <button type="button" className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cscore-dialog" title={t('companyScore.settings_title')} busy={set.isPending}

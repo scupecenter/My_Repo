@@ -88,6 +88,7 @@ export function Announcements() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('nav.announcements')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>
             <th className="p-2 text-start">{t('ann.col_title')}</th><th className="p-2 text-start">{t('ann.col_sender')}</th><th className="p-2 text-start">{t('ann.col_sent')}</th>
             <th className="p-2 text-end">{t('ann.recipients')}</th><th className="p-2 text-end">{t('ann.agree')}</th><th className="p-2 text-end">{t('ann.disagree')}</th><th className="p-2 text-end">{t('ann.pending')}</th>

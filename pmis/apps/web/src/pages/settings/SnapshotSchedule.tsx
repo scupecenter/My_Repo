@@ -1,13 +1,6 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  useSetSnapshotSchedule,
-  useSnapshotSchedule,
-} from "@/api/dashboardSettings";
-import { errText, FormDialog } from "@/components/FormDialog";
-import { QueryFallback } from "@/components/States";
-import { useToast } from "@/components/Toast";
-import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { useSetSnapshotSchedule, useSnapshotSchedule } from "@/api/dashboardSettings";
+import { VersionedSelectSetting } from "./VersionedSelectSetting";
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -19,21 +12,28 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6];
  */
 export function SnapshotSchedule() {
   const { t } = useTranslation();
-  const toast = useToast();
   const q = useSnapshotSchedule();
   const set = useSetSnapshotSchedule();
-  const [draft, setDraft] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
-  if (!q.data)
-    return (
-      <fieldset className="rounded-md border border-line p-3">
-        <QueryFallback queries={[q]} testid="snapshot-schedule-loading" />
-      </fieldset>
-    );
-  const s = q.data;
-  const cur = draft ?? s.weekday;
-  const changed = cur !== s.weekday;
   return (
+    <VersionedSelectSetting
+      prefix="snapshot-schedule"
+      i18nPrefix="snapshotSchedule"
+      fieldLabelKey="snapshotSchedule.weekday"
+      fieldTestidSuffix="weekday"
+      loading={!q.data}
+      queries={[q]}
+      version={q.data?.version}
+      value={q.data?.weekday ?? 0}
+      savedValue={q.data?.weekday ?? 0}
+      options={DAYS}
+      optionLabel={(d) => t(`weekday.${d}`)}
+      parse={Number}
+      body={(weekday, reason) => ({ weekday, reason })}
+      mutate={set.mutate}
+      isPending={set.isPending}
+      isError={set.isError}
+      error={set.error}
+    />
     <fieldset
       className="space-y-2 rounded-md border border-line p-3"
       data-testid="snapshot-schedule"
@@ -97,15 +97,8 @@ export function SnapshotSchedule() {
           busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) =>
-            set.mutate(
-              { version: s.version, body: { weekday: cur, reason } },
-              {
-                onSuccess: () => {
                   toast(t("settings.audited"));
                   setOpen(false);
-                  setDraft(null);
-                },
-              },
             )
           }
         />
