@@ -212,24 +212,9 @@ END $$;
 --   register_chain_rules: configuration (KEEP), next to register_link_fills of 0772.
 --   register_chain_log: cascades from register_records (ON DELETE CASCADE), so it is a MIXED row that follows its target record's parts (like register_steps),
 --   and it is on the cascaded list of data_reset_core, so the reset never deletes it by itself and never leaves a decision missing.
-DO $$
-DECLARE def text; n integer; pat text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''register_chain_rules''' IN def) = 0 THEN
-    n := (length(def) - length(replace(def, '''register_link_fills''', ''))) / length('''register_link_fills''');
-    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the register_link_fills anchor of 0772 matched % times, expected exactly 1', n; END IF;
-    def := replace(def, '''register_link_fills''', '''register_link_fills'', ''register_chain_rules''');
-  END IF;
-  IF position('''register_chain_log''' IN def) = 0 THEN
-    pat := '(\(''register_steps'',\s+''mixed'',\s+''\*'',\s+''\(SELECT r\.parts FROM pg_temp\.reset_rec r WHERE r\.id = t\.record_id\)''\),)';
-    SELECT count(*) INTO n FROM regexp_matches(def, pat, 'g');
-    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the register_steps row matched % times, expected exactly 1', n; END IF;
-    def := regexp_replace(def, pat,
-      '\1 (''register_chain_log'', ''mixed'', ''*'', ''(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.target_record_id)''),');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021353_register_chain_rules).
+SELECT public.cat_reset_table_upsert('register_chain_log', 'mixed', '*', '(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.target_record_id)', 0, NULL, 'ARC-03 catalogue row (202701021353_register_chain_rules)');
+SELECT public.cat_reset_table_upsert('register_chain_rules', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021353_register_chain_rules)');
 
 DO $$
 DECLARE def text; n integer;
