@@ -21,8 +21,8 @@ CREATE TABLE IF NOT EXISTS mail_attachments (
 );
 ALTER TABLE mail_attachments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON mail_attachments FROM PUBLIC;
-ALTER TABLE mail_attachments OWNER TO pmis_definer;
-GRANT SELECT, INSERT ON mail_attachments TO pmis_definer;
+ALTER TABLE mail_attachments OWNER TO sham_definer;
+GRANT SELECT, INSERT ON mail_attachments TO sham_definer;
 
 CREATE OR REPLACE FUNCTION mail_attachment_of(p_outbox uuid) RETURNS TABLE (filename text, mime_type text, content bytea)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -219,17 +219,17 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_
   SELECT public.report_contact_send(p_party, p_contact_ids, p_report, p_subject, p_body, NULL::text, NULL::bytea, NULL::text)
 $$;
 
-GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON settings TO sham_definer;
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['mail_attachment_of(uuid)', 'report_contact_file_types()', 'report_contact_file_check(text,bytea,jsonb)', 'report_contacts_json()', 'admin_save_report_contacts(jsonb,text,integer)',
                            'report_contact_send(uuid,uuid[],text,text,text)', 'report_contact_send(uuid,uuid[],text,text,text,text,bytea,text)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION mail_attachment_of(uuid), report_contact_file_types(), report_contact_file_check(text, bytea, jsonb), report_contact_send(uuid, uuid[], text, text, text, text, bytea, text) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION mail_attachment_of(uuid), report_contact_file_types(), report_contact_file_check(text, bytea, jsonb), report_contact_send(uuid, uuid[], text, text, text, text, bytea, text) TO sham_app;
   END IF;
 END $$;

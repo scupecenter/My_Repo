@@ -1,5 +1,5 @@
--- 202701021202_presence_sharing: opt-in online presence, visible to specified roles only (Settings > Security > Presence), off by default.
--- Mirror: db/sql/903_presence_sharing.sql (kept identical to prisma/migrations/202701021202_presence_sharing/migration.sql).
+-- 202701021228_presence_sharing: opt-in online presence, visible to specified roles only (Settings > Security > Presence), off by default.
+-- Mirror: db/sql/903_presence_sharing.sql (kept identical to prisma/migrations/202701021228_presence_sharing/migration.sql).
 --
 -- WHAT THIS ADDS. A person may share their online status (online / idle, nothing else — no location, no IP, no screen) with
 -- colleagues whose role a System Admin listed. Everything is off by default: nobody shares, and the door is disabled.
@@ -14,9 +14,9 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
-GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
-GRANT SELECT, UPDATE ON users TO pmis_definer;
-GRANT SELECT ON roles, user_role_assignments, user_sessions TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON settings TO sham_definer;
+GRANT SELECT, UPDATE ON users TO sham_definer;
+GRANT SELECT ON roles, user_role_assignments, user_sessions TO sham_definer;
 
 ALTER TABLE users ADD COLUMN presence_share boolean NOT NULL DEFAULT false;
 
@@ -151,18 +151,18 @@ END $$;
 
 DO $$
 BEGIN
-  ALTER FUNCTION presence_cfg() OWNER TO pmis_definer;
-  ALTER FUNCTION presence_settings_state() OWNER TO pmis_definer;
-  ALTER FUNCTION admin_set_presence(boolean, text[], text, integer) OWNER TO pmis_definer;
-  ALTER FUNCTION me_presence() OWNER TO pmis_definer;
-  ALTER FUNCTION me_set_presence(boolean) OWNER TO pmis_definer;
-  ALTER FUNCTION presence_online() OWNER TO pmis_definer;
+  ALTER FUNCTION presence_cfg() OWNER TO sham_definer;
+  ALTER FUNCTION presence_settings_state() OWNER TO sham_definer;
+  ALTER FUNCTION admin_set_presence(boolean, text[], text, integer) OWNER TO sham_definer;
+  ALTER FUNCTION me_presence() OWNER TO sham_definer;
+  ALTER FUNCTION me_set_presence(boolean) OWNER TO sham_definer;
+  ALTER FUNCTION presence_online() OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION presence_cfg(), presence_settings_state(), admin_set_presence(boolean, text[], text, integer),
     me_presence(), me_set_presence(boolean), presence_online() FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION presence_cfg(), presence_settings_state(), admin_set_presence(boolean, text[], text, integer),
-    me_presence(), me_set_presence(boolean), presence_online() TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    me_presence(), me_set_presence(boolean), presence_online() TO sham_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION presence_cfg(), presence_settings_state(), admin_set_presence(boolean, text[], text, integer),
-      me_presence(), me_set_presence(boolean), presence_online() TO pmis_app;
+      me_presence(), me_set_presence(boolean), presence_online() TO sham_app;
   END IF;
 END $$;
