@@ -30,13 +30,13 @@ export function useRecordTemplateOps(registerKey: string) {
 
 /** Migration 10501 (C5-3): the resolved default and the inheritance chain, most specific first:
  * explicit template > my default for this record type > my register-wide default > project default > portfolio default > empty. */
-export type ResolvedDefaultEntry = components['schemas']['ResolvedDefaultEntry'];
-export type ResolvedRecordDefault = components['schemas']['ResolvedRecordDefault'];
+type ResolvedDefaultEntry = components['schemas']['ResolvedDefaultEntry'];
+type ResolvedRecordDefault = components['schemas']['ResolvedRecordDefault'];
 export const useResolvedRecordDefault = (registerKey: string, recordType: string | null, enabled = true) =>
   useQuery({ queryKey: ['record-resolved-default', registerKey, recordType ?? ''], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<ResolvedRecordDefault>('/record-templates/resolved-default', { query: recordType ? { register_key: registerKey, record_type: recordType } : { register_key: registerKey } }) });
 
 /** Migration 10501 (C5-3): the portfolio default inherited by projects (type scope first, then register-wide). */
-export type PortfolioRecordDefault = components['schemas']['PortfolioRecordDefault'];
+type PortfolioRecordDefault = components['schemas']['PortfolioRecordDefault'];
 export const usePortfolioRecordDefault = (registerKey: string, recordType: string | null, enabled = true) =>
   useQuery({ queryKey: ['portfolio-record-default', registerKey, recordType ?? ''], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<PortfolioRecordDefault | null>('/record-templates/portfolio-default', { query: recordType ? { register_key: registerKey, record_type: recordType } : { register_key: registerKey } }) });
 export function usePortfolioRecordDefaultOps(registerKey: string) {
@@ -54,7 +54,7 @@ export function usePortfolioRecordDefaultOps(registerKey: string) {
 }
 
 /** Migration 10031 (M5-3): the program-level default of a register (P5-2), if one is set. */
-export type ProjectRecordDefault = components['schemas']['ProjectRecordDefault'];
+type ProjectRecordDefault = components['schemas']['ProjectRecordDefault'];
 export const useProjectRecordDefault = (registerKey: string, enabled = true) =>
   useQuery({ queryKey: ['project-record-default', registerKey], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<ProjectRecordDefault | null>('/record-templates/project-default', { query: { register_key: registerKey } }) });
 export function useProjectRecordDefaultOps(registerKey: string) {
