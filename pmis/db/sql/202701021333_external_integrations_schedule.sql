@@ -142,7 +142,7 @@ BEGIN
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
   END LOOP;
 END $$;
 
@@ -154,7 +154,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true)', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')) THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
         (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')));
@@ -511,15 +511,9 @@ BEGIN
 END $$;
 
 -- Data reset: KEEP (integration configuration, links and run history are organisation records and audit history).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('schedule_links' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''schedule_links'', ''schedule_runs'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021333_external_integrations_schedule).
+SELECT public.cat_reset_table_upsert('schedule_links', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021333_external_integrations_schedule)');
+SELECT public.cat_reset_table_upsert('schedule_runs', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021333_external_integrations_schedule)');
 
 DO $$
 DECLARE f text;
@@ -735,3 +729,11 @@ VALUES ('external_integrations_schedule_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_schedule',
           'tables', jsonb_build_array('schedule_links', 'schedule_runs')),
         'External integration kind schedule (migration 9622).');
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021333_external_integrations_schedule); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.schedule_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schedule_links FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.schedule_links FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.schedule_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schedule_runs FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.schedule_runs FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
