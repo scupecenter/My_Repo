@@ -13,9 +13,9 @@ import { DbService } from '../db/db.service';
 import { grantsFromRights } from '../permissions/catalogue';
 
 /** The delegable rights a support grant may carry (a subset of the catalogue; the database checks the grants again in support_access_check_grant). */
-export const SUPPORT_RIGHTS = ['templates.edit', 'fields.edit', 'documents.edit', 'warehouse.items.edit'] as const;
+const SUPPORT_RIGHTS = ['templates.edit', 'fields.edit', 'documents.edit', 'warehouse.items.edit'] as const;
 /** A support grant is recognised by this reason prefix (the check functions in migration 0291 require it). */
-export const SUPPORT_PREFIX = '[support-access] ';
+const SUPPORT_PREFIX = '[support-access] ';
 const GRANTS_PER_MINUTE = 10;
 
 const reason = z.string().trim().min(3).max(900);

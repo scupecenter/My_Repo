@@ -1,0 +1,26 @@
+{
+  "step": {
+    "start": "Started",
+    "submit": "Submitted",
+    "review": "Reviewed",
+    "approve": "Approved",
+    "reject": "Returned",
+    "auto_skip": "Auto-skipped",
+    "claim": "Claimed",
+    "release": "Released",
+    "create": "Created",
+    "edit": "Edited",
+    "new_version": "New version",
+    "void": "Voided",
+    "reassign": "Reassigned",
+    "admin_override": "Admin override",
+    "override_revert": "Override reverted",
+    "reopen": "Reopened",
+    "migrate": "Migrated",
+    "transfer": "Transferred",
+    "triage_accept": "Accepted at intake",
+    "triage_reject": "Rejected at intake",
+    "triage_merge": "Merged as a duplicate",
+    "triage_defer": "Deferred at intake"
+  }
+}

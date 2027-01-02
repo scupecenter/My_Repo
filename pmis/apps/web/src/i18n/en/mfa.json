@@ -1,0 +1,20 @@
+{
+  "mfa": {
+    "title": "MFA requirement",
+    "badge": "MFA exempt",
+    "until": "Exempt until {{date}}",
+    "until_revoked": "Exempt until revoked",
+    "exempt_until": "Exempt until {{date}}.",
+    "exempt_revoked": "Exempt until revoked.",
+    "required": "MFA is required.",
+    "reason_is": "Reason: {{reason}}",
+    "scope_note": "Removes only Workspace check. MFA enforced in Entra is changed by IT.",
+    "exempt": "Exempt from MFA",
+    "change": "Change exemption",
+    "revoke": "Revoke exemption",
+    "self_note": "You cannot change your own MFA requirement.",
+    "until_label": "Until (optional)",
+    "until_hint": "Leave empty to exempt until revoked.",
+    "saved": "MFA exemption saved."
+  }
+}

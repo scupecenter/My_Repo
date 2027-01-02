@@ -1,0 +1,7 @@
+{
+  "portfolioSettings": {
+    "title": "Portfolio rollup",
+    "note": "The portfolio screen and its dashboard hub tile show only while this is on. Off by default; nothing changes until it is turned on and saved.",
+    "enabled": "Show the portfolio rollup"
+  }
+}

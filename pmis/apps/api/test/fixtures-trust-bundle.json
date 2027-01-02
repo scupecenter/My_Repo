@@ -1,0 +1,12 @@
+{
+  "bundle_version": 1,
+  "keys": [
+    {
+      "key_id": "test-only-2026",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAiLGZOLBedm+lkKrdy6uqB+/dFkkcggAXe8wYJ716cYo=\n-----END PUBLIC KEY-----\n",
+      "status": "active",
+      "not_before": "2026-01-01T00:00:00Z",
+      "expires_at": "2030-01-01T00:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+# arc20-order: 571
+  /email-change-requests:
+    get:
+      tags: [users]
+      operationId: listEmailChangeRequests
+      summary: Email change requests to decide (0.9.2)
+      description: |
+        System Admin, or a delegate holding `users.edit` for all regions (403 otherwise). `status` defaults to `pending`; `all` lists every
+        request. Newest first, at most 200.
+      x-db-path: idm_email_change_list
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected, cancelled, all], default: pending }
+      responses:
+        '200':
+          description: Requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/EmailChangeRequestAdmin' } }
+                  page: { $ref: '#/components/schemas/PageInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 572
+  /email-change-requests/{request_id}/decide:
+    post:
+      tags: [users]
+      operationId: decideEmailChangeRequest
+      summary: Approve or reject an email change (0.9.2)
+      description: |
+        System Admin, or a delegate holding `users.edit` for all regions; a delegate never for an admin or a delegate. **Never on one's own
+        account** (403 `self_beneficiary`). Needs a reason and step-up. Only `approve` changes the user's login email (and so the address the
+        first M365 sign-in matches); uniqueness is checked again (409 `duplicate`). A request that is no longer pending is 409
+        `invalid_transition`. The user is told in the inbox (`email_change_decided`). Audited (`email_changed` or `email_change_rejected`) with
+        before and after.
+        **0.12.6 (Q158):** `approve` needs a verified address (the user entered the mailed code); otherwise 409 `email_not_verified`, unless
+        `identity_check` records the documented check the admin made while mail is unavailable (stored and audited). The old and the new
+        address are told of the decision by mail (no reason in the mail).
+        **0.13.0 (Q303):** an approval ends every session of the user (the email is a sign-in identifier, as after a password change) and writes a
+        `security_notice` to the user's inbox; a rejection keeps them. The audit row is flagged as an admin override (Q307).
+      x-step-up: true
+      x-db-path: idm_decide_email_change
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, reason]
+              properties:
+                decision: { type: string, enum: [approve, reject, rework] }
+                reason: { $ref: '#/components/schemas/Reason' }
+                identity_check: { type: string, minLength: 3, maxLength: 1000, description: '0.12.6: how the admin confirmed the address when it is not verified by code.' }
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailChangeRequestAdmin' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

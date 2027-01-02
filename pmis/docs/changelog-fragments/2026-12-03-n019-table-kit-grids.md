@@ -1,5 +1,5 @@
-## 2026-12-03: الجدول العريض وشبكة المستندات على أدوات الجدول المشتركة (N-019)
-**تعديل**
-- جدول المواقع العريض وشبكة المستندات يأخذان الآن مسارات الأعمدة وإزاحة التثبيت وحشو الصفوف من أدوات الجدول المشتركة، مثل بقية الجداول. العمودان # ومعرّف الموقع مثبتان، والصفوف الطويلة تبقى افتراضية. لا ترحيل ولا تغيير في العقد.
-**مفتوح**
-- صف الإجماليات (طلب السحب 619) ليس في هاتين الشاشتين بعد.
+## 2026-12-03: The wide table and documents grid on the shared table kit (N-019)
+**Changed**
+- The wide sites table and the documents grid now take column tracks, pin offset and row padding from the shared table kit, like the rest of the tables. The # and Site ID columns are pinned, and long rows stay virtualised. No migration and no contract change.
+**Open**
+- The totals row (pull request 619) is not in these two screens yet.
