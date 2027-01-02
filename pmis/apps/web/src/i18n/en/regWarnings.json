@@ -1,0 +1,21 @@
+{
+  "regWarnings": {
+    "duplicate_number": "Another record already has this number ({{count}}). Check it is not a duplicate.",
+    "no_approved_hlc_pr": "The site has no approved HLC purchase request in Procurement yet.",
+    "hlc_not_approved": "The HLC purchase request has no HLC approval date yet.",
+    "before_hlc_approval": "{{field}} is before the HLC approval date.",
+    "before_link_received": "The installation is before the link was received from HLC.",
+    "test_without_installation": "A TX link test without an installation date.",
+    "in_service_without_test": "In service without a TX link test date.",
+    "approval_before_pr": "The HLC approval date is before the PR date.",
+    "list_other": "{{field}}: the value is not in its list (accepted while the list allows another value).",
+    "hlc_prs_incomplete": "Not every HLC purchase request of the scope is approved by HLC yet.",
+    "hlc_prs_not_linked": "The site has several HLC purchase requests: name the ones this record covers.",
+    "pr_exception_used": "Emergency exception: execution without the approved HLC purchase request(s).",
+    "gecol_order": "{{field}} is before {{other}}.",
+    "billing_before_event": "The billing conversion is before {{other}} (the contract event it follows).",
+    "execution_mode_missing": "No execution mode: the contractor is typed, not taken from the Procurement order.",
+    "order_not_chosen": "Choose the Procurement order of this work before you submit.",
+    "order_without_contractor": "The chosen Procurement order names no contractor."
+  }
+}

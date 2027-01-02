@@ -1,0 +1,3 @@
+# Telecom compute keys and governance board pack (11722)
+
+Off by default behind `reports.board_pack`. `pmo_telecom_metrics_compute` stores the twelve 9647 dictionary keys into the one `pmo_metric_values` store with coverage numerator/denominator and inputs hash; cost_per_on_air is unavailable until finance cost lands. Basis is named in the migration: completed sites as On-Air actual, scope flags for grid_power/optical_fiber/CW/TE, outsourced CW model as contractor. Board packs render bilingual Markdown from Report Center sections and schedule weekly or monthly with the next run computed in the API.

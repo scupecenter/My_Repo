@@ -1,0 +1,24 @@
+{
+  "integ": {
+    "subtitle": "Each chain is checked every night, and on demand. The result stays, with its range and the check of the external anchor.",
+    "check_audit": "Check the Audit Log",
+    "check_security": "Check the security log",
+    "started": "The check started. Progress shows below.",
+    "s_running": "Running",
+    "s_ok": "Intact",
+    "s_broken": "Broken",
+    "s_failed": "Failed",
+    "log_audit": "Audit Log",
+    "log_security": "Security log",
+    "t_nightly": "nightly",
+    "t_manual": "on demand",
+    "progress": "Progress",
+    "range": "Positions {{from}} to {{to}}, {{rows}} rows checked",
+    "breaks_one": "{{count}} break: the mandatory alert was raised",
+    "breaks_other": "{{count}} breaks: the mandatory alert was raised",
+    "anchor_ok": "The external anchor matches.",
+    "anchor_bad": "The external anchor does not match the chain.",
+    "anchor_none": "No external anchor to compare yet.",
+    "none": "No check has run yet."
+  }
+}

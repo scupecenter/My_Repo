@@ -1,0 +1,29 @@
+# arc20-order: 1288
+  /fleet/availability:
+    get:
+      tags: [registers]
+      operationId: listFleetAvailability
+      summary: Bookable vehicles that are free in a date range
+      description: |
+        0.15.0. The approved vehicles of the Car Dispatcher whose status is `available`, whose permit and insurance do not expire before `to`, and that have no
+        reservation overlapping `from` to `to` (both days included). A booking that is being changed may pass `exclude_booking_id` so its own reservation does not
+        count. Needs the Car Dispatcher module. The home region is a warning only (Q510): vehicles of other regions are listed unless `home_region` filters them.
+      parameters:
+      - {name: from, in: query, required: true, schema: {type: string, format: date}}
+      - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      - {name: home_region, in: query, schema: {type: string, enum: [Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha]}}
+      - {name: vehicle_type, in: query, schema: {type: string}}
+      - {name: exclude_booking_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The free vehicles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FleetVehicleAvailable' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
