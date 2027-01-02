@@ -8,7 +8,7 @@ import { resetSiteColumnsMock } from './handlers.siteColumns';
  * Decision 4 of 2026-11-12 (migration 0090): the workflow editor. A small in-memory definition (two milestones, one gate, five tasks): version 1 published,
  * at most one draft. Only the System Admin (account `pm`) edits, with a reason and a step-up; every write checks If-Match like the server.
  */
-interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; is_milestone_task: boolean; has_documents: boolean; task_version: number; predecessors: string[] }
+interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; claim_pool?: boolean; is_milestone_task: boolean; has_documents: boolean; task_version: number; predecessors: string[] }
 interface Ver { lock_mode?: 'strict' | 'open'; version: number; status: 'draft' | 'published'; etag: number; reason: string | null; parent: number | null; milestones: { code: string; seq: number; name_en: string; name_ar: string | null; is_active: boolean; formula_kind: 'master'; counts_in_project_status: boolean }[]; gates: { code: string; from_milestone: string; to_milestone: string; name_en: string; name_ar: string | null; conditions: unknown[]; sla_min_wd: number | null; sla_max_wd: number | null }[]; tasks: Task[] }
 
 const t = (code: string, stage: string, n: number, en: string, ar: string, preds: string[] = []): Task => ({ task_code: code, stage_code: stage, sort_order: n * 10, name_en: en, name_ar: ar, is_active: true, counts_toward_milestone: true, is_milestone_task: false, has_documents: true, task_version: 1, predecessors: preds });
@@ -25,9 +25,12 @@ interface Mig { id: string; site_id: string; site_code: string; from_version: nu
 let migrations: Mig[] = [];
 type SlaWeightMock = { counts: boolean; value: number; group: string | null; sla: Record<string, unknown> | null };
 const slaW = new Map<string, SlaWeightMock>();
+/** Migration 10030 (M5-2): the display-only weight of a milestone, kept per milestone code like the task weights above. */
+const msW = new Map<string, { counts: boolean; value: number; group: string | null }>();
+const msItems = (v: Ver) => v.milestones.map((m) => { const counting = v.tasks.filter((k) => k.stage_code === m.code && k.is_active && slaW.get(k.task_code)?.counts); return { code: m.code, seq: m.seq, name_en: m.name_en, name_ar: m.name_ar, is_active: m.is_active, counts_in_weight: msW.get(m.code)?.counts ?? false, weight_value: msW.get(m.code)?.value ?? 0, weight_group: msW.get(m.code)?.group ?? null, task_weight_sum: counting.reduce((a, k) => a + (slaW.get(k.task_code)?.value ?? 0), 0), task_weight_tasks: counting.length }; });
 /** Test hook: set the lock mode of the live (published) version. */
 export const setLiveLockModeMock = (m: 'strict' | 'open') => { for (const v of state) if (v.status === 'published') { v.lock_mode = m; v.etag += 1; } };
-export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); resetSiteColumnsMock(); };
+export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); msW.clear(); resetSiteColumnsMock(); };
 /** Until someone drafts a version, the reads fall through to the settings mock that the matrix and the rules screens already use. */
 const untouched = () => state.length === 1 && state[0]!.etag === 1;
 
@@ -35,7 +38,7 @@ const canEdit = () => viewer()?.key === 'pm';
 const json = (v: Ver) => ({
   version: v.version, status: v.status, is_current: v.status === 'published' && v.version === Math.max(...state.filter((x) => x.status === 'published').map((x) => x.version)), light_revision: 0, lock_mode: v.lock_mode ?? 'strict', parent_version: v.parent,
   site_count: v.version === 1 ? 12 : 0, reason: v.reason, published_at: null, version_etag: v.etag, can_edit: canEdit(), can_publish: canEdit(),
-  milestones: v.milestones, gates: v.gates, placements: [...v.tasks].sort((a, b) => a.stage_code.localeCompare(b.stage_code) || a.sort_order - b.sort_order),
+  milestones: v.milestones.map((m) => ({ ...m, ...msItems(v).find((x) => x.code === m.code) })), gates: v.gates, placements: [...v.tasks].sort((a, b) => a.stage_code.localeCompare(b.stage_code) || a.sort_order - b.sort_order),
   validation: { valid: true, problems: [], warnings: [], master_impact: { affected_columns: [], parallel_run_active: false, confirmation_phrase: null } },
 });
 const reply = (v: Ver, status = 200) => HttpResponse.json(json(v), { status, headers: { ETag: `"${v.etag}"` } });
@@ -187,7 +190,7 @@ export const workflowEditorHandlers = [
     v.tasks.push({ ...t(b.code!, b.stage_code!, 0, b.name_en ?? '', '', b.predecessors ?? []), sort_order: n, name_ar: b.name_ar ?? null, counts_toward_milestone: b.counts_toward_milestone ?? true });
     for (const r of pl.rewiring) {
       const s = v.tasks.find((x) => x.task_code === r.successor)!;
-      s.predecessors = [...r.predecessors_after, b.code!].sort();
+      s.predecessors = [...r.predecessors_after, b.code!].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     }
     v.etag += 1;
     return HttpResponse.json({ task_code: b.code, warnings: pl.warnings, rewiring: pl.rewiring, open_sites_added: b.add_to_open_sites && v.status === 'published' ? 12 : 0, version: json(v) }, { status: 201, headers: { ETag: `"${v.etag}"` } });
@@ -209,6 +212,11 @@ export const workflowEditorHandlers = [
       sums.set(w.group, { total: cur.total + w.value, tasks: cur.tasks + 1 });
     }
     return HttpResponse.json({ items: [...sums].map(([group, x]) => ({ group, total: x.total, tasks: x.tasks, ok: x.total === 100 })) });
+  }),
+  http.get(`${B}/workflow/versions/:version/milestone-weights`, ({ params }) => {
+    const v = state.find((x) => x.version === Number(params.version));
+    if (!v) return problem(404, 'not_found', 'The workflow version does not exist.');
+    return HttpResponse.json({ items: msItems(v) });
   }),
   http.put(`${B}/workflow/versions/:version/tasks/:task/sla-rule`, async ({ params, request }) => {
     const b = (await request.json()) as { min_working_days?: number; max_working_days?: number; start_event?: string; unit?: string; calendar_code?: string; warning_pct?: number | null; breach_owner_role?: string | null; escalation_role?: string | null; pause_on_client_wait?: boolean; reason?: string };
@@ -235,6 +243,15 @@ export const workflowEditorHandlers = [
     slaW.set(params.task as string, { ...prev, counts: b.counts_in_weight === true, value: b.counts_in_weight ? (b.weight_value ?? 0) : 0, group: b.counts_in_weight ? (b.weight_group ?? null) : null });
     w.v.etag += 1;
     return HttpResponse.json({ version: json(w.v) }, { headers: { ETag: `"${w.v.etag}"` } });
+  }),
+  http.put(`${B}/workflow/versions/:version/milestones/:milestone/weight`, async ({ params, request }) => {
+    const b = (await request.json()) as { counts_in_weight?: boolean; weight_value?: number; weight_group?: string | null; reason?: string };
+    const w = write(params, request, b); if ('r' in w) return w.r;
+    if (w.v.status !== 'draft') return fieldErr('/weight', 'draft_only');
+    if (!w.v.milestones.some((m) => m.code === params.milestone)) return problem(404, 'not_found', 'The milestone does not exist in this version.');
+    msW.set(params.milestone as string, { counts: b.counts_in_weight === true, value: b.counts_in_weight ? (b.weight_value ?? 0) : 0, group: b.counts_in_weight ? (b.weight_group ?? null) : null });
+    w.v.etag += 1;
+    return HttpResponse.json({ version: json(w.v), milestone_weight_items: msItems(w.v) }, { headers: { ETag: `"${w.v.etag}"` } });
   }),
   http.put(`${B}/workflow/versions/:version/lock-mode`, async ({ params, request }) => {
     const b = (await request.json()) as { lock_mode?: 'strict' | 'open'; reason?: string };
@@ -266,7 +283,7 @@ export const workflowEditorHandlers = [
     for (const k of w.v.tasks) {
       const has = k.predecessors.includes(x.task_code);
       if (has && !list.includes(k.task_code)) k.predecessors = k.predecessors.filter((c) => c !== x.task_code);
-      if (!has && list.includes(k.task_code)) k.predecessors = [...k.predecessors, x.task_code].sort();
+      if (!has && list.includes(k.task_code)) k.predecessors = [...k.predecessors, x.task_code].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     }
     w.v.etag += 1;
     return reply(w.v);
@@ -285,7 +302,7 @@ export const workflowEditorHandlers = [
     return HttpResponse.json({ task_code: b.code, warnings: [], version: json(v) }, { status: 201, headers: { ETag: `"${v.etag}"` } });
   }),
   http.patch(`${B}/workflow/versions/:version/tasks/:task`, async ({ params, request }) => {
-    const b = (await request.json()) as { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; is_active?: boolean; stage_code?: string; reason?: string };
+    const b = (await request.json()) as { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; claim_pool?: boolean; is_active?: boolean; stage_code?: string; reason?: string };
     const w = write(params, request, b); if ('r' in w) return w.r;
     const x = w.v.tasks.find((k) => k.task_code === params.task);
     if (!x) return problem(404, 'not_found', 'The task does not exist in this version.');
@@ -295,7 +312,7 @@ export const workflowEditorHandlers = [
       x.stage_code = b.stage_code;
     }
     if (b.is_active === false && w.v.tasks.some((k) => k.is_active && k.predecessors.includes(x.task_code))) return fieldErr('/is_active', 'has_dependents');
-    Object.assign(x, { ...(b.name_en !== undefined ? { name_en: b.name_en } : {}), ...(b.name_ar !== undefined ? { name_ar: b.name_ar } : {}), ...(b.counts_toward_milestone !== undefined ? { counts_toward_milestone: b.counts_toward_milestone } : {}), ...(b.is_active !== undefined ? { is_active: b.is_active } : {}) });
+    Object.assign(x, { ...(b.name_en !== undefined ? { name_en: b.name_en } : {}), ...(b.name_ar !== undefined ? { name_ar: b.name_ar } : {}), ...(b.counts_toward_milestone !== undefined ? { counts_toward_milestone: b.counts_toward_milestone } : {}), ...(b.claim_pool !== undefined ? { claim_pool: b.claim_pool } : {}), ...(b.is_active !== undefined ? { is_active: b.is_active } : {}) });
     w.v.etag += 1;
     return reply(w.v);
   }),
@@ -308,7 +325,7 @@ export const workflowEditorHandlers = [
     if (list.includes(x.task_code)) return fieldErr('/predecessors', 'self');
     if (list.some((p) => !w.v.tasks.some((k) => k.task_code === p))) return fieldErr('/predecessors', 'unknown');
     if (list.some((p) => reaches(w.v, p, x.task_code))) return fieldErr('/predecessors', 'cycle');
-    x.predecessors = [...list].sort();
+    x.predecessors = [...list].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     w.v.etag += 1;
     return reply(w.v);
   }),

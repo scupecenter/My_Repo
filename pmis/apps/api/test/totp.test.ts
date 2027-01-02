@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   base32Decode, base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, hashEnrolCode, hashRecoveryCode, hotp, matchStep,
   normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, stepOf, totpCode,
-} from '../src/auth/totp';
+} from '../src/common/totp';
 
 // RFC 6238 Appendix B, HMAC-SHA-1, secret "12345678901234567890" (ASCII), 8 digits.
 const SECRET = Buffer.from('12345678901234567890', 'ascii');
@@ -94,7 +94,7 @@ describe('secret envelope and recovery codes', () => {
     expect(decryptSecret(key, 'user-a', a)).toEqual(SECRET);
     expect(() => decryptSecret(key, 'user-b', a)).toThrow(); // copied to another user's row
     expect(() => decryptSecret(Buffer.alloc(32, 1), 'user-a', a)).toThrow(); // another key
-    const tampered = `${a.slice(0, -2)}${a.endsWith('AA') ? 'BB' : 'AA'}`;
+    const tampered = a.slice(0, -10) + (a.at(-10) === 'A' ? 'B' : 'A') + a.slice(-9);
     expect(() => decryptSecret(key, 'user-a', tampered)).toThrow();
     expect(a).not.toContain(SECRET.toString('base64url'));
   });

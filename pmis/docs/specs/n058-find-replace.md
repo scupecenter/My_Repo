@@ -1,5 +1,7 @@
 # N-058: find and replace with preview and undo
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 No migration, no new API, no new table. Web only.
 
 - What: a "Find and replace" button in the selection bar of a register list. A dialog picks one text field, the text to find and the replacement (match case, whole value only), shows every change before it is made, applies them and offers Undo.

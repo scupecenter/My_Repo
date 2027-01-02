@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 const bodySchema = z.object({ message: z.string().max(500).optional() }).strict();
 
 /** A burst guard in front of the database cooldown (the database decides: me_notify_admins and the setting notify_admins.cooldown_minutes). */
-export const NOTIFY_ADMINS_BURST = 5;
+const NOTIFY_ADMINS_BURST = 5;
 
 /**
  * POST /me/notify-admins (0143, contract notifyAdmins): a signed-in user, typically "Pending assignment", asks the System Admins for an assignment.
@@ -30,7 +30,7 @@ export class NotifyAdminsService {
     if (auth.session.authMethod === 'local' && auth.state.mustChange) {
       throw new ProblemException(403, 'password_change_required', { detail: 'Change your password first (POST /auth/local/password).' });
     }
-    const wait = this.limiter.hit(`notify-admins:${auth.user.id}`, NOTIFY_ADMINS_BURST, 60 * 60_000);
+    const wait = await this.limiter.hit(`notify-admins:${auth.user.id}`, NOTIFY_ADMINS_BURST, 60 * 60_000);
     if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ n: number }[]>`SELECT me_notify_admins(${body.message ?? null}::text) AS n`;
     await this.syslog.write('info', 'admins_notified', { recipients: rows[0]?.n ?? 0 }, auth.user.id);

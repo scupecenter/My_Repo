@@ -1,5 +1,7 @@
 # Scope flags (LS-6, Settings fix B5, migration 1093)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 the owner, 2026-11-29 12:50: the workflow scope flags become a Settings-managed list, with care for the workflow engine.
 
 - Before: a scope flag was a fixed value of the CHECK of `scenario_task_rules.flag_expr` and of the CASE of `site_flag` (0052,

@@ -1,5 +1,7 @@
 # FR-8: the notification pipeline (migration 1097, contract 0.15.1097)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 ## Scope
 
 - One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications. It inserts the `in_app` rows; the policy gate (0530) and the personal layer (0583) — the triggers on `notifications` — still govern every insert and are unchanged. `notifications_scope` (0040) is unchanged.

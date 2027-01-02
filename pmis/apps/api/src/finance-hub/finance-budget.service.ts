@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
@@ -65,7 +65,7 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null };
+    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null, cost_class_totals: null };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
       SELECT r.site_id::text AS site_id, nullif(r.data ->> 'supplier_party_id', '') AS party_id,
@@ -97,6 +97,21 @@ export class FinanceBudgetService {
     const partyNames = parties.length
       ? await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text, name FROM external_parties WHERE id = ANY(${parties}::uuid[])`)
       : [];
+    // Earned Value (0.15.594): the progress of a site is the share of its milestone-counting tasks that are approved (the rule of the site map).
+    const progress = sites.length
+      ? await this.db.tx.$queryRaw<{ site_id: string; total: bigint; done: bigint }[]>(Prisma.sql`
+          SELECT t.site_id::text AS site_id,
+                 count(*) FILTER (WHERE td.counts_toward_milestone AND NOT t.is_na AND t.state NOT IN ('na', 'skipped')) AS total,
+                 count(*) FILTER (WHERE td.counts_toward_milestone AND t.state = 'approved') AS done
+          FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id
+          WHERE t.site_id = ANY(${sites}::uuid[]) GROUP BY t.site_id`)
+      : [];
+    // Cost class per budget line (0.15.9613, migration 9613): CapEx or OpEx from pmo_budget_cost_class; a line
+    // with no row is unclassified. The class never changes the planned or actual figures.
+    const clsJson = await this.db.tx.$queryRaw<{ j: { classes: { scope: string; ref: string; cost_class: string }[] } }[]>(Prisma.sql`SELECT pmo07_cost_classes_json() AS j`);
+    const classes = clsJson[0]!.j.classes;
+    const classOf = (scope: string, ref: string) => classes.find((c) => c.scope === scope && c.ref.toLowerCase() === ref.toLowerCase())?.cost_class ?? null;
+    const round2 = (n: number) => Math.round(n * 100) / 100;
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
       const label = l.scope === 'site'
@@ -104,7 +119,14 @@ export class FinanceBudgetService {
         : (partyNames.find((x) => x.id === l.ref.toLowerCase())?.name ?? l.ref);
       const actual = Math.round(a.actual * 100) / 100;
       const paid = Math.round(a.paid * 100) / 100;
+      const pr = l.scope === 'site' ? progress.find((x) => x.site_id === l.ref.toLowerCase()) : undefined;
+      const progress_pct = pr && Number(pr.total) > 0 ? Math.round((Number(pr.done) * 1000) / Number(pr.total)) / 10 : null;
+      const ev = progress_pct == null ? null : round2((l.planned * progress_pct) / 100);
+      const cpi = ev == null || actual <= 0 ? null : Math.round((ev / actual) * 100) / 100;
+      const eac = cpi == null || cpi <= 0 ? null : round2(l.planned / cpi);
       return {
+        progress_pct, ev, cpi, eac, vac: eac == null ? null : round2(l.planned - eac),
+        cost_class: classOf(l.scope, l.ref),
         scope: l.scope, ref: l.ref, label, note: l.note ?? null,
         planned: l.planned, actual, paid, open: Math.round((actual - paid) * 100) / 100,
         variance: Math.round((l.planned - actual) * 100) / 100,
@@ -114,12 +136,14 @@ export class FinanceBudgetService {
       };
     });
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
+    const classSum = (cls: string | null) => lines.filter((l) => (l.cost_class ?? null) === cls).reduce((t, l) => t + Math.round(l.planned * 100), 0) / 100;
     return {
       available: true, currency, lines,
       totals: {
         site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
         party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },
       },
+      cost_class_totals: { capex: classSum('capex'), opex: classSum('opex'), unclassified: classSum(null) },
     };
   }
 }

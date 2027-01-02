@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
@@ -154,7 +154,7 @@ describe('company templates', () => {
       const wrong = await upload(admin, holidays);
       expect(wrong.status).toBe(422);
       const wb = await load(filled);
-      const tpl = wb.getWorksheet('_tpl') as ExcelJS.Worksheet;
+      const tpl = wb.getWorksheet('_tpl') as Xlsx.Worksheet;
       tpl.eachRow((row) => { if (row.getCell(1).text === 'version') row.getCell(2).value = '0'; });
       const old = await upload(admin, Buffer.from(await wb.xlsx.writeBuffer()));
       expect(old.status).toBe(422);

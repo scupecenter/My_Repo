@@ -1,5 +1,7 @@
 # Personal coloured labels
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 A person makes their own coloured labels and puts them on sites and register records.
 
 - Personal: a label and its links belong to the person who made them. Nobody else sees or uses them (another person's label id answers 404), so no access changes.

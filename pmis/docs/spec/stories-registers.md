@@ -1,24 +1,27 @@
 # Stories: registers
 
-Each register is a separate module with its own menu (CLAUDE.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
+Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
-## RG-GEC GECOL power (D21, D50; Master AC, BW)
-- **Given** a site with AC GECOL Power = Yes
-  **When** a GECOL row is created
-  **Then** the following are entered: PR Date (from PR-PO, Scope = GECOL), Installation Finish and Power-On Date.
+Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
+
+## RG-GEC Grid Power (D21, D50; Master AC, BW)
+- **Given** a site with AC Grid Power = Yes
+  **When** a Grid Power row is created
+  **Then** the following are entered: PR Date (from PR-PO, Scope = Grid Power), Installation Finish and Power-On Date.
   **And** Status is calculated:
   - N/A when AC = N/A;
   - Done when the scope is Yes, the site has exactly one row, and the Power-On Date is valid;
   - otherwise Pending.
 - **Given** a site with AC = N/A
-  **When** a GECOL row is added for it
+  **When** a Grid Power row is added for it
   **Then** a scope-conflict alert is raised (D68 check 7).
 
-## RG-HLC HLC fiber (D21, D52; Master AD, BX)
-- **Given** a site with AD HLC Fiber = Yes
-  **When** an HLC row is entered
+## RG-HLC Optical Fiber (D21, D52; Master AD, BX)
+- **Given** a site with AD Optical Fiber = Yes
+  **When** an Optical Fiber row is entered
   **Then** it holds Request Date, Installation Date, TX Link Tested Date, Fiber Status, and Fiber Uplink (Exchange / Post).
-  **And** the TX Link Tested Date feeds Site RFI.
+  **And** the TX Link Tested Date must not be after the In Service date, and the In Service date (owner decision 2026-11-02, migration 0042) closes task C4, which feeds Site RFI (MS4) with the latest date among its linked tasks (rules.md section 3). A TX Link Tested Date feeds Site RFI through that chain, not directly.
 - **Given** Fiber Status = No Fiber or Through MW Link while AD = Yes
   **When** the row is saved
   **Then** an alert is raised (D52).
@@ -30,7 +33,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
 - **Given** a team whose Specialization does not match the order Scope (Scope Match: CW scopes need CW; TE Installation needs TE; TE Dismantle accepts TE or CW)
   **When** the row is saved
   **Then** its Check column flags it.
-- Contractors and Teams are child lists: one contract per company and one team per row. There are no capacity or certificate checks (D26; CLAUDE.md drops team capacity).
+- Contractors and Teams are child lists: one contract per company and one team per row. There are no capacity or certificate checks (D26; owner-answers-2026-11-04.md drops team capacity).
 
 ## RG-PRM Permits & HSE (D36, D49)
 - **Given** a permit row (Type from PAType, Applied, Status = Applied / Approved / Rejected / N/A, Valid From, Valid To)
@@ -43,7 +46,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
 - **Given** a PTW row with Stop Work = Yes and no Stop Lifted Date
   **When** gate AX or DQ is evaluated
   **Then** the gate stays blank.
-- HSE incidents are deferred to the mobile app (CLAUDE.md).
+- HSE incidents are deferred to the mobile app (owner-answers-2026-11-04.md).
 
 ## RG-WH Warehouse (D57–D62, D72)
 - **Given** a movement (Type = PL / OPEN / ADJ / TE DN / CW DN / TE RN / CW RN, Doc No., Date, Site, Status, Condition, Reason, quantities per item)
@@ -71,7 +74,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
   **When** it is saved without a reason or an approver
   **Then** it is refused.
 
-## RG-ISS Issue Log, several issues per site (CLAUDE.md; BP §09; Master GA:GE)
+## RG-ISS Issue Log, several issues per site (owner-answers-2026-11-04.md; BP §09; Master GA:GE)
 - **Given** a site
   **When** users raise 3 issues (Issue, Owner, Raised Date, Status = Open / In Progress / Closed, Remark; plus the blocked gate, due date, root cause and corrective action from BP §09)
   **Then** all 3 are kept, each with its own lifecycle and the option to reopen.
@@ -125,7 +128,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
   **Then** D8 reads Configuration and planned RSL from them.
   **And** they feed the CW PAC form quantities (BP §05).
 
-## RG-MTG Meetings (CLAUDE.md lists the register; no Master sheet)
+## RG-MTG Meetings (owner-answers-2026-11-04.md lists the register; no Master sheet)
 - **Given** a meeting record
   **When** it is saved
   **Then** it holds Date, Title, Type, Attendees (users), Linked sites, Minutes file, and Action items (owner, due date, status).

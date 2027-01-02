@@ -5,12 +5,23 @@ import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
 import { useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
+import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
+import { Select } from '@/components/ui/Select';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
 export function CommentBody({ text }: { text: string }) {
-  return <>{splitMentions(text).map((p, i) => (p.token ? <span key={i} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={i}>{p.text}</span>))}</>;
+  const { quote, rest } = splitQuote(text);
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  return (
+    <>
+      {quote !== null && <blockquote className="mb-1 border-s-2 border-line ps-2 text-xs text-mute" data-testid="comment-quote">{quote}</blockquote>}
+      {splitLinks(rest, origin).map((l, i) => l.href
+        ? <a key={i} href={l.href} className="chip mx-0.5 bg-openBg text-openInk" data-testid="link-preview" title={l.text}>{l.label}</a>
+        : <span key={i}>{splitMentions(l.text).map((p, j) => (p.token ? <span key={j} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={j}>{p.text}</span>))}</span>)}
+    </>
+  );
 }
 
 /**
@@ -23,6 +34,8 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const q = mentionQuery(text);
+  const slash = slashOptions(text);
+  const today = new Date().toISOString().slice(0, 10);
   const found = usePicker(q ?? '');
   const options = q !== null && q.length >= 2 ? (found.data ?? []).filter((u) => !!u.employee_id).slice(0, 6) : [];
   const choose = (u: UserPickerItem) => { setText((x) => insertMention(x, u.employee_id ?? '')); setPicked((p) => (p.some((x) => x.id === u.id) ? p : [...p, u])); };
@@ -42,6 +55,11 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
         <DictateButton testid="comment-dictate" onText={(said) => setText((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said))} />
         <button className="btn" data-testid={`comment-send${suffix}`} disabled={!text.trim() || pending} onClick={send}>{t('drawer.send')}</button>
       </div>
+      {slash.length > 0 && (
+        <ul role="listbox" aria-label={t('slash.title')} data-testid="slash-list" className="card absolute inset-x-0 z-10 mt-1 p-1">
+          {slash.map((c) => (
+            <li key={c.cmd}><button type="button" role="option" aria-selected={false} data-testid={`slash-opt-${c.cmd}`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover" onClick={() => setText(c.text(today))}><span className="mono">/{c.cmd}</span><span className="text-xs text-mute">{t(c.key)}</span></button></li>))}
+        </ul>)}
       {options.length > 0 && (
         <ul role="listbox" aria-label={t('mention.people')} data-testid="mention-list" className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto p-1">
           {options.map((u) => (
@@ -65,7 +83,7 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * N-062 (0.15.833): a comment can be answered (one level of replies, shown under it), and a comment can be about one field of the record (`cells` lists the
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
-export type CommentSendOpts = { parent_id?: string; cell_key?: string };
+type CommentSendOpts = { parent_id?: string; cell_key?: string };
 export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
@@ -141,10 +159,10 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
       {error && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="comment-error">{error}</p>}
       {threads && !!cells?.length && (
         <label className="mt-2 flex items-center gap-2 text-xs text-mute">{t('comment.about_field')}
-          <select className="input w-auto py-1 text-xs" data-testid="comment-cell" value={cell} onChange={(e) => setCell(e.target.value)}>
+          <Select className="input w-auto py-1 text-xs" data-testid="comment-cell" value={cell} onChange={(e) => setCell(e.target.value)}>
             <option value="">{t('comment.about_none')}</option>
             {cells.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, threads && cell ? { cell_key: cell } : undefined); setCell(''); }} />

@@ -1,5 +1,7 @@
 # Accessibility fixes found by the screen gate
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 No behavior change; structure and colour only.
 
 1. Home (My Work): the outer `role="list"` held `section` elements, not list items. The outer wrapper is now plain, and each bucket wraps its task rows in its own `role="list"` (the rows are already `listitem`).

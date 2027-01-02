@@ -1,15 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { DoorService } from '../platform/db-door';
+import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
 const dateSchema = z.string().refine(isCalendarDate, 'not a calendar date');
@@ -50,6 +47,14 @@ export interface AbsenceDto {
   self_recorded: boolean;
   open_task_count: number;
   version: number;
+  /** 9919: the approval delegation this absence created, when the settings made one. */
+  delegation: {
+    id: string | null;
+    state: string;
+    delegate: UserRefDto | null;
+    valid_from: string | null;
+    valid_to: string | null;
+  } | null;
 }
 
 const UNKNOWN: UserRefDto = { id: '00000000-0000-0000-0000-000000000000', display_name: 'Unknown', employee_id: null };
@@ -59,19 +64,11 @@ const UNKNOWN: UserRefDto = { id: '00000000-0000-0000-0000-000000000000', displa
  * caller leads, all for a System Admin); writes through ops_save_absence / ops_delete_absence, which check who may record what and audit before and after.
  */
 @Injectable()
-export class AbsencesService {
-  constructor(private readonly db: DbService, private readonly view: TaskViewService) {}
-
-  private async call<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class AbsencesService extends DoorService {
+  constructor(db: DbService, private readonly view: TaskViewService) {
+    super(db);
   }
+
 
   private select(where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Promise<AbsenceRow[]> {
     return this.db.tx.$queryRaw<AbsenceRow[]>(Prisma.sql`
@@ -85,6 +82,15 @@ export class AbsencesService {
     const people = [...new Set(rows.flatMap((r) => [r.user_id, r.recorded_by]))];
     const refs = await this.view.userRefs(people);
     const owners = [...new Set(rows.map((r) => r.user_id))];
+    const links = new Map(
+      (await this.db.tx.$queryRaw<{ absence_id: string; delegation_id: string | null; state: string; delegate_user_id: string | null; valid_from: string | null; valid_to: string | null }[]>(
+        Prisma.sql`SELECT absence_id::text AS absence_id, delegation_id::text AS delegation_id, state,
+                          delegate_user_id::text AS delegate_user_id, valid_from::text AS valid_from, valid_to::text AS valid_to
+                     FROM absence_delegations WHERE absence_id = ANY (${rows.map((r) => r.id)}::uuid[])`,
+      )).map((c) => [c.absence_id, c]),
+    );
+    const delegateIds = [...new Set([...links.values()].map((c) => c.delegate_user_id).filter((x): x is string => x !== null))];
+    const delegateRefs = delegateIds.length ? await this.view.userRefs(delegateIds) : new Map<string, UserRefDto>();
     const counts = new Map(
       (await this.db.tx.$queryRaw<{ user_id: string; n: number }[]>(Prisma.sql`SELECT user_id::text AS user_id, n FROM rsn_open_task_counts(${owners}::uuid[])`))
         .map((c) => [c.user_id, Number(c.n)]),
@@ -100,6 +106,17 @@ export class AbsencesService {
       self_recorded: r.recorded_by === r.user_id,
       open_task_count: counts.get(r.user_id) ?? 0,
       version: r.version,
+      delegation: links.has(r.id)
+        ? {
+            id: links.get(r.id)!.delegation_id,
+            state: links.get(r.id)!.state,
+            delegate: links.get(r.id)!.delegate_user_id
+              ? (delegateRefs.get(links.get(r.id)!.delegate_user_id!) ?? UNKNOWN)
+              : null,
+            valid_from: links.get(r.id)!.valid_from,
+            valid_to: links.get(r.id)!.valid_to,
+          }
+        : null,
     }));
   }
 
@@ -109,20 +126,20 @@ export class AbsencesService {
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     const user = oneParam(q, 'user_id');
     if (user !== undefined) {
-      if (!uuidSchema.safeParse(user).success) throw problems.validation([{ path: '/user_id', code: 'invalid', message: 'user_id is a uuid.' }]);
+      if (!this.isUuid(user)) throw this.problems.validation([{ path: '/user_id', code: 'invalid', message: 'user_id is a uuid.' }]);
       conds.push(Prisma.sql`ab.user_id = ${user}::uuid`);
     }
     for (const key of ['active_on', 'from', 'to'] as const) {
       const v = oneParam(q, key);
       if (v === undefined) continue;
-      if (!isCalendarDate(v)) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a date.` }]);
+      if (!isCalendarDate(v)) throw this.problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a date.` }]);
       if (key === 'active_on') conds.push(Prisma.sql`${v}::date BETWEEN ab.from_date AND ab.to_date`);
       if (key === 'from') conds.push(Prisma.sql`ab.to_date >= ${v}::date`);
       if (key === 'to') conds.push(Prisma.sql`ab.from_date <= ${v}::date`);
     }
     const kind = oneParam(q, 'kind');
     if (kind !== undefined) {
-      if (!(KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is annual, sick, emergency or other.' }]);
+      if (!(KINDS as readonly string[]).includes(kind)) throw this.problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is annual, sick, emergency or other.' }]);
       conds.push(Prisma.sql`ab.kind = ${kind}`);
     }
     if (cursor) conds.push(Prisma.sql`(ab.from_date, ab.id) < (${cursor[0] as string}::date, ${cursor[1] as string}::uuid)`);
@@ -133,29 +150,36 @@ export class AbsencesService {
   }
 
   async get(_auth: AuthContext, id: string): Promise<AbsenceDto> {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    if (!this.isUuid(id)) throw this.problems.notFound();
     const [dto] = await this.dtos(await this.select(Prisma.sql`ab.id = ${id}::uuid`));
-    if (!dto) throw problems.notFound();
+    if (!dto) throw this.problems.notFound();
     return dto;
   }
 
   async create(auth: AuthContext, raw: unknown): Promise<AbsenceDto> {
-    const b = parse(inputSchema, raw);
-    const id = await this.call<string>(Prisma.sql`SELECT ops_save_absence(NULL::uuid, NULL::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
+    const b = this.parseBody(inputSchema, raw);
+    const id = await this.run<string>(Prisma.sql`SELECT ops_save_absence(NULL::uuid, NULL::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
     return this.get(auth, id);
   }
 
   async patch(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<AbsenceDto> {
-    const version = parseIfMatch(ifMatch);
-    const b = parse(patchSchema, raw);
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.call<string>(Prisma.sql`SELECT ops_save_absence(${id}::uuid, ${version}::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
+    const version = this.versionOf(ifMatch);
+    const b = this.parseBody(patchSchema, raw);
+    if (!this.isUuid(id)) throw this.problems.notFound();
+    await this.run<string>(Prisma.sql`SELECT ops_save_absence(${id}::uuid, ${version}::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
     return this.get(auth, id);
   }
 
+  /** 9919: absence-delegation settings and link counts (the settings themselves save through the registry door). */
+  async delegationStatus(_auth: AuthContext): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT absence_delegation_status() AS j`);
+    return rows[0]?.j ?? {};
+  }
+
   async remove(_auth: AuthContext, id: string, ifMatch: string | undefined): Promise<void> {
-    const version = parseIfMatch(ifMatch);
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.call<unknown>(Prisma.sql`SELECT true AS r FROM (SELECT ops_delete_absence(${id}::uuid, ${version}::int)) x`);
+    const version = this.versionOf(ifMatch);
+    if (!this.isUuid(id)) throw this.problems.notFound();
+    await this.run<unknown>(Prisma.sql`SELECT true AS r FROM (SELECT ops_delete_absence(${id}::uuid, ${version}::int)) x`);
   }
 }

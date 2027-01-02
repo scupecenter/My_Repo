@@ -1,0 +1,4 @@
+# CORE-17/CORE-12 plpgsql_check baseline: function names with a reviewed
+# false positive (temporary tables, shared triggers). One name per line.
+# This file only shrinks. CORE-12 corrected the 26 known broken functions,
+# so it starts empty.

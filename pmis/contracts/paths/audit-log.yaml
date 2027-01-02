@@ -1,0 +1,264 @@
+# arc20-order: 721
+  /audit-log:
+    get:
+      tags: [audit]
+      operationId: listAuditLog
+      summary: Read the Audit Log (append-only; no write endpoint exists)
+      description: |
+        Readers follow decision B4, enforced by the database (`log_audit_read`): System Admins and the Project Manager read everything; a Team Lead reads the rows of the modules and regions of their Team Lead assignments; anyone else reads through their `view_audit` grants, scoped like any grant (B3; a grant on the module `audit` covers every module of its assignment). Rows without a region need all regions; rows without a module need a full reader. A caller who may read nothing gets 403. Newest first. Every call writes the audit row `audit_log.read` with the filters (0.10.0).
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: actor_id, in: query, description: 'The actor or the person acted for.', schema: { type: string, format: uuid } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - { name: region_id, in: query, schema: { $ref: '#/components/schemas/RegionId' } }
+        - { name: entity_type, in: query, schema: { type: string } }
+        - { name: entity_id, in: query, schema: { type: string } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: module_key, in: query, schema: { type: string } }
+        - { name: via, in: query, schema: { $ref: '#/components/schemas/Via' } }
+        - { name: ip, in: query, schema: { type: string, description: 'An IPv4 or IPv6 address (exact match).' } }
+        - { name: session_id, in: query, schema: { type: string, format: uuid } }
+        - { name: batch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: bulk_action_id, in: query, schema: { type: string, format: uuid } }
+        - { name: admin_override, in: query, schema: { type: boolean } }
+        - { name: privileged, in: query, schema: { type: boolean } }
+        - { name: q, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Entries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 722
+  /audit-log/archive:
+    get:
+      tags: [audit]
+      operationId: listAuditArchive
+      summary: The archived prefix of the Audit Log (migration 1844)
+      description: >-
+        The rows the retention purge moved out of the Audit Log, newest first.
+        System Admin only; every read is itself audited. Filter by `from`, `to`,
+        `action`, `q` (entity id, request id or module) and a cursor.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: A page of archived rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditArchiveEntry' }
+                  page: { $ref: '#/components/schemas/PageInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 723
+  /audit-log/archive/exports:
+    post:
+      tags: [audit]
+      operationId: exportAuditArchive
+      summary: Export the archived prefix of the Audit Log as CSV (migration 1845)
+      description: >-
+        System Admin only (403 `action_forbidden` otherwise). Above the row cap the
+        export is refused with the exact count (`too_many_rows`), never cut. Start,
+        refusal, completion and every download ride the Audit Log. Filter by `from`,
+        `to`, `action`, `q`.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+                action: { type: string, maxLength: 80 }
+                q: { type: string, maxLength: 200 }
+      responses:
+        '202':
+          description: The export job.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 724
+  /audit-log/archive/exports/{id}/download:
+    get:
+      tags: [audit]
+      operationId: downloadAuditArchiveExport
+      summary: Download an archive export (the requester's own, before it expires)
+      description: Download an archive export (the requester's own, before it expires)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The CSV.
+          content:
+            text/csv: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
+# arc20-order: 725 blank-after: 1
+  /audit-log/exports:
+    post:
+      tags: [audit]
+      operationId: exportAuditLog
+      summary: Export the filtered Audit Log as CSV (job; the export is itself audited)
+      description: Needs the `export` grant on `audit` (or a System Admin) and the reader rules of `GET /audit-log`, which also limit the rows. **At most 100 000 rows per file (Q170, 0.12.3).** A filter that matches more answers 422 `too_many_rows` with `row_count` and `max_rows` (audited as `audit_log.export_refused`); narrow the filters or export the period in parts. Nothing is ever cut; when the rows grew above the cap between the start and the run, the job fails with `too_many_rows`. The job (kind `audit_export`) is polled with `GET /jobs/{job_id}`; when done, `result` holds `export_id`, `row_count`, `size_bytes`, `expires_at` (7 days) and `download_path`. Audit rows `audit_log.export_start`, `audit_log.export_done` (with `row_count`; above the alert threshold it raises `large_export`) and `audit_log.export_download`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+                actor_id: { type: string, format: uuid }
+                site_id: { type: string, format: uuid }
+                region_id: { $ref: '#/components/schemas/RegionId' }
+                entity_type: { type: string }
+                entity_id: { type: string }
+                action: { type: string }
+                via: { $ref: '#/components/schemas/Via' }
+                ip: { type: string }
+                q: { type: string }
+      responses:
+        '202':
+          description: Job started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 726
+  /audit-log/exports/{export_id}/download:
+    get:
+      tags: [audit]
+      operationId: downloadAuditLogExport
+      summary: Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
+      description: Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
+      parameters:
+        - { name: export_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
+# arc20-order: 727
+  /audit-log/field-changes:
+    get:
+      tags: [audit]
+      operationId: listFieldChanges
+      summary: Field-level change log (one row per changed field of an audit row; append-only)
+      description: |
+        Written by a database trigger on every audit row that carries before and after values (creates included): nested values are flattened one level (`data.x` and `custom.x` become field `x`), technical keys are left out (setting `logs.field_changes.ignore_keys`), labels come from the register fields and the custom-field definitions. A register record is identified by its logical `entity_id` (the same for every version; the version id is `record_id`); a task by its task id. Same reader rules as `GET /audit-log` (B4); every call is audited (`audit_log.field_changes_read`). Newest first.
+      parameters:
+        - { name: entity_type, in: query, schema: { type: string, examples: [register_record, task, site] } }
+        - { name: entity_id, in: query, schema: { type: string } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - { name: field, in: query, schema: { type: string } }
+        - { name: actor_id, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: ip, in: query, schema: { type: string } }
+        - { name: via, in: query, schema: { $ref: '#/components/schemas/Via' } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Field changes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/FieldChange' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 728 blank-after: 1
+  /audit-log/field-history:
+    get:
+      tags: [audit]
+      operationId: getFieldHistory
+      summary: History of one field of one record, newest first (at most 200 changes)
+      description: Same keys and reader rules as `GET /audit-log/field-changes`; `entity_type` and `entity_id` are required (422 otherwise). Without `field` (0.15.94) every field change of the record is returned, newest first, at most 200, minus the fields the caller may not see (a hidden field rule; Financial Advances amounts). Audited.
+      parameters:
+        - { name: entity_type, in: query, required: true, schema: { type: string } }
+        - { name: entity_id, in: query, required: true, schema: { type: string } }
+        - { name: field, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Changes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FieldChange' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 729
+  /audit-log/integrity:
+    get:
+      tags: [audit]
+      operationId: getAuditLogIntegrity
+      summary: Verify the hash chain of the Audit Log (System Admins only)
+      description: |
+        The Audit Log is an append-only hash chain: each row is sealed at commit (in commit order, under an advisory lock) with hash = sha256(previous hash || canonical row), and the database refuses update and delete. Rows present before 0.10.0 were chained in id order. This recomputes the chain and reports the row count, the sequence range, the head hash and every break. Without `from_seq` and `to_seq` the whole chain is checked. Needs a System Admin (a delegate is not enough). The check is itself audited. A break found by the scheduled check raises the mandatory alert `audit_integrity_failure`. A range above the setting `logs.integrity.sync_max_rows` (default 200 000) answers 422 `integrity_too_large` with `row_count` and `max_rows` (0.12.3, Q171): start it as a job with `POST /admin/log-integrity/runs`, or give `from_seq` and `to_seq`.
+      parameters:
+        - { name: from_seq, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: to_seq, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+      responses:
+        '200':
+          description: Result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogIntegrity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ------------------------------------------------------------------ security log and sessions

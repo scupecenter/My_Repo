@@ -23,7 +23,7 @@ function seeds(): SiteSeed[] {
   return [
     { id: '7d1a0000-0000-4000-8000-000000000001', code: 'TR101', name: 'Tripoli Port (synthetic)', region: 1, auto: base('TR101', 1, 'Libyana Towers (synthetic)', 'North Build Co (synthetic)', 'Demo User 06'),
       planned: ['B5 CW start', 'CW (PO-1001)'], actual: ['B5 CW start'] },
-    { id: '7d1a0000-0000-4000-8000-000000000002', code: 'TR102', name: 'Souq Al Juma (synthetic)', region: 1, auto: base('TR102', 1, 'Aljeel (synthetic)', 'North Build Co (synthetic)', 'Demo User 02'),
+    { id: '7d1a0000-0000-4000-8000-000000000002', code: 'TR102', name: 'Souq Al Juma (synthetic)', region: 1, auto: base('TR102', 1, 'Sham (synthetic)', 'North Build Co (synthetic)', 'Demo User 02'),
       planned: ['B9 MOS'], actual: [] },
     { id: '7d1a0000-0000-4000-8000-000000000003', code: 'BG009', name: 'Benghazi Centre (synthetic)', region: 5, auto: { ...base('BG009', 5, 'Al Madar (synthetic)', 'East Works (synthetic)', 'Demo User 03'), access_valid: 'No' },
       planned: ['D2 TE installation'], actual: ['D2 TE installation'] },

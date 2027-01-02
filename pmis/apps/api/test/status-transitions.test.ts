@@ -207,7 +207,7 @@ describe("F1 state durations report", () => {
       (
         await r.api.call(
           "get",
-          "/reports/state-durations?entity_type=task&region_id=9",
+          "/reports/state-durations?entity_type=task&region_id=100",
         )
       ).status,
     ).toBe(422);
