@@ -8265,7 +8265,9 @@
     "qc_report_loading": "Loading the site QC report…",
     "qc_report_error": "The site QC report could not be read.",
     "qc_report_counts": "{{total}} point(s): {{pass}} pass, {{fail}} fail, {{pending}} waiting, {{approved}} approved, {{rejected}} rejected, {{rework}} rework, {{skipped}} skipped.",
-    "qc_report_more": "Pass rate {{rate}} · {{critical}} critical failed · {{blocking}} blocking open · {{overdue}} overdue · {{snags}} Snag(s) and {{ncrs}} NCR(s) created at failure."
+    "qc_report_more": "Pass rate {{rate}} · {{critical}} critical failed · {{blocking}} blocking open · {{overdue}} overdue · {{snags}} Snag(s) and {{ncrs}} NCR(s) created at failure.",
+    "too_large": "The photo is larger than {{max}} MB or its format is not accepted.",
+    "queue_full": "The waiting queue on this device is full. Connect and send the waiting actions first."
   },
   "fieldError": {
     "required": "This field is required.",
@@ -13618,7 +13620,14 @@
     "confirm_default": "Every limit goes back to its default. Your password is asked again and the change is written to the audit log.",
     "bad_value": "Use a whole number from {{min}} to {{max}}.",
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
-    "in_force": "Changed"
+    "in_force": "Changed",
+    "upload_max_mb": "Largest upload (MB)",
+    "upload_max_mb_hint": "Lowers the largest file any upload accepts (photos, documents, library, company files, imports). 0 means no change: each upload keeps its own cap. It can only lower a cap, never raise it.",
+    "upload_max_concurrent": "Uploads at once",
+    "upload_max_concurrent_hint": "How many large uploads may stream at the same time. Extra uploads are refused with a clear message instead of being held in memory.",
+    "ai_max_response_kb": "Largest AI answer (KB)",
+    "ai_max_response_kb_hint": "The largest answer one AI provider call may send back. A larger answer is stopped and refused instead of filling memory.",
+    "unit_mb": "MB"
   },
   "orchHistorySet": {
     "title": "Run history and dead letter",

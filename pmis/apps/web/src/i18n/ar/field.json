@@ -163,6 +163,8 @@
     "qc_report_loading": "جارٍ تحميل تقرير جودة الموقع…",
     "qc_report_error": "تعذّرت قراءة تقرير جودة الموقع.",
     "qc_report_counts": "{{total}} نقطة: {{pass}} ناجحة، {{fail}} راسبة، {{pending}} بانتظار القرار، {{approved}} معتمدة، {{rejected}} مرفوضة، {{rework}} إعادة عمل، {{skipped}} متخطاة.",
-    "qc_report_more": "نسبة النجاح {{rate}} · {{critical}} حرجة راسبة · {{blocking}} حاظرة مفتوحة · {{overdue}} متأخرة · أُنشئ عند الرسوب {{snags}} Snag و{{ncrs}} NCR."
+    "qc_report_more": "نسبة النجاح {{rate}} · {{critical}} حرجة راسبة · {{blocking}} حاظرة مفتوحة · {{overdue}} متأخرة · أُنشئ عند الرسوب {{snags}} Snag و{{ncrs}} NCR.",
+    "too_large": "حجم الصورة أكبر من {{max}} ميغابايت أو صيغتها غير مقبولة.",
+    "queue_full": "قائمة الانتظار على هذا الجهاز ممتلئة. اتصل وأرسل الإجراءات المنتظرة أولاً."
   }
 }

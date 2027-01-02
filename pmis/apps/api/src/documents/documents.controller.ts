@@ -1,17 +1,17 @@
 import { ExportAction } from '../security/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors, Patch } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { DocumentsService, HARD_MAX_BYTES } from './documents.service';
 import { LibraryService } from './library.service';
 import { ZipService } from './zip.service';
+import { streamUpload, type StreamedFile } from '../common/stream-upload';
 
-const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: HARD_MAX_BYTES, files: 1, fields: 10, parts: 12 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+// ARCH46-24: streamed to a temp file under the upload.max_mb setting cap, never buffered in memory
+const upload = () => streamUpload({ hardBytes: HARD_MAX_BYTES, fields: 10, parts: 12 });
+type Uploaded = StreamedFile | undefined;
 
 @Controller()
 export class DocumentsController {
@@ -208,7 +208,7 @@ export class LibraryController {
 
   @Post(':id/blank-form')
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 21 * 1024 * 1024, files: 1, fields: 5, parts: 7 } }))
+  @UseInterceptors(streamUpload({ hardBytes: 21 * 1024 * 1024, fields: 5, parts: 7 }))
   async attachBlank(
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response,

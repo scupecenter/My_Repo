@@ -2,7 +2,6 @@ import { fileLimit } from '../file-limits/file-limits';
 import { canReadCompanies, canWriteCompanies, companyId } from './company-access';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -14,6 +13,7 @@ import { DbService } from '../db/db.service';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
+import { hashFile, readFileHead, type StreamedFile } from '../common/stream-upload';
 
 type Json = Record<string, unknown>;
 /** The hard ceiling of the upload parser; the limit an admin sets (Settings > Data > Files and exports limits, default 25 MB) is checked in the service. */
@@ -84,21 +84,22 @@ export class CompanyRecordsService {
     return { items: await this.door(Prisma.sql`SELECT company_documents_list(${this.id(party)}::uuid) AS r`) };
   }
 
-  async saveDocument(party: string, docId: string | null, ifMatch: string | undefined, raw: unknown, file: { buffer: Buffer; originalname: string } | undefined): Promise<Json> {
+  async saveDocument(party: string, docId: string | null, ifMatch: string | undefined, raw: unknown, file: StreamedFile | undefined): Promise<Json> {
     await this.canWrite();
     const b = parse(docBody, raw ?? {});
     const payload: Json = { ...b };
     let key: string | null = null;
     if (file) {
       const maxMb = fileLimit('company_file_max_mb');
-      if (file.buffer.length > Math.min(COMPANY_FILE_MAX_BYTES, maxMb * 1024 * 1024)) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than ${maxMb} MB.`, extra: { max_size_mb: maxMb } });
-      const sn = sniff(file.buffer, file.originalname);
+      if (file.size > Math.min(COMPANY_FILE_MAX_BYTES, maxMb * 1024 * 1024)) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than ${maxMb} MB.`, extra: { max_size_mb: maxMb } });
+      const sn = sniff(await readFileHead(file.path), file.originalname);
       if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
       key = newObjectKey('docs');
-      await this.storage.store.put(key, file.buffer);
+      const sha256 = await hashFile(file.path);
+      await this.storage.store.putUploadedFile(key, file.path, file.size, sha256);
       payload.file = {
-        storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: sn.mime, size_bytes: file.buffer.length,
-        sha256: createHash('sha256').update(file.buffer).digest('hex'),
+        storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: sn.mime, size_bytes: file.size,
+        sha256,
       };
     }
     try {

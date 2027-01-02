@@ -163,6 +163,8 @@
     "qc_report_loading": "Loading the site QC report…",
     "qc_report_error": "The site QC report could not be read.",
     "qc_report_counts": "{{total}} point(s): {{pass}} pass, {{fail}} fail, {{pending}} waiting, {{approved}} approved, {{rejected}} rejected, {{rework}} rework, {{skipped}} skipped.",
-    "qc_report_more": "Pass rate {{rate}} · {{critical}} critical failed · {{blocking}} blocking open · {{overdue}} overdue · {{snags}} Snag(s) and {{ncrs}} NCR(s) created at failure."
+    "qc_report_more": "Pass rate {{rate}} · {{critical}} critical failed · {{blocking}} blocking open · {{overdue}} overdue · {{snags}} Snag(s) and {{ncrs}} NCR(s) created at failure.",
+    "too_large": "The photo is larger than {{max}} MB or its format is not accepted.",
+    "queue_full": "The waiting queue on this device is full. Connect and send the waiting actions first."
   }
 }

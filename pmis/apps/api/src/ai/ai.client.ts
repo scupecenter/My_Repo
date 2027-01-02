@@ -8,6 +8,8 @@ import {
   type PinnedAddress,
 } from "../integrations/pinned-https";
 import { egressPost } from "../integrations/egress";
+import { isBlockedAddress } from "../integrations/outbound.service";
+import { limit } from "../common/ops-limits";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -22,6 +24,32 @@ import { egressPost } from "../integrations/egress";
 const MAX_RESPONSE_CHARS = 200_000;
 /** Hard read cap for one provider reply (SSE framing included); a larger body is refused, never buffered whole. */
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+
+/** ARCH46-24: one provider answer on the wire, bounded by the ai.max_response_kb setting (Settings > Security > Limits). */
+export function aiResponseCapBytes(): number {
+  return Math.max(1, limit("ai.max_response_kb")) * 1024;
+}
+
+/** A whole provider body read by streaming under the cap; past it the read is cancelled and refused. */
+export async function readCappedText(res: Response): Promise<string> {
+  if (!res.body) throw new Error("empty reply");
+  const cap = aiResponseCapBytes();
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let total = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > cap) {
+      await reader.cancel().catch((err: unknown) => { console.warn('[p1] swallowed error in ai.client.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+      throw new Error(`response too large (over ${Math.round(cap / 1024)} KB)`);
+    }
+    text += dec.decode(value, { stream: true });
+  }
+  return text + dec.decode();
+}
 
 export type AiProviderKind = "local" | "external";
 export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model?: string }
@@ -132,6 +160,15 @@ export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImag
 
 /** Parses one server-sent-events body already read under the byte cap. */
 function parseStreamText(body: string, onToken: ((token: string) => void) | undefined): string {
+/** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends.
+ * ARCH46-24: the wire bytes are capped by ai.max_response_kb, so a provider that never sends a newline or never
+ * stops sending tokens is cancelled and refused instead of filling memory; tokens past the text cap are not forwarded. */
+export async function readAiStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
+  if (!res.body) throw new Error("empty reply");
+  const cap = aiResponseCapBytes();
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
   let text = "";
   for (const rawLine of body.split("\n")) {
     const line = rawLine.trim();
@@ -144,6 +181,33 @@ function parseStreamText(body: string, onToken: ((token: string) => void) | unde
       if (piece) {
         text = (text + piece).slice(0, MAX_RESPONSE_CHARS);
         onToken?.(piece);
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > cap) {
+      await reader.cancel().catch((err: unknown) => { console.warn('[p1] swallowed error in ai.client.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+      throw new Error(`response too large (over ${Math.round(cap / 1024)} KB)`);
+    }
+    buf += dec.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") { buf = ""; break; }
+      try {
+        const j = JSON.parse(data) as { choices?: { delta?: { content?: unknown }; message?: { content?: unknown } }[]; delta?: { type?: string; text?: unknown }; content_block?: { text?: unknown } };
+        const piece = String(j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? (j.delta?.type === "text_delta" ? j.delta.text : undefined) ?? j.content_block?.text ?? "");
+        if (piece && text.length < MAX_RESPONSE_CHARS) {
+          const kept = piece.slice(0, MAX_RESPONSE_CHARS - text.length);
+          text += kept;
+          if (kept) onToken?.(kept);
+        }
+      } catch {
+        throw new Error("bad stream");
       }
     } catch {
       throw new Error("bad stream");
@@ -250,6 +314,23 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
   const vector = parsed.data?.[0]?.embedding;
   if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
   return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(res.text) };
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  try {
+    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/embeddings`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      body, signal: ac.signal,
+    });
+    if (!res.ok) throw new Error(`http ${res.status}`);
+    const text = await readCappedText(res);
+    const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
+    const vector = parsed.data?.[0]?.embedding;
+    if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
+    return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 /**
@@ -266,4 +347,19 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
   const text = parseStreamText(res.text, opts.onToken).slice(0, MAX_RESPONSE_CHARS);
   if (!text) throw new Error("empty reply");
   return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  try {
+    const res = await fetch(shape.url, {
+      method: "POST",
+      headers: shape.headers,
+      body, signal: ac.signal,
+    });
+    if (!res.ok) throw new Error(`http ${res.status}`);
+    const text = (await readAiStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
+    if (!text) throw new Error("empty reply");
+    return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  } finally {
+    clearTimeout(t);
+  }
 }
