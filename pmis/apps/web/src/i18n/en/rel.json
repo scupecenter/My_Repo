@@ -1,0 +1,11 @@
+{
+  "rel": {
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "yesterday": "yesterday",
+    "in_days": "in {{count}} days",
+    "in_days_one": "in {{count}} day",
+    "days_ago": "{{count}} days ago",
+    "days_ago_one": "{{count}} day ago"
+  }
+}

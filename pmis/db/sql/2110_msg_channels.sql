@@ -156,6 +156,9 @@ BEGIN
   END LOOP;
   IF n < 2 THEN RAISE EXCEPTION 'a channel needs at least two other people' USING ERRCODE = 'check_violation'; END IF;
   IF n + 1 > (f ->> 'max_members')::int THEN RAISE EXCEPTION 'the channel is over the member limit' USING ERRCODE = 'check_violation'; END IF;
+  IF p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0
+     AND (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_attachments) AND uploaded_by = a AND message_id IS NULL) <> array_length(p_attachments, 1) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_threads (subject, created_by, kind) VALUES (btrim(p_subject), a, 'channel') RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at, added_by) VALUES (tid, a, now(), a);
   INSERT INTO public.message_participants (thread_id, user_id, added_by)
@@ -183,8 +186,8 @@ BEGIN
   IF a IS NULL OR NOT public.msg_is_participant(p_thread) THEN RAISE EXCEPTION 'not a participant of this channel' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT (f ->> 'enabled')::boolean THEN RAISE EXCEPTION 'channels are off' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
-  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'invalid_parameter_value'; END IF;
-  IF t.archived_at IS NOT NULL THEN RAISE EXCEPTION 'the channel is archived' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'check_violation'; END IF;
+  IF t.archived_at IS NOT NULL THEN RAISE EXCEPTION 'the channel is archived' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.msg_channel_admin_of(p_thread) AND f ->> 'member_add' <> 'any_member' THEN
     RAISE EXCEPTION 'only the channel admin adds people' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user AND status = 'active' AND NOT is_break_glass) THEN
@@ -206,7 +209,7 @@ BEGIN
   IF a IS NULL OR NOT public.msg_is_participant(p_thread) THEN RAISE EXCEPTION 'not a participant of this channel' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.channels_open() THEN RAISE EXCEPTION 'channels are off' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
-  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.msg_channel_admin_of(p_thread) THEN RAISE EXCEPTION 'only the channel admin removes people' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_user = t.created_by THEN RAISE EXCEPTION 'the creator cannot be removed' USING ERRCODE = 'check_violation'; END IF;
   UPDATE public.message_participants SET left_at = now() WHERE thread_id = p_thread AND user_id = p_user AND left_at IS NULL;
@@ -230,7 +233,7 @@ BEGIN
   IF NOT (f ->> 'enabled')::boolean THEN RAISE EXCEPTION 'channels are off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT (f ->> 'allow_rename')::boolean THEN RAISE EXCEPTION 'renaming channels is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
-  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.msg_channel_admin_of(p_thread) THEN RAISE EXCEPTION 'only the channel admin renames a channel' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_subject IS NULL OR char_length(btrim(p_subject)) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'a channel needs a name' USING ERRCODE = 'check_violation'; END IF;
   old := t.subject;
@@ -246,7 +249,7 @@ BEGIN
   IF NOT (f ->> 'enabled')::boolean THEN RAISE EXCEPTION 'channels are off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT (f ->> 'allow_archive')::boolean THEN RAISE EXCEPTION 'archiving channels is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
-  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF t.kind <> 'channel' THEN RAISE EXCEPTION 'not a channel' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.msg_channel_admin_of(p_thread) THEN RAISE EXCEPTION 'only the channel admin archives a channel' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.message_threads SET archived_at = CASE WHEN p_archived THEN now() ELSE NULL END WHERE id = p_thread;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
@@ -275,7 +278,7 @@ BEGIN
   END IF;
   SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
   IF t.kind = 'channel' AND t.archived_at IS NOT NULL THEN
-    RAISE EXCEPTION 'the channel is archived' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    RAISE EXCEPTION 'the channel is archived' USING ERRCODE = 'check_violation'; END IF;
   IF (p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0 AND NOT public.messaging_open())
      OR (p_links IS NOT NULL AND jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0 AND NOT ((public.messaging_features() ->> 'enabled')::boolean AND (public.messaging_features() ->> 'allow_record_links')::boolean)) THEN
     RAISE EXCEPTION 'attachments and record links need open messaging' USING ERRCODE = 'insufficient_privilege';

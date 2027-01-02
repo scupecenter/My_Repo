@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/config';
-import { canonicalContext, parseContextKey, signContext, toWire } from '../src/db/session-context';
+import { canonicalContext, parseContextKey, signContext, toWire } from '../src/common/session-context';
 import { TEST_CONTEXT_KEY } from './global-setup';
 import { beginAs, ensureRole, makeAdmin, makeUser, superDb, type TestUser } from './helpers';
 

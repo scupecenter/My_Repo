@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf } from '../src/common/totp';
 import type { MailMessage } from '../src/mail/mail.port';
 import { MailPort } from '../src/mail/mail.port';
 import { Api, adminApi, delegate, loggedIn, makeProfile, makeRole, makeUser, startApp, superDb, TestUser } from './helpers';
@@ -344,7 +344,7 @@ describe('assignment overlap compares regions and modules (Q18)', () => {
     const rows = (await s.api.call('get', `/users/${u.id}/assignments`)).body.items as { id: string; version: number; region_ids: number[] }[];
     const rowB = rows.find((r) => Array.isArray(r.region_ids) && r.region_ids[0] === 2)!;
     const bad = await s.api.call('post', '/assignments/bulk-update', { items: [{ id: rowB.id, version: rowB.version }], patch: { region_ids: [1, 2] }, reason: 'widen' });
-    expect(bad.status).toBe(200);
+    expect(bad.status).toBe(207) // partial bulk outcome: 207, never a silent 200;
     expect(bad.body.failed).toEqual([expect.objectContaining({ ref: rowB.id, code: 'already_assigned', conflicts: [a.body.done[0].created_id] })]);
     const fine = await s.api.call('post', '/assignments/bulk-update', { items: [{ id: rowB.id, version: rowB.version }], patch: { region_ids: [2, 4] }, reason: 'widen' });
     expect(fine.body.done).toHaveLength(1);
@@ -359,7 +359,7 @@ describe('assignment overlap compares regions and modules (Q18)', () => {
     const same = await makeUser(db, { assigned: false });
     const held = await assign(s, [same], [1], ['sites', 'warehouse']);
     const r = await s.api.call('post', '/assignments/copy', { from_user_id: from.id, to_user_ids: [elsewhere.id, same.id], mode: 'add', reason: 'copy Q18', dry_run: false });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(207) // partial bulk outcome: 207, never a silent 200;
     expect(r.body.done).toHaveLength(1);
     expect(r.body.skipped).toEqual([expect.objectContaining({ ref: `${same.id}:${s.role}`, code: 'already_assigned', conflicts: [held.body.done[0].created_id] })]);
   });

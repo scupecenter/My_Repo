@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PresenceRef } from '@/api/types';
 
@@ -13,7 +14,7 @@ const SHAPES: Record<string, (k: string) => JSX.Element> = {
   dnd: (k) => (<g key={k}><circle cx="4" cy="4" r="3.4" fill="#dc2626" /><rect x="1.8" y="3.3" width="4.4" height="1.4" rx="0.7" fill="#fff" /></g>),
 };
 
-export function presenceTitle(p: PresenceRef | undefined, t: (k: string, o?: Record<string, unknown>) => string, fmt: (iso: string) => string): string {
+function presenceTitle(p: PresenceRef | undefined, t: (k: string, o?: Record<string, unknown>) => string, fmt: (iso: string) => string): string {
   if (!p) return '';
   const parts = [t(`pres.status_${p.status}`)];
   if (p.message) parts.push(p.message);
@@ -25,7 +26,7 @@ export function PresenceDot({ presence, show, className = '' }: { presence: Pres
   const { t, i18n } = useTranslation();
   if (!show || !presence) return null;
   const draw = SHAPES[presence.status] ?? SHAPES.away!;
-  const title = presenceTitle(presence, t, (iso) => new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar' : 'en'));
+  const title = presenceTitle(presence, t as unknown as (k: string, o?: Record<string, unknown>) => string, (iso) => new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar' : 'en'));
   return (
     <span role="img" aria-label={t(`pres.status_${presence.status}`)} title={title} data-testid="presence-dot" data-status={presence.status}
       className={`inline-block h-2 w-2 shrink-0 ${className}`}>
