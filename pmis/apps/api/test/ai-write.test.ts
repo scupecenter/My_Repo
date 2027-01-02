@@ -178,3 +178,20 @@ describe('AI write maker-checker scopes and proposal expiry', () => {
     await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false });
   });
 });
+
+describe('AI write HITL lock (#1775 owner decision 2027-01-02)', () => {
+  it('approval cannot be switched off: a save with approval_required=false is stored true and the proposal waits for the human', async () => {
+    const relaxed = { ...WRITE, per_user_daily_writes: 50, second_approver: false,
+      scopes: Object.fromEntries(Object.entries(WRITE.scopes).map(([k, v]) => [k, { ...v, approval_required: false }])) };
+    const ok = await saveWrite(relaxed);
+    expect(ok.status).toBe(200);
+    for (const scope of Object.values(ok.body.write.scopes)) expect(scope.approval_required).toBe(true);
+    reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
+    const p = await propose(writer, 'client-hitl-0001');
+    expect(p.status).toBe(201);
+    expect(p.body).toMatchObject({ status: 'proposed', approval_required: true, can_execute: false, executed: false });
+    const r = await writer.api.call('post', `/ai/write/requests/${p.body.id}/reject`, {});
+    expect(r.body.status).toBe('rejected');
+    await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false });
+  });
+});

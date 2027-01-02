@@ -10,7 +10,7 @@ import { Select } from '@/components/ui/Select';
 /**
  * Settings > AI > Write (migration 2020). Everything is off by default and approval is required for every scope. Admin only
  * (the AI settings right, with a reason and a step-up). A scope writes only while the mode above is read and write, the write
- * switch is on, the scope is on and it holds its own write token. A status move always needs the person's approval.
+ * switch is on, the scope is on and it holds its own write token. Every scope always needs the person's approval: the AI proposes a draft and a human approves (can_execute=false, HITL); no setting can switch approval off.
  * Who may ask the AI to write is the right ai.write in the permission grants (no role holds it by default).
  */
 export function AiWriteSettings() {
@@ -41,7 +41,7 @@ export function AiWriteSettings() {
           <li key={s} className="flex flex-wrap items-center gap-3" data-testid={`aiwset-scope-${s}`}>
             <span className="min-w-40 font-medium">{t(`aiwrite.scope_${s}`)}</span>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-on-${s}`} checked={cfg.scopes[s].enabled} onChange={(e) => setS(s, { enabled: e.target.checked })} />{t('aiwrite.set_on')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-appr-${s}`} checked={s === 'status_moves' || cfg.scopes[s].approval_required} disabled={s === 'status_moves'} onChange={(e) => setS(s, { approval_required: e.target.checked })} />{t('aiwrite.set_appr')}</label>
+            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-appr-${s}`} checked disabled onChange={(e) => setS(s, { approval_required: e.target.checked })} />{t('aiwrite.set_appr')}</label>
             <label className="flex items-center gap-1">{t('aiwrite.set_phase')}
               <Select className="input w-28" data-testid={`aiwset-phase-${s}`} value={cfg.scopes[s].phase ?? 'off'} onChange={(e) => setS(s, { phase: e.target.value as 'off' | 'pilot' | 'general' })}>
                 <option value="off">{t('aiwrite.phase_off')}</option><option value="pilot">{t('aiwrite.phase_pilot')}</option><option value="general">{t('aiwrite.phase_general')}</option>
