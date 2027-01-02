@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73628,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,6 +76703,221 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/imports/email-inbox:
+    get:
+      tags: [settings]
+      operationId: getEmailInboxSettings
+      summary: The email inbox setting (C5-7)
+      description: Every signed-in user may read it (the Imports screen uses it). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: imports_email_inbox_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setEmailInboxSettings
+      summary: Set the email inbox setting (reason, step-up, If-Match, audited) (C5-7)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the ranges are 422. One audit row `email_inbox_settings_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_imports_email_inbox
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /import-intake/email-in:
+    post:
+      tags: [templates]
+      operationId: receiveEmailInbox
+      summary: Receive one forwarded mail with a spreadsheet attachment (mail gateway, token) (C5-7)
+      description: |
+        The public door the dedicated intake mailbox uses (migration 10520). No session: the gateway authenticates with the shared
+        token of the `mail.email_in` setting and the sender must be on the `imports.email_inbox` allowlist. The attachment (multipart
+        `file`, plain .xlsx only) is guarded and read with the free-layout reader, its tables are scored against the `imports.inbox`
+        rules, classified tables are staged in the review queue (never auto-accepted) and a table that matched no rule but holds one
+        column of names is kept as a paste preview. A repeat `message_id` answers the existing log row (`dedup: true`). A rejected or
+        quarantined attachment is quarantined with an automatic reply that explains the reason. Rate limited per address.
+      x-db-path: email_inbox_gate
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [token, from, to, file]
+              properties:
+                token: { type: string }
+                message_id: { type: string }
+                from: { type: string }
+                to: { type: string }
+                subject: { type: string }
+                sheet: { type: string, description: 'The sheet the paste preview shows first (a multi-sheet attachment).' }
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The log row and what happened to the mail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxReceiveResult'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /import-intake/email/log:
+    get:
+      tags: [templates]
+      operationId: getEmailInboxLog
+      summary: The email inbox log (sender, file, result) (C5-7)
+      description: '0.15.10520. `templates` edit for all regions (403 `action_forbidden` otherwise). One row per mail the gateway delivered; `counts` is the number of rows per result.'
+      x-db-path: email_inbox_log_json
+      parameters:
+      - {name: result, in: query, schema: {type: string, enum: [staged, preview, quarantined, rejected]}}
+      - {name: sender, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/email/previews/{id}:
+    get:
+      tags: [templates]
+      operationId: getEmailInboxPreview
+      summary: The paste preview of one mail (C5-7)
+      description: '`templates` edit for all regions. The names of one sheet that matched no rule, waiting for the editable preview (M5-8); nothing is staged from them by reading.'
+      x-db-path: email_inbox_preview_one
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/email/previews/{id}/sheet:
+    post:
+      tags: [templates]
+      operationId: setEmailInboxPreviewSheet
+      summary: Choose the sheet the paste preview shows (C5-7)
+      description: '`templates` edit for all regions. The names were extracted for every sheet at receive time, so choosing a sheet re-reads nothing; the choice is audited `email_inbox_sheet`.'
+      x-db-path: email_inbox_preview_sheet
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxPreviewSheetInput'}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/email/previews/{id}/stage:
+    post:
+      tags: [templates]
+      operationId: stageEmailInboxPreview
+      summary: Stage the preview names of one mail in the review queue (C5-7)
+      description: '`templates` edit for all regions. Stages the selected sheet''s preview names of one kind through `intake_stage` (the queue decides; nothing is linked).'
+      x-db-path: intake_stage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxStageInput'}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeStageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/attachment-intake:
+    put:
+      tags: [settings]
+      operationId: put
+      summary: Put (AttachmentIntakeController)
+      description: Served by AttachmentIntakeController.put in apps/api/src/documents/attachment-intake.controller.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Put result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: get
+      summary: Get (AttachmentIntakeController)
+      description: Served by AttachmentIntakeController.get in apps/api/src/documents/attachment-intake.controller.ts; documented from the controller in the carrier that added the route.
+      responses:
+        '200': {description: Get result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/mail-host-allowlist:
+    put:
+      tags: [settings]
+      operationId: mailHostAllowlistSettingsPut
+      summary: Put (MailHostAllowlistSettingsController)
+      description: Served by MailHostAllowlistSettingsController.put in apps/api/src/settings/mail-host-allowlist.service.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Put result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: mailHostAllowlistSettingsGet
+      summary: Get (MailHostAllowlistSettingsController)
+      description: Served by MailHostAllowlistSettingsController.get in apps/api/src/settings/mail-host-allowlist.service.ts; documented from the controller in the carrier that added the route.
+      responses:
+        '200': {description: Get result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 
 components:
   securitySchemes:
@@ -112352,3 +112543,103 @@ components:
         recipe:
           type: array
           items: {type: string}
+    EmailInboxSettings:
+      type: object
+      description: 'C5-7. Setting `imports.email_inbox` (migration 10520).'
+      required: [enabled, mailbox_address, allowed_senders, max_attachment_mb, reply_on_reject, quarantine_on_reject, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        mailbox_address: { type: string }
+        allowed_senders: { type: array, items: { type: string } }
+        max_attachment_mb: { type: integer, minimum: 1, maximum: 50 }
+        reply_on_reject: { type: boolean }
+        quarantine_on_reject: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    EmailInboxSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, mailbox_address, allowed_senders, max_attachment_mb, reply_on_reject, quarantine_on_reject]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            enabled: { type: boolean }
+            mailbox_address: { type: string }
+            allowed_senders: { type: array, items: { type: string } }
+            max_attachment_mb: { type: integer }
+            reply_on_reject: { type: boolean }
+            quarantine_on_reject: { type: boolean }
+    EmailInboxLogItem:
+      type: object
+      required: [id, sender, filename, sheets, result, staged_count, matched_rules, reply_queued, received_at, preview_count]
+      properties:
+        id: { type: string }
+        message_id: { type: [string, 'null'] }
+        sender: { type: string }
+        filename: { type: string }
+        sheets: { type: array, items: { type: string } }
+        selected_sheet: { type: [string, 'null'] }
+        result: { type: string, enum: [staged, preview, quarantined, rejected] }
+        staged_count: { type: integer }
+        matched_rules: { type: integer }
+        reason: { type: [string, 'null'] }
+        batch: { type: [string, 'null'] }
+        reply_queued: { type: boolean }
+        received_at: { type: string, format: date-time }
+        preview_count: { type: integer }
+    EmailInboxLog:
+      type: object
+      required: [counts, items]
+      properties:
+        counts: { type: object, additionalProperties: { type: integer } }
+        items: { type: array, items: { $ref: '#/components/schemas/EmailInboxLogItem' } }
+    EmailInboxPreviewNames:
+      type: object
+      required: [sheet, names]
+      properties:
+        sheet: { type: string }
+        names: { type: array, items: { type: string } }
+    EmailInboxPreview:
+      type: object
+      required: [id, sender, filename, sheets, result, staged_count, matched_rules, received_at, extracted_names]
+      properties:
+        id: { type: string }
+        message_id: { type: [string, 'null'] }
+        sender: { type: string }
+        filename: { type: string }
+        sheets: { type: array, items: { type: string } }
+        selected_sheet: { type: [string, 'null'] }
+        result: { type: string }
+        staged_count: { type: integer }
+        matched_rules: { type: integer }
+        reason: { type: [string, 'null'] }
+        batch: { type: [string, 'null'] }
+        received_at: { type: string, format: date-time }
+        extracted_names: { type: array, items: { $ref: '#/components/schemas/EmailInboxPreviewNames' } }
+    EmailInboxReceiveResult:
+      type: object
+      required: [log_id, result, staged, preview_names, sheets]
+      properties:
+        log_id: { type: string }
+        result: { type: string, enum: [staged, preview, quarantined, rejected] }
+        staged: { type: integer }
+        preview_names: { type: integer }
+        sheets: { type: array, items: { type: string } }
+        batch: { type: [string, 'null'] }
+        reason: { type: string }
+        dedup: { type: boolean }
+    EmailInboxPreviewSheetInput:
+      type: object
+      required: [sheet]
+      additionalProperties: false
+      properties:
+        sheet: { type: string }
+    EmailInboxStageInput:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }

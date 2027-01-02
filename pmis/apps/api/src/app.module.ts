@@ -380,6 +380,12 @@ import { DataQualityService } from './data-quality/data-quality.service';
 import { HubService } from './engines-hub/hub.service';
 import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
+import { EmailIntakeController } from './email-intake/email-intake.controller';
+import { EmailIntakePreGuard, EmailIntakeUploadInterceptor } from './email-intake/email-intake.guard';
+import { EmailIntakeService } from './intake/intake.service';
+import { AttachmentIntakeController } from './documents/attachment-intake.controller';
+import { AttachmentIntakeSettingsService } from './settings/imports-settings.service';
+import { MailHostAllowlistSettingsController, MailHostAllowlistSettingsService } from './settings/mail-host-allowlist.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
 import { MediaAnnotationsController } from './media/media-annotations.controller';
@@ -629,6 +635,12 @@ GuestAccessController,
       DataQualityController, // 0.15.538 + engines-hub completion
       // 0.15.430 (own line)
       // 0.15.1220 (own line)
+      DataQualityController, HubController, // 0.15.538 + engines-hub completion
+      EmailIntakeController, // C5-7 (10520, own line)
+      AttachmentIntakeController, // file protection item 10 (own line)
+      MailHostAllowlistSettingsController, // TEST2-35 (own line)
+      SnapshotWeekdayController, // 0.15.430 (own line)
+      DashboardTabActivitiesController, // 0.15.1220 (own line)
       PortfoliosController, // 0.15.4253 (own line)
       // 0.15.4682 (own line)
       StageTimesController, // 0.15.482 (own line)
@@ -777,6 +789,10 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion
+      EmailIntakeService, // C5-7 (10520, own line)
+      EmailIntakePreGuard, EmailIntakeUploadInterceptor, // Strix 2026-12-18: verify before the public upload is read
+      AttachmentIntakeSettingsService, // file protection item 10 (own line)
+      MailHostAllowlistSettingsService, // TEST2-35 (own line)
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       PortfoliosService, // 0.15.4253 (own line)

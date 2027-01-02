@@ -267,6 +267,10 @@ migrations are documented exceptions below, not renames.
   `due_date_overdue` / `due_date_escalation` (9885). #3885's `task_due` /
   `task_overdue` join at **ord 73/74** instead.
 
+| 10520 | email_inbox | #3936 |
+
+| 12244 | attachment_intake_gate | #3936 |
+
 ## Contested numbers in open pull requests
 
 A contested number has more than one claimant among open pull requests;
@@ -630,3 +634,4 @@ historical exceptions so the gate can run on any tree.
 | 202612311240 | wave0_engine_steps | Wave 0 CORE-02: register alert_rules/notif_policy engine steps unconditionally and raise on unregistered engine; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311240_wave0_engine_steps.sql byte-identical |
 | 202612311241 | wave0_dom34_settings | Wave 0 DOM-34: perf settings on unified domain store, settings coverage doors and backend-door registry; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311241_wave0_dom34_settings.sql byte-identical |
 | 202612311242 | wave0_grants_rls | Wave 0 CORE-05/CORE-04: EXECUTE grants for API-called functions and actor read/write RLS policies for directly-read tables; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311242_wave0_grants_rls.sql byte-identical |
+| 12321 | mail_host_allowlist | #3936 (TEST2-35: on-prem mail host allowlist in Settings, env list kept) |
