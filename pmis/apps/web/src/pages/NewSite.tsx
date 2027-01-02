@@ -94,26 +94,16 @@ export function NewSite() {
     <FormControl htmlFor={`ns-${k}`} label={<>{label}{o.required && <RequiredMark />}</>}
       validation={errors[k] ? { tone: 'error', message: errors[k] } : undefined} validationTestId={`ns-error-${k}`}>
       {o.type === 'date'
-        ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} />
-        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `ns-error-${k}` : undefined} aria-required={o.required || undefined} />}
-      {errors[k] && <p role="alert" id={`ns-error-${k}`} className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
-    </div>
         ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-required={o.required || undefined} />
         : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-required={o.required || undefined} />}
     </FormControl>
   );
   const select = (k: string, label: string, options: [string, string][], o: { blank?: string; required?: boolean } = {}) => (
-    <div>
-      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
-      <Select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `ns-error-${k}` : undefined}>
     <FormControl htmlFor={`ns-${k}`} label={<>{label}{o.required && <RequiredMark />}</>}
       validation={errors[k] ? { tone: 'error', message: errors[k] } : undefined} validationTestId={`ns-error-${k}`}>
       <select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-required={o.required || undefined}>
         {o.blank !== undefined && <option value="">{o.blank}</option>}
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </Select>
-      {errors[k] && <p role="alert" id={`ns-error-${k}`} className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
-    </div>
       </select>
     </FormControl>
   );

@@ -40,10 +40,6 @@ export function Groups() {
         <section className="card p-4" data-testid="group-detail">
           {g.data && (<>
             <div className="mb-2 flex items-center gap-2"><h2 className="me-auto text-lg font-bold" data-testid="group-name">{g.data.name}</h2>
-              {!g.data.is_active && <span className="chip bg-card2 text-mute" data-testid="group-inactive">{t('groups.inactive')}</span>}
-              <button className="btn" data-testid="group-edit" onClick={() => setEdit({ name: g.data.name, description: g.data.description ?? '', is_active: g.data.is_active ?? true, version: g.data.version ?? 0 })}><Pencil size={16} />{t('groups.edit')}</button>
-              <button className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
-            {g.data.description && <p className="mb-2 text-sm text-mute" data-testid="group-description">{g.data.description}</p>}
               <button type="button" className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
             <ul className="divide-y divide-line">
               {(g.data.members ?? []).map((m) => (

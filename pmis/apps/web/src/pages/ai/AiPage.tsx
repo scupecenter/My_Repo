@@ -27,7 +27,6 @@ export function AiPage() {
       <h1 className="text-xl font-bold">{t('ai.title')}</h1>
       <div className="flex gap-2" role="tablist">
         {TABS.map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{k === 'write' ? t('aiwrite.tab') : k === 'actions' ? t('aiactions.tab') : t(`ai.tab.${k}`)}</button>
           <button type="button" key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{k === 'write' ? t('aiwrite.tab') : t(`ai.tab.${k}`)}</button>
         ))}
       </div>
