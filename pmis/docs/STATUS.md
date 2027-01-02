@@ -7897,3 +7897,5 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | s13p | Done |  |
 | s13q | In progress |  |
 | no-site-caps | Done | migration 9611: no cap on sites in six functions, web slices of 12 and 50 and the mock cap of 200 removed; decisions in db/sql/9611_no_site_caps.sql and docs/changelog-fragments/2026-12-09-no-site-caps.md |
+
+| F10 / B13 | Done | Saved view subscriptions (migration 9523): changes or daily digest, in-app only; PR pending review |

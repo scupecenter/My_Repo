@@ -106,6 +106,29 @@ export class SavedViewsController {
     return this.tag(res, await this.svc.transfer(auth, id, ifMatch, body));
   }
 
+  @Get('me/view-subscriptions')
+  mySubscriptions() {
+    return this.svc.mySubscriptions();
+  }
+
+  @Put('saved-views/:id/subscription')
+  @HttpCode(200)
+  subscribe(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.subscribe(auth, id, body);
+  }
+
+  @Delete('saved-views/:id/subscription')
+  @HttpCode(204)
+  async unsubscribe(@Auth() auth: AuthContext, @Param('id') id: string) {
+    await this.svc.unsubscribe(auth, id);
+  }
+
+  @Post('saved-views/:id/subscription/seen')
+  @HttpCode(200)
+  markSeen(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.markSeen(auth, id);
+  }
+
   @Get('saved-views/:id/versions')
   versions(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.versions(auth, id);
