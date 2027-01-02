@@ -2,6 +2,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { DraftNote } from '@/components/DraftNote';
 import { RequiredMark } from './RequiredMark';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { countdownSeconds } from '@/lib/confirmPrefs';
+import { useCountdown } from '@/lib/useCountdown';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useConfirmPrefs } from '@/lib/confirmPrefs';
@@ -20,8 +22,8 @@ export function errText(e: unknown, t: (k: string) => string) {
 }
 
 /** Dialog with an optional mandatory reason (min 3 characters, as the contract says). `onSubmit` gets the trimmed reason. */
-export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline, submitTestid, errorTestid, danger, description }: {
-  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean; /** Keeps the testid an existing screen and its tests already use for the Save button and the error line. */ submitTestid?: string; errorTestid?: string; /** Destructive action: the Save button is drawn as a danger button. */ danger?: boolean; /** A line under the title, read by screen readers and shown. */ description?: string;
+export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline, highRisk = false, submitTestid, errorTestid, danger, description }: {
+  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean; /** A high-risk action (data reset, permanent delete): OK stays disabled for the countdown set in Settings > Screens > Interface (default 5 s, 0 = off), Cancel has the focus, and OK turns red. Modal only. */ highRisk?: boolean; /** Keeps the testid an existing screen and its tests already use for the Save button and the error line. */ submitTestid?: string; errorTestid?: string; /** Destructive action: the Save button is drawn as a danger button. */ danger?: boolean; /** A line under the title, read by screen readers and shown. */ description?: string;
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
@@ -38,6 +40,10 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
     return () => clearInterval(t);
   }, [danger, open, countdownSeconds]);
   const left = danger && open ? Math.max(0, countdownSeconds - tick) : 0;
+  const total = highRisk && !inline ? countdownSeconds() : 0;
+  const left = useCountdown(open, total);
+  const waiting = left > 0;
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const short = withReason && reason.trim().length < 3;
   // Decision 11: typed input in the dialog (any field, or the reason) is guarded; closing it by Cancel, Esc or a click outside asks first
   const [typed, setTyped] = useState(false);
@@ -62,6 +68,7 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
       <Dialog.Portal>
         <Dialog.Overlay className="motion-overlay fixed inset-0 z-[70] bg-scrim/60" />
         <Dialog.Content ref={box} data-carbon="form-dialog" data-testid={testid} onInput={() => { setTyped(true); sent.current = false; dr.touch(); }} className={`motion-panel card fixed inset-x-0 top-[6dvh] z-[70] mx-auto max-h-[88dvh] space-y-3 overflow-y-auto overscroll-contain p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
+        <Dialog.Content ref={box} data-testid={testid} onOpenAutoFocus={total > 0 ? (e) => { e.preventDefault(); cancelRef.current?.focus(); } : undefined} onInput={() => { setTyped(true); sent.current = false; dr.touch(); }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
           <Dialog.Title className="text-lg font-bold">{title}</Dialog.Title>
           <Dialog.Description className={description ? 'text-sm text-mute' : 'sr-only'}>{description ?? title}</Dialog.Description>
           <DraftNote dr={dr} root={box} testid={testid} hideOffer={typed} />
@@ -78,6 +85,9 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
             <button type="button" className={danger ? 'btn btn-danger' : 'btn btn-accent'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled || left > 0} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{left > 0 ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</button>
+            {total > 0 && <p className="sr-only" role="status" data-testid={`${testid}-announce`}>{t('sui.countdown_announce', { count: total })}</p>}
+            <button type="button" ref={cancelRef} className="btn" data-testid={`${testid}-cancel`} onClick={close}>{t('common.cancel')}</button>
+            <button type="button" className={`btn ${(highRisk && !waiting) || danger ? 'btn-danger font-bold' : 'btn-accent'}`} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled || waiting} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{waiting ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

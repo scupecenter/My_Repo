@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { usePutUiLogo, useSetUiIdentity, useSetUiProductName, useUiProductName, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
+import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { BRAND_SWATCHES, BRANDS, type Brand, type BrandSwatch } from '@/lib/brands';
@@ -114,6 +115,7 @@ export function Identity() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useUiIdentity(), set = useSetUiIdentity();
+  const defs = useSettingDefaults();
   const putLogo = usePutUiLogo(), setLogo = useSetUiLogoEnabled(), setDisplay = useSetUiLogoDisplay();
   const [display, setDisplayDraft] = useState<{ login: boolean; fav: boolean } | null>(null);
   const [draft, setDraft] = useState<{ brand: Brand; allow: boolean; defaults: Appearance } | null>(null);
@@ -171,6 +173,7 @@ export function Identity() {
         </div>
       </fieldset>
       <SwitchRow label={t('identity.allow')} hint={t(v.allow ? 'identity.allow_on' : 'identity.allow_off')} checked={v.allow} disabled={ro} testid="identity-allow" onChange={(on) => setDraft({ ...v, allow: on })} />
+      <SwitchRow label={t('identity.allow')} hint={t(v.allow ? 'identity.allow_on' : 'identity.allow_off')} checked={v.allow} def={fieldDefault<boolean>(defs.data, 'ui.identity', 'allow_user_choice')} disabled={ro} testid="identity-allow" onChange={(on) => setDraft({ ...v, allow: on })} />
       <fieldset data-testid="identity-logo">
         <legend className="mb-1 text-sm font-semibold">{t('identity.logo_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.logo_note')}</p>

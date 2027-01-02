@@ -5,6 +5,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import type { ApiError } from '@/api/client';
 import { useDocMarks, useSaveDocMark } from '@/api/documents';
+import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -19,6 +20,7 @@ export function DocumentMarksSettings({ types }: { types: { code: string; name: 
   const { t } = useTranslation();
   const toast = useToast();
   const marks = useDocMarks();
+  const defs = useSettingDefaults();
   const save = useSaveDocMark();
   const [draft, setDraft] = useState<Record<string, { signature: boolean; stamp: boolean }>>({});
   const [reason, setReason] = useState('');
@@ -43,6 +45,8 @@ export function DocumentMarksSettings({ types }: { types: { code: string; name: 
             <span className="mono w-28">{x.code}</span><span className="min-w-40 flex-1">{x.name}</span>
             <SwitchRow label={t('marks.signature')} checked={cur(x.code).signature} testid={`marks-signature-${x.code}`} onChange={(on) => set(x.code, 'signature', on)} />
             <SwitchRow label={t('marks.stamp')} checked={cur(x.code).stamp} testid={`marks-stamp-${x.code}`} onChange={(on) => set(x.code, 'stamp', on)} />
+            <SwitchRow label={t('marks.signature')} checked={cur(x.code).signature} def={fieldDefault<boolean>(defs.data, 'documents.marks', `types.${x.code}.signature`)} testid={`marks-signature-${x.code}`} onChange={(on) => set(x.code, 'signature', on)} />
+            <SwitchRow label={t('marks.stamp')} checked={cur(x.code).stamp} def={fieldDefault<boolean>(defs.data, 'documents.marks', `types.${x.code}.stamp`)} testid={`marks-stamp-${x.code}`} onChange={(on) => set(x.code, 'stamp', on)} />
           </li>
         ))}
       </ul>

@@ -4,6 +4,7 @@ import { GraduationCap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSetTrainingMode, useTrainingMode } from '@/api/settings';
+import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -21,6 +22,7 @@ export function TrainingModeSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useTrainingMode(), set = useSetTrainingMode();
+  const defs = useSettingDefaults();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="training-loading" />;
@@ -38,6 +40,7 @@ export function TrainingModeSettings() {
         <p className="text-sm text-mute">{t('training.note')}</p>
       </div>
       <SwitchRow label={t('training.on')} hint={t('training.on_note')} checked={v.on} disabled={ro} testid="training-on" onChange={(on) => patch({ on: on })} />
+      <SwitchRow label={t('training.on')} hint={t('training.on_note')} checked={v.on} def={fieldDefault<boolean>(defs.data, 'ui.training_mode', 'on')} disabled={ro} testid="training-on" onChange={(on) => patch({ on: on })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="block text-sm font-semibold" htmlFor="tm-en">{t('training.text_en')}</label>
           <input id="tm-en" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="training-text-en" disabled={ro} value={v.text_en} onChange={(e) => patch({ text_en: e.target.value })} /></div>

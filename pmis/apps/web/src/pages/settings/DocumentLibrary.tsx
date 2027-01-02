@@ -115,6 +115,7 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
       <SwitchRow label={t('docs.lib.mandatory')} checked={d.mandatory} testid="doc-mandatory" onChange={(on) => up('mandatory', on)} />
       <SwitchRow label={t('docs.lib.active')} checked={d.active} testid="doc-active" onChange={(on) => up('active', on)} />
       <label className="text-sm font-semibold sm:col-span-2">{t('docs.lib.rule')}<textarea className="input mono mt-1 min-h-14 font-normal" dir="ltr" data-testid="doc-rule" value={d.rule} placeholder='{"is_yes": "site.custom.near_airport"}' onChange={(e) => up('rule', e.target.value)}  {...fieldAria(errs, '/condition_rule')}/>
+      <label className="text-sm font-semibold sm:col-span-2">{t('docs.lib.rule')}<textarea className="input mono mt-1 min-h-14 font-normal" dir="ltr" data-testid="doc-rule" value={d.rule} placeholder='{"is_yes": "site.custom.near_airport"}' onChange={(e) => up('rule', e.target.value)} />
         <span className="text-xs font-normal text-mute">{t('docs.lib.rule_help')}</span>{err('/condition_rule')}</label>
       <label className="text-sm font-semibold">{t('docs.lib.formats')}<input className="input mt-1 font-normal" dir="ltr" data-testid="doc-formats" value={d.formats} onChange={(e) => up('formats', e.target.value)}  {...fieldAria(errs, '/formats')}/>{err('/formats')}</label>
       <label className="text-sm font-semibold">{t('docs.lib.max_size')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-size" value={d.max_size_mb} onChange={(e) => up('max_size_mb', e.target.value)}  {...fieldAria(errs, '/max_size_mb')}/>{err('/max_size_mb')}</label>
@@ -126,6 +127,10 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
           <option value="public">{t('docs.lib.cls_public')}</option><option value="internal">{t('docs.lib.cls_internal')}</option><option value="restricted">{t('docs.lib.cls_restricted')}</option>
         </Select>
         <span className="text-xs font-normal text-mute">{t('docs.lib.cls_hint')}</span></label>
+      <label className="text-sm font-semibold">{t('docs.lib.formats')}<input className="input mt-1 font-normal" dir="ltr" data-testid="doc-formats" value={d.formats} onChange={(e) => up('formats', e.target.value)} />{err('/formats')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.max_size')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-size" value={d.max_size_mb} onChange={(e) => up('max_size_mb', e.target.value)} />{err('/max_size_mb')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.min_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-min-files" value={d.min_files} onChange={(e) => up('min_files', e.target.value)} />{err('/min_files')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.max_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-files" value={d.max_files} placeholder={t('docs.lib.unlimited')} onChange={(e) => up('max_files', e.target.value)} />{err('/max_files')}</label>
       {d.kind === 'photo' && (
         <fieldset className="sm:col-span-2 rounded-md border border-line p-2" data-testid="doc-photo-rules">
           <legend className="px-1 text-sm font-semibold">{t('docs.lib.photo_rules')}</legend>

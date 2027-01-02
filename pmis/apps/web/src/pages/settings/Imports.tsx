@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, useExcelSecuritySettings, useSetExcelSecuritySettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -195,6 +197,7 @@ export function TemplateNoticeCard() {
   const { t } = useTranslation();
   const toast = useToast();
   const q = useTemplateNoticeSettings(), set = useSetTemplateNoticeSettings();
+  const defs = useSettingDefaults();
   const [on, setOn] = useState<boolean | null>(null);
   const [days, setDays] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -211,6 +214,7 @@ export function TemplateNoticeCard() {
       <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
       <SwitchRow label={t('tplNoticeSettings.enabled')} checked={enabled} disabled={!cur.can_edit} testid="tplnotice-enabled" onChange={(on) => setOn(on)} />
+      <SwitchRow label={t('tplNoticeSettings.enabled')} checked={enabled} def={fieldDefault<boolean>(defs.data, 'templates.change_notice', 'enabled')} disabled={!cur.can_edit} testid="tplnotice-enabled" onChange={(on) => setOn(on)} />
       <div>
         <label htmlFor="tplnotice-days" className="text-sm font-semibold">{t('tplNoticeSettings.days')}</label>
         <div className="mt-1 flex items-center gap-2">

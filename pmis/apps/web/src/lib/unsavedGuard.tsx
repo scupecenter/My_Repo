@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import { useUiFeatures } from '@/api/uiFeatures';
 import type { PendingChange } from './pendingChange';
+import type { PendingChange } from '@/components/SaveBar';
 
 /**
  * Decision 11: ONE guard for unsaved input, everywhere data can be edited. A screen (Settings page, inline edit, composer) registers its dirty state
