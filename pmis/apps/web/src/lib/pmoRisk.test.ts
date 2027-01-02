@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bandOf,
+  plcGateAssessmentBody,
   plcRiskContextLabel,
   sortPlcRiskSurfaceRows,
   sortSitesByExposure,
@@ -106,5 +107,27 @@ describe("PLC risk surface rows", () => {
     expect(plcRiskContextLabel(row({ wbs_package_id: null }))).toBe(
       "project-1 / plc-version-3 / stage-build",
     );
+  });
+});
+
+describe("plcGateAssessmentBody", () => {
+  it("carries only stored link and exception fields, no invented surface flags", () => {
+    const body = plcGateAssessmentBody(
+      [{
+        risk_id: "r1", title: "Tower delay", project_id: "p1", plc_version_id: "v3",
+        stage_id: "build", wbs_package_id: null, probability: 4, impact: 5, score: 20,
+        band: "critical", status: "open", owner_id: "u1", row_version: 2, content_version: 3,
+        realised_issue_id: null, register_entity_id: null, register_record_id: null,
+        register_bound: false, register_visible: false, residual_band: null,
+        residual_visible: true, context_visible: true,
+      }],
+      [{ id: "e1", risk_id: "r1", reason: "approved", scope: "gate", owner_id: "u2", expires_at: "2027-02-01", category: "schedule" }],
+      "2027-01-02",
+    );
+    expect(body.risks[0]).toMatchObject({ probability: 4, impact: 5, status: "open" });
+    expect(body.risks[0]).not.toHaveProperty("blocking");
+    expect(body.risks[0]).not.toHaveProperty("responses");
+    expect(body.exceptions[0]).not.toHaveProperty("id");
+    expect(body.today).toBe("2027-01-02");
   });
 });

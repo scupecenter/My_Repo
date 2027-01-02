@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useBulkTaskPatch, useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
 import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
-import type { G, M, P } from '../wf/model';
+import { resolveDrop, type G, type M, type P } from '../wf/model';
 import type { Ctx } from './studioCtx';
 import { Select } from '@/components/ui/Select';
 
@@ -95,6 +95,48 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
     if (list.join('|') === base.join('|')) delete order[p.stage_code]; else order[p.stage_code] = list;
     return { ...s, order };
   });
+
+  // Real drag-and-drop on the task rows: resolveDrop reads the actual
+  // milestone codes and placements (pending order applied). A reorder
+  // inside one stage joins the pending order saved by "Save all"; a move
+  // to another stage goes through the existing bulk stage patch with its
+  // reason prompt. Milestone reorder has no save door, so milestone rows
+  // are not draggable and nothing pretends otherwise.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const dropOn = (overId: string) => {
+    if (!dragId || !c.can.struct || c.can.busy) { setDragId(null); return; }
+    const placements = c.placements.map((x) => x);
+    const action = resolveDrop(dragId, overId, c.milestones.map((m) => m.code), placements);
+    setDragId(null);
+    if (!action) return;
+    if (action.kind === 'reorder_tasks') {
+      const base = c.placements.filter((x) => x.stage_code === action.stage)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((x) => x.task_code);
+      // resolveDrop ordered by placement order; re-apply on the pending
+      // order so an earlier unsaved reorder is never lost.
+      const current = orderOf(action.stage);
+      const from = dragId.slice(5); const to = overId.slice(5);
+      const codes = [...current];
+      const i = codes.indexOf(from); const j = codes.indexOf(to);
+      if (i < 0 || j < 0) return;
+      codes.splice(i, 1); codes.splice(j, 0, from);
+      setPend((s) => {
+        const order = { ...s.order };
+        if (codes.join('|') === base.join('|')) delete order[action.stage]; else order[action.stage] = codes;
+        return { ...s, order };
+      });
+    } else if (action.kind === 'move_task') {
+      if (n > 0) { toast(t('studioLists.bulk_pending')); return; }
+      c.askReason({
+        title: t('studioLists.bulk_title', { count: 1 }), hint: t('studioLists.bulk_hint'),
+        run: (reason, cb) => bulk.mutate({ codes: [action.task], patch: { stage_code: action.stage }, reason }, {
+          onSuccess: () => cb.onSuccess(),
+          onError: (e) => { toast(err(e)); cb.onError(e); },
+        }),
+      });
+    }
+    // reorder_milestones: no existing save door — not offered (see above).
+  };
 
   const taskRows = useMemo(() => {
     const rows = c.placements.filter((p) => stat(p.is_active) && (!ms || p.stage_code === ms) && match(p.task_code, p.name_en, p.name_ar) && (!onlyEdited || pend.tasks[p.task_code] || c.edited.has(p.task_code)));
@@ -240,7 +282,13 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
                 const list = orderOf(p.stage_code); const i = list.indexOf(p.task_code);
                 const byOrder = sort.key === 'order' && sort.dir === 1 && !ms && !q;
                 return (
-                  <tr key={p.task_code} data-testid={`studio-trow-${p.task_code}`} className={`border-b border-line ${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}>
+                  <tr key={p.task_code} data-testid={`studio-trow-${p.task_code}`}
+                    draggable={c.can.struct && !c.can.busy && byOrder}
+                    onDragStart={() => setDragId(`task:${p.task_code}`)}
+                    onDragEnd={() => setDragId(null)}
+                    onDragOver={(e) => { if (dragId) e.preventDefault(); }}
+                    onDrop={(e) => { e.preventDefault(); dropOn(`task:${p.task_code}`); }}
+                    className={`border-b border-line ${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}>
                     <td className="px-2 py-1"><input type="checkbox" className="h-4 w-4" aria-label={t('studioLists.bulk_row', { code: p.task_code })} data-testid={`studio-select-${p.task_code}`} disabled={dis} checked={sel.has(p.task_code)} onChange={(e) => setSel((o) => { const nx = new Set(o); if (e.target.checked) nx.add(p.task_code); else nx.delete(p.task_code); return nx; })} /></td>
                     <td className="px-1 py-1">
                       <span className="flex items-center gap-1">

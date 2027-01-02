@@ -20,7 +20,7 @@ import { useToast } from '@/components/Toast';
 import { enqueue, labelOf, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { fieldStoreFor } from '@/lib/fieldStore';
 import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
-import { conflictInboxItem, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
+import { conflictInboxItem, offlineRetryDelaySeconds, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
@@ -128,11 +128,23 @@ export function Field() {
   const waiting = queue.filter((a) => a.state === 'waiting').length;
   // a sync on opening, when the connection comes back, and every few seconds while something waits
   useEffect(() => { if (cfg.enabled && online && waiting) void sync(); }, [cfg.enabled, online, waiting, sync]);
+  // The retry cadence is the stored field_pwa conflict schedule
+  // (conflict_max_retries / backoff base / cap) applied to each waiting
+  // action's real tries — never settings=null. While conflict recovery is
+  // off, the plain sync_seconds cadence stands and no delay is claimed.
+  const retryDelays = cfg.conflict_enabled
+    ? queue.filter((a) => a.state === 'waiting' && a.tries > 0)
+        .map((a) => offlineRetryDelaySeconds(conflictSettingsOf(cfg), a.tries))
+        .filter((d): d is number => d !== null)
+    : [];
+  const syncDelaySeconds = retryDelays.length
+    ? Math.max(cfg.sync_seconds, Math.min(...retryDelays))
+    : cfg.sync_seconds;
   useEffect(() => {
     if (!cfg.enabled || !online || !waiting) return;
-    const id = window.setInterval(() => { void sync(); }, cfg.sync_seconds * 1000);
+    const id = window.setInterval(() => { void sync(); }, syncDelaySeconds * 1000);
     return () => window.clearInterval(id);
-  }, [cfg.enabled, cfg.sync_seconds, online, waiting, sync]);
+  }, [cfg.enabled, syncDelaySeconds, online, waiting, sync]);
 
   const tasks = useKept<MyTasks | TaskSummary[]>(store, 'my-tasks', cfg.cache_hours, cfg.enabled, async () => {
     const pages = await Promise.all(BUCKETS.map((b) => api.get<Page<TaskSummary>>('/me/tasks', { query: { bucket: b, limit: 100 } })));
@@ -345,6 +357,12 @@ export function Field() {
             <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
             <span className="text-mute">{labelOf(a)}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
+            {cfg.conflict_enabled && a.state === 'waiting' && a.tries > 0 && (() => {
+              const delay = offlineRetryDelaySeconds(conflictSettingsOf(cfg), a.tries);
+              return delay === null
+                ? <span className="chip bg-lateBg text-lateInk" data-testid="field-retry-exhausted">{t('field.retry')}: ✗</span>
+                : <span className="chip bg-card text-ink" data-testid="field-retry-delay">{t('field.retry')}: {delay}s</span>;
+            })()}
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
             {a.state === 'attention' && a.kind === 'record_edit' && cfg.conflict_enabled && <button type="button" className="btn ms-auto" onClick={() => setConflictId(conflictId === a.id ? null : a.id)} data-testid="field-conflict-open">{t('field.conflict_open')}</button>}
             {a.state === 'attention' && <button type="button" className={`btn ${a.kind === 'record_edit' ? '' : 'ms-auto'}`} onClick={() => void retryAction(a)} data-testid="field-retry"><RotateCcw size={14} aria-hidden />{t('field.retry')}</button>}
