@@ -176,6 +176,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cur public.ext_integration_settings%ROWTYPE;
   start_row public.automation_event_outbox%ROWTYPE;
 BEGIN
+  PERFORM public.arc19_caller_check('slack_oauth_store');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'slack_oauth' THEN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed slack_oauth job'
       USING ERRCODE = 'insufficient_privilege';
@@ -266,6 +267,7 @@ CREATE OR REPLACE FUNCTION public.slack_queue_event(p_event text, p_dedup text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.slack_config(); notify jsonb := cfg->'notify_on';
 BEGIN
+  PERFORM public.arc19_caller_check('slack_queue_event');
   IF NOT public.ext_enabled('slack') THEN RETURN; END IF;
   IF notify IS NOT NULL AND jsonb_typeof(notify) = 'array'
      AND NOT (notify @> jsonb_build_array(p_event)) THEN RETURN; END IF;

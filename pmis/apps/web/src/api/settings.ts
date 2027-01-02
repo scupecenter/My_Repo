@@ -1346,7 +1346,7 @@ export const useGoogleMeetImported = () => useQuery({ queryKey: ['google-meet-im
 /** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
 /** Package 5 catalog surface: Slack in tab 2, OFF by default, presence only. */
-export interface SlackCatalog {
+interface SlackCatalog {
   surface: 'catalog'; tab: 2; label_en: string; label_ar: string;
   connector: { id: 'slack'; package: 5; tab: 2; default_enabled: false; settings_key: string; screen: string; label_en: string; label_ar: string };
   enabled: boolean; has_secret: boolean; channel: string | null; outbox: 'automation_event_outbox';
@@ -1359,7 +1359,7 @@ export const useSlackMobileSummary = (lang: 'ar' | 'en') => useQuery({
     (req) => api.get<{ items?: { key?: unknown; label?: unknown; enabled?: unknown }[] }>(req.path), lang),
 });
 /** Package 5 Report Center row: live state, pending and dead-letter counts, no secret. */
-export interface SlackReportCenter {
+interface SlackReportCenter {
   surface: 'report_center';
   rows: { key: string; tab: 2; enabled: boolean; has_secret: boolean; channel: string | null; pending: number; dead_letters: number; outbox: 'automation_event_outbox' }[];
 }
