@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useControlTower, usePredictive, usePredictiveSettings, usePredictiveSettingsSave, useTowerAct } from "@/api/pmoPredictive";
 /** Predictive warning, explainable health and control tower (11721). Off by default. */
@@ -18,14 +19,15 @@ export function PmoPredictivePanel() {
           const v = Object.fromEntries([...fd.entries()].map(([k, val]) => [k, String(val)]));
           save.mutate({ version: settings.data!.version, body: { reason: v.reason, enabled: "enabled" in v,
             forecast_weeks: Math.trunc(Number(v.forecast_weeks)), warn_slope_pct: Number(v.warn_slope_pct), critical_slope_pct: Number(v.critical_slope_pct),
-            health_weights: { spi: Number(v.w_spi), risk_exposure: Number(v.w_risk), overdue_responses: Number(v.w_overdue), exceptions: Number(v.w_exceptions), freshness: Number(v.w_freshness) },
+            health_weights: { spi: Number(v.w_spi), cpi: Number(v.w_cpi ?? 0), risk_exposure: Number(v.w_risk), overdue_responses: Number(v.w_overdue), exceptions: Number(v.w_exceptions), freshness: Number(v.w_freshness) },
             control_tower: { ack_sla_hours: Number(v.ack_sla_hours), escalation_sla_hours: Number(v.escalation_sla_hours),
-              max_escalation_level: Math.trunc(Number(v.max_escalation_level)), notify_channels: ["in_app", "email"] } } }); }}>
+              max_escalation_level: Math.trunc(Number(v.max_escalation_level)), notify_channels: ["in_app", "email", "sms", "whatsapp"].filter((c) => `channel_${c}` in v) } } }); }}>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={s.enabled} data-testid="pmo-pred-enabled" />{t("pmoPredictive.enabled")}</label>
         {num("forecast_weeks", t("pmoPredictive.forecast_weeks"), s.forecast_weeks)}
         {num("warn_slope_pct", t("pmoPredictive.warn_slope"), s.warn_slope_pct)}
         {num("critical_slope_pct", t("pmoPredictive.critical_slope"), s.critical_slope_pct)}
         {num("w_spi", t("pmoPredictive.weight_spi"), s.health_weights?.spi ?? 30)}
+        {num("w_cpi", t("pmoCore.weight_cpi"), (s.health_weights as { cpi?: number } | undefined)?.cpi ?? 0)}
         {num("w_risk", t("pmoPredictive.weight_risk"), s.health_weights?.risk_exposure ?? 25)}
         {num("w_overdue", t("pmoPredictive.weight_overdue"), s.health_weights?.overdue_responses ?? 20)}
         {num("w_exceptions", t("pmoPredictive.weight_exceptions"), s.health_weights?.exceptions ?? 15)}
@@ -33,6 +35,13 @@ export function PmoPredictivePanel() {
         {num("ack_sla_hours", t("pmoPredictive.ack_sla"), s.control_tower?.ack_sla_hours ?? 24)}
         {num("escalation_sla_hours", t("pmoPredictive.escalation_sla"), s.control_tower?.escalation_sla_hours ?? 72)}
         {num("max_escalation_level", t("pmoPredictive.max_escalation"), s.control_tower?.max_escalation_level ?? 3)}
+        <fieldset className="text-sm"><legend>{t("pmoCore.notify_channels")}</legend>
+          {["in_app", "email", "sms", "whatsapp"].map((c) => (
+            <label key={c} className="me-3 inline-flex items-center gap-1">
+              <input type="checkbox" name={`channel_${c}`}
+                defaultChecked={(s.control_tower?.notify_channels ?? ["in_app", "email"]).includes(c as never)} />{c}
+            </label>))}
+        </fieldset>
         <label className="block text-sm">{t("pmoPredictive.reason")}<input name="reason" required minLength={3} className="input mt-1 block w-full" data-testid="pmo-pred-reason" /></label>
         <button type="submit" className="btn btn-accent self-end" data-testid="pmo-pred-save" disabled={save.isPending}>{t("pmoPredictive.save")}</button>
       </form>
@@ -48,6 +57,8 @@ export function PmoPredictivePanel() {
           <ul className="space-y-2 text-sm">{tower.data.items.map((e) => (
             <li key={e.id}>{e.title_en} · {e.owner ?? t("pmoPredictive.unowned")} · {e.status} · L{e.escalation_level}
               {e.sla.ack_breached || e.sla.sla_breached ? ` · ${t("pmoPredictive.sla_breached")}` : ""}
+              {e.project_id && <Link className="ms-2 text-accent hover:underline"
+                to={`/pmo/projects/${e.project_id}`}>{t("pmoCore.source_record")}</Link>}
               {e.status !== "resolved" && (<span className="ms-2 inline-flex gap-1">
                 {e.status === "open" && <button type="button" className="btn" data-testid={`pmo-tower-ack-${e.id}`} onClick={() => act.mutate({ id: e.id, action: "acknowledge" })}>{t("pmoPredictive.acknowledge")}</button>}
                 <button type="button" className="btn" data-testid={`pmo-tower-escalate-${e.id}`} onClick={() => act.mutate({ id: e.id, action: "escalate" })}>{t("pmoPredictive.escalate")}</button>

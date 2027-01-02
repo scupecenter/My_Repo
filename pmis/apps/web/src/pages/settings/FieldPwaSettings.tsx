@@ -12,8 +12,9 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/ui/Select';
 
 const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'; min: number; max: number }[] = [
   { key: 'cache_hours', min: 1, max: 168 }, { key: 'max_queue', min: 5, max: 200 }, { key: 'max_photo_mb', min: 1, max: 25 }, { key: 'sync_seconds', min: 15, max: 600 },
@@ -49,17 +50,17 @@ export function FieldPwaSettings() {
         <SwitchRow label={t('fps.show_distance')} checked={v.show_distance !== false} disabled={!can} testid="fps-show-distance" def={FIELD_PWA_SEED.show_distance !== false} onChange={(on) => setF({ ...v, show_distance: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
-          <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
+          <Select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })} {...fieldAria(errs, '/sections/field_pwa/distance_unit')}>
             <option value="km">{t('fps.unit_km')}</option>
             <option value="mi">{t('fps.unit_mi')}</option>
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/field_pwa/distance_unit" />
         </label>
         {NUMS.map((n) => (
           <label key={n.key} className="block text-sm">
             <span className="font-semibold">{t(`fps.${n.key}`)}</span>
             <input type="number" className="input mt-1 w-32" disabled={!can} min={n.min} max={n.max} data-testid={`fps-${n.key}`} value={v[n.key]}
-              onChange={(e) => setF({ ...v, [n.key]: Number(e.target.value) })} />
+              onChange={(e) => setF({ ...v, [n.key]: Number(e.target.value) })}  {...fieldAria(errs, `/sections/field_pwa/${n.key}`)}/>
             <span className="ms-2 text-xs text-mute">{n.min} – {n.max}</span>
             <FieldErr errs={errs} path={`/sections/field_pwa/${n.key}`} />
           </label>
@@ -75,7 +76,7 @@ export function FieldPwaSettings() {
           <label key={key} className="block text-sm">
             <span className="font-semibold">{t(`fps.${key}`)}</span>
             <input type="text" className="input mt-1 w-full" disabled={!can} data-testid={testid} value={(v[key] ?? []).join(', ')}
-              onChange={(e) => setF({ ...v, [key]: e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200) })} />
+              onChange={(e) => setF({ ...v, [key]: e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200) })}  {...fieldAria(errs, `/sections/field_pwa/${key}`)}/>
             <FieldErr errs={errs} path={`/sections/field_pwa/${key}`} />
           </label>
         ))}
@@ -83,7 +84,7 @@ export function FieldPwaSettings() {
           <label key={key} className="block text-sm">
             <span className="font-semibold">{t(`fps.${key}`)}</span>
             <input type="number" className="input mt-1 w-32" disabled={!can} min={min} max={max} data-testid={`fps-${key}`} value={v[key] ?? FIELD_PWA_SEED[key]}
-              onChange={(e) => setF({ ...v, [key]: Number(e.target.value) })} />
+              onChange={(e) => setF({ ...v, [key]: Number(e.target.value) })}  {...fieldAria(errs, `/sections/field_pwa/${key}`)}/>
             <span className="ms-2 text-xs text-mute">{min} – {max}</span>
             <FieldErr errs={errs} path={`/sections/field_pwa/${key}`} />
           </label>

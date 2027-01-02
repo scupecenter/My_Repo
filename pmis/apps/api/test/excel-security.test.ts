@@ -233,7 +233,7 @@ describe('a real workbook from the internal engine', () => {
   });
 });
 
-import { signTemplateIdentity, verifyTemplateIdentity, type TemplateIdentity } from '../src/imports/excel-identity';
+import { configureExcelSigningKeys, configureExcelSigningSecret, signTemplateIdentity, verifyTemplateIdentity, type TemplateIdentity } from '../src/imports/excel-identity';
 import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 
 describe('signed template identity (item 4)', () => {
@@ -250,7 +250,7 @@ describe('signed template identity (item 4)', () => {
   ]);
 
   it('signs and verifies; tampering with version, sheets or checksum breaks it', () => {
-    process.env.SHAM_CONTEXT_KEY = 'a'.repeat(64);
+    configureExcelSigningSecret('a'.repeat(64));
     try {
       const kv = kvOf(identity);
       expect(verifyTemplateIdentity(kv, identity.sheets).status).toBe('valid');
@@ -261,30 +261,45 @@ describe('signed template identity (item 4)', () => {
       expect(verifyTemplateIdentity(tamperedSum, identity.sheets).status).toBe('invalid');
       const forged = new Map(kv); forged.set('identity_signature', 'v1.000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
       expect(verifyTemplateIdentity(forged, identity.sheets).status).toBe('invalid');
-    } finally { delete process.env.SHAM_CONTEXT_KEY; }
+      // ARCH46-26: the plain aliases a surface acts on are bound to the signed identity —
+      // redirecting register_key to another register or data_sheet to an unsigned sheet
+      // refuses the file even though the signature itself still verifies.
+      const redirected = new Map(kv); redirected.set('register_key', 'other-register');
+      expect(verifyTemplateIdentity(redirected, identity.sheets).status).toBe('invalid');
+      const wrongSheet = new Map(kv); wrongSheet.set('data_sheet', 'NotIssued');
+      expect(verifyTemplateIdentity(wrongSheet, identity.sheets).status).toBe('invalid');
+      const issuedSheet = new Map(kv); issuedSheet.set('data_sheet', 'Data');
+      expect(verifyTemplateIdentity(issuedSheet, identity.sheets).status).toBe('valid');
+    } finally { configureExcelSigningSecret(undefined); }
   });
 
-  it('unsigned legacy templates follow the settings; a required signature refuses them', () => {
+  it('ARCH46-26: a signed identity is mandatory by default; unsigned and foreign files refuse', () => {
+    expect(EXCEL_SECURITY_DEFAULTS.require_signed_template).toBe(true);
+    expect(EXCEL_SECURITY_DEFAULTS.allow_legacy_unsigned).toBe(false);
+    expect(normalizeExcelSecurity(null).require_signed_template).toBe(true);
     const kv = new Map<string, string>([['template_id', 'TPL-SITES'], ['version', '3']]);
-    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('legacy_unsigned');
-    applyExcelSecuritySettings({ require_signed_template: true });
+    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
+    expect(verifyTemplateIdentity(new Map(), ['Data']).status).toBe('missing');
+    // an admin may still relax it explicitly in Settings > Data > Imports > Excel security
+    applyExcelSecuritySettings({ require_signed_template: false, allow_legacy_unsigned: true });
     try {
-      expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
+      expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('legacy_unsigned');
     } finally { resetExcelSecuritySettings(); }
+    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
   });
 
   it('an old key still verifies after rotation to a dedicated key', () => {
-    process.env.SHAM_CONTEXT_KEY = 'b'.repeat(64);
+    configureExcelSigningSecret('b'.repeat(64));
     try {
       const kv = kvOf(identity); // signed with the derived key
-      process.env.SHAM_EXCEL_SIGNING_KEY = 'dedicated-signing-secret-0123456789';
+      configureExcelSigningKeys({ current: 'dedicated-signing-secret-0123456789' });
       expect(verifyTemplateIdentity(kv, identity.sheets).status).toBe('valid');
       const fresh = kvOf(identity); // signed with the dedicated key
       expect(fresh.get('identity_key_id')).not.toBe(kv.get('identity_key_id'));
       expect(verifyTemplateIdentity(fresh, identity.sheets).status).toBe('valid');
     } finally {
-      delete process.env.SHAM_CONTEXT_KEY;
-      delete process.env.SHAM_EXCEL_SIGNING_KEY;
+      configureExcelSigningSecret(undefined);
+      configureExcelSigningKeys(undefined);
     }
   });
 });
@@ -533,6 +548,7 @@ describe('virus scan and rate limit gate (item 7)', () => {
 
 import { createServer } from 'node:net';
 import { extractGuardedWorkbook, openWorkbook } from '../src/imports/import-runner';
+import { configureScanConfig } from '../src/common/scan-config';
 
 describe('scan before parse on the import surface (file protection item 3)', () => {
   it('an infected upload is refused as malware before the guard or parser; a clean one reaches them', async () => {
@@ -549,11 +565,7 @@ describe('scan before parse on the import surface (file protection item 3)', () 
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const port = (server.address() as { port: number }).port;
-    const env = { ...process.env };
-    process.env.MALWARE_SCAN = 'clamd';
-    process.env.CLAMD_HOST = '127.0.0.1';
-    process.env.CLAMD_PORT = String(port);
-    delete process.env.CLAMD_SOCKET;
+    configureScanConfig({ mode: 'clamd', host: '127.0.0.1', port, timeoutMs: 5000, onFailure: 'fail_closed' });
     applyExcelSecuritySettings({ ...EXCEL_SECURITY_DEFAULTS, rate_limit_per_minute: 0 });
     const audited: string[] = [];
     const reject = async (code: string, detail: string): Promise<never> => {
@@ -577,7 +589,7 @@ describe('scan before parse on the import surface (file protection item 3)', () 
       expect(audited.at(-1)).not.toBe('malware');
     } finally {
       resetExcelSecuritySettings();
-      process.env = env;
+      configureScanConfig({ mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' });
       await new Promise<void>((r) => server.close(() => r()));
     }
   });

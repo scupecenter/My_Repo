@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import { StepUpService } from "../auth/step-up.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { StepUpSettingService } from "./versioned-setting.service";
 
 const putBody = z
@@ -31,12 +31,11 @@ export interface DashboardFinanceReadersDto {
  */
 @Injectable()
 export class DashboardFinanceService extends StepUpSettingService<DashboardFinanceReadersDto, typeof putBody> {
-  constructor(db: DbService, access: AccessService, stepUp: StepUpService) {
+  constructor(db: DbCallService, access: AccessService, stepUp: StepUpService) {
     super(db, access, stepUp, {
       schema: putBody,
-      read: async (db) => (await db.tx.$queryRaw<{ r: DashboardFinanceReadersDto }[]>(Prisma.sql`SELECT dashboard_finance_readers_state() AS r`))[0]!.r,
-      save: async (db, b, etag) => (await db.tx.$queryRaw<{ r: DashboardFinanceReadersDto }[]>(
-        Prisma.sql`SELECT admin_set_dashboard_finance_readers(${b.enabled}::boolean, ${b.role_codes}::text[], ${b.reason}::text, ${etag}::int) AS r`))[0]!.r,
+      read: async (db) => await db.result<DashboardFinanceReadersDto>(Prisma.sql`SELECT dashboard_finance_readers_state() AS r`),
+      save: async (db, b, etag) => await db.result<DashboardFinanceReadersDto>(Prisma.sql`SELECT admin_set_dashboard_finance_readers(${b.enabled}::boolean, ${b.role_codes}::text[], ${b.reason}::text, ${etag}::int) AS r`),
     });
   }
 }

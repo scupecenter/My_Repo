@@ -15,8 +15,8 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { sendQuietly } from '../mail/noop-mail';
-import { UiBrand, uiBrandInput } from '../settings/ui-identity.service';
-import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-prefs';
+import { UiBrand, uiBrandInput } from '../platform/ui-identity.service';
+import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../platform/ui-prefs';
 import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
 
 /**
@@ -150,44 +150,44 @@ const EMAIL_COLS = Prisma.sql`id::text AS id, old_email, new_email, status, requ
 export const PROFILE_MAIL = {
   verify: (code: string, until: string): Omit<MailMessage, 'to'> => ({
     category: 'email_change_verification',
-    subject: 'Sham EPM: confirm your new email address',
-    text: `You asked to use this address for your Sham EPM account. Open My profile in Sham EPM and enter this code: ${code}\n`
+    subject: 'Workspace: confirm your new email address',
+    text: `You asked to use this address for your Workspace account. Open My profile in Workspace and enter this code: ${code}\n`
       + `It works once and expires at ${until}. If you did not ask for this, ignore this message.\n\n`
-      + `طلبت استخدام هذا البريد لحسابك في نظام Sham EPM. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
+      + `طلبت استخدام هذا البريد لحسابك في نظام Workspace. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
   }),
   emailRequestedOld: (): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'Sham EPM: a change of your sign-in email was requested',
-    text: 'Someone signed in to your Sham EPM account asked to change its sign-in email. An administrator must approve it. '
+    subject: 'Workspace: a change of your sign-in email was requested',
+    text: 'Someone signed in to your Workspace account asked to change its sign-in email. An administrator must approve it. '
       + 'If this was not you, change your password and tell an administrator.\n\n'
-      + 'طُلب تغيير بريد الدخول لحسابك في نظام Sham EPM، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'طُلب تغيير بريد الدخول لحسابك في نظام Workspace، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
   emailDecided: (approved: boolean): Omit<MailMessage, 'to'> => ({
     category: 'email_change_decided',
-    subject: approved ? 'Sham EPM: your sign-in email was changed' : 'Sham EPM: your email change was rejected',
+    subject: approved ? 'Workspace: your sign-in email was changed' : 'Workspace: your email change was rejected',
     text: (approved
-      ? 'The sign-in email of your Sham EPM account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
-      : 'An administrator rejected the request to change the sign-in email of your Sham EPM account; it stays as it was. ')
+      ? 'The sign-in email of your Workspace account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
+      : 'An administrator rejected the request to change the sign-in email of your Workspace account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, tell an administrator.\n\n'
       + (approved ? 'تم تغيير بريد الدخول لحسابك بعد موافقة المسؤول وتم إنهاء جلساتك، فسجّل الدخول من جديد بالعنوان الجديد.' : 'رفض المسؤول طلب تغيير بريد الدخول، ويبقى كما هو.'),
   }),
   phone: (what: 'requested' | 'approved' | 'rejected'): Omit<MailMessage, 'to'> => ({
     category: 'phone_change',
-    subject: what === 'requested' ? 'Sham EPM: a change of your sign-in phone was requested'
-      : what === 'approved' ? 'Sham EPM: your sign-in phone was changed' : 'Sham EPM: your phone change was rejected',
-    text: (what === 'requested' ? 'A change of the sign-in phone of your Sham EPM account was requested and waits for an administrator. '
-      : what === 'approved' ? 'The sign-in phone of your Sham EPM account was changed after an administrator approved the request. '
-        : 'An administrator rejected the request to change the sign-in phone of your Sham EPM account; it stays as it was. ')
+    subject: what === 'requested' ? 'Workspace: a change of your sign-in phone was requested'
+      : what === 'approved' ? 'Workspace: your sign-in phone was changed' : 'Workspace: your phone change was rejected',
+    text: (what === 'requested' ? 'A change of the sign-in phone of your Workspace account was requested and waits for an administrator. '
+      : what === 'approved' ? 'The sign-in phone of your Workspace account was changed after an administrator approved the request. '
+        : 'An administrator rejected the request to change the sign-in phone of your Workspace account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, change your password and tell an administrator.\n\n'
-      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام Sham EPM. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
+      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام Workspace. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
   }),
   twoFactorOff: (byAdmin: boolean): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'Sham EPM: two-factor sign-in was turned off',
-    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your Sham EPM account. Your sessions were signed out. '
-      : 'Two-factor sign-in was turned off on your Sham EPM account from My profile. Your other sessions were signed out. ')
+    subject: 'Workspace: two-factor sign-in was turned off',
+    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your Workspace account. Your sessions were signed out. '
+      : 'Two-factor sign-in was turned off on your Workspace account from My profile. Your other sessions were signed out. ')
       + 'Your recovery codes no longer work. If you did not expect this, change your password and tell an administrator.\n\n'
-      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام Sham EPM وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام Workspace وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
 };
 
@@ -294,8 +294,8 @@ export class ProfileService {
       });
     }
     // 0241: a personal appearance while the admin set one design for everyone (the database refuses it too). 0197: a sidebar-only change
-    // stays allowed - the sidebar is not an appearance dimension.
-    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect') && !(await this.identity()).allow_user_choice) {
+    // stays allowed - the sidebar is not an appearance dimension. C2-9: the settings sidebar is not one either.
+    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect' && k !== 'settings_sidebar') && !(await this.identity()).allow_user_choice) {
       throw new ProblemException(403, 'field_read_only', {
         detail: 'The administrator set one design for everyone, so you cannot choose your own appearance.',
         errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked', message: 'The administrator does not allow a personal appearance.' }],

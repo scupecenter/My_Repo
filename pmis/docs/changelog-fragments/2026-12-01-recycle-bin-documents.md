@@ -1,5 +1,5 @@
-## 2026-12-01 (إضافة): ملفات المستندات المسحوبة في سلة المحذوفات (ENG-2)
-**إضافة**
-- جدول جديد في سلة المحذوفات (الإعدادات > السجلات) يعرض ملفات المستندات التي سُحبت من خانة مستند خلال مدة الاحتفاظ: الملف والنسخة ونوع المستند والموقع وتاريخ السحب ومن سحبه.
-- للعرض فقط حاليًا. الملف المسحوب يبقى محفوظًا ولا يُحذف. الاسترجاع يُضاف في خطوة لاحقة بعد اعتماد المالك.
-- لمدير النظام فقط، ويستعمل نفس مدة الاحتفاظ الحالية للسجلات. لا تغيير في الأدوار أو الصلاحيات.
+## 2026-12-01 (Added): Withdrawn document files in the recycle bin (ENG-2)
+**Added**
+- A new table in the recycle bin (Settings > Registers) showing document files withdrawn from a document field during the retention period: the file, version, document type, site, withdrawal date, and who withdrew it.
+- For display only for now. A withdrawn file stays stored and is not deleted. Restore is added in a later step after the owner's approval.
+- For the system admin only, using the same current retention period as the registers. No change to roles or rights.

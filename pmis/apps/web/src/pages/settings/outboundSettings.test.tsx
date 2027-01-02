@@ -1,9 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 import { previewTemplate } from './OutboundChannelsCard';
 
@@ -99,7 +99,7 @@ describe('outbound notifications', () => {
     expect(previewTemplate('x'.repeat(2000), 'sms')).toHaveLength(480);
     expect(previewTemplate('x'.repeat(2000), 'whatsapp')).toHaveLength(1000);
     expect(previewTemplate('', 'sms')).toBe('Task T-102 assigned\nhttps://pmis.example/tasks/T-102');
-    await u.selectOptions(screen.getByTestId('outbound-channel-template-kind'), 'task_assigned');
+    await pickSelect(u, screen.getByTestId('outbound-channel-template-kind'), 'task_assigned');
     await u.click(screen.getByTestId('outbound-channel-template-add'));
     expect(await screen.findByTestId('outbound-channel-template-task_assigned')).toBeInTheDocument();
     await u.click(screen.getByTestId('outbound-channel-template-remove-task_assigned'));
@@ -111,7 +111,7 @@ describe('outbound notifications', () => {
     const u = userEvent.setup();
     open();
     await u.click(await screen.findByTestId('outbound-add'));
-    const kinds = Array.from((await screen.findByTestId('outbound-kind') as HTMLSelectElement).options).map((o) => o.value);
+    const kinds = (await readSelectOptions(u, await screen.findByTestId('outbound-kind'))).map((o) => o.value);
     expect(kinds).toEqual(['webhook', 'email', 'chat', 'whatsapp', 'sms', 'telegram', 'mock']);
     // the server side: a test while the channel is off is refused, a missing reason is refused
     const dest = await api.post<{ destinations: { id: string }[] }>('/settings/integrations/outbound/destinations', { body: { kind: 'telegram', label: 'Site chat', target: '-100123', events: ['task_assigned'], active: true, reason: 'Add a telegram destination' } });
@@ -130,7 +130,7 @@ describe('N-094: Slack or Teams destination', () => {
     const u = userEvent.setup();
     open();
     await u.click(await screen.findByTestId('outbound-add'));
-    await u.selectOptions(await screen.findByTestId('outbound-kind'), 'chat');
+    await pickSelect(u, await screen.findByTestId('outbound-kind'), 'chat');
     expect(screen.queryByTestId('outbound-event-task_assigned')).toBeNull();
     expect(screen.getByTestId('outbound-event-approval_due')).toBeInTheDocument();
     expect(screen.getByTestId('outbound-event-sla_escalation')).toBeInTheDocument();
@@ -144,4 +144,27 @@ describe('N-094: Slack or Teams destination', () => {
     expect(d?.target).toBe('https://hooks.slack.com/\u2026');
     expect(JSON.stringify(ov)).not.toContain('SECRETPART');
   }, 30_000);
+
+  it('refuses a URL on another host, then lists the Slack destination with its format and the host only', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    await pickSelect(u, await screen.findByTestId('outbound-kind'), 'chat');
+    await u.type(screen.getByTestId('outbound-label'), 'Ops channel');
+    await u.type(screen.getByTestId('outbound-target'), 'https://evil.example/services/T0/B0/XXXX');
+    await u.click(screen.getByTestId('outbound-event-approval_due'));
+    await u.type(screen.getByTestId('outbound-dest-dialog-reason'), 'Ops channel notices');
+    await u.click(screen.getByTestId('outbound-dest-dialog-submit'));
+    expect(await screen.findByTestId('outbound-dest-dialog-error')).toBeInTheDocument();
+    await u.clear(screen.getByTestId('outbound-target'));
+    await u.type(screen.getByTestId('outbound-target'), 'https://hooks.slack.com/services/T0/B0/XXXX');
+    await u.click(screen.getByTestId('outbound-dest-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('outbound-dest-dialog')).toBeNull());
+    // The first N-094 test already added a chat destination, so scope the assertions to this test's row.
+    const row = (await screen.findByText('Ops channel')).closest('li')!;
+    expect(within(row).getByText('hooks.slack.com')).toBeInTheDocument();
+    expect(within(row).getByTestId('outbound-format').textContent).toContain('Slack');
+    expect(screen.queryByText(/XXXX/)).toBeNull();
+  });
 });

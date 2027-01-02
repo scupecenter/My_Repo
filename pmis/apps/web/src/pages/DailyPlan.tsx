@@ -32,6 +32,7 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/ui/Select';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
@@ -41,7 +42,8 @@ const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id ==
  * My Work > Daily Plan (plan W7, owner decisions 2026-11-23): Daily Progress of a day and Tomorrow Plan of the next working day, one plan per region per day.
  * The rows come filled from system data; L1 changes them by hand (audited), adds or removes sites and gives the Reason and Remark; L2 locks the day.
  * Toolbar: saved views, + Filter (region, contractor, AAT SE, SOW), search, count, density, columns, Export (Excel in the owner's column order) and Copy for email.
- * The table is a plain <table> so the shared table toolbar of W8 can wrap it later.
+ * The table is a plain <table>
+  <caption className="sr-only">{t('dailyPlan.title')}</caption> so the shared table toolbar of W8 can wrap it later.
  */
 export function DailyPlan() {
   const { t, i18n } = useTranslation();
@@ -197,6 +199,7 @@ export function DailyPlan() {
       {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : (
         <div className="card overflow-x-auto" dir="ltr" data-testid="daily-plan-table-wrap" {...displayAttrs(table.display)}>
           <table className={`w-full text-sm ${table.density === 'compact' ? 'leading-tight' : ''}`} data-testid="daily-plan-table" data-tab={tab}>
+            <caption className="sr-only">{t('dailyPlan.title')}</caption>
             <thead className="sticky top-0 bg-card text-mute">
               <tr>
                 {table.cols.map((c) => <th key={c.id} scope="col" className="whitespace-nowrap border-b border-line p-2 text-start" style={{ minWidth: c.px }} data-testid={`daily-plan-th-${c.id}`}>{t(`dailyPlan.col.${c.id}`)}</th>)}
@@ -239,7 +242,7 @@ export function DailyPlan() {
                   {requestsFor === r.site_id && (
                     <tr data-testid={`daily-plan-requests-${r.site_code}`}>
                       <td colSpan={table.cols.length + 1} className="bg-openBg/30 p-2">
-                        <FieldTripSection siteId={r.site_id} fromDate={shownDate} toDate={shownDate} defaultOpen />
+                        <FieldTripSection siteId={r.site_id} siteCode={r.site_code} planDate={shownDate} regionId={r.region_id} fromDate={shownDate} toDate={shownDate} defaultOpen />
                       </td>
                     </tr>
                   )}
@@ -348,11 +351,11 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
         <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
             <option value="">{t('dailyPlan.empty_value')}</option>
             {types.map((v) => <option key={v.code} value={v.code}>{typeLabel(v)}</option>)}
             {planType && !types.some((v) => v.code === planType) && <option value={planType}>{vals.plan_type ?? planType}</option>}
-          </select>
+          </Select>
         </label>
         {planType === 'other' && (
           <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
@@ -360,11 +363,11 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           </label>
         )}
         <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
             <option value="">{t('dailyPlan.empty_value')}</option>
             {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
-          </select>
+          </Select>
           {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
         </label>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
@@ -388,9 +391,9 @@ function AddDialog({ plans, name, onClose, onAdd, busy, error }: {
     <FormDialog open withReason={false} onClose={onClose} testid="daily-plan-add-dialog" title={t('dailyPlan.add_site')} busy={busy} error={error} disabled={!code.trim() || !region}
       submitLabel={t('dailyPlan.add')} onSubmit={() => onAdd(region, code.trim())}>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-        <select className="input mt-1 font-normal" data-testid="daily-plan-add-region" value={region} onChange={(e) => setRegion(Number(e.target.value))}>
+        <Select className="input mt-1 font-normal" data-testid="daily-plan-add-region" value={region} onChange={(e) => setRegion(Number(e.target.value))}>
           {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.site_code')}
         <input className="input mt-1 font-normal" data-testid="daily-plan-add-code" value={code} onChange={(e) => setCode(e.target.value)} />
@@ -437,9 +440,9 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
       <p className="text-sm text-mute">{t('dailyPlan.create_plan_hint')}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
+          <Select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
             {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-          </select>
+          </Select>
         </label>
         {q.data?.discipline.enabled && (
           <span className="flex items-center gap-1 text-sm" data-testid="daily-plan-create-view">

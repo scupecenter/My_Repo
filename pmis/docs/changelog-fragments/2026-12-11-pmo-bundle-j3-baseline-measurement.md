@@ -1,8 +1,8 @@
-# حزمة ج-3 — خط الأساس والقياس
+# Bundle J-3 — Baseline and measurement
 
-- إضافة كاتب خط أساس مع تاريخ قطع: مسودة تُبذر من أحدث إصدار معتمد أو من المقترح، وحفظ بندًا بندًا مع قاعدة ترتيب المعالم، واعتماد يتطلب تاريخ قطع ويستبدل الإصدار المعتمد السابق.
-- مطابقة التكاليف الفعلية لخط الأساس حسب النطاق والفترة والعملة؛ ولا تُعلن القيمة المكتسبة صالحة إلا بوجود خط أساس معتمد ومطابقة، وإلا تظهر "غير متاحة" مع الأسباب دون قيمة صفر مضللة.
-- كائن فترات مالية جديد مع مطابقة حسب التاريخ والعملة؛ والإغلاق تجميد لا حذف.
-- تغذية فعلية من سجلات الدوام: الساعات والتكاليف حسب المهمة، مع الإبلاغ عن الساعات بلا سعر بدل تسعيرها بصفر.
-- هوية مشتركة للسيناريوهات بين التمويل ومحاكاة القدرة والجدولة، مع بقاء سيناريو التسليم منفصلًا.
-- إعدادات خط الأساس في قيم النظام، وعدادات، وتجميع يعمل مع أي عدد من المشاريع.
+- Added a baseline writer with a cut-off date: a draft seeded from the latest approved version or from the proposal, item-by-item saving with a milestone-ordering rule, and approval that requires a cut-off date and replaces the previous approved version.
+- Actual costs are matched to the baseline by scope, period and currency; earned value is only declared valid when an approved baseline and a match exist, otherwise it shows "unavailable" with the reasons and no misleading zero value.
+- A new financial-periods object with matching by date and currency; closing is freezing, not deletion.
+- Actual feed from timesheet records: hours and costs by task, with hours without a rate reported instead of being priced at zero.
+- A shared scenario identity across funding, capacity simulation and scheduling, with the delivery scenario staying separate.
+- Baseline settings in System Values, counters, and rollup that works with any number of projects.

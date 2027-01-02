@@ -26,7 +26,7 @@ export function AuthBackgroundImages() {
   return (
     <div className="auth-bg-images absolute inset-0 overflow-hidden" data-testid="auth-bg" data-transition={cfg.bg_transition} data-count={n} aria-hidden>
       {images.map((im, k) => (
-        <ResponsiveImage key={im.slot} alt="" testid={`auth-bg-${im.slot}`} data-active={k === on ? '1' : '0'} className={`auth-bg-img auth-bg-${cfg.bg_transition}`}
+        <ResponsiveImage key={im.slot} width={1920} height={1080} alt="" testid={`auth-bg-${im.slot}`} data-active={k === on ? '1' : '0'} className={`auth-bg-img auth-bg-${cfg.bg_transition}`}
           critical={k === 0} sizes="100vw" src={`${API_BASE}/settings/login-page/background/${im.slot}?v=${im.version}`} />
       ))}
       <div className="absolute inset-0" data-testid="auth-bg-overlay" style={{ background: OVERLAY_COLORS[cfg.overlay_color] ?? OVERLAY_COLORS.default, opacity }} />
