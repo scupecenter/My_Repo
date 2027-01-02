@@ -696,6 +696,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
+| agile_sprints | KEEP | Sprint shells (4285): kept like saved views; their items cascade away with the deleted tasks. |
+| agile_sprint_items | KEEP | Sprint items (4285): cascade with their task. |
+| agile_sprint_events | KEEP | Sprint scope/status events (4285): cascade with their item. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 | report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
 | report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
@@ -927,6 +930,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_lessons | Deleted with the sites part | The lessons learned. |
 | pmo_lesson_suggestions | Deleted with the sites part | The auto-suggested lessons. |
 | pmo_portal_grants | Deleted with the sites part | The executive/funder portal grants. |
+| agile_delivery_modes | Deleted with the sites part | The explicit delivery mode per scope (9926). |
+| agile_delivery_mode_history | Deleted with the sites part | The delivery-mode change history (9926). |
 | baseline_entries | Baseline dates per site. |
 | pmo_wiring_checks | The PMO wiring verification journal (migration 9614): deleted with the sites part. |
 | pmo_connectors | The PMO connector registry (migration 9614): deleted with the sites part; reseeds itself on the next read or write. |

@@ -12,6 +12,24 @@ import type { Me, Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
 import { guestAssignment } from '@/lib/guestAssignment';
 import { canViewModule } from '@/lib/perm';
+import { Home } from '@/components/Home';
+import { Portal, guestAssignment } from '@/pages/Portal';
+import { PeopleAdminLayout } from '@/components/PeopleAdmin';
+import { Approvals } from '@/pages/Approvals';
+import { Field } from '@/pages/Field';
+import { Inbox } from '@/pages/Inbox';
+import { LinkProposals } from '@/pages/LinkProposals';
+import { StatusUpdates } from '@/pages/StatusUpdates';
+import { Workload } from '@/pages/Workload';
+import { Capacity } from '@/pages/Capacity';
+import { Dashboard } from '@/pages/Dashboard';
+import { Agile } from '@/pages/Agile';
+import { SharedDashboard } from '@/components/DashboardShare';
+import { ManualItems } from '@/pages/ManualItems';
+import { ChangePassword } from '@/pages/ChangePassword';
+import { InviteAccept } from '@/pages/InviteAccept';
+import { PublicIntake } from '@/pages/PublicIntake';
+import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { EntityPage } from '@/pages/EntityPage';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
@@ -416,6 +434,8 @@ function staffRoutes(me: Me) {
         <Route path="pmo/plc-automation" element={spec('/pmo', <PmoPlcAutomation />)} />
         <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
         <Route path="pmo/plc-foundation" element={spec('/pmo', <PlcFoundation28 />)} />
+        <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard/agile" element={<Agile />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />

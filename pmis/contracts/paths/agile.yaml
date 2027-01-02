@@ -1,0 +1,314 @@
+# arc20-order: 2681
+  /agile/hybrid/settings:
+    get:
+      tags: [settings]
+      operationId: agileHybridSettings
+      summary: Hybrid delivery settings
+      x-db-path: agile_hybrid_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: agileHybridSettingsSave
+      summary: Save hybrid delivery settings (audited)
+      x-db-path: admin_set_agile_hybrid_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /agile/delivery-modes:
+    get:
+      tags: [settings]
+      operationId: agileDeliveryModes
+      summary: Delivery modes per scope
+      x-db-path: agile_delivery_modes_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: agileDeliveryModeSave
+      summary: Save a delivery mode (audited)
+      x-db-path: agile_delivery_mode_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /agile/sprints:
+    get:
+      tags: [tasks]
+      operationId: listAgileSprints
+      summary: Sprints, newest first (0.15.4285, FT-28)
+      x-db-path: agile_sprints_list
+      parameters:
+        - { name: region_id, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The sprints of the regions the caller can view.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AgileSprint' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [tasks]
+      operationId: createAgileSprint
+      summary: Plan a sprint (0.15.4285, FT-28)
+      description: Needs the sites edit right in the region (403). Off in Settings or a length over the settings limit is 422. Audit `agile_sprint_created`.
+      x-db-path: agile_sprint_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileSprintInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprint' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2684
+  /agile/sprints/{sprint_id}:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [tasks]
+      operationId: getAgileSprint
+      summary: A sprint and its items (0.15.4285, FT-28)
+      x-db-path: agile_sprint_detail
+      responses:
+        '200':
+          description: The sprint.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprintDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [tasks]
+      operationId: updateAgileSprint
+      summary: Change a sprint's name, goal, dates or capacity (0.15.4285, FT-28)
+      x-db-path: agile_sprint_update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileSprintUpdateInput' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprint' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2685
+  /agile/sprints/{sprint_id}/transition:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [tasks]
+      operationId: transitionAgileSprint
+      summary: Start, complete or cancel a sprint (0.15.4285, FT-28)
+      description: One active sprint per region (409 `conflict` otherwise). Audited.
+      x-db-path: agile_sprint_transition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileTransitionInput' }
+      responses:
+        '200':
+          description: The sprint.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprint' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 2686
+  /agile/backlog:
+    get:
+      tags: [tasks]
+      operationId: listAgileBacklog
+      summary: Open tasks of a region that are in no sprint (0.15.4285, FT-28)
+      x-db-path: agile_backlog
+      parameters:
+        - { name: region_id, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The backlog, soonest due date first.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AgileBacklogItem' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2687
+  /agile/sprints/{sprint_id}/items:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [tasks]
+      operationId: addAgileSprintItem
+      summary: Put a task into a planned or active sprint (0.15.4285, FT-28)
+      description: A task is in one live sprint (409). Another region is 422. A scope change after the start is refused when Settings say so. Recorded as a scope-change event.
+      x-db-path: agile_sprint_add_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileAddItemInput' }
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileItemRef' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2688
+  /agile/sprint-items/{item_id}:
+    parameters:
+      - { name: item_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [tasks]
+      operationId: setAgileSprintItem
+      summary: Move a sprint item on the board or change its points (0.15.4285, FT-28)
+      description: The board never writes the workflow task. Recorded as an event.
+      x-db-path: agile_sprint_set_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileSetItemInput' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileItemRef' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [tasks]
+      operationId: removeAgileSprintItem
+      summary: Take an item out of its sprint (0.15.4285, FT-28)
+      x-db-path: agile_sprint_remove_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: Removed (the task is back in the backlog).
+          content:
+            application/json:
+              schema: { type: object, required: [id, removed], properties: { id: { type: string, format: uuid }, removed: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2689
+  /agile/sprints/{sprint_id}/report:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [tasks]
+      operationId: getAgileSprintReport
+      summary: The sprint report (0.15.4285, FT-29)
+      x-db-path: agile_sprint_report
+      responses:
+        '200':
+          description: Committed, scope, done, remaining, completion, carried over, scope added and removed after the start, and counts by status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprintReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2690
+  /agile/sprints/{sprint_id}/series:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [tasks]
+      operationId: getAgileSprintSeries
+      summary: Burndown, burnup and cumulative flow per day (0.15.4285, FT-29, FT-30)
+      x-db-path: agile_sprint_series
+      responses:
+        '200':
+          description: One row per day of the sprint, rebuilt from the item events.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprintSeries' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2691
+  /agile/velocity:
+    get:
+      tags: [tasks]
+      operationId: getAgileVelocity
+      summary: Velocity of the last completed sprints of a region (0.15.4285, FT-29)
+      x-db-path: agile_velocity
+      parameters:
+        - { name: region_id, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Done points per completed sprint (the settings window) and the average.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileVelocity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
