@@ -13,7 +13,7 @@ import { DbCallService } from '../db/db-call.service';
 import { applyContext, jobContext } from '../common/context';
 import {
   apnsProviderToken, fcmOAuthAssertion, normalisePem, openPushKey, parseFcmServiceAccount, sealPushKey,
-} from './push-crypto';
+} from '../common/push-crypto';
 import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
@@ -35,7 +35,7 @@ import {
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
-// the one native wrapper (Android APK/AAB, iOS IPA, bundle id app.sham.connect). The stored value carries the
+// the one native wrapper (Android APK/AAB, iOS IPA, bundle id app.workspace.connect). The stored value carries the
 // mirror keys the manifest/install doors read (enabled, install_prompt, android_capacitor, ios_capacitor) plus
 // the whole contract under `settings`; the writer keeps them in step and audits before/after. External channels,
 // location tracking and the bearer-token write scope are off by default. Locked invariants (wrapper, approvals
@@ -430,7 +430,7 @@ const buildInventoryBody = z.object({
 }).strict();
 
 /** Audience the build workflows request their OIDC token for; verified on every exchange. */
-const BUILD_OIDC_AUDIENCE = 'sham-connect-mobile-build';
+const BUILD_OIDC_AUDIENCE = 'workspace-connect-mobile-build';
 
 export interface BuildOidcClaims {
   repository: string;
@@ -1176,7 +1176,7 @@ export class ConnectMobileService {
       catch { return out(false, 'The stored APNs key cannot sign a provider token. Re-enter the .p8 key.'); }
       const r = await this.apnsProbe({
         sandbox: notifications.apnsSandbox === true, providerToken: token,
-        bundleId: String(distribution.bundleId ?? 'app.sham.connect'),
+        bundleId: String(distribution.bundleId ?? 'app.workspace.connect'),
       });
       if (r.status === 400 && r.reason === 'BadDeviceToken') {
         return out(true, 'APNs accepted the provider token (team, key id and .p8 key are correct).');
@@ -1375,7 +1375,9 @@ export class ConnectMobileService {
         {
           method: 'POST',
           headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'content-type': 'application/json' },
-          body: JSON.stringify({ ref: String(cfg.ref || 'main'), inputs: { server_url: serverUrl, build_token: oneTime } }),
+          // INT-09: the one-time token + runner OIDC exchange returns the sealed inventory
+          // (which carries server_url); no repository variable/allowlist is needed.
+          body: JSON.stringify({ ref: String(cfg.ref || 'main'), inputs: { build_token: oneTime, ...(b.platform === 'ios' && cfg.ios_runner_label ? { runner_label: String(cfg.ios_runner_label) } : {}) } }),
           signal: AbortSignal.timeout(20_000),
         });
       if (!res.ok) throw new Error(`dispatch refused (${res.status})`);
@@ -1417,7 +1419,7 @@ export class ConnectMobileService {
     const out: Record<string, unknown> = {
       platform: b.platform,
       server_url: String(inv.build.server_url ?? ''),
-      bundle_id: String(distribution.bundleId ?? 'app.sham.connect'),
+      bundle_id: String(distribution.bundleId ?? 'app.workspace.connect'),
       // White-label native identity (Settings > Connect > Mobile > Branding): resolved here so the
       // runner only stamps values; off/empty keeps the built-in Connect Mobile identity.
       branding_enabled: branding.enabled === true,

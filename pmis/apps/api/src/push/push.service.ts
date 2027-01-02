@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { createECDH } from 'node:crypto';
 import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
@@ -65,7 +66,6 @@ export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: s
 @Injectable()
 export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Push');
-  private timer: NodeJS.Timeout | null = null;
   private busy = false;
   /** VAPID in force: sealed Settings row only, never the environment (package 8). */
   private effective: WebPushConfig = { enabled: false, publicKey: '', privateKey: '', subject: '' };
@@ -119,13 +119,13 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
+    unifiedScheduler.register('web_push', PUSH_EVERY_MS, () => gated(this.db, 'web_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)));
     this.timer = setInterval(() => { void gated(this.db, 'web_push', async () => { await this.sendDue(); await this.sendDueDevices(); await this.syncExpoReceipts(); await this.syncOneSignalSubscriptions(); }).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    unifiedScheduler.unregister('web_push');
   }
 
   /** What the browser needs to subscribe. The public key is public by design; the private key never leaves the server. */

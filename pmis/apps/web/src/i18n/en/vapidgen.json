@@ -1,0 +1,13 @@
+{
+  "vapidgen": {
+    "title": "Generate VAPID keys",
+    "note": "No keys yet? Generate a pair here, in this browser. Generation fills the public and private key fields below; saving stores the private key sealed and write-only.",
+    "replace_note": "Generating a new pair replaces the keys: browsers subscribed under the old keys stop receiving pushes until they subscribe again.",
+    "generate": "Generate keys",
+    "regenerate": "Generate a new pair",
+    "generating": "Generating…",
+    "generated_ok": "A new key pair was generated and filled into the fields below.",
+    "activation": "Enter the subject below, switch on and save; web push then works at once, with no server file, no restart and no more building.",
+    "err_generate": "The keys could not be generated in this browser."
+  }
+}

@@ -1,17 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, downloadFile, postBlobDownload, type ApiError } from './client';
+import type { DocumentEngineSettings as SharedDocumentEngineSettings } from '../../../../packages/contracts/src/shared/document-engine.shared';
 
 /** Unified Document & Template Engine (12703): one client over /document-engine and its settings door. */
-interface DocumentEngineSettings {
-  enabled: boolean; template_generation: boolean; import_enabled: boolean; master_import_enabled: boolean;
-  export_enabled: boolean; scheduled_exports_enabled: boolean; unattended_schedules: boolean;
-  require_preview_before_apply: boolean; require_approval: boolean; allow_rollback: boolean;
-  rollback_window_hours: number; mapping_wizard_enabled: boolean; mapping_min_score_percent: number;
-  cleanup_whitespace: boolean; cleanup_dates: boolean; cleanup_lists: boolean; max_preview_rows: number;
-  max_schedules_per_user: number; schedule_min_interval_hours: number; audit_retention_days: number;
-  job_retention_days: number; notify_on_done: boolean; notify_on_failure: boolean;
-  version: number; can_edit: boolean;
-}
+type DocumentEngineSettings = SharedDocumentEngineSettings & { version: number; can_edit: boolean };
 
 export interface DocumentEngineCatalogue {
   settings: DocumentEngineSettings;

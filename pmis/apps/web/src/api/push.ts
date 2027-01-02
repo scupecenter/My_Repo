@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-export interface MyPush { enabled: boolean; public_key: string | null; count: number; this_browser: boolean }
-export interface PushAdminStatus { enabled: boolean; subscriptions: number; users: number; last_pushed_at: string | null }
+interface MyPush { enabled: boolean; public_key: string | null; count: number; this_browser: boolean }
+interface PushAdminStatus { enabled: boolean; subscriptions: number; users: number; last_pushed_at: string | null }
 
 /** 0.15.156: Web Push of the signed-in person's own browsers. Off until VAPID is saved sealed in Settings, tested and switched on; no environment fallback. */
 export const useMyPush = (endpoint: string | null) => useQuery({

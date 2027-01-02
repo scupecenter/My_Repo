@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * A small scanner walks the raw text: it tracks the object stack and the keys seen in each object; strings and escapes
  * are skipped over, so only structural quotes count.
  */
-export function dupKeys(src: string): string[] {
+function dupKeys(src: string): string[] {
   const dups: string[] = [];
   const stack: { obj: boolean; keys: Set<string> }[] = [];
   let i = 0;

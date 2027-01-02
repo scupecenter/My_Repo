@@ -16,11 +16,11 @@ describe('lazy language catalogues', () => {
 
   it('applyLocale sets storage, lang and dir and resolves with the language active', async () => {
     await applyLocale('ar');
-    expect(localStorage.getItem('sham.locale')).toBe('ar');
+    expect(localStorage.getItem('workspace.locale')).toBe('ar');
     expect(document.documentElement.lang).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
     await applyLocale('en');
-    expect(localStorage.getItem('sham.locale')).toBe('en');
+    expect(localStorage.getItem('workspace.locale')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
   });

@@ -169,7 +169,7 @@ describe("packages 8/23/60 audit completion", () => {
     expect(pushMobileStatus({}, "ar")[0]!.label).toContain("إشعارات");
   });
   it("migration: settings tab 2, FCM/APNs delete, one automation outbox", () => {
-    const sql = readFileSync(new URL("../prisma/migrations/9999895_push_audit_completion/migration.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../prisma/migrations/202701021436_push_audit_completion/migration.sql", import.meta.url), "utf8");
     expect(sql).toContain("settings_registry");
     expect(sql).toContain('"tab": 2');
     expect(sql).toContain("mobile_push_delete");
@@ -179,7 +179,7 @@ describe("packages 8/23/60 audit completion", () => {
     expect(sql).toContain("push_report_json");
     expect(sql).not.toContain("process.env");
     expect(sql).not.toContain("push_delivery_log");
-    const base = readFileSync(new URL("../prisma/migrations/999987_push_providers/migration.sql", import.meta.url), "utf8");
+    const base = readFileSync(new URL("../prisma/migrations/202701021435_push_providers/migration.sql", import.meta.url), "utf8");
     expect(base).not.toContain("push_delivery_log");
     expect(base).toContain("push_record_outcome");
     expect(base).toContain("push_delivery_outcomes_page");

@@ -1,0 +1,156 @@
+# arc20-order: 1543
+  /recycle-bin:
+    get:
+      tags: [registers]
+      operationId: getRecycleBin
+      summary: Voided register records that can still be restored (System Admin)
+      description: 0.15.150. The records voided inside the retention window (newest first, at most 500). `blocked` is `open_version_exists` or `site_slot_taken` when a restore would break a rule. 403 for anyone but a System Admin.
+      responses:
+        '200':
+          description: The bin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecycleBin'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1544
+  /recycle-bin/retention:
+    put:
+      tags: [registers]
+      operationId: setRecycleBinRetention
+      summary: Set the retention of the recycle bin (System Admin)
+      description: 0.15.150. Days a voided record can be restored, 30 to 730. Needs If-Match and a reason; audited as `recycle_bin_retention_update`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [retention_days, reason]
+              properties:
+                retention_days: { type: integer, minimum: 30, maximum: 730 }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new retention.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [retention_days, version]
+                properties:
+                  retention_days: { type: integer }
+                  version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1545
+  /recycle-bin/documents/{id}/restore:
+    post:
+      tags: [registers]
+      operationId: restoreDocumentFile
+      summary: Restore a withdrawn document file (System Admin) (0.15.1454)
+      description: |
+        0.15.1454. Only a file withdrawn inside the retention window of the recycle bin setting. It returns as the current version of its slot and the slot status is recomputed like a withdraw does. 409 `invalid_transition` while the slot is under review or approved, while a newer version of the file is current, or when the slot already holds its maximum number of files. Needs a reason (422), a step-up, System Admin (403). Audited `document_file_restore`.
+      x-step-up: true
+      x-db-path: admin_restore_document_file
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Restored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [slot_status, file_id]
+                properties:
+                  slot_status: { type: string }
+                  file_id: { type: string, format: uuid }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1546
+  /recycle-bin/sites:
+    get:
+      tags: [registers]
+      operationId: listRecycleBinSites
+      summary: The sites hidden by a merge inside the retention window, read only (0.15.1454)
+      description: |
+        0.15.1454. System Admin only (403 otherwise). Each item names the site that was kept. A merge re-points the data of the duplicate, so there is no restore here. Newest first, at most 500.
+      x-db-path: recycle_bin_sites_json
+      responses:
+        '200':
+          description: The merged sites.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecycleBinSites'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1547
+  /recycle-bin/documents:
+    get:
+      tags: [registers]
+      operationId: listRecycleBinDocuments
+      summary: The withdrawn document files inside the retention window (0.15.1451)
+      description: |
+        0.15.1451. System Admin only (403 otherwise). Read only: the files withdrawn from a document slot in the last `retention_days` days (the existing recycle bin setting), newest first, at most 500. A withdrawn file is never deleted.
+      x-db-path: recycle_bin_documents_json
+      responses:
+        '200':
+          description: The files.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecycleBinDocuments'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1548
+  /recycle-bin/{id}/restore:
+    post:
+      tags: [registers]
+      operationId: restoreRegisterRecord
+      summary: Restore a voided register record to a draft (System Admin)
+      description: 0.15.150. Only a voided record inside the retention window; it returns as `entry`, level 1, and goes through the workflow again. Refused when a newer open version exists or the site already has another record in a one-per-site register. Needs If-Match (the record version), a reason and a step-up. Audited as `register_record_restore`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The restored record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, register_key, state, version]
+                properties:
+                  id: { type: string, format: uuid }
+                  register_key: { type: string }
+                  state: { type: string, enum: [entry] }
+                  version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
