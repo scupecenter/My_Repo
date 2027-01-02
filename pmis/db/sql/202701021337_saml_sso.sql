@@ -296,6 +296,7 @@ CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
 BEGIN
+  PERFORM public.arc19_caller_check('saml_assertion_seen');
   DELETE FROM public.saml_used_assertions WHERE expires_at < now() - interval '1 day';
   INSERT INTO public.saml_used_assertions (idp_id, assertion_id, expires_at)
   VALUES (p_idp, p_assertion_id, p_expires_at) ON CONFLICT (idp_id, assertion_id) DO NOTHING;
@@ -307,6 +308,7 @@ CREATE OR REPLACE FUNCTION public.saml_link_user(p_idp uuid, p_subject text, p_e
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE u public.users%ROWTYPE; mail text := lower(btrim(coalesce(p_email, ''))); name text; uid uuid; doms text[]; dom text;
 BEGIN
+  PERFORM public.arc19_caller_check('saml_link_user');
   IF mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The assertion carries no usable email address.')); END IF;
   SELECT * INTO u FROM public.users WHERE saml_idp_id = p_idp AND saml_subject = p_subject;
   IF FOUND THEN
@@ -368,18 +370,13 @@ $$;
 -- 5. Data reset: KEEP (identity configuration belongs to the organisation, like the API tokens)
 -- ---------------------------------------------------------------------------------------------------------------------
 
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('saml_idps' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''saml_idps'', ''saml_sp_config'', ''saml_used_assertions'', ');
-  END IF;
-END $$;
-GRANT SELECT, UPDATE ON public.saml_idps TO pmis_reset_owner;
-GRANT SELECT, UPDATE ON public.saml_sp_config TO pmis_reset_owner;
-GRANT SELECT, DELETE ON public.saml_used_assertions TO pmis_reset_owner;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021337_saml_sso).
+SELECT public.cat_reset_table_upsert('saml_idps', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021337_saml_sso)');
+SELECT public.cat_reset_table_upsert('saml_sp_config', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021337_saml_sso)');
+SELECT public.cat_reset_table_upsert('saml_used_assertions', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021337_saml_sso)');
+GRANT SELECT, UPDATE ON public.saml_idps TO sham_reset_owner;
+GRANT SELECT, UPDATE ON public.saml_sp_config TO sham_reset_owner;
+GRANT SELECT, DELETE ON public.saml_used_assertions TO sham_reset_owner;
 
 DO $$
 DECLARE f text;

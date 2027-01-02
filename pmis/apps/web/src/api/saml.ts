@@ -15,7 +15,7 @@ export interface SamlIdpInput {
   entity_id: string; label: string; sso_url: string; slo_url: string | null; certificate?: string; nameid_format: string; email_attribute: string;
   first_name_attribute: string; last_name_attribute: string; jit_provision: boolean; enforce_sso: boolean; enabled: boolean; reason: string; allowed_domains?: string[];
 }
-export interface SamlPublic { items: { id: string; label: string; entity_id: string }[]; enabled: boolean }
+interface SamlPublic { items: { id: string; label: string; entity_id: string }[]; enabled: boolean }
 
 export const NAMEID_FORMATS = [
   'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',

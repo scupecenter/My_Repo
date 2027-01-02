@@ -676,10 +676,12 @@ export function SettingsRoutes() {
           <Route path="import" element={<ClientSetupMigrationImport />} />
           <Route path="checklist" element={<ClientSetupChecklist />} />
           <Route path="day0" element={<Day0Wizard />} />
+        </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="integrations" element={<TabFrame tab="integrations" />}>
           <Route index element={<Navigate to="saml" replace />} />
           <Route path="saml" element={<SamlScreen />} />
+        </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
