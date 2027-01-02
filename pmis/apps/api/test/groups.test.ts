@@ -81,9 +81,15 @@ describe('GET /groups and GET /groups/{id}', () => {
     expect(res.body.members[0]).toMatchObject({ status: 'active', user: { id: a.id, employee_id: a.employeeId } });
     expect(res.body.members[0].added_at).toBeTruthy();
 
+    // The version is the PATCH precondition, so it follows only the fields PATCH can
+    // change (name, description, is_active): membership churn leaves the ETag valid,
+    // a rename stales it.
     await db.query('DELETE FROM group_members WHERE group_id = $1 AND user_id = $2', [g, b.id]);
     const after = await api.call('get', `/groups/${g}`);
-    expect(after.headers['etag']).not.toBe(res.headers['etag']);
+    expect(after.headers['etag']).toBe(res.headers['etag']);
+    await db.query('UPDATE groups SET name = $2 WHERE id = $1', [g, `Renamed ${randomUUID().slice(0, 8)}`]);
+    const renamed = await api.call('get', `/groups/${g}`);
+    expect(renamed.headers['etag']).not.toBe(res.headers['etag']);
     expect((await api.call('get', `/groups/${randomUUID()}`)).status).toBe(404);
     expect((await api.call('get', '/groups/nope')).body.code).toBe('not_found');
   });
@@ -249,9 +255,15 @@ describe('PATCH /groups/{id} (item 251)', () => {
     const before = await api.call('get', `/groups/${id}`);
     const etag = before.headers['etag'];
     expect(etag).toBeDefined();
+    // Membership churn (a newly bootstrapped admin joining System Admins) must not stale
+    // the ETag: the version covers only the fields PATCH can change, so the refusal below
+    // is the deterministic 409 last_admin, never a racy 412 precondition_failed.
+    const churn = await makeUser(db, { assigned: true });
+    await addDirect(id, churn.id);
     const res = await api.call('patch', `/groups/${id}`,
       { is_active: false, reason: 'try to switch admins off' },
       { 'If-Match': etag as string });
+    await db.query('DELETE FROM group_members WHERE group_id = $1 AND user_id = $2', [id, churn.id]);
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('last_admin');
     const row = await db.query('SELECT is_active FROM groups WHERE id = $1', [id]);
