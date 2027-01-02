@@ -113,33 +113,33 @@ describe('V14-02 FEAT-02 authorization (IDOR differential)', () => {
       [contractor.user.id, party]);
 
     // HTTP layer: ordinary 403, cross-region 404 (no existence leak), contractor 403.
-    expect((await ordinary.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(403);
-    expect((await ordinary.api.call('post', `/sites/${site.id}/interventions`,
-      { reason: 'v14 ordinary', discipline: 'rf', scenario: 'hot_swap',
-        planned_start: '2027-02-01', planned_finish: '2027-05-01' })).status).toBe(403);
-    expect((await cross.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(404);
-    expect((await cross.api.call('post', `/sites/${site.id}/interventions`,
-      { reason: 'v14 cross region', discipline: 'rf', scenario: 'hot_swap',
-        planned_start: '2027-02-01', planned_finish: '2027-05-01' })).status).toBe(404);
-    expect((await contractor.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(403);
+    expect((await ordinary.api.call('get', `/sites/${site.id}?view=interventions`)).status).toBe(403);
+    expect((await ordinary.api.call('patch', `/sites/${site.id}`,
+      { intervention: { action: 'open', reason: 'v14 ordinary', discipline: 'rf', scenario: 'hot_swap',
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' } })).status).toBe(403);
+    expect((await cross.api.call('get', `/sites/${site.id}?view=interventions`)).status).toBe(404);
+    expect((await cross.api.call('patch', `/sites/${site.id}`,
+      { intervention: { action: 'open', reason: 'v14 cross region', discipline: 'rf', scenario: 'hot_swap',
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' } })).status).toBe(404);
+    expect((await contractor.api.call('get', `/sites/${site.id}?view=interventions`)).status).toBe(403);
     // Cross-project payload is refused for the region manager too.
-    expect((await manager.api.call('post', `/sites/${site.id}/interventions`,
-      { reason: 'v14 cross project', discipline: 'civil', scenario: 'expansion',
+    expect((await manager.api.call('patch', `/sites/${site.id}`,
+      { intervention: { action: 'open', reason: 'v14 cross project', discipline: 'civil', scenario: 'expansion',
         project_id: '00000000-0000-4000-8000-000000000001',
-        planned_start: '2027-02-01', planned_finish: '2027-05-01' })).status).toBe(404);
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' } })).status).toBe(404);
     // Authorized region manager: read, open, transition all pass over HTTP.
-    expect((await manager.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(200);
-    const openedHttp = await manager.api.call('post', `/sites/${site.id}/interventions`,
-      { reason: 'v14 manager open', discipline: 'civil', scenario: 'expansion',
-        planned_start: '2027-02-01', planned_finish: '2027-05-01' });
-    expect(openedHttp.status).toBe(201);
+    expect((await manager.api.call('get', `/sites/${site.id}?view=interventions`)).status).toBe(200);
+    const openedHttp = await manager.api.call('patch', `/sites/${site.id}`,
+      { intervention: { action: 'open', reason: 'v14 manager open', discipline: 'civil', scenario: 'expansion',
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' } });
+    expect(openedHttp.status).toBe(200);
     const httpId = (openedHttp.body as { id: string }).id;
-    expect((await ordinary.api.call('patch', `/sites/${site.id}/interventions/${httpId}`,
-      { reason: 'v14 ordinary transition', status: 'on_air' })).status).toBe(403);
-    expect((await cross.api.call('patch', `/sites/${site.id}/interventions/${httpId}`,
-      { reason: 'v14 cross transition', status: 'on_air' })).status).toBe(404);
-    expect((await manager.api.call('patch', `/sites/${site.id}/interventions/${httpId}`,
-      { reason: 'v14 manager transition', status: 'on_air' })).status).toBe(200);
+    expect((await ordinary.api.call('patch', `/sites/${site.id}`,
+      { intervention: { action: 'transition', id: httpId, reason: 'v14 ordinary transition', status: 'on_air' } })).status).toBe(403);
+    expect((await cross.api.call('patch', `/sites/${site.id}`,
+      { intervention: { action: 'transition', id: httpId, reason: 'v14 cross transition', status: 'on_air' } })).status).toBe(404);
+    expect((await manager.api.call('patch', `/sites/${site.id}`,
+      { intervention: { action: 'transition', id: httpId, reason: 'v14 manager transition', status: 'on_air' } })).status).toBe(200);
 
     // DB doors under sham_app, same differential, plus the signed job.
     await db.query('BEGIN');

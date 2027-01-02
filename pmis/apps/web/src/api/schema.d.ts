@@ -13646,7 +13646,7 @@ export interface paths {
         };
         /**
          * Site detail with pipeline, gates and cluster progress
-         * @description Site detail with pipeline, gates and cluster progress
+         * @description Site detail with pipeline, gates and cluster progress. FEAT-02: ?view=interventions instead returns the site interventions with the Settings cap per discipline (items, open count, on-air count), under the intervention permission/scope checks.
          */
         get: operations["getSite"];
         put?: never;
@@ -13661,6 +13661,10 @@ export interface paths {
          *     permit: `site.custom.near_airport`) follow on the next read of the task's slots.
          *     **Q225 (0.12.10):** a field with `requires_approval` (seed `near_airport`) is refused with the field code `approval_required` (an invalid value is still `invalid`);
          *     propose it with `POST /sites/{site_id}/change-proposals`.
+         *     **FEAT-02 interventions:** a body of `{intervention: {action: 'open', reason, discipline, scenario, planned_start, planned_finish}}` opens an
+         *     independent intervention (one open per discipline by default, configurable in Settings; 422 when the discipline cap is reached or the
+         *     scenario/discipline is not enabled), and `{intervention: {action: 'transition', id, status, reason}}` moves one to
+         *     planned/open/on_air/handed_over/closed/cancelled (closed rows are immutable). No If-Match on the intervention form.
          */
         patch: operations["updateSite"];
         trace?: never;
@@ -58054,41 +58058,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/sites/{id}/interventions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FEAT-02 interventions of a site with the Settings cap per discipline */
-        get: operations["listSiteInterventions"];
-        put?: never;
-        /** FEAT-02 open an independent intervention; one open per discipline by default, configurable in Settings */
-        post: operations["openSiteIntervention"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sites/{id}/interventions/{intervention_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** FEAT-02 move an intervention to planned/open/on_air/handed_over/closed/cancelled; closed rows are immutable */
-        patch: operations["transitionSiteIntervention"];
         trace?: never;
     };
 }
@@ -113039,7 +113008,9 @@ export interface operations {
     };
     getSite: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "interventions";
+            };
             header?: never;
             path: {
                 site_id: components["parameters"]["SiteId"];
@@ -189652,88 +189623,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    listSiteInterventions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Interventions, open count and on-air count. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation failed or the transition is not allowed in the current state. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    openSiteIntervention: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Opened intervention with its own seq_no and dates. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Discipline cap reached or scenario/discipline not enabled in Settings. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    transitionSiteIntervention: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                intervention_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Intervention after transition. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation failed or the transition is not allowed in the current state. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
 }

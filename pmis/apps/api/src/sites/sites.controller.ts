@@ -34,7 +34,13 @@ export class SitesController {
   }
 
   @Get(':id')
-  async get(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+  async get(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    // FEAT-02: ?view=interventions reads the site's interventions (with the
+    // Settings cap) on this existing door; permission/scope checks are the
+    // intervention door's own (sites view in the site region/project).
+    if (query.view === 'interventions') {
+      return this.sites.interventions(auth, id) as Promise<Record<string, unknown>>;
+    }
     const site = await this.sites.get(auth, id);
     res.setHeader('ETag', etagHeader(site.version as number));
     return site;
@@ -45,6 +51,12 @@ export class SitesController {
   async update(
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
   ): Promise<Record<string, unknown>> {
+    // FEAT-02: {intervention: {action: 'open'|'transition', ...}} opens or
+    // moves an intervention on this existing door (no If-Match: the
+    // intervention rows carry their own state, not the site version).
+    if (typeof body === 'object' && body !== null && 'intervention' in body) {
+      return this.sites.interventionPatch(auth, id, body) as Promise<Record<string, unknown>>;
+    }
     const site = await this.sites.update(auth, id, ifMatch, body);
     res.setHeader('ETag', etagHeader(site.version as number));
     return site;
@@ -87,21 +99,5 @@ export class SitesController {
     return this.sites.tasks(auth, id, query);
   }
 
-  // FEAT-02 site interventions (V14-02: sites view/edit in the site region/project scope)
-  @Get(':id/interventions')
-  interventions(@Auth() auth: AuthContext, @Param('id') id: string) {
-    return this.sites.interventions(auth, id);
-  }
-  @Post(':id/interventions') @HttpCode(201)
-  interventionOpen(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.sites.interventionOpen(auth, id, body);
-  }
-  // A status move is a PATCH on the intervention resource itself, nested
-  // under its site (status + reason in the body).
-  @Patch(':id/interventions/:interventionId') @HttpCode(200)
-  interventionTransition(@Auth() auth: AuthContext, @Param('id') id: string,
-    @Param('interventionId') interventionId: string, @Body() body: unknown) {
-    return this.sites.interventionTransition(auth, id, interventionId, body);
-  }
 
 }

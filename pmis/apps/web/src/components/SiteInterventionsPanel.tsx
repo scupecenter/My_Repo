@@ -20,18 +20,18 @@ export function SiteInterventionsPanel() {
   const sites = useQuery({ queryKey: ['feat02Sites'], retry: false,
     queryFn: () => api.get<{ items: SiteRow[] }>('/sites?limit=50') });
   const list = useQuery({ queryKey: ['feat02Interventions', siteId], retry: false, enabled: !!siteId,
-    queryFn: () => api.get<{ items: Intervention[]; open_count: number }>(`/sites/${siteId}/interventions`) });
+    queryFn: () => api.get<{ items: Intervention[]; open_count: number }>(`/sites/${siteId}?view=interventions`) });
   const open = useMutation({
-    mutationFn: () => api.post(`/sites/${siteId}/interventions`, { body: {
-      reason, discipline, scenario,
+    mutationFn: () => api.patch(`/sites/${siteId}`, { body: { intervention: {
+      action: 'open', reason, discipline, scenario,
       planned_start: new Date().toISOString().slice(0, 10),
       planned_finish: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
-    } }),
+    } } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat02Interventions', siteId] }),
   });
   const transition = useMutation({
     mutationFn: (v: { id: string; status: string }) =>
-      api.patch(`/sites/${siteId}/interventions/${v.id}`, { body: { reason: reason || 'Intervention update', status: v.status } }),
+      api.patch(`/sites/${siteId}`, { body: { intervention: { action: 'transition', id: v.id, reason: reason || 'Intervention update', status: v.status } } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat02Interventions', siteId] }),
   });
   return (

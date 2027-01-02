@@ -1023,6 +1023,24 @@ export class SitesService {
     return { ...j, effective_max_open: effectiveMaxOpen(j.settings),
       next_seq: nextSeq(j.items.map((i) => i.seq_no)), open_statuses: [...OPEN_STATUSES] };
   }
+  /** FEAT-02 write door on PATCH /sites/:id: {intervention: {action:
+   *  'open', reason, discipline, scenario, planned_start, planned_finish,
+   *  ...}} opens; {intervention: {action: 'transition', id, status,
+   *  reason}} moves one. Both delegate to the doors below unchanged, so
+   *  permission, scope and Settings-cap checks are identical. */
+  async interventionPatch(auth: AuthContext, siteId: string, raw: unknown) {
+    const b = parse(z.object({
+      intervention: z.object({ action: z.enum(['open', 'transition']) }).passthrough(),
+    }).strict(), raw);
+    const { action, ...rest } = b.intervention as { action: string; id?: unknown };
+    if (action === 'open') return this.interventionOpen(auth, siteId, rest);
+    const { id, ...move } = rest;
+    if (typeof id !== 'string') {
+      throw problems.validation([{ path: '/intervention/id', code: 'required',
+        message: 'The intervention id is required for a transition.' }]);
+    }
+    return this.interventionTransition(auth, siteId, id, move);
+  }
   async interventionOpen(auth: AuthContext, siteId: string, raw: unknown) {
     const b = parse(z.object({
       reason: z.string().trim().min(3).max(1000),
