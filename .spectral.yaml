@@ -1,0 +1,6 @@
+extends: spectral:oas
+rules:
+  operation-description: warn
+  operation-tags: warn
+  info-contact: warn
+  oas3-unused-component: warn
