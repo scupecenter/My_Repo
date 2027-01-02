@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -20011,10 +20010,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [reason]
+              required: [reason, confirm_code]
               additionalProperties: false
               properties:
                 reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm_code: { type: string, description: 'The document code typed exactly, when required by delete settings.' }
       responses:
         '200':
           description: Reverted.
@@ -25620,7 +25620,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25631,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25648,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25665,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25682,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25719,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25736,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25755,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25772,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25791,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25810,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25827,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25846,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25865,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25882,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25899,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25916,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25929,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28958,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45723,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73629,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76632,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76694,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76704,102 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /document-library/delete-settings:
+    get:
+      tags: [document-library]
+      operationId: getDocumentLibraryDeleteSettings
+      summary: Final-delete safeguards and settings
+      responses:
+        '200': { description: Settings., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [document-library]
+      operationId: saveDocumentLibraryDeleteSettings
+      summary: Save final-delete safeguards and settings (audited, reason, If-Match)
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Settings., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /document-library/{doc_type_id}/delete-impact:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    get:
+      tags: [document-library]
+      operationId: getDocumentLibraryDeleteImpact
+      summary: Counts that block or allow final delete
+      responses:
+        '200': { description: Impact., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/file-protection:
+    get:
+      tags: [settings]
+      operationId: getFileProtectionSettings
+      summary: File protection settings (sanitising + quarantine), merged over the safest defaults
+      description: Migration 12241. `admin.settings` view. Settings > Security > File protection.
+      responses:
+        '200':
+          description: The settings and their version (ETag).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sanitize, quarantine, version]
+                properties:
+                  sanitize: { type: object, additionalProperties: true }
+                  quarantine: { type: object, additionalProperties: true }
+                  version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putFileProtectionSettings
+      summary: Save file protection settings (admin.settings, reason, If-Match, audited)
+      description: Migration 12241. `admin.settings` edit; every key, range and enum is validated by the database door and the save is audited.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                sanitize: { type: object, additionalProperties: true }
+                quarantine: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The saved settings and their new version (ETag).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sanitize: { type: object, additionalProperties: true }
+                  quarantine: { type: object, additionalProperties: true }
+                  version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
 components:
   securitySchemes:
     cookieAuth:
@@ -99512,6 +99584,8 @@ components:
         target: { type: string, enum: [task, qc, register] }
         ref: { type: string, description: 'Task code, snag type code or register key.' }
         record_type: { type: [string, 'null'], description: 'Register placements only: one record type of the register (for example ncr of Quality); null = every record of the register.' }
+        level: { type: [integer, 'null'], minimum: 1, maximum: 3, description: 'Task placements only: workflow level 1 entry, 2 review, 3 approve; null = all levels.' }
+        point: { type: [string, 'null'], enum: [entry, submit, review, approve, close, null], description: 'Task placements only: point inside the task; null = any point.' }
     FormKind:
       type: string
       enum: [dn, rn, pac, fac, snag_list]

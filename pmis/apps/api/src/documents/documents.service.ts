@@ -13,7 +13,9 @@ import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TaskViewService, UserRefDto } from './task-view.service';
+import { userRefs, type UserRefDto } from '../common/user-refs';
 import { readExifDate } from './exif';
+import { SanitizeError, fileSanitizeSettings, sanitizeFile } from './file-sanitize';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
 import { formatAllowed, sniff } from './sniff';
@@ -209,7 +211,6 @@ export class DocumentsService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
-    private readonly view: TaskViewService,
     private readonly storage: StorageService,
     private readonly geo: GeoService,
   ) {}
@@ -349,7 +350,7 @@ export class DocumentsService {
       WHERE ${where} ORDER BY dt.code, ds.candidate_label NULLS FIRST, ds.id`);
     if (slots.length === 0) return [];
     const files = await this.fileRows(slots.map((s) => s.id));
-    const refs = await this.view.userRefs([...new Set(files.map((f) => f.uploaded_by))]);
+    const refs = await userRefs(this.db.tx, [...new Set(files.map((f) => f.uploaded_by))]);
     const can = owner.can_upload;
     const twins = new Map((await this.db.tx.$queryRaw<{ slot_id: string; twin: Record<string, unknown> | null }[]>(Prisma.sql`
       SELECT slot_id::text AS slot_id, twin FROM doc_slot_twins(${slots.map((x) => x.id)}::uuid[])`)).map((t) => [t.slot_id, t.twin]));
@@ -767,14 +768,32 @@ export class DocumentsService {
       stampMeta = { ...trusted, burned_in: usable };
     }
     const sha256 = createHash('sha256').update(bytes).digest('hex');
+    // File protection item 6: EXIF/GPS strip + re-encode and PDF/OOXML CDR in an isolated worker, before any
+    // byte is stored. Capture date (above) and the geotag (below) are read from the ORIGINAL bytes and kept
+    // as database metadata; the stored bytes carry no EXIF, no GPS and no active content.
+    const sanitizeCfg = await this.sanitizeSettings();
+    let stored: Buffer;
+    let sanitizeActions: string[] = ['unchanged'];
+    try {
+      const clean = await sanitizeFile(file.buffer, sn.ext, sanitizeCfg);
+      stored = clean.bytes;
+      sanitizeActions = clean.actions;
+    } catch (e) {
+      if (e instanceof SanitizeError) throw new ProblemException(422, 'file_rejected', { detail: e.message, extra: { reason: e.code }, errors: [{ path: '/file', code: e.code, message: e.message }] });
+      throw e;
+    }
+    if (stored.length > limit) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than the ${slot.max_size_mb} MB this document allows.`, extra: { max_size_mb: slot.max_size_mb } });
+    const sha256 = createHash('sha256').update(stored).digest('hex');
     const key = newObjectKey('docs');
     const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
     await this.storage.store.put(key, bytes);
+    await this.storage.store.put(key, stored);
     let fileId: string;
     try {
       const meta = {
         storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: sn.mime, ext: sn.ext,
         size_bytes: bytes.length, sha256, stamp: stampMeta, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
+        size_bytes: stored.length, sha256, sanitize_actions: sanitizeActions, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
       };
       fileId = await this.call(async () => {
@@ -787,6 +806,7 @@ export class DocumentsService {
     }
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)
     if (sn.image) await this.geo.record('document_file', fileId, bytes, sn.mime);
+    if (sn.image && fileSanitizeSettings(sanitizeCfg).keep_geo_in_db) await this.geo.record('document_file', fileId, file.buffer, sn.mime);
     // 0555: the uploader may mark this version as the signed and the stamped copy (form fields signed and stamped)
     const flag = (v: unknown) => v === true || v === 'true' || v === '1';
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {
@@ -796,6 +816,16 @@ export class DocumentsService {
     const dto = after?.files.find((f) => f.id === fileId);
     if (!dto) throw problems.notFound();
     return dto;
+  }
+
+  /** The files.sanitize settings (migration 12241); safe defaults when the door is not there yet. */
+  private async sanitizeSettings(): Promise<unknown> {
+    try {
+      const r = await this.db.tx.$queryRaw<{ j: { sanitize?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`);
+      return r[0]?.j?.sanitize ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private async photoRules(slotId: string): Promise<{ formats: string[] | null; maxMb: number | null }> {
@@ -1012,7 +1042,7 @@ export class DocumentsService {
       ${DocumentsService.LIST_FROM}
       WHERE ${Prisma.join(conds, ' AND ')} ORDER BY f.uploaded_at DESC, f.id DESC LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
-    const refs = await this.view.userRefs([...new Set(page.map((r) => r.uploaded_by))]);
+    const refs = await userRefs(this.db.tx, [...new Set(page.map((r) => r.uploaded_by))]);
     const last = page[page.length - 1];
     return {
       items: page.map((r) => ({

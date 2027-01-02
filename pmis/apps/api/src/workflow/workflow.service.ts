@@ -21,6 +21,8 @@ import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
 import { DbDoorService } from '../platform/db-door';
+import { TaskViewService } from './task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 
 export type TransitionAction = 'submit' | 'review' | 'approve';
 

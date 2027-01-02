@@ -12,6 +12,8 @@ import { ProblemException } from '../common/problem';
 import { DoorService } from '../platform/db-door';
 import { DbService } from '../db/db.service';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
+import { TaskViewService } from '../workflow/task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 import { DocumentsService } from '../documents/documents.service';
 import { ImportJobsService } from './import-jobs.service';
 import { LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';

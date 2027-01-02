@@ -13,10 +13,11 @@
           application/json:
             schema:
               type: object
-              required: [reason]
+              required: [reason, confirm_code]
               additionalProperties: false
               properties:
                 reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm_code: { type: string, description: 'The document code typed exactly, when required by delete settings.' }
       responses:
         '200':
           description: Reverted.

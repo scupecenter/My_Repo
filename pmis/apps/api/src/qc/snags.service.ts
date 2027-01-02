@@ -1,6 +1,8 @@
 import { GeoService } from '../documents/geo.service';
 import { readMediaGeo } from '../documents/geo';
 import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
+import { GeoService } from '../media/geo.service';
+import { readMediaGeo } from '../common/geo';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -18,6 +20,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { sniff } from '../documents/sniff';
+import { SanitizeError, fileSanitizeSettings, sanitizeFile } from '../documents/file-sanitize';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../documents/task-view.service';
 
@@ -543,11 +546,24 @@ export class SnagsService {
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
+    // File protection item 6: strip EXIF/GPS and re-encode in an isolated worker before storage. The EXIF
+    // date and the GPS point above/below are read from the ORIGINAL bytes into database metadata only.
+    const sanitizeCfg = await this.db.tx.$queryRaw<{ j: { sanitize?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err) => { console.warn('snags.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return []; });
+    let stored: Buffer;
+    try {
+      stored = (await sanitizeFile(file.buffer, ext, sanitizeCfg[0]?.j?.sanitize ?? null)).bytes;
+    } catch (e) {
+      if (e instanceof SanitizeError) return reject(e.code, e.message);
+      throw e;
+    }
+    const sha256 = createHash('sha256').update(stored).digest('hex');
     const key = newObjectKey('docs');
     await this.storage.store.put(key, bytes);
+    await this.storage.store.put(key, stored);
     try {
       const meta = {
         storage_key: key, mime_type: sn.mime, ext, size_bytes: bytes.length, stamp: stampMeta, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
+        storage_key: key, mime_type: sn.mime, ext, size_bytes: stored.length, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
         in_app_camera: body?.in_app_camera === 'true' || body?.in_app_camera === true, device_lat: num(body?.device_lat), device_lon: num(body?.device_lon),
       };
       // MB-03: the point of the photo is the device point of the in-app camera, else the GPS point inside the file; the database writes the distance to the site and the geofence result
@@ -558,6 +574,7 @@ export class SnagsService {
       const pid = await this.call<string>(auth, Prisma.sql`SELECT qc_attach_photo(${id}::uuid, ${JSON.stringify(meta)}::jsonb)::text AS r`);
       // Media geotag (0477): the point of the file, else the device point of the in-app camera (never fails the upload)
       if (sn.image) await this.geo.record('snag_photo', pid, bytes, sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
+      if (sn.image && fileSanitizeSettings(sanitizeCfg[0]?.j?.sanitize ?? null).keep_geo_in_db) await this.geo.record('snag_photo', pid, file.buffer, sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
       const after = await this.get(auth, id);
       const photo = (after.photos as { id: string }[]).find((p) => p.id === pid);
       if (!photo) throw problems.notFound();

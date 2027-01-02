@@ -7,6 +7,8 @@ import { isCalendarDate, oneParam } from '../common/query';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
+import { TaskViewService } from '../workflow/task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 
 const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
 const dateSchema = z.string().refine(isCalendarDate, 'not a calendar date');

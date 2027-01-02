@@ -1,5 +1,5 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors, Patch } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors, Patch, Put } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
@@ -168,6 +168,14 @@ export class LibraryController {
     return r.body;
   }
 
+  @Get('delete-settings')
+  deleteSettings() { return this.lib.deleteSettings(); }
+
+  @Put('delete-settings')
+  saveDeleteSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.lib.saveDeleteSettings(auth, ifMatch, body);
+  }
+
   @Get(':id')
   async get(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const r = await this.lib.get(auth, id);
@@ -186,6 +194,15 @@ export class LibraryController {
   @HttpCode(200)
   publish(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
     return this.lib.publish(auth, id, ifMatch, body);
+  }
+
+  @Get(':id/delete-impact')
+  deleteImpact(@Auth() auth: AuthContext, @Param('id') id: string) { return this.lib.deleteImpact(auth, id); }
+
+  @Post(':id/delete')
+  @HttpCode(200)
+  finalDelete(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.lib.finalDelete(auth, id, ifMatch, body);
   }
 
   @Get(':id/versions')

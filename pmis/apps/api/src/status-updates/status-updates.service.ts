@@ -8,6 +8,8 @@ import { isCalendarDate, oneParam } from '../common/query';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
+import { TaskViewService } from '../workflow/task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 
 const health = z.enum(['on_track', 'at_risk', 'off_track']);
 const postSchema = z

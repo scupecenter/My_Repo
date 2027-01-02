@@ -9,6 +9,8 @@ import { DocumentSlotDto, DocumentsService } from '../documents/documents.servic
 import { blockingPhotoGaps, photoGapLabels } from '../documents/photo-send-gate';
 import { OverrideDto, OverrideJson, overrideDtos } from './override-dto';
 import { LevelCode, TaskRow, TaskSummaryDto, TaskViewService, UserRefDto, levelCode, taskSelect } from '../documents/task-view.service';
+import { LevelCode, TaskRow, TaskSummaryDto, TaskViewService, levelCode, taskSelect } from './task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 
 export interface AllowedActionDto {
   action: string;

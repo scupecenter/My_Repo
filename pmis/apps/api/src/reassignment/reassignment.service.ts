@@ -10,6 +10,8 @@ import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TaskSummaryDto, TaskViewService, UserRefDto, accountStatus, taskSelect } from '../documents/task-view.service';
+import { TaskSummaryDto, TaskViewService, accountStatus, taskSelect } from '../workflow/task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 import { AbsenceDto, AbsenceRow, AbsencesService } from './absences.service';
 
 const CAUSES = ['holder_deactivated', 'absent', 'idle'] as const;

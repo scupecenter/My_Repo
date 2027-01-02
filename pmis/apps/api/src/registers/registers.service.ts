@@ -39,6 +39,9 @@ import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCod
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
 import { DbDoorService } from '../platform/db-door';
 
+import { MatrixAssigneeDto, TaskViewService, accountStatus, levelCode } from '../workflow/task-view.service';
+import { callDbFunction } from '../common/db-call';
+import type { UserRefDto } from '../common/user-refs';
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
@@ -1237,6 +1240,7 @@ export class RegistersService {
       path: `/data/${r.code}`, code: 'not_applicable',
       message: `Field ${r.code} belongs to record type(s) ${r.applies_to_types.join(', ')}, not ${recordType}.`,
     })));
+    return callDbFunction<T>(this.db, auth, sql);
   }
 
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
