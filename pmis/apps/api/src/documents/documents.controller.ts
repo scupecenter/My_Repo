@@ -129,8 +129,8 @@ export class DocumentsController {
 
   @ExportAction({ category: 'uploaded_files' })
   @Get('files/:id/download')
-  async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    const r = await this.docs.download(auth, id);
+  async download(@Auth() auth: AuthContext, @Param('id') id: string, @Query('variant') variant: string | undefined, @Res({ passthrough: true }) res: Response) {
+    const r = await this.docs.download(auth, id, variant);
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
     return r.file;
   }

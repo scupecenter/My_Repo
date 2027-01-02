@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { appendDevice } from '@/lib/deviceFix';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 import type { SiteDetail } from './types';
@@ -67,6 +68,7 @@ export function useSnagPhoto(siteId: string) {
     mutationFn: ({ snag, file, shot_type }) => {
       const f = new FormData();
       f.append('file', file);
+      appendDevice(f, file);
       if (shot_type) f.append('shot_type', shot_type);
       return api.post(`/snags/${snag.id}/photos`, { body: f });
     },

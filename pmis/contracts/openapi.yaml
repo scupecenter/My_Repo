@@ -5540,6 +5540,11 @@ paths:
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
                 replaces_file_group_id: { type: string, format: uuid, description: 'Set to upload a new version of an existing file.' }
+                in_app_camera: { type: boolean, description: 'N-132: the photo was taken with the camera of the app. A slot whose type has photo_rules.camera_only refuses a photo without it (422 file_rejected, reason camera_only).' }
+                device_lat: { type: number, description: 'N-132: latitude of the phone when the photo was taken.' }
+                device_lon: { type: number, description: 'N-132: longitude of the phone when the photo was taken.' }
+                device_accuracy_m: { type: number, description: 'N-132: the accuracy the phone reported for that point, in metres.' }
+                captured_at: { type: string, format: date-time, description: 'N-132: when the phone took the photo (printed on the stamp when it is on).' }
       responses:
         '201':
           description: Stored.
@@ -5923,6 +5928,11 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: variant
+          in: query
+          required: false
+          description: 'N-132 (0.15.2570): `stamped` returns the stamped copy of a photo (404 when it has none). Without it the original is returned, unchanged.'
+          schema: { type: string, enum: [stamped] }
       responses:
         '200':
           description: The file, named `SITE_TASK_DOC_APPROVEDDATE.ext` (ADR 0008 §3).
@@ -13593,6 +13603,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MediaGeoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /media/stamp/settings:
+    get:
+      tags: [media]
+      operationId: getMediaStampSettings
+      summary: The photo stamp settings (0.15.2570)
+      description: Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. Off by default.
+      x-db-path: media_stamp_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaStampSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [media]
+      operationId: setMediaStampSettings
+      summary: Set the photo stamp settings (reason, step-up, If-Match, audited) (0.15.2570)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_stamp_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_media_stamp
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaStampSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaStampSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -24037,6 +24091,8 @@ paths:
                 device_lat: {type: number}
                 device_lon: {type: number}
                 in_app_camera: {type: boolean}
+                device_accuracy_m: {type: number}
+                captured_at: {type: string, format: date-time}
       responses:
         '201':
           description: Stored.
@@ -31874,6 +31930,8 @@ components:
       type: object
       required: [id, file_group_id, version, is_current, original_name, download_name, size_bytes, uploaded_at]
       properties:
+        photo_stamped: { type: boolean, description: 'N-132: a stamped copy exists; GET /files/{file_id}/download?variant=stamped returns it.' }
+        outside_radius: { type: boolean, description: 'N-132: taken outside the site radius (photo stamp setting).' }
         capture_date: { type: [string, 'null'], format: date-time, description: 'Photos: the EXIF capture date; null when the file has none.' }
         unknown_capture_date: { type: boolean, description: 'A photo without an EXIF date: accepted and flagged for the reviewer.' }
         qc_status: { type: string, enum: [pending, accepted, rejected], description: 'Q-02: the decision on this photo.' }
@@ -37994,6 +38052,31 @@ components:
         panorama_min_ratio: { type: number }
         panorama_min_width_px: { type: integer }
         drone_makes: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    MediaStampSettingsInput:
+      type: object
+      required: [enabled, corner, lines, radius_m, outside_radius, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        corner: { type: string, enum: [top_left, top_right, bottom_left, bottom_right] }
+        lines: { type: array, maxItems: 4, uniqueItems: true, items: { type: string, enum: [site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
+        radius_m: { type: integer, minimum: 50, maximum: 100000 }
+        outside_radius: { type: string, enum: [warn, block] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    MediaStampSettings:
+      type: object
+      description: '0.15.2570. Setting `media.photo_stamp` (migration 2570).'
+      required: [enabled, corner, lines, radius_m, outside_radius, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        corner: { type: string, enum: [top_left, top_right, bottom_left, bottom_right] }
+        lines: { type: array, items: { type: string, enum: [site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
+        radius_m: { type: integer }
+        outside_radius: { type: string, enum: [warn, block] }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [object, 'null'] }
         version: { type: integer }
