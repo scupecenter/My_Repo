@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/collaboration/settings": {
+    "/collaboration/agents": {
         parameters: {
             query?: never;
             header?: never;
@@ -12,19 +12,23 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The collaboration feature switches
-         * @description 0.15.8060. `Cache-Control: no-store`.
+         * The proposal-only agents
+         * @description 0.15.8060. FT-44. `Cache-Control: no-store`.
          */
-        get: operations["getCollaborationSettings"];
+        get: operations["listAgents"];
         put?: never;
-        post?: never;
+        /**
+         * Create a proposal-only agent (admin; refused while the switch is off)
+         * @description 0.15.8060. FT-44. Admin only (403 `action_forbidden` otherwise); enabling is refused while the `autonomous_agents` switch is off. Trigger manual, schedule or event; instructions at most 8000 characters. `reason` 3 to 500 characters. If-Match, 412 on a stale version.
+         */
+        post: operations["createAgent"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/collaboration/settings/{key}": {
+    "/collaboration/agents/{agent_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -33,11 +37,51 @@ export interface paths {
         };
         get?: never;
         /**
-         * Flip a collaboration feature switch (System Admin, reason, audited)
-         * @description 0.15.8060. System Admin (403 `action_forbidden` otherwise). Calls and autonomous_agents default off. `reason` 3 to 500 characters.
+         * Save a proposal-only agent (admin, reason, If-Match)
+         * @description 0.15.8060. FT-44. Admin only. 404 `not_found` for an unknown id. The same body as the create. If-Match, 412 on a stale version.
          */
-        put: operations["saveCollaborationSetting"];
+        put: operations["saveAgent"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/agents/{agent_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a pending proposal of an agent (executes nothing)
+         * @description 0.15.8060. FT-44. 404 `not_found` for an unknown agent. Proposal only: creates a pending proposal for a human decision; executes nothing.
+         */
+        post: operations["createAgentProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/calls/{call_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a recorded call
+         * @description 0.15.8060. FT-40. 404 `not_found` for an unknown call.
+         */
+        post: operations["endCall"];
         delete?: never;
         options?: never;
         head?: never;
@@ -112,6 +156,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/collaboration/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chat channels the caller may see
+         * @description 0.15.8060. FT-37. `Cache-Control: no-store`.
+         */
+        get: operations["listChannels"];
+        put?: never;
+        /**
+         * Create a chat channel (reason, audited)
+         * @description 0.15.8060. FT-37. Name: lowercase letters, digits and dashes. Public or private. `reason` 3 to 500 characters.
+         */
+        post: operations["createChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/channels/{channel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a chat channel (reason, audited)
+         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown id. The same body as the create.
+         */
+        put: operations["saveChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/channels/{channel_id}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a call for a channel (409 while the calls switch is off)
+         * @description 0.15.8060. FT-40. 409 `conflict` while the calls switch is off. The API never contacts a provider: it records the provider name and an optional https join URL. `reason` 3 to 500 characters.
+         */
+        post: operations["startChannelCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/channels/{channel_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a chat channel
+         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown id.
+         */
+        post: operations["joinChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/channels/{channel_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The messages of a chat channel
+         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown channel. `Cache-Control: no-store`.
+         */
+        get: operations["listChannelMessages"];
+        put?: never;
+        /**
+         * Post a message to a chat channel
+         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown channel. Body 1 to 4000 characters, optional `parent_id` for a thread.
+         */
+        post: operations["postChannelMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collaboration/gallery": {
         parameters: {
             query?: never;
@@ -176,31 +328,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/collaboration/channels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The chat channels the caller may see
-         * @description 0.15.8060. FT-37. `Cache-Control: no-store`.
-         */
-        get: operations["listChannels"];
-        put?: never;
-        /**
-         * Create a chat channel (reason, audited)
-         * @description 0.15.8060. FT-37. Name: lowercase letters, digits and dashes. Public or private. `reason` 3 to 500 characters.
-         */
-        post: operations["createChannel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/channels/{channel_id}": {
+    "/collaboration/proposals/{proposal_id}/decide": {
         parameters: {
             query?: never;
             header?: never;
@@ -208,11 +336,31 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Save a chat channel (reason, audited)
-         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown id. The same body as the create.
+         * Approve or reject a proposal (admin; records the decision, executes nothing)
+         * @description 0.15.8060. FT-44. Admin decision (403 `action_forbidden` otherwise). 404 `not_found` for an unknown proposal. The approval records the decision and executes nothing - there is no execution door. `reason` 3 to 500 characters.
          */
-        put: operations["saveChannel"];
+        post: operations["decideAgentProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The collaboration feature switches
+         * @description 0.15.8060. `Cache-Control: no-store`.
+         */
+        get: operations["getCollaborationSettings"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -220,7 +368,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/collaboration/channels/{channel_id}/join": {
+    "/collaboration/settings/{key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -228,76 +376,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
-         * Join a chat channel
-         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown id.
+         * Flip a collaboration feature switch (System Admin, reason, audited)
+         * @description 0.15.8060. System Admin (403 `action_forbidden` otherwise). Calls and autonomous_agents default off. `reason` 3 to 500 characters.
          */
-        post: operations["joinChannel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/channels/{channel_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The messages of a chat channel
-         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown channel. `Cache-Control: no-store`.
-         */
-        get: operations["listChannelMessages"];
-        put?: never;
-        /**
-         * Post a message to a chat channel
-         * @description 0.15.8060. FT-37. 404 `not_found` for an unknown channel. Body 1 to 4000 characters, optional `parent_id` for a thread.
-         */
-        post: operations["postChannelMessage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/channels/{channel_id}/calls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record a call for a channel (409 while the calls switch is off)
-         * @description 0.15.8060. FT-40. 409 `conflict` while the calls switch is off. The API never contacts a provider: it records the provider name and an optional https join URL. `reason` 3 to 500 characters.
-         */
-        post: operations["startChannelCall"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/calls/{call_id}/end": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * End a recorded call
-         * @description 0.15.8060. FT-40. 404 `not_found` for an unknown call.
-         */
-        post: operations["endCall"];
+        put: operations["saveCollaborationSetting"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -342,90 +426,6 @@ export interface paths {
          * @description 0.15.8060. FT-41. 404 `not_found` for an unknown id. `resolved` plus `reason` (3 to 500 characters).
          */
         post: operations["resolveVideoComment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/agents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The proposal-only agents
-         * @description 0.15.8060. FT-44. `Cache-Control: no-store`.
-         */
-        get: operations["listAgents"];
-        put?: never;
-        /**
-         * Create a proposal-only agent (admin; refused while the switch is off)
-         * @description 0.15.8060. FT-44. Admin only (403 `action_forbidden` otherwise); enabling is refused while the `autonomous_agents` switch is off. Trigger manual, schedule or event; instructions at most 8000 characters. `reason` 3 to 500 characters. If-Match, 412 on a stale version.
-         */
-        post: operations["createAgent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/agents/{agent_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save a proposal-only agent (admin, reason, If-Match)
-         * @description 0.15.8060. FT-44. Admin only. 404 `not_found` for an unknown id. The same body as the create. If-Match, 412 on a stale version.
-         */
-        put: operations["saveAgent"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/agents/{agent_id}/proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create a pending proposal of an agent (executes nothing)
-         * @description 0.15.8060. FT-44. 404 `not_found` for an unknown agent. Proposal only: creates a pending proposal for a human decision; executes nothing.
-         */
-        post: operations["createAgentProposal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collaboration/proposals/{proposal_id}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve or reject a proposal (admin; records the decision, executes nothing)
-         * @description 0.15.8060. FT-44. Admin decision (403 `action_forbidden` otherwise). 404 `not_found` for an unknown proposal. The approval records the decision and executes nothing - there is no execution door. `reason` 3 to 500 characters.
-         */
-        post: operations["decideAgentProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6713,7 +6713,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6798,6 +6798,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6808,8 +6848,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (creates an import batch)
-         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+         * Upload the TPL-STAFF template (preview, then apply)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -24660,6 +24700,53 @@ export interface components {
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
         };
+        StaffBulkResult: {
+            /** Format: uuid */
+            bulk_action_id?: string;
+            summary?: {
+                requested?: number;
+                done?: number;
+                skipped?: number;
+                failed?: number;
+            };
+            done?: {
+                employee_id?: string;
+                version?: number;
+                already_inactive?: boolean;
+                sessions_revoked?: number;
+            }[];
+            skipped?: components["schemas"]["StaffBulkIssues"];
+            failed?: components["schemas"]["StaffBulkIssues"];
+        };
+        StaffBulkIssues: {
+            employee_id?: string;
+            code?: string;
+            message?: string;
+        }[];
+        StaffImportResult: {
+            /** Format: uuid */
+            batch_id?: string | null;
+            applied?: boolean;
+            template_id?: string;
+            template_version?: number;
+            summary?: {
+                new?: number;
+                changed?: number;
+                unchanged?: number;
+                error?: number;
+            };
+            rows?: {
+                row_no?: number;
+                employee_id?: string;
+                /** @enum {string} */
+                action?: "new" | "changed" | "unchanged" | "error";
+                errors?: {
+                    field?: string;
+                    code?: string;
+                    message?: string;
+                }[];
+            }[];
+        };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
@@ -32321,7 +32408,7 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
-            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp. */
             stamp?: {
                 [key: string]: unknown;
             } | null;
@@ -35812,7 +35899,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getCollaborationSettings: {
+    listAgents: {
         parameters: {
             query?: never;
             header?: never;
@@ -35835,23 +35922,144 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    saveCollaborationSetting: {
+    createAgent: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    description?: string;
+                    /** @enum {string} */
+                    trigger_kind?: "manual" | "schedule" | "event";
+                    schedule?: string;
+                    instructions?: string;
+                    enabled?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveAgent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path: {
-                key: string;
+                agent_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    enabled: boolean;
-                    config?: {
+                    name: string;
+                    description?: string;
+                    /** @enum {string} */
+                    trigger_kind?: "manual" | "schedule" | "event";
+                    schedule?: string;
+                    instructions?: string;
+                    enabled?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
                         [key: string]: unknown;
                     };
-                    reason: string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createAgentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    action?: {
+                        [key: string]: unknown;
+                    };
+                    rationale?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    endCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
                 };
             };
         };
@@ -36057,6 +36265,230 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    topic?: string;
+                    /** @enum {string} */
+                    visibility?: "public" | "private";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    topic?: string;
+                    /** @enum {string} */
+                    visibility?: "public" | "private";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startChannelCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: string;
+                    join_url?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    joinChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joined. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listChannelMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postChannelMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                    /** Format: uuid */
+                    parent_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listGallery: {
         parameters: {
             query?: never;
@@ -36187,7 +36619,43 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listChannels: {
+    decideAgentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approved" | "rejected";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCollaborationSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -36210,220 +36678,23 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    createChannel: {
+    saveCollaborationSetting: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                key: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    name: string;
-                    topic?: string;
-                    /** @enum {string} */
-                    visibility?: "public" | "private";
+                    enabled: boolean;
+                    config?: {
+                        [key: string]: unknown;
+                    };
                     reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveChannel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    topic?: string;
-                    /** @enum {string} */
-                    visibility?: "public" | "private";
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    joinChannel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Joined. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    listChannelMessages: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The messages. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    postChannelMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    body: string;
-                    /** Format: uuid */
-                    parent_id?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    startChannelCall: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    provider: string;
-                    join_url?: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Recorded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    endCall: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                call_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
                 };
             };
         };
@@ -36522,190 +36793,6 @@ export interface operations {
             content: {
                 "application/json": {
                     resolved: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listAgents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    createAgent: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    description?: string;
-                    /** @enum {string} */
-                    trigger_kind?: "manual" | "schedule" | "event";
-                    schedule?: string;
-                    instructions?: string;
-                    enabled?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveAgent: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    description?: string;
-                    /** @enum {string} */
-                    trigger_kind?: "manual" | "schedule" | "event";
-                    schedule?: string;
-                    instructions?: string;
-                    enabled?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createAgentProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    title: string;
-                    action?: {
-                        [key: string]: unknown;
-                    };
-                    rationale?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    decideAgentProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    decision: "approved" | "rejected";
                     reason: string;
                 };
             };
@@ -47775,12 +47862,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    bulkDeactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    employee_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, skipped and failed rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadStaffTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The TPL-STAFF workbook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -47789,22 +47927,23 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /**
+                     * @default preview
+                     * @enum {string}
+                     */
+                    mode?: "preview" | "apply";
+                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description Batch accepted; parsing runs as a job. */
-            202: {
+            /** @description The preview diff, or the applied batch with its counts. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"] & {
-                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
-                        parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
-                        warnings?: components["schemas"]["UploadWarning"][];
-                    };
+                    "application/json": components["schemas"]["StaffImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
