@@ -131,14 +131,7 @@ export class MeetingCarryService {
     if (!(await this.enabled())) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'Carrying open actions is switched off (Settings > Registers > Meetings).' });
     }
-    try {
-      const r = await this.db.tx.$queryRaw<{ j: { carried: number; skipped: number; previous_entity_id: string | null } }[]>`SELECT meeting_carry_actions(${id}::uuid) AS j`;
-      return r[0]!.j;
-    } catch (e) {
-      if (/permission denied for function meeting_carry_actions/.test((e as Error).message)) {
-        throw new ProblemException(403, 'action_forbidden', { detail: 'Carrying open actions is not available yet: its database permission has not been given.' });
-      }
-      throw e;
-    }
+    const r = await this.db.tx.$queryRaw<{ j: { carried: number; skipped: number; previous_entity_id: string | null } }[]>`SELECT meeting_carry_actions(${id}::uuid) AS j`;
+    return r[0]!.j;
   }
 }

@@ -1,0 +1,12 @@
+{
+  "recDocs": {
+    "global": "A record that is not tied to a site has no document slots.",
+    "error": "The documents of this record could not be loaded.",
+    "missing": "Upload the mandatory documents before you submit: {{list}}",
+    "own": "Documents of this record",
+    "none": "No document is required for this record.",
+    "task_title": "Documents of the linked task",
+    "task_note": "This record is the source of a task; its documents stay on the task:",
+    "open_task": "open the task"
+  }
+}

@@ -4,7 +4,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { layoutsOf, pivotAxes, pivotDrillTree } from '@/components/RegisterViews';
 import type { RegisterDefinition } from '@/api/types';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 /** Pivot table of a register: two fields, a count or a sum, a cell lists its rows. Synthetic mock data only. */
@@ -39,10 +39,10 @@ describe('register pivot table', () => {
     expect(Number(table.getAttribute('data-total'))).toBeGreaterThan(0);
     expect(screen.getByTestId('register-pivot-grand')).toBeInTheDocument();
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-pivot-cols'), 'none');
+    await pickSelect(u, await screen.findByTestId('register-pivot-cols'), 'none');
     expect(where()).toContain('pvc=none');
     expect(screen.queryAllByTestId(/register-pivot-coltotal-/)).toHaveLength(0);
-    await u.selectOptions(screen.getByTestId('register-pivot-cols'), 'scope');
+    await pickSelect(u, screen.getByTestId('register-pivot-cols'), 'scope');
     expect(where()).toContain('pvc=scope');
     const cell = (await screen.findAllByTestId(/^register-pivot-cell-/)).find((c) => c.tagName === 'BUTTON' && !(c as HTMLButtonElement).disabled);
     expect(cell).toBeTruthy();

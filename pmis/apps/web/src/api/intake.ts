@@ -7,13 +7,13 @@ import type { components } from './schema';
  * answers never carry the site, the register, the owner or a record.
  */
 export type IntakeForm = components['schemas']['IntakeForm'];
-export type IntakeFormWithToken = components['schemas']['IntakeFormWithToken'];
+type IntakeFormWithToken = components['schemas']['IntakeFormWithToken'];
 export type IntakeFormCreate = components['schemas']['IntakeFormCreate'];
-export type IntakeFormPatch = components['schemas']['IntakeFormPatch'];
-export type IntakeSubmission = components['schemas']['IntakeSubmission'];
+type IntakeFormPatch = components['schemas']['IntakeFormPatch'];
+type IntakeSubmission = components['schemas']['IntakeSubmission'];
 export type PublicIntakeForm = components['schemas']['PublicIntakeForm'];
-export type PublicIntakeSubmit = components['schemas']['PublicIntakeSubmit'];
-export type IntakeFormList = { sharing_locked: boolean; items: IntakeForm[] };
+type PublicIntakeSubmit = components['schemas']['PublicIntakeSubmit'];
+type IntakeFormList = { sharing_locked: boolean; items: IntakeForm[] };
 
 const K = ['intake-forms'] as const;
 

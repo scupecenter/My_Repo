@@ -24,7 +24,7 @@ export function PostLogin({ onDone }: { onDone: () => void }) {
   }, []);
   useEffect(() => { if (beat && !q.isPending) done.current(); }, [beat, q.isPending]);
   return (
-    <div className="postlogin auth-shell grid min-h-screen place-items-center" data-testid="post-login" data-anim="1">
+    <div className="postlogin auth-shell grid min-h-dvh place-items-center" data-testid="post-login" data-anim="1">
       <div className="auth-enter flex flex-col items-center gap-4 text-center">
         <span className="grid h-16 w-16 place-items-center rounded-2xl bg-accent text-2xl font-bold text-accentInk shadow-lg">G</span>
         <div>

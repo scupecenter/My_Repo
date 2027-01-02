@@ -48,7 +48,7 @@ export const BUNDLE_ENTRIES: readonly BundleEntry[] = [
   { key: 'documents-qc', get: '/settings/documents-qc', put: '/settings/documents-qc', route: '/admin/settings/documents/types', pick: ['new_version_inherit', 'exif_tolerance_hours'] },
 ];
 
-export const BUNDLE_FORMAT = 'sham-settings-bundle';
+const BUNDLE_FORMAT = 'sham-settings-bundle';
 
 export interface BundleFile {
   format: typeof BUNDLE_FORMAT;
@@ -70,7 +70,7 @@ export function buildBundle(values: Record<string, Record<string, unknown>>, now
   return { format: BUNDLE_FORMAT, bundle_version: 1, exported_at: now.toISOString(), settings: values };
 }
 
-export type ParsedBundle = { ok: true; file: BundleFile; unknownKeys: string[] } | { ok: false; error: 'not_json' | 'not_bundle' };
+type ParsedBundle = { ok: true; file: BundleFile; unknownKeys: string[] } | { ok: false; error: 'not_json' | 'not_bundle' };
 
 /** Parses a bundle file text. Unknown setting keys are reported and ignored, never applied. */
 export function parseBundle(text: string): ParsedBundle {

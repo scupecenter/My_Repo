@@ -1,3 +1,3 @@
-## 2026-12-08: اختبار المستودع المتقطع (رقم المستند العشوائي)
-**اختبارات**
-- اختبارا `warehouse-p7` و`warehouse` كانا يولّدان رقم المستند بلاحقة عشوائية من بايتين فقط، فيتكرر الرقم أحيانًا (مفارقة أعياد الميلاد) ويفشل الإنشاء بـ 409. اللاحقة الآن 6 بايتات. تغيير في الاختبارات فقط.
+## 2026-12-08: intermittent warehouse test (random document number)
+**Tests**
+- The `warehouse-p7` and `warehouse` tests generated the document number with a random suffix of only two bytes, so the number sometimes repeated (birthday paradox) and creation failed with 409. The suffix is now 6 bytes. Test-only change.
