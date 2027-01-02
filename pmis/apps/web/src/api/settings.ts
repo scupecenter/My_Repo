@@ -6,6 +6,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
   EmailInSettings, EmailInDrafts,
+  TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, PresenceShare, PresenceSettings, PresenceOnline, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
@@ -1522,21 +1523,15 @@ export const useSetApprovalLimits = () => {
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
-  const qc = useQueryClient();
   return useMutation<WarehouseLots, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-lots', { version, body }), onSettled: () => refresh(qc, 'warehouse-lots', 'wh-lots', 'wh-stock'),
-  });
-};
 
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {
-  const qc = useQueryClient();
   return useMutation<CalendarEngine, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calendar/engine', { version, body }),
     onSettled: () => refresh(qc, 'calendar-engine'),
-  });
-};
 export type { NotificationIntelligenceState };
 
 /** PMI/PRINCE2 communications & engagement (12112): quadrant cadence over the centralized unit. Off by default. */
@@ -1553,9 +1548,20 @@ export interface PmiCommunicationsState {
 }
 export const usePmiCommunications = () => useQuery({ queryKey: ['pmi-communications'], retry: false, queryFn: () => api.get<PmiCommunicationsState>('/settings/pmi-communications') });
 export const useSetPmiCommunications = () => {
-  const qc = useQueryClient();
   return useMutation<PmiCommunicationsState, ApiError, { version: number; reason: string } & Omit<PmiCommunicationsState, 'version' | 'can_edit'>>({
     mutationFn: ({ version, ...body }) => api.put('/settings/pmi-communications', { version, body }),
     onSettled: () => refresh(qc, 'pmi-communications'),
-  });
-};
+/** 0.15.903 (N-103; migration 0903): opt-in online presence, visible to specified roles only. */
+export const useMyPresenceShare = () => useQuery({ queryKey: ['my-presence-share'], queryFn: () => api.get<PresenceShare>('/me/presence-share') });
+export const useSetMyPresenceShare = () => {
+  return useMutation<PresenceShare, ApiError, { share: boolean }>({
+    mutationFn: (body) => api.put('/me/presence-share', { body }), onSettled: () => refresh(qc, 'my-presence-share', 'presence-online'),
+export const usePresenceSettings = () => useQuery({ queryKey: ['presence-settings'], queryFn: () => api.get<PresenceSettings>('/settings/presence-settings') });
+export const useSetPresenceSettings = () => {
+  return useMutation<PresenceSettings, ApiError, { version: number; enabled: boolean; visible_to_roles: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/presence-settings', { version, body }), onSettled: () => refresh(qc, 'presence-settings'),
+export const usePresenceOnline = (enabled: boolean) => useQuery({
+  queryKey: ['presence-online'],
+  queryFn: () => api.get<PresenceOnline>('/presence/online'),
+  enabled, retry: false,
+});

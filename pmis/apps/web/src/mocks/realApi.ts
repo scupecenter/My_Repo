@@ -931,6 +931,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/build-guard/verify-token'],
   ['get', '/settings/approvals/limits'],
   ['put', '/settings/approvals/limits'],
+  // Contract 0.15.1113: reports to company contacts
+  ['get', '/settings/report-contacts'],
+  ['put', '/settings/report-contacts'],
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/company-contacts/preview'],
+  ['post', '/reports/company-contacts/preview-file'],
+  ['post', '/reports/company-contacts/send'],
+  // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
@@ -1637,6 +1645,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/email-in-settings'],
   ['get', '/settings/email-in-drafts'],
   ['post', '/settings/email-in-drafts/:id/review'],
+  // Contract 0.15.903 (migration 0903; apps/api: security): opt-in shared presence (Profile; Settings, Security, Presence).
+  ['get', '/me/presence-share'],
+  ['put', '/me/presence-share'],
+  ['get', '/settings/presence-settings'],
+  ['put', '/settings/presence-settings'],
+  ['get', '/presence/online'],
+  // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
   ['get', '/settings/api-tokens'],

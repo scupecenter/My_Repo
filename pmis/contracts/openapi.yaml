@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -11157,7 +11156,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25618,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25629,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25646,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25663,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25680,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25717,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25734,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25753,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25770,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25789,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25808,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25825,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25844,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25863,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25880,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25897,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25914,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25927,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28956,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45721,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -57487,7 +57465,6 @@ paths:
                 type: object
         '404':
           description: No such metric.
-
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -73649,7 +73626,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76629,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76691,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76701,261 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /me/presence-share:
+    get:
+      tags: [me]
+      operationId: getMyPresenceShare
+      summary: My shared-presence opt-in (0.15.903)
+      description: |
+        The person's own choice (migration 0903): whether colleagues whose role is listed may see their online/idle status. `enabled` says the door is on at all.
+      x-db-path: me_presence
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [me]
+      operationId: setMyPresenceShare
+      summary: Opt in or out of shared presence (audited) (0.15.903)
+      description: |
+        Only the person themselves (never an admin). Audited `presence_share_update`. Saving the choice already in force answers the state unchanged.
+      x-db-path: me_set_presence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [share]
+              properties:
+                share: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/presence-settings:
+    get:
+      tags: [settings]
+      operationId: getPresenceSettings
+      summary: The shared-presence setting (System Admin only) (0.15.903)
+      description: |
+        The `security.presence` setting (migration 0903). Disabled by default; `visible_to_roles` empty by default.
+      x-db-path: presence_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPresenceSettings
+      summary: Set the shared-presence door and its viewer roles (System Admin, reason, step-up, If-Match, audited) (0.15.903)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Every `visible_to_roles` entry is the code of a role (422 `invalid` otherwise). Saving the setting already in force is
+        409 `invalid_transition`. Audited `presence_settings_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_presence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PresenceSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /presence/online:
+    get:
+      tags: [settings]
+      operationId: getPresenceOnline
+      summary: The opted-in colleagues online now (listed roles only) (0.15.903)
+      description: |
+        The users who opted in and hold a live session, with online/idle status only (no location, no IP, no screen). Empty with `enabled: false`
+        while the door is off; 403 `action_forbidden` for a caller who is neither a System Admin nor holds an active assignment of a listed role.
+        N-103 (migration 0903).
+      x-db-path: presence_online
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceOnline'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/report-contacts:
+    get:
+      tags: [settings]
+      operationId: getReportContactsSetting
+      summary: The setting for reports to company contacts (m166)
+      description: '0.15.1113. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReportContactsSetting
+      summary: Save the setting (System Admin, step-up, reason, If-Match, audited)
+      description: '0.15.1113. Field errors (422 `validation_failed`): `/enabled`, `/reports[/i]` (`unknown_report`, `duplicate`), `unknown_key`. Audited as `report_contacts_update`.'
+      x-step-up: true
+      x-db-path: admin_save_report_contacts
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, reports]
+                properties:
+                  enabled: {type: boolean}
+                  reports: {type: array, maxItems: 20, items: {type: string}}
+                  text_enabled: {type: boolean}
+                  attachments_enabled: {type: boolean}
+                  allowed_types: {type: array, maxItems: 30, items: {type: string}}
+                  allow_upload: {type: boolean}
+                  allow_executables: {type: boolean}
+                  max_attachment_kb: {type: integer, minimum: 100, maximum: 10240}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /reports/company-contacts/options:
+    get:
+      tags: [reports]
+      operationId: listReportContactOptions
+      summary: The contacts of a company that can receive a report (m166)
+      description: '0.15.1113. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.'
+      parameters:
+      - {name: party_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The picker.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/company-contacts/preview:
+    post:
+      tags: [reports]
+      operationId: previewReportToContacts
+      summary: The exact text and addresses a send would use (sends nothing)
+      description: '0.15.1113. 409 `feature_off` while the switch is off; 422 `not_allowed` for a report that is not listed in the setting, `contact_not_allowed` for a contact that is not an active contact of the company with an email.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportContactSend'}
+          multipart/form-data:
+            schema: {type: object, required: [party_id, report, contact_ids], properties: {party_id: {type: string}, report: {type: string}, contact_ids: {type: string, description: 'A JSON list of contact ids.'}, format: {type: string}, file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-contacts/preview-file:
+    post:
+      tags: [reports]
+      operationId: previewReportFileToContacts
+      summary: The PDF a send would attach (sends nothing)
+      description: '0.15.1114. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportContactSend'}
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-contacts/send:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a report to contacts of a company
+      description: |
+        0.15.1113. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
+        One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.1114) one file is attached, checked against the Settings.
+      x-db-path: report_contact_send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/ReportContactSend'}
+              - type: object
+                required: [confirm]
+                properties:
+                  confirm: {type: boolean, enum: [true]}
+          multipart/form-data:
+            schema: {type: object, required: [party_id, report, contact_ids, confirm], properties: {party_id: {type: string}, report: {type: string}, contact_ids: {type: string, description: 'A JSON list of contact ids.'}, format: {type: string}, confirm: {type: string, enum: ['true']}, file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: The result per recipient.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -81927,8 +82155,7 @@ components:
       type: string
       enum:
         - validation_failed
-        - legal_hold
-        - restricted_document
+        - feature_off
         - gone
         - conflict
         - unauthenticated
@@ -81936,18 +82163,14 @@ components:
         - step_up_required
         - pending_assignment
         - module_forbidden
-        - license_module_not_licensed
         - action_forbidden
         - field_read_only
         - not_eligible_holder
         - self_beneficiary
         - delegate_forbidden
         - guest_read_only
-        - external_forbidden
-        - portal_only
         - last_admin
         - not_found
-        - method_not_allowed
         - already_claimed
         - already_assigned
         - invalid_transition
@@ -82000,6 +82223,9 @@ components:
         - procurement_pending
         - permit_missing
         - upload_processing
+        - workflow_invalid
+        - master_impact_unconfirmed
+        - stale_preview
         - invitation_invalid
         - system_field
         - conversion_unconfirmed
@@ -82013,23 +82239,13 @@ components:
         - plan_incomplete
         - archive_required
         - archive_expired
-        - email_in_disabled
-        - email_in_unauthorized
-        - email_in_sender_blocked
-        - email_in_auth_failed
         - cooloff_active
         - storage_not_supported
         - quarantine_unavailable
         - maintenance
-        - sign_in_paused
-        - trial_read_only
-        - trial_expired
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
-        - ask_model_unavailable
-        - service_unavailable
-        - mail_off
     PageEnvelope:
       type: object
       required: [items, page]
@@ -112352,3 +112568,108 @@ components:
         recipe:
           type: array
           items: {type: string}
+    PresenceShare:
+      type: object
+      description: '0.15.903. The own shared-presence choice (migration 0903).'
+      required: [share, enabled]
+      properties:
+        share: { type: boolean, description: 'false until the person opts in.' }
+        enabled: { type: boolean, description: 'Whether shared presence is on at all (security.presence).' }
+    PresenceSettings:
+      type: object
+      description: '0.15.903. The shared-presence setting (`security.presence`, migration 0903).'
+      required: [enabled, visible_to_roles, known_roles, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        visible_to_roles: { type: array, items: { type: string }, description: 'Role codes whose holders see shared presence. Empty by default.' }
+        known_roles: { type: array, items: { type: object, required: [code], properties: { code: { type: string }, name_en: { type: string }, name_ar: { type: string } } }, description: The roles the setting accepts. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    PresenceSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, visible_to_roles]
+          properties:
+            enabled: { type: boolean }
+            visible_to_roles: { type: array, items: { type: string }, maxItems: 200, description: 'Role codes.' }
+    PresenceOnline:
+      type: object
+      description: '0.15.903. The opted-in colleagues online now (migration 0903).'
+      required: [enabled, users]
+      properties:
+        enabled: { type: boolean }
+        users:
+          type: array
+          items:
+            type: object
+            required: [user, status]
+            properties:
+              user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              status: { type: string, enum: [online, idle] }
+    ReportContactsSetting:
+      description: '0.15.1113. The setting `reports.company_contacts`.'
+      type: object
+      required: [enabled, reports, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, file_types, catalogue, version]
+      properties:
+        enabled: {type: boolean}
+        reports: {type: array, items: {type: string}}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        allow_executables: {type: boolean}
+        max_attachment_kb: {type: integer}
+        file_types: {type: object, additionalProperties: {type: string, enum: [document, image, archive, executable]}, description: 'Closed catalogue: extension to group.'}
+        catalogue: {type: array, items: {type: string}, description: 'The report codes that can be allowed.'}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by: {type: object, nullable: true, properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+    ReportContactOptions:
+      type: object
+      required: [enabled, reports, text_enabled, attachments_enabled, allowed_types, allow_upload, pdf_available, max_attachment_kb, contacts]
+      properties:
+        enabled: {type: boolean}
+        reports: {type: array, items: {type: string}}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        pdf_available: {type: boolean}
+        max_attachment_kb: {type: integer}
+        contacts:
+          type: array
+          items:
+            type: object
+            required: [id, name, email, is_primary]
+            properties: {id: {type: string, format: uuid}, name: {type: string}, role: {type: string, nullable: true}, email: {type: string}, is_primary: {type: boolean}}
+    ReportContactSend:
+      type: object
+      required: [party_id, report, contact_ids]
+      properties:
+        party_id: {type: string, format: uuid}
+        report: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+        contact_ids: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}}
+        format: {type: string, enum: [text, pdf, xlsx, upload], default: text}
+    ReportContactPreview:
+      type: object
+      required: [subject, body, format, attachment, recipients]
+      properties:
+        format: {type: string, enum: [text, pdf, xlsx, upload]}
+        attachment: {type: object, nullable: true, required: [filename, size_bytes, source], properties: {filename: {type: string}, size_bytes: {type: integer}, source: {type: string, enum: [generated, upload]}}}
+        subject: {type: string}
+        body: {type: string}
+        recipients: {type: array, items: {type: object, required: [id, name, email], properties: {id: {type: string, format: uuid}, name: {type: string}, email: {type: string}}}}
+    ReportContactSendResult:
+      type: object
+      required: [sent, results]
+      properties:
+        sent: {type: integer}
+        results:
+          type: array
+          items:
+            type: object
+            required: [contact_id, name, email, result]
+            properties: {contact_id: {type: string, format: uuid}, name: {type: string}, email: {type: string}, result: {type: string}, reason: {type: string, nullable: true}}
