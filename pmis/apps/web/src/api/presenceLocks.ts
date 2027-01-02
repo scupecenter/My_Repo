@@ -9,8 +9,8 @@ import type { EditPresenceEditor } from './presence';
  * the list carries the other editors with their fields plus the lock state of the record — the early warning for an editor
  * whose record is being locked while they edit. Presence is display only: it never blocks anyone and never replaces the lock.
  */
-export type PresenceLockState = { locked: boolean; reason: string | null; locked_by: string | null; locked_at: string | null };
-export type LockedRecordPresenceEditor = EditPresenceEditor & { editing_field: string | null };
+type PresenceLockState = { locked: boolean; reason: string | null; locked_by: string | null; locked_at: string | null };
+type LockedRecordPresenceEditor = EditPresenceEditor & { editing_field: string | null };
 
 const KEY = (kind: string, id: string) => ['locked-record-presence', kind, id] as const;
 const LIVE = { headers: { 'X-Sham-Live': '1' } };

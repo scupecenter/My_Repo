@@ -3,7 +3,7 @@ import { api, type ApiError } from './client';
 
 /** Contract 0.15.10461 (migration 10461, C4-5): suggestions mode on a locked record. */
 export type SuggestionKind = 'site' | 'company' | 'task' | 'snag' | 'document';
-export type RecordSuggestion = { id: string; field: string; value: unknown; reason: string; status: 'pending' | 'accepted' | 'rejected' | 'withdrawn' | 'void'; suggested_at: string; suggested_by: string | null; decided_by: string | null; decided_at: string | null; decision_reason: string | null; applied_value: unknown };
+type RecordSuggestion = { id: string; field: string; value: unknown; reason: string; status: 'pending' | 'accepted' | 'rejected' | 'withdrawn' | 'void'; suggested_at: string; suggested_by: string | null; decided_by: string | null; decided_at: string | null; decision_reason: string | null; applied_value: unknown };
 
 export function useRecordSuggestions(kind: SuggestionKind, id: string, enabled = true) {
   return useQuery({
