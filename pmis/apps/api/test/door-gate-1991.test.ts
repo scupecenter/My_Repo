@@ -11,8 +11,8 @@ const ACTOR = 'IF public.app_actor() IS NULL THEN';
 
 describe('door rule gates (PR 1991)', () => {
   it('attendance_payroll (actor) is gated in the database, mirror identical', () => {
-    const s = sqlOf('2270_attendance_payroll.sql');
-    expect(mirrorOf('2270_attendance_payroll')).toBe(s);
+    const s = sqlOf('202701021415_attendance_payroll.sql');
+    expect(mirrorOf('202701021415_attendance_payroll')).toBe(s);
     expect(fn(s, 'attendance_payroll')).toContain(ACTOR);
   });
 });

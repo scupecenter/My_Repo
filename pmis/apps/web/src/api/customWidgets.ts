@@ -6,7 +6,7 @@ import type { components } from "./schema";
 type S = components["schemas"];
 export type CustomWidget = S["CustomWidget"];
 export type CustomWidgets = S["CustomWidgets"];
-export type CustomWidgetValue = S["CustomWidgetValue"];
+type CustomWidgetValue = S["CustomWidgetValue"];
 
 export const useCustomWidgets = () =>
   useQuery({ queryKey: ["customWidgets"], queryFn: () => api.get<CustomWidgets>("/settings/dashboard/custom-widgets") });

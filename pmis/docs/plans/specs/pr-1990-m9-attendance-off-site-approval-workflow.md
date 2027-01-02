@@ -1,4 +1,4 @@
-# M9 Attendance: off-site approval workflow (migration 2260)
+# M9 Attendance: off-site approval workflow (migration 9418)
 
 Spec note for PR #1990, extracted from the diff against its base branch (`feat/m8-attendance-shifts`). It states what the PR contains and adds no scope.
 
@@ -6,11 +6,11 @@ Spec note for PR #1990, extracted from the diff against its base branch (`feat/m
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: M9 Attendance: off-site approval workflow (migration 2260)
+- Title: M9 Attendance: off-site approval workflow (migration 9418)
 - Base branch: `feat/m8-attendance-shifts`
 - Size: 18 files changed, 821 insertions(+), 5 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 2260_attendance_approvals.sql
+- Migration: 9418_attendance_approvals.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -18,9 +18,9 @@ No separate spec document covers this slice; this note is its spec.
 - GET /admin/attendance/approvals (`apps/api/src/attendance/attendance.controller.ts`)
 - POST /admin/attendance/entries/decide-many (`apps/api/src/attendance/attendance.controller.ts`)
 
-## Contract paths added
-- /admin/attendance/approvals
-- /admin/attendance/entries/decide-many
+## Contract paths added or changed
+- /admin/attendance/approvals (status/from/to, queue counts)
+- /admin/attendance/entries/decide-many (added)
 
 ## Schema models added
 - none
@@ -55,7 +55,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/2260_attendance_approvals/migration.sql`
+- `apps/api/prisma/migrations/9418_attendance_approvals/migration.sql`
 - `apps/api/src/attendance/attendance.controller.ts`
 - `apps/api/src/attendance/attendance.service.ts`
 - `apps/web/src/api/attendance.ts`
@@ -67,7 +67,7 @@ Code:
 - `apps/web/src/pages/settings/AttendanceApprovals.tsx`
 - `apps/web/src/pages/settings/AttendanceSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/2260_attendance_approvals.sql`
+- `db/sql/9418_attendance_approvals.sql`
 Tests:
 - `apps/web/src/pages/attendanceApprovals.test.tsx`
 - `apps/web/src/pages/localSignIn.test.tsx`

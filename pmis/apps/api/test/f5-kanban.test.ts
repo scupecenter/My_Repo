@@ -71,7 +71,7 @@ describe('sites board', () => {
     const card = cardsIn(b, 'MS2').find((c) => c.site_code === inMs2.code)!;
     expect(card).toMatchObject({ region_id: 7, overall_status: 'in_progress', entered_on: addDays(today, -5), at_l1: 1, at_l2: 0 });
     // read only: the board offers no write
-    for (const m of ['post', 'put', 'patch', 'delete'] as const) expect((await admin.api.call(m, '/boards/sites', {})).status).toBe(404);
+    for (const m of ['post', 'put', 'patch', 'delete'] as const) expect((await admin.api.call(m, '/boards/sites', {})).status).toBe(405); // read-only board: known path, no write method
   });
 
   it('ageing counts working days since the previous milestone date, without the weekend and the holidays of the calendar', async () => {
@@ -249,7 +249,7 @@ describe('tasks board', () => {
     const t = await makeTask(db, s, 'A1', 'in_approval');
     const before = (await db.query('SELECT state::text, version, updated_at FROM task_instances WHERE id = $1', [t])).rows[0];
     for (const m of ['post', 'put', 'patch', 'delete'] as const) {
-      expect((await admin.api.call(m, '/boards/tasks', { task_id: t, column: 'approved' })).status).toBe(404);
+      expect((await admin.api.call(m, '/boards/tasks', { task_id: t, column: 'approved' })).status).toBe(405); // read-only board
       expect((await admin.api.call(m, `/boards/tasks/${t}`, { column: 'approved' })).status).toBe(404);
     }
     await admin.api.call('get', `/boards/tasks?site_id=${s.id}`);

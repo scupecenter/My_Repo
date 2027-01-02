@@ -1,4 +1,4 @@
-# Plan note for PR #1990: M9 Attendance: off-site approval workflow (migration 2260)
+# Plan note for PR #1990: M9 Attendance: off-site approval workflow (migration 9418)
 
 Extracted from the diff against `feat/m8-attendance-shifts`. It adds no scope. Spec note: `specs/pr-1990-m9-attendance-off-site-approval-workflow.md`.
 
@@ -9,7 +9,7 @@ Extracted from the diff against `feat/m8-attendance-shifts`. It adds no scope. S
 4. Land through the final review only, in stacked order where the base is another branch (`feat/m8-attendance-shifts`).
 
 ## Rollback
-Revert the PR. The migration 2260_attendance_approvals.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 9418_attendance_approvals.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

@@ -1,0 +1,1 @@
+- GIS network layer (ISDP-08, migration 12308): project → network → site over the site map and geofence, with layer settings (OpenStreetMap base, Google Maps only as the admin settings option), navigation routes, mobile field collection with offline queue, live dashboard summary, report export and AI draft reviews. See `docs/spec/gis-network-layer.md`.

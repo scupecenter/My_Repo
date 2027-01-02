@@ -33,9 +33,10 @@ describe('acceptance_tests register', () => {
     expect(tpl.rowCount).toBe(1);
   });
 
-  it('seeds no matrix holder and is a part of the data reset', async () => {
-    const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'acceptance_tests' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+  it('seeds the 999671 L1/L2 role holders and is a part of the data reset', async () => {
+    // 999671 (centralization item 65): empty matrix cells get L1/L2 role holders, admin choices untouched
+    const holders = await db.query(`SELECT level FROM matrix_cells WHERE register_key = 'acceptance_tests' AND region_id IS NULL ORDER BY level`);
+    expect(holders.rows.map((r: { level: number }) => r.level)).toEqual([1, 3]);
     const part = await db.query(`SELECT 1 FROM data_reset_parts() p WHERE p.code = 'acceptance_tests'`);
     expect(part.rowCount).toBe(1);
   });
@@ -51,8 +52,8 @@ describe('acceptance_tests register', () => {
     expect((await a.api.call('get', recPath('acceptance_tests'))).status).toBe(403);
   });
   it('migration 1422: acc_refresh_site is the only new grant, and it refuses a call with no signed-in actor', async () => {
-    const g = await db.query(`SELECT has_function_privilege('pmis_app', 'acc_refresh_site(uuid)', 'EXECUTE') AS wrapper,
-      has_function_privilege('pmis_app', 'calc_refresh_site(uuid)', 'EXECUTE') AS core,
+    const g = await db.query(`SELECT has_function_privilege('sham_app', 'acc_refresh_site(uuid)', 'EXECUTE') AS wrapper,
+      has_function_privilege('sham_app', 'calc_refresh_site(uuid)', 'EXECUTE') AS core,
       has_function_privilege('public', 'acc_refresh_site(uuid)', 'EXECUTE') AS pub`);
     expect(g.rows[0]).toEqual({ wrapper: true, core: false, pub: false });
     await expect(db.query(`SELECT acc_refresh_site('00000000-0000-0000-0000-000000000000'::uuid)`)).rejects.toThrow(/no signed-in actor/);

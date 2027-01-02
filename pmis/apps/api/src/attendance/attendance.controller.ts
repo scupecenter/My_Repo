@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader, parseIfMatch } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { AttendanceService } from './attendance.service';
 
 type Json = Record<string, unknown>;
 
 /**
- * M4 Attendance (contract 0.15.2150, tag attendance). A person punches only for themselves; the settings, the daily report, the payroll file,
+ * M4 Attendance (contract 0.15.9416, tag attendance). A person punches only for themselves; the settings, the daily report, the payroll file,
  * the off-site decision and the adjustment are admin.settings doors. The database re-checks everything.
  */
 @Controller()
@@ -65,24 +66,28 @@ export class AttendanceController {
     return this.svc.exceptions(from, to);
   }
 
+  @Get('admin/attendance/register')
+  register(@Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined,
+    @Query('from') from: string | undefined, @Query('to') to: string | undefined, @Query('search') search: string | undefined) {
+    return this.svc.register(perspective, projectId, from, to, search);
+  }
+
+  @Post('admin/attendance/linkage')
+  @HttpCode(200)
+  linkage(@Body() body: unknown) {
+    return this.svc.linkageSet(body);
+  }
+
   @Get('admin/attendance/payroll')
-  payroll(@Query('month') month: string | undefined, @Query('site_code') siteCode: string | undefined) {
-    return this.svc.payroll(month, siteCode);
+  payroll(@Query('month') month: string | undefined) {
+    return this.svc.payroll(month);
   }
 
   @Get('admin/attendance/payroll.csv')
-  async payrollCsv(
-    @Query('month') month: string | undefined,
-    @Query('site_code') siteCode: string | undefined,
-    @Query('lang') lang: string | undefined,
-    @Query('unit') unit: string | undefined,
-    @Query('totals') totals: string | undefined,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const f = await this.svc.payrollCsv(month, siteCode, { lang, unit, totals });
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${f.name}"`);
-    return f.csv;
+  async payrollCsv(@Query('month') month: string | undefined, @Res({ passthrough: true }) res: Response) {
+    const csv = await this.svc.payrollCsv(month);
+    downloadHeaders(res, { name: `attendance-${String(month)}.csv`, contentType: 'text/csv; charset=utf-8' });
+    return csv;
   }
 
   @Get('admin/attendance/approvals')

@@ -9,7 +9,7 @@ Extracted from the diff against `feat/m9-attendance-approvals`. It adds no scope
 4. Land through the final review only, in stacked order where the base is another branch (`feat/m9-attendance-approvals`).
 
 ## Rollback
-Revert the PR. The migration 2270_attendance_payroll.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021415_attendance_payroll.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

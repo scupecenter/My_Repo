@@ -1,0 +1,25 @@
+{
+  "login": {
+    "title": "Sign in to {{name}}",
+    "subtitle": "Enter your 4-digit employee ID, company email or registered phone, and your password.",
+    "label": "Email, employee ID or phone",
+    "placeholder": "name@company.com · 1234 · +218…",
+    "button": "Sign in",
+    "note": "Forgot your password? Use the link above. System Admin and company sign-in accounts: ask a System Admin for a new temporary password.",
+    "error": "We could not sign you in. Try again.",
+    "password": "Password",
+    "invalid": "The ID or password is not correct, or the account cannot sign in. Check them and try again.",
+    "rate": "Too many attempts. Wait a minute and try again.",
+    "or": "or",
+    "m365": "Sign in with your company account",
+    "saml": "Sign in with SAML",
+    "remember": "Remember my ID on this device",
+    "remember_hint": "Saves only the ID or email you typed, for 30 days. Never the password.",
+    "forgot": "Forgot password?",
+    "busy": "Please wait…",
+    "need_access": "Need access? Ask your Project Manager or a System Admin to create your account.",
+    "session_ended": "You were signed out. Sign in again to continue.",
+    "paused": "Sign-ins are paused for maintenance. A System Admin can still sign in.",
+    "sso_enforced": "Single sign-on is enforced: accounts linked to it must use the company sign-in below. The password form stays for System Admins and accounts not linked to single sign-on."
+  }
+}

@@ -1,6 +1,6 @@
 # M10 Attendance: payroll file polish
 
-Status: built (draft PR, stacked on M9, M8 and M4). Migration 2270, contract 0.15.2270, mirror `db/sql/2270_attendance_payroll.sql`. CSV only: the file is downloaded by an admin; nothing is sent to a payroll system.
+Status: built (draft PR, stacked on M9, M8 and M4). Migration 2270, contract 0.15.2270, mirror `db/sql/202701021415_attendance_payroll.sql`. CSV only: the file is downloaded by an admin; nothing is sent to a payroll system.
 
 ## Rules (from the approved attendance decisions)
 - Attendance is the timesheet source; payroll is a CSV export only. No new table, no new key, no table grant. admin.settings, or attendance.read for the regions of the grant (unchanged).

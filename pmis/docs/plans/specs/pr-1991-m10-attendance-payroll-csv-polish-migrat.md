@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/m9-attendance-approvals`
 - Size: 16 files changed, 411 insertions(+), 42 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 2270_attendance_payroll.sql
+- Migration: 202701021415_attendance_payroll.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -52,7 +52,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/2270_attendance_payroll/migration.sql`
+- `apps/api/prisma/migrations/202701021415_attendance_payroll/migration.sql`
 - `apps/api/src/attendance/attendance.controller.ts`
 - `apps/api/src/attendance/attendance.csv.ts`
 - `apps/api/src/attendance/attendance.service.ts`
@@ -62,7 +62,7 @@ Code:
 - `apps/web/src/i18n/en.json`
 - `apps/web/src/pages/settings/AttendanceSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/2270_attendance_payroll.sql`
+- `db/sql/202701021415_attendance_payroll.sql`
 Tests:
 - `apps/api/test/attendance-csv.test.ts`
 - `apps/web/src/pages/attendancePayroll.test.tsx`
