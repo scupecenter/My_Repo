@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1590,4 +1590,116 @@
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /me/state:
+    get:
+      tags: [me]
+      operationId: getMyState
+      summary: The caller's own personal state, every key (0.15.4811)
+      description: 0.15.4811 (migration 4811, U-13). Only the caller's rows. Empty object when nothing is stored.
+      responses:
+        '200':
+          description: The caller's keys.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: object
+                    additionalProperties: {$ref: '#/components/schemas/UserStateEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2682
+  /me/state/reset:
+    post:
+      tags: [me]
+      operationId: resetMyState
+      summary: Reset my view, the caller's keys under a prefix or all of them (0.15.4811)
+      description: 0.15.4811. Removes only the caller's own keys that start with `prefix` (empty prefix removes all of the caller's keys).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                prefix: {type: string, maxLength: 80, default: ''}
+      responses:
+        '200':
+          description: Reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prefix, removed]
+                properties:
+                  prefix: {type: string}
+                  removed: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /me/state/{key}:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9._:-]{0,79}$'}}
+    get:
+      tags: [me]
+      operationId: getMyStateKey
+      summary: One personal state value of the caller (0.15.4811)
+      description: 0.15.4811. 404 `not_found` when the caller has no value for the key.
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserStateEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [me]
+      operationId: putMyStateKey
+      summary: Store one personal state value for the caller (0.15.4811)
+      description: >-
+        0.15.4811. `version` is the version read with the value (0 for a key that has none yet); a stale version answers 412 `precondition_failed`.
+        Value up to 64 KB; at most 200 keys per caller (422 `validation_failed`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value, version]
+              additionalProperties: false
+              properties:
+                value: {description: 'Any JSON value.'}
+                version: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserStateEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [me]
+      operationId: deleteMyStateKey
+      summary: Remove one personal state value of the caller (0.15.4811)
+      description: 0.15.4811. No error when the key is absent.
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, deleted]
+                properties:
+                  key: {type: string}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
