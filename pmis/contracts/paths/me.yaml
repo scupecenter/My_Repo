@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1590,4 +1590,44 @@
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /me/presence-share:
+    get:
+      tags: [me]
+      operationId: getMyPresenceShare
+      summary: My shared-presence opt-in (0.15.903)
+      description: |
+        The person's own choice (migration 0903): whether colleagues whose role is listed may see their online/idle status. `enabled` says the door is on at all.
+      x-db-path: me_presence
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [me]
+      operationId: setMyPresenceShare
+      summary: Opt in or out of shared presence (audited) (0.15.903)
+      description: |
+        Only the person themselves (never an admin). Audited `presence_share_update`. Saving the choice already in force answers the state unchanged.
+      x-db-path: me_set_presence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [share]
+              properties:
+                share: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}

@@ -52,3 +52,22 @@
         '200': {description: Removed (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /presence/online:
+    get:
+      tags: [settings]
+      operationId: getPresenceOnline
+      summary: The opted-in colleagues online now (listed roles only) (0.15.903)
+      description: |
+        The users who opted in and hold a live session, with online/idle status only (no location, no IP, no screen). Empty with `enabled: false`
+        while the door is off; 403 `action_forbidden` for a caller who is neither a System Admin nor holds an active assignment of a listed role.
+        N-103 (migration 0903).
+      x-db-path: presence_online
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceOnline'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
