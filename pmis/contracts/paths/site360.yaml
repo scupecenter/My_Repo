@@ -1,0 +1,245 @@
+# arc20-order: 2415
+  /site360/columns:
+    get:
+      tags: [sites]
+      operationId: getSite360Columns
+      summary: "Read site360 columns (list)"
+      description: "Read site360 columns (list)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [sites]
+      operationId: postSite360Columns
+      summary: "Create or run site360 columns (create)"
+      description: "Create or run site360 columns (create)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2416
+  /site360/columns/{ord}:
+    get:
+      tags: [sites]
+      operationId: getSite360ColumnsByOrd
+      summary: "Read site360 columns by ord (get)"
+      description: "Read site360 columns by ord (get)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    patch:
+      tags: [sites]
+      operationId: patchSite360ColumnsByOrd
+      summary: "Update site360 columns by ord (update)"
+      description: "Update site360 columns by ord (update)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [sites]
+      operationId: deleteSite360ColumnsByOrd
+      summary: "Delete site360 columns by ord (remove)"
+      description: "Delete site360 columns by ord (remove)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2417
+  /site360/columns/{ord}/deactivate:
+    post:
+      tags: [sites]
+      operationId: postSite360ColumnsByOrdDeactivate
+      summary: "Create or run site360 columns by ord deactivate (deactivate)"
+      description: "Create or run site360 columns by ord deactivate (deactivate)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2418
+  /site360/columns/{ord}/reactivate:
+    post:
+      tags: [sites]
+      operationId: postSite360ColumnsByOrdReactivate
+      summary: "Create or run site360 columns by ord reactivate (reactivate)"
+      description: "Create or run site360 columns by ord reactivate (reactivate)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2419
+  /site360/columns/{ord}/sections:
+    patch:
+      tags: [sites]
+      operationId: patchSite360ColumnsByOrdSections
+      summary: "Update site360 columns by ord sections (setSections)"
+      description: "Update site360 columns by ord sections (setSections)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2420
+  /site360/columns/{ord}/type-preview:
+    post:
+      tags: [sites]
+      operationId: postSite360ColumnsByOrdTypePreview
+      summary: "Create or run site360 columns by ord type preview (preview)"
+      description: "Create or run site360 columns by ord type preview (preview)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2421
+  /site360/sections:
+    get:
+      tags: [sites]
+      operationId: getSite360Sections
+      summary: "Read site360 sections (sections)"
+      description: "Read site360 sections (sections)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2422
+  /site360/sites/{siteId}/sources:
+    get:
+      tags: [sites]
+      operationId: getSite360SitesBySiteIdSources
+      summary: "Read site360 sites by siteId sources (sources)"
+      description: "Read site360 sites by siteId sources (sources)."
+      parameters:
+      - {name: siteId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2423
+  /site360/{menu}/rows:
+    get:
+      tags: [sites]
+      operationId: getSite360ByMenuRows
+      summary: "Read site360 by menu rows (rows)"
+      description: "Read site360 by menu rows (rows)."
+      parameters:
+      - {name: menu, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2424
+  /site360/structure-review:
+    get:
+      tags: [settings]
+      operationId: listSite360StructureReview
+      summary: "Read site360 structure review (deprecated alias of /site-master/structure-review)"
+      description: "Deprecated alias of GET /site-master/structure-review; the same queue, the same right."
+      responses:
+        '200':
+          description: The pending queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2425
+  /site360/structure-review/{id}/decision:
+    post:
+      tags: [settings]
+      operationId: decideSite360StructureReview
+      summary: "Decide site360 structure review row (deprecated alias of /site-master/structure-review/{id}/decision)"
+      description: "Deprecated alias of POST /site-master/structure-review/{id}/decision; the same decision, step-up and mandatory note."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecisionRequest' }
+      responses:
+        '200':
+          description: The decided row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecision' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
