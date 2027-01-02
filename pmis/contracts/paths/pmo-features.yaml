@@ -1,0 +1,3351 @@
+# arc20-order: 2131
+  /pmo-features/governance/settings:
+    get:
+      tags:
+      - settings
+      operationId: pmoGovernanceSettings
+      summary: PMO governance settings
+      description: PMO governance settings
+      x-db-path: pmo_governance_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    put:
+      tags:
+      - settings
+      operationId: pmoGovernanceSettingsSave
+      summary: Save PMO governance settings (audited)
+      description: Save PMO governance settings (audited)
+      x-db-path: admin_set_pmo_governance_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2132
+  /pmo-features/governance:
+    get:
+      tags:
+      - settings
+      operationId: pmoGovernance
+      summary: Delegation limits, tolerances, appraisals and status reports
+      description: Delegation limits, tolerances, appraisals and status reports
+      x-db-path: pmo_governance_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2133
+  /pmo-features/governance/{kind}:
+    post:
+      tags:
+      - settings
+      operationId: pmoGovernanceSave
+      summary: Save a delegation limit, tolerance, appraisal or status report (audited)
+      description: Save a delegation limit, tolerance, appraisal or status report (audited)
+      x-db-path: pmo_governance_save
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - delegation_limit
+          - tolerance
+          - appraisal
+          - status_report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2134
+  /pmo-features/governance/delegation-check:
+    get:
+      tags:
+      - settings
+      operationId: pmoDelegationCheck
+      summary: Check a financial delegation limit
+      description: Check a financial delegation limit
+      x-db-path: pmo_delegation_check
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2135
+  /pmo-features/governance/tolerance-check:
+    get:
+      tags:
+      - settings
+      operationId: pmoToleranceCheck
+      summary: Check a variance against its tolerance
+      description: Check a variance against its tolerance
+      x-db-path: pmo_tolerance_check
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2136
+  /pmo-features/refs:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoFeaturesRefs
+      summary: The PMO features dependency record (0.15.9690)
+      description: '0.15.9690. Which carriers this bundle builds on (J-1, #3722, #3393, #1550, #3799, #2928/#3829, #1933, #3864, J-2, J-3) and whether each one is present in the running database. The record is probed live, not hard-coded.
+
+        '
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoFeaturesRefs'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2137
+  /pmo-features/programmes:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoProgrammes
+      summary: The programmes the caller may view (0.15.9690)
+      description: '0.15.9690. A System Admin sees every programme; anyone else sees only the programmes of portfolios they belong to.
+
+        '
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoProgrammesList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoProgramme
+      summary: Create a programme (reason, audited)
+      description: '0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_programme_create`. A programme holds any number of projects; the portfolio link stays unresolved until J-1 merges.
+
+        '
+      x-db-path: pmo_programme_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoProgrammeInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoProgramme'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2138
+  /pmo-features/programmes/{id}:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoProgramme
+      summary: One programme with its projects (0.15.9690)
+      description: '0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise). Project codes resolve only once J-1 merges.
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoProgramme'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - pmo
+      operationId: setPmoProgramme
+      summary: Save a programme (reason, If-Match, audited)
+      description: '0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_programme_update`.
+
+        '
+      x-db-path: pmo_programme_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoProgrammeInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoProgramme'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2139
+  /pmo-features/programmes/{id}/projects:
+    post:
+      tags:
+      - pmo
+      operationId: addPmoProgrammeProject
+      summary: Add a project to a programme (reason, audited)
+      description: '0.15.9690. A project sits in at most one programme (409 `duplicate` otherwise). Reason 3 to 1000 characters, audited as `pmo_programme_project_add`.
+
+        '
+      x-db-path: pmo_programme_project_add
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoProgrammeProjectInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoProgramme'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2140
+  /pmo-features/programmes/{id}/projects/remove:
+    post:
+      tags:
+      - pmo
+      operationId: removePmoProgrammeProject
+      summary: Remove a project from a programme (reason, audited)
+      description: '0.15.9690. Reason 3 to 1000 characters, audited as `pmo_programme_project_remove`.
+
+        '
+      x-db-path: pmo_programme_project_remove
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoProgrammeProjectInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoProgramme'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2141
+  /pmo-features/programmes/{id}/rollup:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoProgrammeRollup
+      summary: A programme rollup (0.15.9690)
+      description: '0.15.9690. Project and site counts, the status split and the benefits basis. Before J-1 merges the site count is null and the benefits basis is `unavailable_until_j1` — no number is invented.
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoProgrammeRollup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+# arc20-order: 2142
+  /pmo-features/dependencies:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoDependencies
+      summary: The cross-project dependencies the caller may view (0.15.9690)
+      description: '0.15.9690. A dependency is listed only when both ends are viewable. `project_id` narrows to the links of one project.
+
+        '
+      parameters:
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoDependenciesList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoDependency
+      summary: Create a cross-project dependency (reason, audited)
+      description: '0.15.9690. Link types reuse the #3722 vocabulary (FS/SS/FF/SF). A link from a project to itself is refused (422 `validation_failed`); the same source, target and link type cannot be active twice (409 `duplicate`).
+
+        '
+      x-db-path: pmo_project_dependency_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoDependencyInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoDependency'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2143
+  /pmo-features/dependencies/board:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoDependencyBoard
+      summary: The dependencies board (0.15.9690)
+      description: '0.15.9690. Every viewable project with its outgoing and incoming counts, plus the rows. `portfolio` narrows to the projects of that portfolio once J-1 merges; before that it narrows to nothing the caller may not view.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoDependencyBoard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2144
+  /pmo-features/dependencies/{id}:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoDependency
+      summary: One dependency with its impacts (0.15.9690)
+      description: '0.15.9690. A System Admin or a caller who may view both ends (404 `not_found` otherwise).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoDependency'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - pmo
+      operationId: setPmoDependency
+      summary: Save a dependency (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_dependency_update`.
+
+        '
+      x-db-path: pmo_project_dependency_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoDependencyInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoDependency'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2145
+  /pmo-features/dependencies/{id}/propagate:
+    post:
+      tags:
+      - pmo
+      operationId: propagatePmoDependency
+      summary: Propagate a dependency impact (reason, audited)
+      description: '0.15.9690. Walks the chain from the dependency target (recursive, cycles cut, depth at most 50) and records one impact row per reached project. Needs `dependencies.board_enabled` on (422 `validation_failed` otherwise).
+
+        '
+      x-db-path: pmo_dependency_propagate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoReasonInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoDependencyPropagateResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2146
+  /pmo-features/dependencies/{id}/closure:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoDependencyClosure
+      summary: The transitive closure of a dependency (0.15.9690)
+      description: '0.15.9690. Every project reached from the dependency source through active dependencies, with depth and path.
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoDependencyClosure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+# arc20-order: 2147
+  /pmo-features/change-boards:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoChangeBoards
+      summary: The change control boards (0.15.9690)
+      description: '0.15.9690. Boards with their named members and open-change counts. `portfolio` narrows to one portfolio.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoChangeBoardsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoChangeBoard
+      summary: Create a change control board (reason, audited)
+      description: '0.15.9690. Reason 3 to 1000 characters, audited as `pmo_change_board_create`.
+
+        '
+      x-db-path: pmo_change_board_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoChangeBoardInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2148
+  /pmo-features/change-boards/{id}/members:
+    post:
+      tags:
+      - pmo
+      operationId: savePmoCcbMember
+      summary: Save a CCB member (reason, audited)
+      description: '0.15.9690. A board member is a chair, a member or a secretary. Reason 3 to 1000 characters, audited as `pmo_ccb_member_save`.
+
+        '
+      x-db-path: pmo_ccb_member_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoCcbMemberInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCcbMember'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2149
+  /pmo-features/changes:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoChanges
+      summary: The change requests (0.15.9690)
+      description: '0.15.9690. `portfolio`, `board`, `project` and `status` narrow the list.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: board
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: project
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoChangesList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoChange
+      summary: Create a change request (reason, audited)
+      description: '0.15.9690. The code is automatic (`PCC-0001`, …). Reason 3 to 1000 characters, audited as `pmo_change_create`.
+
+        '
+      x-db-path: pmo_change_request_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoChangeInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2150
+  /pmo-features/changes/{id}:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoChange
+      summary: One change request with its decisions (0.15.9690)
+      description: '0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - pmo
+      operationId: setPmoChange
+      summary: Save a change request (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_change_update`.
+
+        '
+      x-db-path: pmo_change_request_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoChangeInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2151
+  /pmo-features/changes/{id}/decide:
+    post:
+      tags:
+      - pmo
+      operationId: decidePmoChange
+      summary: Decide a change request (reason, audited)
+      description: '0.15.9690. A decision is a will, not an enforcement (D-05): approve, reject, hold or kill. A change that answers a gate refuses the decision while a mandatory gate lesson is missing (422 `validation_failed`).
+
+        '
+      x-db-path: pmo_change_decide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoChangeDecideInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2152
+  /pmo-features/changes/enforce:
+    post:
+      tags:
+      - pmo
+      operationId: enforcePmoGate
+      summary: Enforce a Kill/Hold decision (reason, audited)
+      description: '0.15.9690. The CCB decision becomes a project state: Kill terminates, Hold holds. Needs a CCB decision record when `change_control.require_ccb_decision` is on and `change_control.enforcement_enabled` on. Before J-1 merges there is no project row to move: the call still writes the decision and the log and answers `enforced: false` with basis `blocked_until_j1`.
+
+        '
+      x-db-path: pmo_gate_enforce
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoGateEnforceInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoGateEnforceResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2153
+  /pmo-features/changes/refreeze:
+    post:
+      tags:
+      - pmo
+      operationId: refreezePmoBaseline
+      summary: Re-freeze a baseline (reason, audited)
+      description: '0.15.9690. The approved baseline is superseded and a new draft version opens (version max + 1). Only an approved baseline can be re-frozen; the change must be approved.
+
+        '
+      x-db-path: pmo_baseline_refreeze
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoBaselineRefreezeInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoBaselineRefreezeResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2154
+  /pmo-features/plc-change/assess:
+    post:
+      tags: [pmo]
+      operationId: pmoFeaturesPlcChangeAssess
+      summary: Assess a PLC change/feasibility case with optional INIT-07 governance links (compute only)
+      description: 'PLC-072/073 plus INIT-07 on carrier #3915. Gated by the stored change_control settings
+
+        alone (enabled/kill switch; the body cannot supply or widen them). Optional
+
+        `init07_links` returns affected items with owners, stakeholder links notified once per
+
+        person and the governance decision body by tolerance. AI may have drafted the proposal
+
+        within the requesting user''s permissions; it never decides. Writes nothing and creates
+
+        no baseline here.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Assessment with optional init07_links
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2155
+  /pmo-features/initiation/context-assess:
+    post:
+      tags: [pmo]
+      operationId: pmoFeaturesInitiationContextAssess
+      summary: Assess the initiation stakeholder/configuration/change context (compute only)
+      description: 'INIT-04 stakeholder part plus configuration/change on carrier #3915. Stakeholders bound
+
+        to the project and initiation phase with engagement strategy, owner, channel, cadence
+
+        and decision rights; planned communications (planning never sends; release needs an
+
+        authorized approver); versioned configuration items related to each other and their
+
+        baseline; a justified change request with scope in/out, full impact assessment,
+
+        affected configuration items and stakeholders to notify. Returns relations, declared
+
+        triggers/automation under the stored settings with locked guards, the approval state
+
+        and a PMO Dashboard payload. An optional change decision is evaluated with the decider
+
+        taken from the signed-in user and a real approve grant; the requester never decides.
+
+        AI may draft the proposal (`proposed_by_ai`) only within the requesting user''s own
+
+        permissions and can never approve, release or send. Gated by the stored plc settings;
+
+        writes nothing and sends nothing.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - stakeholders
+              - communications
+              - configuration_items
+              - change
+              properties:
+                proposed_by_ai:
+                  type: boolean
+                stakeholders:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: true
+                communications:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: true
+                configuration_items:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: true
+                change:
+                  type:
+                  - object
+                  - 'null'
+                  additionalProperties: true
+                  properties:
+                    decision:
+                      type: string
+                      enum:
+                      - approved
+                      - rejected
+                    decision_reason:
+                      type: string
+      responses:
+        '200':
+          description: Context assessment with relations, automation, decision, AI limits and dashboard payload
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2156
+  /pmo-features/initiation/context-apply:
+    post:
+      tags: [pmo]
+      operationId: pmoFeaturesInitiationContextApply
+      summary: Apply the initiation context live through the existing doors
+      description: 'Live writing on carrier #3915 through existing doors only: stakeholders and
+
+        communication plans/items (9697), change requests/decisions and baseline
+
+        re-freeze (9692), configuration items and the context receipt as ai48 records
+
+        (PLC-072), notices through the ai48 outbox into the unified notification centre.
+
+        The context is assessed first under the stored settings; an AI proposal applies
+
+        as drafts only (no decision, no release, no notice); a change decision needs a
+
+        real approvals.approve or change_control.approve grant and never comes from the
+
+        requester; approved changes supersede configuration items, re-freeze the
+
+        baseline and update the communication plan only under the stored automation
+
+        settings. The idempotency key replays the stored receipt; a different payload
+
+        under the same key conflicts.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - stakeholders
+              - communications
+              - configuration_items
+              - change
+              - portfolio_id
+              - reason
+              - idempotency_key
+              properties:
+                proposed_by_ai:
+                  type: boolean
+                stakeholders:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: true
+                communications:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: true
+                configuration_items:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: true
+                change:
+                  type:
+                  - object
+                  - 'null'
+                  additionalProperties: true
+                  properties:
+                    decision:
+                      type: string
+                      enum:
+                      - approved
+                      - rejected
+                    decision_reason:
+                      type: string
+                    existing_id:
+                      type: string
+                      format: uuid
+                    row_version:
+                      type: integer
+                      minimum: 1
+                portfolio_id:
+                  type: string
+                  format: uuid
+                project_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                board_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                programme_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                baseline_version_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                change_kind:
+                  type: string
+                  enum:
+                  - scope
+                  - schedule
+                  - cost
+                  - quality
+                  - other
+                release_communication_ids:
+                  type: array
+                  items:
+                    type: string
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+                idempotency_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+      responses:
+        '200':
+          description: Applied receipt with context record, written door ids, decision/refreeze and replay flag
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2157
+  /pmo-features/initiation/communications/release:
+    post:
+      tags: [pmo]
+      operationId: pmoFeaturesInitiationCommunicationRelease
+      summary: Release a planned initiation communication to its stakeholders
+      description: 'Approver grant only (approvals.approve or change_control.approve). The
+
+        communication plan goes active and stakeholder users are notified through the
+
+        ai48 outbox into the unified notification centre. Idempotent per communication:
+
+        releasing an already released communication replays without a second notice.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - context_record_id
+              - communication_id
+              - reason
+              - idempotency_key
+              properties:
+                context_record_id:
+                  type: string
+                  format: uuid
+                communication_id:
+                  type: string
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+                idempotency_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+      responses:
+        '200':
+          description: Released communication ids with context version and replay flag
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2158
+  /pmo-features/initiation/context/{id}/undo:
+    post:
+      tags: [pmo]
+      operationId: pmoFeaturesInitiationContextUndo
+      summary: Undo a live initiation apply before any change decision
+      description: 'Configuration drafts close, the communication plan returns to draft and the
+
+        context record stops. A decided change is never undone here; reversing it is a
+
+        new change request.
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Undone context record with its new version
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2159
+  /pmo-features/change-log:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoChangeLog
+      summary: The portfolio change log (0.15.9690)
+      description: '0.15.9690. The decided, enforced and re-frozen actions of one portfolio, newest first.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoChangeLog'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2160
+  /pmo-features/monte-carlo/runs:
+    post:
+      tags:
+      - pmo
+      operationId: createPmoMonteCarloRun
+      summary: Create a portfolio Monte Carlo run (reason, audited)
+      description: '0.15.9690. Seeded and deterministic: the same seed and the same inputs give the same percentiles. Correlated inputs share one draw per iteration per correlation group. Actuals shrink the remaining likely days. Needs `monte_carlo.enabled` on.
+
+        '
+      x-db-path: pmo_monte_carlo_run_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoMonteCarloRunInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoMonteCarloRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    get:
+      tags:
+      - pmo
+      operationId: getPmoMonteCarloRuns
+      summary: The Monte Carlo runs of a portfolio (0.15.9690)
+      description: '0.15.9690. `portfolio` narrows to one portfolio.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoMonteCarloRunsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2161
+  /pmo-features/monte-carlo/runs/{id}:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoMonteCarloRun
+      summary: One Monte Carlo run with its inputs and results (0.15.9690)
+      description: '0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoMonteCarloRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+# arc20-order: 2162
+  /pmo-features/scenarios:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoScenarios
+      summary: The portfolio scenarios (0.15.9690)
+      description: '0.15.9690. `portfolio` narrows to one portfolio.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoPortfolioScenariosList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoPortfolioScenario
+      summary: Create a portfolio scenario (reason, audited)
+      description: '0.15.9690. A scenario may link to a #1933 what-if scenario; the link stays `unresolved_until_1933` until #1933 merges.
+
+        '
+      x-db-path: pmo_portfolio_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoPortfolioScenarioInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoPortfolioScenario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2163
+  /pmo-features/scenarios/{id}:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoPortfolioScenario
+      summary: One portfolio scenario with its projects and runs (0.15.9690)
+      description: '0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoPortfolioScenario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - pmo
+      operationId: setPmoScenario
+      summary: Save a portfolio scenario (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_scenario_update`.
+
+        '
+      x-db-path: pmo_portfolio_scenario_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoPortfolioScenarioInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoPortfolioScenario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2164
+  /pmo-features/scenarios/{id}/projects:
+    post:
+      tags:
+      - pmo
+      operationId: savePmoScenarioProject
+      summary: Save a scenario project (reason, audited)
+      description: '0.15.9690. Funded, funding amount and value score of one project inside a scenario. Reason 3 to 1000 characters, audited as `pmo_scenario_project_save`.
+
+        '
+      x-db-path: pmo_scenario_project_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoScenarioProjectInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoPortfolioScenario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2165
+  /pmo-features/scenarios/{id}/optimize:
+    post:
+      tags:
+      - pmo
+      operationId: optimizePmoScenario
+      summary: Optimize a portfolio scenario (reason, audited)
+      description: '0.15.9690. The efficient frontier, greedy by value per funding unit under the cap; the stored chosen funding never exceeds the cap. Needs `optimization.enabled` on.
+
+        '
+      x-db-path: pmo_optimization_run_store
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoOptimizationRunInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoOptimizationRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2166
+  /pmo-features/optimization-runs/{id}:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoOptimizationRun
+      summary: One optimization run (0.15.9690)
+      description: '0.15.9690. The stored result of one optimization run.
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoOptimizationRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+# arc20-order: 2167
+  /pmo-features/capacity/allocations:
+    post:
+      tags:
+      - pmo
+      operationId: savePmoCapacityAllocation
+      summary: Save a capacity allocation (reason, audited)
+      description: '0.15.9690. One person, one project, one week, 0 to 168 hours. Reason 3 to 1000 characters, audited as `pmo_capacity_allocation_save`.
+
+        '
+      x-db-path: pmo_capacity_allocation_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoCapacityAllocationInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCapacityAllocation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2168
+  /pmo-features/capacity/heatmap:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoCapacityHeatmaps
+      summary: The capacity heatmaps of a portfolio (0.15.9690)
+      description: '0.15.9690. `portfolio` narrows to one portfolio.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCapacityHeatmapsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2169
+  /pmo-features/capacity/heatmap/compute:
+    post:
+      tags:
+      - pmo
+      operationId: computePmoCapacityHeatmap
+      summary: Compute a capacity heatmap (reason, audited)
+      description: '0.15.9690. Four weeks from the reference date, one bucket per person and week. Person capacity is read from the #1550 people list when it answers, else the plan default, else 40 hours; when the plan is absent the heatmap records `basis: unavailable_capacity_plan` with empty buckets. Needs `capacity.heatmap_enabled` on.
+
+        '
+      x-db-path: pmo_capacity_heatmap_compute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoCapacityHeatmapComputeInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCapacityHeatmap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2170
+  /pmo-features/capacity/forecast:
+    post:
+      tags:
+      - pmo
+      operationId: createPmoResourceForecast
+      summary: Create a resource forecast (reason, audited)
+      description: '0.15.9690. The average weekly allocated hours per person over the last four weeks, carried forward over the horizon. No allocations means an empty forecast, never a zero presented as a plan.
+
+        '
+      x-db-path: pmo_resource_forecast_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoResourceForecastInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoResourceForecast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2171
+  /pmo-features/capacity/forecasts:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoCapacityForecasts
+      summary: The resource forecasts of a portfolio (0.15.9690)
+      description: '0.15.9690. `portfolio` narrows to one portfolio.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoResourceForecastsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2172
+  /pmo-features/ai/forecasts/compute:
+    post:
+      tags:
+      - pmo
+      operationId: computePmoAiForecast
+      summary: Compute an AI forecast (reason, audited)
+      description: '0.15.9690. The delay forecast extrapolates progress (elapsed days over progress); with no progress there is no forecast. The cost forecast is always unavailable until the finance carrier lands — no finance data to forecast from. Needs `ai.forecast_enabled` on.
+
+        '
+      x-db-path: pmo_ai_forecast_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoAiForecastComputeInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiForecast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2173
+  /pmo-features/ai/forecasts:
+    post:
+      tags:
+      - pmo
+      operationId: savePmoAiForecast
+      summary: Save an AI forecast (reason, audited)
+      description: '0.15.9690. A forecast computed elsewhere, stored with its basis. An unavailable forecast carries no value, and a forecast with a value carries a real basis. A cost forecast is always unavailable until the finance carrier lands.
+
+        '
+      x-db-path: pmo_ai_forecast_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoAiForecastInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiForecast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    get:
+      tags:
+      - pmo
+      operationId: getPmoAiForecasts
+      summary: The AI forecasts (0.15.9690)
+      description: '0.15.9690. `portfolio`, `project` and `kind` narrow the list.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: project
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiForecastsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2174
+  /pmo-features/ai/next-actions:
+    post:
+      tags:
+      - pmo
+      operationId: createPmoAiNextAction
+      summary: Create a next-best action (reason, audited)
+      description: '0.15.9690. Reason 3 to 1000 characters, audited as `pmo_ai_next_action_create`.
+
+        '
+      x-db-path: pmo_ai_next_action_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoAiNextActionInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiNextActionSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    get:
+      tags:
+      - pmo
+      operationId: getPmoAiNextActions
+      summary: The next-best actions (0.15.9690)
+      description: '0.15.9690. `portfolio` and `status` narrow the list; open actions come first by priority.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiNextActionsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2175
+  /pmo-features/ai/next-actions/{id}:
+    put:
+      tags:
+      - pmo
+      operationId: setPmoAiNextAction
+      summary: Save a next-best action (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Only open actions move to done or dismissed. Reason 3 to 1000 characters, audited as `pmo_ai_next_action_update`.
+
+        '
+      x-db-path: pmo_ai_next_action_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoAiNextActionInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiNextActionSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2176
+  /pmo-features/ai/assistant:
+    post:
+      tags:
+      - pmo
+      operationId: runPmoAiAssistant
+      summary: Ask the PMO assistant (reason, audited)
+      description: '0.15.9690. The assistant composes its answer from live portfolio data (programmes, open next actions, stored forecasts) and records the turn as an assist link. No live AI call is made here. Needs `ai.assistant_enabled` on; the link stays `unlinked_until_3799` until #3799 merges.
+
+        '
+      x-db-path: pmo_ai_assist_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoAiAssistantInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiAssistant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2177
+  /pmo-features/ai/assist-links:
+    post:
+      tags:
+      - pmo
+      operationId: linkPmoAiAssist
+      summary: Link an assistant turn to an ask call (reason, audited)
+      description: '0.15.9690. Records the link between a PMO assistant turn and a #3799 ask call. Needs `ai.assistant_enabled` on.
+
+        '
+      x-db-path: pmo_ai_assist_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoAiAssistLinkInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAiAssistLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2178
+  /pmo-features/stakeholders:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoStakeholders
+      summary: The stakeholders (0.15.9690)
+      description: '0.15.9690. `portfolio` and `project` narrow the list, ordered by influence then interest.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: project
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoStakeholdersList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoStakeholder
+      summary: Create a stakeholder (reason, audited)
+      description: '0.15.9690. Influence and interest are 1 to 5; only a contact note is stored, no e-mails or phone numbers. Reason 3 to 1000 characters, audited as `pmo_stakeholder_create`.
+
+        '
+      x-db-path: pmo_stakeholder_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoStakeholderInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoStakeholderSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2179
+  /pmo-features/stakeholders/{id}:
+    put:
+      tags:
+      - pmo
+      operationId: setPmoStakeholder
+      summary: Save a stakeholder (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_stakeholder_update`.
+
+        '
+      x-db-path: pmo_stakeholder_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoStakeholderInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoStakeholderSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2180
+  /pmo-features/stakeholder-map:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoStakeholderMap
+      summary: The stakeholder influence/interest map (0.15.9690)
+      description: '0.15.9690. The 25-cell influence/interest grid with the manage-closely / keep-satisfied / keep-informed / monitor counts of one portfolio.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoStakeholderMap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2181
+  /pmo-features/communication-plans:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoCommunicationPlans
+      summary: The communication plans (0.15.9690)
+      description: '0.15.9690. Plans with their items. `portfolio` narrows to one portfolio.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCommunicationPlansList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoCommunicationPlan
+      summary: Create a communication plan (reason, audited)
+      description: '0.15.9690. Reason 3 to 1000 characters, audited as `pmo_communication_plan_create`.
+
+        '
+      x-db-path: pmo_communication_plan_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoCommunicationPlanInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2182
+  /pmo-features/communication-plans/{id}:
+    put:
+      tags:
+      - pmo
+      operationId: setPmoCommunicationPlan
+      summary: Save a communication plan (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_communication_plan_update`.
+
+        '
+      x-db-path: pmo_communication_plan_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoCommunicationPlanInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2183
+  /pmo-features/communication-plans/{id}/items:
+    post:
+      tags:
+      - pmo
+      operationId: createPmoCommunicationItem
+      summary: Create a communication item (reason, audited)
+      description: '0.15.9690. Planning only: sending stays with the notification system. Reason 3 to 1000 characters, audited as `pmo_communication_item_create`.
+
+        '
+      x-db-path: pmo_communication_item_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoCommunicationItemInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCommunicationItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2184
+  /pmo-features/audit-packages:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoAuditPackages
+      summary: The audit packages (0.15.9690)
+      description: '0.15.9690. `portfolio` and `kind` narrow the list.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAuditPackagesList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: buildPmoAuditPackage
+      summary: Build an audit package (reason, audited)
+      description: '0.15.9690. One summary item per evidence kind with counts and id ranges, never per-row copies. An audit-log package covers at most 31 days and 5000 rows. A retention package cites the #2928 archive when it exists, otherwise `retention_basis: unavailable_until_2928`. Needs `audit.packages_enabled` on.
+
+        '
+      x-db-path: pmo_audit_package_build
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoAuditPackageInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAuditPackage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2185
+  /pmo-features/audit-packages/{id}:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoAuditPackage
+      summary: One audit package with its items (0.15.9690)
+      description: '0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAuditPackage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+# arc20-order: 2186
+  /pmo-features/audit-packages/{id}/seal:
+    post:
+      tags:
+      - pmo
+      operationId: sealPmoAuditPackage
+      summary: Seal an audit package (reason, audited)
+      description: '0.15.9690. The seal is the SHA-256 over the package items. A sealed package cannot be sealed again.
+
+        '
+      x-db-path: pmo_audit_package_seal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoReasonInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoAuditPackage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2187
+  /pmo-features/gate-evidence:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoGateEvidence
+      summary: The gate evidence (0.15.9690)
+      description: '0.15.9690. `gate_code`, `project` and `site` narrow the list.
+
+        '
+      parameters:
+      - name: gate_code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: project
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: site
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoGateEvidenceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: savePmoGateEvidence
+      summary: Save gate evidence (reason, audited)
+      description: '0.15.9690. Links a document file to a gate as evidence, approval or minutes. Reason 3 to 1000 characters, audited as `pmo_gate_evidence_save`.
+
+        '
+      x-db-path: pmo_gate_evidence_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoGateEvidenceInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoGateEvidence'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2188
+  /pmo-features/controlled-documents:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoControlledDocuments
+      summary: The controlled documents (0.15.9690)
+      description: '0.15.9690. `portfolio`, `gate_code` and `status` narrow the list.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: gate_code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoControlledDocumentsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoControlledDocument
+      summary: Create a controlled document (reason, audited)
+      description: '0.15.9690. Needs `documents.controlled_enabled` on. Reason 3 to 1000 characters, audited as `pmo_controlled_document_create`.
+
+        '
+      x-db-path: pmo_controlled_document_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoControlledDocumentInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoControlledDocument'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2189
+  /pmo-features/controlled-documents/{id}:
+    put:
+      tags:
+      - pmo
+      operationId: setPmoControlledDocument
+      summary: Save a controlled document (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. A controlled document only moves forward: draft to controlled to superseded (422 `validation_failed` otherwise).
+
+        '
+      x-db-path: pmo_controlled_document_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoControlledDocumentInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoControlledDocument'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2190
+  /pmo-features/roadmap:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoRoadmap
+      summary: The portfolio roadmap (0.15.9690)
+      description: '0.15.9690. The roadmap items and scenarios of one portfolio, items ordered by planned date.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoRoadmap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2191
+  /pmo-features/roadmap/items:
+    post:
+      tags:
+      - pmo
+      operationId: createPmoRoadmapItem
+      summary: Create a roadmap item (reason, audited)
+      description: '0.15.9690. Reason 3 to 1000 characters, audited as `pmo_roadmap_item_create`.
+
+        '
+      x-db-path: pmo_roadmap_item_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoRoadmapItemInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2192
+  /pmo-features/roadmap/items/{id}:
+    put:
+      tags:
+      - pmo
+      operationId: setPmoRoadmapItem
+      summary: Save a roadmap item (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_roadmap_item_update`.
+
+        '
+      x-db-path: pmo_roadmap_item_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoRoadmapItemInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2193
+  /pmo-features/roadmap/scenarios:
+    post:
+      tags:
+      - pmo
+      operationId: createPmoRoadmapScenario
+      summary: Create a roadmap scenario (reason, audited)
+      description: '0.15.9690. Reason 3 to 1000 characters, audited as `pmo_roadmap_scenario_create`.
+
+        '
+      x-db-path: pmo_roadmap_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoRoadmapScenarioInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2194
+  /pmo-features/roadmap/scenarios/{id}/moves:
+    post:
+      tags:
+      - pmo
+      operationId: savePmoRoadmapMove
+      summary: Save a roadmap move (reason, audited)
+      description: '0.15.9690. Dragging a date is a move inside a scenario; nothing moves until the scenario is applied. Reason 3 to 1000 characters, audited as `pmo_roadmap_move_save`.
+
+        '
+      x-db-path: pmo_roadmap_move_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoRoadmapMoveInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoRoadmapMove'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2195
+  /pmo-features/roadmap/scenarios/{id}/apply:
+    post:
+      tags:
+      - pmo
+      operationId: applyPmoRoadmapScenario
+      summary: Apply a roadmap scenario (reason, audited)
+      description: '0.15.9690. Moves the planned dates of the scenario items. Needs `roadmap.enabled` on.
+
+        '
+      x-db-path: pmo_roadmap_scenario_apply
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoReasonInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoRoadmapApplyResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2196
+  /pmo-features/lessons:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoLessons
+      summary: The lessons learned (0.15.9690)
+      description: '0.15.9690. `portfolio`, `project` and `source_kind` narrow the list; each lesson carries its suggestions.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: project
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: source_kind
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoLessonsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - pmo
+      operationId: createPmoLesson
+      summary: Create a lesson (reason, audited)
+      description: '0.15.9690. A lesson from a gate, a closure or elsewhere. Reason 3 to 1000 characters, audited as `pmo_lesson_create`.
+
+        '
+      x-db-path: pmo_lesson_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoLessonInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2197
+  /pmo-features/lessons/{id}:
+    put:
+      tags:
+      - pmo
+      operationId: setPmoLesson
+      summary: Save a lesson (reason, If-Match, audited)
+      description: '0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_lesson_update`.
+
+        '
+      x-db-path: pmo_lesson_save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoLessonInput'
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoIdResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+# arc20-order: 2198
+  /pmo-features/lessons/{id}/suggest:
+    post:
+      tags:
+      - pmo
+      operationId: suggestPmoLesson
+      summary: Suggest a lesson for a project (reason, audited)
+      description: '0.15.9690. An auto-suggested lesson for another project, drawn from a lesson already recorded. Reason 3 to 1000 characters, audited as `pmo_lesson_suggest`.
+
+        '
+      x-db-path: pmo_lesson_suggest
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoLessonSuggestInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoLessonSuggestion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2199
+  /pmo-features/lessons/suggestions/{id}/status:
+    post:
+      tags:
+      - pmo
+      operationId: setPmoLessonSuggestionStatus
+      summary: Set a lesson suggestion status (reason, audited)
+      description: '0.15.9690. A suggestion is open, applied or dismissed. Reason 3 to 1000 characters, audited as `pmo_lesson_suggestion_set_status`.
+
+        '
+      x-db-path: pmo_lesson_suggestion_set_status
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoLessonSuggestionStatusInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoLessonSuggestionStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2200
+  /pmo-features/lessons/required:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoLessonRequired
+      summary: Whether a lesson is mandatory (0.15.9690)
+      description: '0.15.9690. Answers from the `lessons.mandatory_at_gate` / `mandatory_at_closure` switches (both default off) and whether a lesson is missing for the project (and the gate, for a gate lesson).
+
+        '
+      parameters:
+      - name: project
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: gate_code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoLessonRequired'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2201
+  /pmo-features/benefits/rollup:
+    post:
+      tags:
+      - pmo
+      operationId: computePmoBenefitsRollup
+      summary: Compute a benefits rollup (reason, audited)
+      description: '0.15.9690. Aggregates the J-1 benefit reviews through the benefit-goal links, with the goal target from the goal key results. Before J-1 merges it stores `basis: unavailable_until_j1` with null totals — never zero. Needs `benefits.rollup_enabled` on.
+
+        '
+      x-db-path: pmo_benefits_rollup_compute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoBenefitsRollupInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoBenefitsRollup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    get:
+      tags:
+      - pmo
+      operationId: getPmoBenefitsRollup
+      summary: The benefits rollups (0.15.9690)
+      description: '0.15.9690. `portfolio` and `goal` narrow the list, newest first.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: goal
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoBenefitsRollupsList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2202
+  /pmo-features/comments:
+    post:
+      tags:
+      - pmo
+      operationId: linkPmoComment
+      summary: Link a comment to a PMO record (reason, audited)
+      description: '0.15.9690. Attaches a `comments` row to one of the eleven PMO record types. Mentions stay in `comment_mentions`. Needs `comments.enabled` on.
+
+        '
+      x-db-path: pmo_comment_link_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoCommentLinkInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCommentLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    get:
+      tags:
+      - pmo
+      operationId: getPmoComments
+      summary: The comments linked to a PMO record (0.15.9690)
+      description: '0.15.9690. `record_type` and `record_id` select the record; each comment carries its @-mentions.
+
+        '
+      parameters:
+      - name: record_type
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: record_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoCommentLinks'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2203
+  /pmo-features/portal/grants:
+    post:
+      tags:
+      - pmo
+      operationId: savePmoPortalGrant
+      summary: Save a portal grant (reason, audited)
+      description: '0.15.9690. A grant admits reads only; one grant per portfolio, user and role. Needs `portal.enabled` on. Reason 3 to 1000 characters, audited as `pmo_portal_grant_save`.
+
+        '
+      x-db-path: pmo_portal_grant_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PmoPortalGrantInput'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoPortalGrant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2204
+  /pmo-features/portal/view:
+    get:
+      tags:
+      - pmo
+      operationId: getPmoPortalView
+      summary: The executive/funder portal view (0.15.9690)
+      description: '0.15.9690. Read-only: programme and project counts, the next ten milestones, the latest benefits rollup and the open next-action count. A grant admits reads only; an expired grant admits nothing; a System Admin needs no grant. There is no write route for the portal.
+
+        '
+      parameters:
+      - name: portfolio
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoPortalView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+# arc20-order: 2374
+  /pmo-features/ai-scheduling/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesAiSchedulingAssess
+      summary: "Create or run pmo features ai scheduling assess (assessAiScheduling)"
+      description: "Create or run pmo features ai scheduling assess (assessAiScheduling)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2375
+  /pmo-features/ai-sector/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesAiSectorAssess
+      summary: "Create or run pmo features ai sector assess (assessAiSector)"
+      description: "Create or run pmo features ai sector assess (assessAiSector)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2376
+  /pmo-features/governance/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesGovernanceAssess
+      summary: "Create or run pmo features governance assess (assessGovernanceRules)"
+      description: "Create or run pmo features governance assess (assessGovernanceRules)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2377
+  /pmo-features/plc-change/settings:
+    get:
+      tags: [pmo]
+      operationId: getPmoFeaturesPlcChangeSettings
+      summary: "Read pmo features plc change settings (plcChangeSettings)"
+      description: "Read pmo features plc change settings (plcChangeSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2378
+  /pmo-features/settings-defaults/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesSettingsDefaultsAssess
+      summary: "Create or run pmo features settings defaults assess (assessSettingsDefaults)"
+      description: "Create or run pmo features settings defaults assess (assessSettingsDefaults)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2379
+  /pmo-features/value-control/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesValueControlAssess
+      summary: "Create or run pmo features value control assess (assessValueControl)"
+      description: "Create or run pmo features value control assess (assessValueControl)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

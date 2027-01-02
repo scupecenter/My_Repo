@@ -1,0 +1,13 @@
+{
+  "card": {
+    "phone": "Phone",
+    "email": "Email",
+    "position": "Position",
+    "region": "Region",
+    "team": "Team",
+    "hidden": "Not visible to you",
+    "inactive": "Inactive",
+    "loading": "Loading…",
+    "unavailable": "Card unavailable"
+  }
+}

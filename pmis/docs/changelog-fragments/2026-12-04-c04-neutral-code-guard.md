@@ -1,3 +1,3 @@
-## 2026-12-04 (C04NeutralCodeGuard): فحص الحيادية يمتد إلى الكود ومرايا قاعدة البيانات
+## 2026-12-04 (C04NeutralCodeGuard): The neutrality check extends to code and database mirrors
 
-**إضافة.** فحص CI جديد (C-04) يمنع أي ملف كود أو مرآة SQL أو ملف تصميم أو أداة تثبيت جديد يذكر اسم البلد أو المنصة السابقة أو أداة منافسة، مع قائمة أساس تتسامح مع الملفات القائمة (135 ملفًا) حتى تكتمل إعادة تسميتها ضمن C-04. الأسماء الحيادية المنتَجة (المناطق، مفتاح السجل، المنطقة الزمنية) خارج النطاق.
+**Added.** A new CI check (C-04) prevents any new code file, SQL mirror, design file or installer tool that mentions the country name, the previous platform or a competing tool, with a baseline list tolerating the existing files (135 files) until their renaming within C-04 completes. Produced neutral names (regions, register key, time zone) are outside the scope.

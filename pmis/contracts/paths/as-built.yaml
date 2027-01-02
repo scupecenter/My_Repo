@@ -1,0 +1,102 @@
+# arc20-order: 1713
+  /as-built/items:
+    get:
+      tags: [as-built]
+      operationId: listAsBuiltItems
+      summary: The As-Built item list (CW quantities and TE items)
+      description: The As-Built item list (CW quantities and TE items)
+      parameters:
+      - name: section
+        in: query
+        schema: {type: string, enum: [cw, te]}
+      - name: q
+        in: query
+        schema: {type: string}
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Items in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/AsBuiltItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [as-built]
+      operationId: createAsBuiltItem
+      summary: Add an item (System Admin, or a delegate of `fields.edit`)
+      description: The item becomes a number field `q_<code>` of the As-Built register at once (form, records, templates, Master-format export). Audited with a reason.
+      x-db-path: admin_save_as_built_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AsBuiltItemInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AsBuiltItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1714
+  /as-built/items/{item_id}:
+    parameters:
+    - {$ref: '#/components/parameters/AsBuiltItemId'}
+    get:
+      tags: [as-built]
+      operationId: getAsBuiltItem
+      summary: One item
+      description: One item
+      responses:
+        '200':
+          description: Item.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AsBuiltItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [as-built]
+      operationId: updateAsBuiltItem
+      summary: Rename, edit, relink or deactivate (never deleted)
+      description: The unit of an item that records already hold values for cannot change (422 `item_in_use`). A deactivated item leaves the form; the values already entered are kept.
+      x-db-path: admin_save_as_built_item
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AsBuiltItemPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AsBuiltItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

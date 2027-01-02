@@ -1,0 +1,15 @@
+{
+  "scopedValue": {
+    "effective": "Effective value from: {{scope}}",
+    "open": "Scoped settings",
+    "remove": "Remove override",
+    "remove_title": "Remove the override of {{key}}",
+    "remove_note": "The value will fall back to {{scope}}.",
+    "from_user": "you",
+    "from_device": "this device",
+    "from_project": "Project {{name}}",
+    "from_portfolio": "Portfolio {{name}}",
+    "from_organization": "the organization",
+    "from_default": "the default"
+  }
+}
