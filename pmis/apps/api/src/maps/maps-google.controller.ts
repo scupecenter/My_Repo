@@ -33,4 +33,64 @@ export class MapsGoogleController {
     return r.body;
   }
 
+  @Get("settings/map-google-key")
+  async key(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.keyJson(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Post("settings/map-google-key/test")
+  @HttpCode(200)
+  testKey(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testKey(auth, body);
+
+  @Put("settings/map-google-key")
+  async saveKey(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveKey(auth, ifMatch, body);
+
+  // Alternative provider (migration 9994): same server-side pattern, key never returned.
+  @Get("maps/alternative/status")
+  altStatus(@Auth() auth: AuthContext) {
+    return this.svc.altStatus(auth);
+
+  @Get("maps/alternative/geocode")
+  @Header("Cache-Control", "no-store")
+  altGeocode(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altGeocode(auth, query);
+
+  @Get("maps/alternative/reverse")
+  altReverse(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altReverse(auth, query);
+
+  @Get("maps/alternative/places/autocomplete")
+  altAutocomplete(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altAutocomplete(auth, query);
+
+  @Get("maps/alternative/places/:id")
+  altPlace(@Auth() auth: AuthContext, @Param() params: unknown) {
+    return this.svc.altPlace(auth, params);
+
+  @Get("maps/alternative/route")
+  altRoute(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altRoute(auth, query);
+
+  @Get("maps/alternative/tiles/:z/:x/:y")
+  async altTile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.altTile(auth, params);
+    res.setHeader("Content-Type", r.contentType);
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    return r.body;
+
+  @Get("settings/map-alternative-provider")
+  async altSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.altSettings(auth);
+
+  @Post("settings/map-alternative-provider/test")
+  testAlt(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testAlt(auth, body);
+
+  @Put("settings/map-alternative-provider")
+  async saveAlt(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveAlt(auth, ifMatch, body);
 }

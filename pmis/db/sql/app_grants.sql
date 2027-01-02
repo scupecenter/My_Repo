@@ -519,3 +519,5 @@ DO $$ DECLARE t text; BEGIN
     END IF;
   END LOOP;
 END $$;
+REVOKE ALL ON maps_google_usage FROM sham_app, pmis_app;  -- 9446: monthly Google Maps counters only through maps_google_usage_add / maps_google_usage_get definer functions
+REVOKE ALL ON map_alternative_provider, maps_alternative_usage FROM sham_app, pmis_app;  -- 9994: alternative maps provider configuration (sealed key) and monthly counters only through the map_alternative_provider_* / maps_alternative_usage_add definer functions

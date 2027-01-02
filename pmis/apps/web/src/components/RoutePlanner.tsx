@@ -6,6 +6,8 @@ import { useToast } from './Toast';
 
 /** N-081: the stops picked on the map (from a site card or the list), in the order of the visit, with the distance and a map link (Settings > Screens > Map). Nothing is saved. */
 export function RoutePlanner({ stops, onChange, regionName }: { stops: Stop[]; onChange: (s: Stop[]) => void; regionName: (id: number) => string }) {
+/** N-081: the stops picked on the map (from a site card or the list), in the order of the visit, with the distance and a map link (Settings > Screens > Map). The road route button consumes the enabled alternative provider (migration 9994) or Google, drawing the overview line on the map. Nothing is saved. */
+export function RoutePlanner({ stops, onChange, regionName, onLine }: { stops: Stop[]; onChange: (s: Stop[]) => void; regionName: (id: number) => string; onLine?: (l: LatLon[]) => void }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const cfg = useMapSettings();
