@@ -1,6 +1,6 @@
 # N-058: find and replace with preview and undo
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/FindReplaceDialog.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 No migration, no new API, no new table. Web only.
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetCompanies } from '@/mocks/handlers.companies';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { CompanyRecords } from './CompanyRecords';
 import { CompanyDocumentTypes } from './settings/CompanyDocumentTypes';
 
@@ -32,7 +32,7 @@ describe('company contacts and documents (0745)', () => {
   it('an expired certificate shows a red status and the company chip', async () => {
     await signIn('pm');
     page();
-    await userEvent.selectOptions(await screen.findByTestId('cd-type'), 'insurance');
+    await pickSelect(userEvent, await screen.findByTestId('cd-type'), 'insurance');
     await userEvent.type(screen.getByTestId('cd-expiry'), '2020-01-01');
     await userEvent.click(screen.getByTestId('cd-add'));
     expect(await screen.findByTestId('company-compliance-chip')).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('company contacts and documents (0745)', () => {
   it('refuses an expiry before the issue date', async () => {
     await signIn('pm');
     page();
-    await userEvent.selectOptions(await screen.findByTestId('cd-type'), 'tax');
+    await pickSelect(userEvent, await screen.findByTestId('cd-type'), 'tax');
     await userEvent.type(screen.getByTestId('cd-issued'), '2026-05-01');
     await userEvent.type(screen.getByTestId('cd-expiry'), '2026-01-01');
     await userEvent.click(screen.getByTestId('cd-add'));

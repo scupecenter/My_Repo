@@ -4,14 +4,14 @@
  * (a test checks every row against it). `adminOnly` mirrors the section of the same name in SETTINGS_TABS. The destination name in the hint comes from
  * the existing settings.section_<tab>_<section> (or settings.tab_<tab>) texts, so nothing is typed twice.
  */
-export interface ScreenSettingsTarget { tab: string; section?: string; adminOnly?: boolean }
+interface ScreenSettingsTarget { tab: string; section?: string; adminOnly?: boolean }
 
 export const SCREEN_SETTINGS = {
   dashboard: { tab: 'screens', section: 'dashboard' },
   daily_plan: { tab: 'screens', section: 'daily-plan' },
   inbox: { tab: 'alerts', section: 'policy' },
   approvals: { tab: 'workflow', section: 'editor' },
-  sites: { tab: 'workflow', section: 'columns' },
+  sites: { tab: 'registers', section: 'columns' },
   site_locks: { tab: 'workflow', section: 'sequence' },
   register: { tab: 'registers', section: 'columns' },
   register_gecol: { tab: 'registers', section: 'gecol' },
@@ -28,6 +28,7 @@ export const SCREEN_SETTINGS = {
   data_hub: { tab: 'screens', section: 'data-hub' },
   field_forms: { tab: 'screens', section: 'field-forms' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
+  'mobile.features': { tab: 'connect', section: 'mobile' },
 
   capacity: { tab: 'screens', section: 'capacity' },
 

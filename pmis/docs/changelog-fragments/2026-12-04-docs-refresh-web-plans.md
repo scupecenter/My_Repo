@@ -1,4 +1,4 @@
-## تحديث الوثائق: apps/web وخطط ومواصفات
+## Documentation update: apps/web, plans, and specs
 
-### تعديل
-- تعليقات الشيفرة في الواجهة (apps/web) ووثيقة خطة واحدة تستخدم الآن أسماء عامة بدل اسم الدولة؛ لا تغيير في السلوك ولا في النصوص الظاهرة للمستخدم.
+### Changed
+- Code comments in the frontend (apps/web) and one plan document now use generic names instead of the country name; no change in behaviour or in user-visible texts.

@@ -3,13 +3,13 @@ import type { Palette } from "@/components/EChart";
 /** The cumulative share at which the Pareto marker is drawn (the 80/20 rule). */
 export const PARETO_MARKER = 80;
 
-export interface ParetoInput {
+interface ParetoInput {
   label_en?: string | null;
   label_ar?: string | null;
   count: number;
   sites: number;
 }
-export interface ParetoRow<T extends ParetoInput> {
+interface ParetoRow<T extends ParetoInput> {
   row: T;
   /** Cumulative share of all rows up to and including this one, 0 to 100, one decimal. */
   cum: number;
@@ -98,7 +98,7 @@ export function paretoOption<T extends ParetoInput>(p: Palette, rtl: boolean, fo
   };
 }
 
-export interface TrendWeek {
+interface TrendWeek {
   week_start: string;
   opened: number;
   closed: number;

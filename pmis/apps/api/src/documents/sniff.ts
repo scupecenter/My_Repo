@@ -4,10 +4,10 @@ import { unzipSync } from 'fflate';
  * Content-type check by magic bytes (ADR 0008, owner rule "security"). The name the user typed and the content type the browser sent are never
  * trusted: the type is decided from the bytes, and the stored extension comes from that decision.
  */
-export type RejectReason = 'empty' | 'executable' | 'archive' | 'macro' | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'too_many_files';
+type RejectReason = 'empty' | 'executable' | 'archive' | 'macro' | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'too_many_files';
 
 export interface Sniffed {
-  /** Canonical lower-case extension: pdf, jpg, png, heic, gif, webp, tiff, xlsx, docx, pptx, eml, msg, svg, webm, mp4, mov. */
+  /** Canonical lower-case extension: pdf, jpg, png, heic, gif, webp, tiff, xlsx, docx, pptx, eml, msg, svg, txt, webm, mp4, mov. */
   ext: string;
   mime: string;
   image: boolean;
@@ -30,6 +30,7 @@ const MIME: Record<string, string> = {
   eml: 'message/rfc822',
   msg: 'application/vnd.ms-outlook',
   svg: 'image/svg+xml',
+  txt: 'text/plain',
   webm: 'video/webm',
   mp4: 'video/mp4',
   mov: 'video/quicktime',
@@ -57,11 +58,11 @@ const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quo
 /** XML parsers decode character references in attribute values, so `&#106;avascript:` is a javascript: URL to the
  *  browser while a plain text scan sees no scheme. Decode (repeatedly, for nested encodings) before scanning, and
  *  also scan with tab/newline removed, which URL parsing strips inside a scheme. */
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
   let out = text;
   for (let round = 0; round < 3; round++) {
     const next = out.replace(/&#(x[0-9a-f]+|\d+);?/gi, (_m, body: string) => {
-      const code = body[0]!.toLowerCase() === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
+      const code = body[0]!.toLowerCase() === 'x' ? Number.parseInt(body.slice(1), 16) : Number.parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
       return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _m;
     }).replace(/&([a-z]+);/gi, (m, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
     if (next === out) break;
@@ -73,6 +74,16 @@ const scripty = (text: string): boolean => {
   const decoded = decodeEntities(text);
   return SCRIPTY.test(decoded) || SCRIPTY.test(decoded.replace(/[\t\r\n]/g, ''));
 };
+
+// A binary image that also carries a web page or a script (a PNG/script polyglot: script appended after the image
+// data or hidden in a text chunk) is refused, whatever its magic bytes say. The whole file is scanned, not only
+// the head, and entity decoding applies as it does for SVG. Legitimate camera bytes do not contain these markers.
+const IMAGE_POLYGLOT = /<script[\s>]|<html[\s>]|<!doctype\s+html|<body[\s>]|<svg[\s>]|<iframe|<foreignobject|javascript:|vbscript:|\son[a-z]+\s*=|<\?php/i;
+function imageOk(data: Buffer, ext: string): SniffResult {
+  const text = data.toString('latin1');
+  if (IMAGE_POLYGLOT.test(text) || scripty(text)) return no('script', 'Images with embedded scripts or web pages are not accepted.');
+  return ok(ext);
+}
 
 function sniffZip(data: Buffer): SniffResult {
   let names: string[] = [];
@@ -93,9 +104,24 @@ function sniffZip(data: Buffer): SniffResult {
   return no('archive', 'Archives are not accepted.');
 }
 
+/** Whole-file UTF-8 validation with a fatal decoder: malformed or overlong sequences are not text (byte scanning is not enough). */
+function isValidUtf8(data: Buffer): boolean {
+  const dec = new TextDecoder('utf-8', { fatal: true });
+  try {
+    for (let off = 0; off < data.length; off += 1048576) {
+      dec.decode(data.subarray(off, Math.min(off + 1048576, data.length)), { stream: true });
+    }
+    dec.decode();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function sniffText(data: Buffer): SniffResult {
   const head = data.subarray(0, 64 * 1024);
   if (head.includes(0)) return no('unknown_type', 'The file type is not recognised.');
+  if (!isValidUtf8(data)) return no('unknown_type', 'The file type is not recognised.');
   const text = head.toString('utf8');
   const trimmed = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).trimStart();
   const lower = trimmed.slice(0, 2000).toLowerCase();
@@ -107,25 +133,39 @@ function sniffText(data: Buffer): SniffResult {
   if (/^(<!doctype\s+html|<html|<head|<body|<script|<iframe|<meta)/.test(lower) || /<script[\s>]/i.test(trimmed.slice(0, 5000))) {
     return no('html', 'Web pages and scripts are not accepted.');
   }
+  // Server-script content is not plain text, whatever the name says: a .php upload used to pass
+  // as txt and reach the messaging feature gate (403) instead of being refused as a file type
+  // (422) like .exe (TEST2-20261218-57). The type check runs before every feature gate.
+  if (/<\?php|<\?=|<%[@!=]|<jsp:/i.test(text)) {
+    return no('script', 'Programs and scripts are not accepted.');
+  }
   const headerLines = trimmed.split(/\r?\n/).slice(0, 40).filter((l) => /^(received|from|to|cc|bcc|subject|date|message-id|mime-version|return-path|delivered-to|content-type|x-[\w-]+|reply-to|in-reply-to|references):/i.test(l));
   if (headerLines.length >= 2 && /^(received|from|to|subject|date|message-id|mime-version|return-path|delivered-to|x-[\w-]+):/i.test(trimmed)) return ok('eml');
-  return no('unknown_type', 'The file type is not recognised.');
+  // NUL-free valid UTF-8 that is not svg, html or eml is plain text (txt; csv content lands here too). Served as an
+  // attachment with nosniff, so it has no execution path.
+  return ok('txt');
 }
+
+// A script/program extension is refused by name too, before any feature gate sees the file:
+// the bytes of a text script sniff as plain text, so content alone cannot refuse shell.php
+// while shell.exe is refused by magic (TEST2-20261218-57). One central list for every door.
+const SCRIPT_EXT = /\.(?:php\d?|phtml|phar|asp|aspx|ashx|asmx|jsp|jspx|cfm|py|pyc|rb|pl|pm|sh|bash|zsh|bat|cmd|ps1|psm1|js|mjs|cjs|ts|mts|cts|vbs|wsf|jar|war|exe|dll|com|scr|msi)$/i;
 
 export function sniff(data: Buffer, fileName = ''): SniffResult {
   if (data.length === 0) return no('empty', 'The file is empty.');
+  if (SCRIPT_EXT.test(fileName.trim())) return no('script', 'Programs and scripts are not accepted.');
   // programs and scripts
   if (startsWith(data, [0x4d, 0x5a]) || startsWith(data, [0x7f, 0x45, 0x4c, 0x46]) || startsWith(data, [0xfe, 0xed, 0xfa, 0xce]) || startsWith(data, [0xfe, 0xed, 0xfa, 0xcf]) ||
       startsWith(data, [0xce, 0xfa, 0xed, 0xfe]) || startsWith(data, [0xcf, 0xfa, 0xed, 0xfe]) || startsWith(data, [0xca, 0xfe, 0xba, 0xbe]) || startsWith(data, [0x23, 0x21])) {
     return no('executable', 'Programs and scripts are not accepted.');
   }
   if (data.subarray(0, 1024).includes('%PDF-')) return ok('pdf');
-  if (startsWith(data, [0xff, 0xd8, 0xff])) return ok('jpg');
-  if (startsWith(data, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return ok('png');
-  if (ascii(data, 0, 4) === 'GIF8') return ok('gif');
-  if (ascii(data, 0, 4) === 'RIFF' && ascii(data, 8, 12) === 'WEBP') return ok('webp');
-  if (startsWith(data, [0x49, 0x49, 0x2a, 0x00]) || startsWith(data, [0x4d, 0x4d, 0x00, 0x2a])) return ok('tiff');
-  if (ascii(data, 4, 8) === 'ftyp' && HEIC_BRANDS.has(ascii(data, 8, 12).toLowerCase())) return ok('heic');
+  if (startsWith(data, [0xff, 0xd8, 0xff])) return imageOk(data, 'jpg');
+  if (startsWith(data, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return imageOk(data, 'png');
+  if (ascii(data, 0, 4) === 'GIF8') return imageOk(data, 'gif');
+  if (ascii(data, 0, 4) === 'RIFF' && ascii(data, 8, 12) === 'WEBP') return imageOk(data, 'webp');
+  if (startsWith(data, [0x49, 0x49, 0x2a, 0x00]) || startsWith(data, [0x4d, 0x4d, 0x00, 0x2a])) return imageOk(data, 'tiff');
+  if (ascii(data, 4, 8) === 'ftyp' && HEIC_BRANDS.has(ascii(data, 8, 12).toLowerCase())) return imageOk(data, 'heic');
   if (startsWith(data, [0x1a, 0x45, 0xdf, 0xa3])) return ok('webm');
   if (ascii(data, 4, 8) === 'ftyp' && MP4_BRANDS.has(ascii(data, 8, 12).toLowerCase())) return ascii(data, 8, 12).toLowerCase() === 'qt  ' ? ok('mov') : ok('mp4');
   if (startsWith(data, [0x50, 0x4b, 0x03, 0x04]) || startsWith(data, [0x50, 0x4b, 0x05, 0x06])) return sniffZip(data);

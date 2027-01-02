@@ -1,0 +1,13 @@
+{
+  "blocked": {
+    "title": "محجوب بسبب",
+    "kind_predecessor_not_approved": "مهمة سابقة",
+    "kind_gate_closed": "بوابة",
+    "kind_stop_work": "إيقاف العمل",
+    "kind_suspension": "تعليق",
+    "kind_open_snags": "ملاحظات مفتوحة",
+    "kind_condition_not_met": "شرط",
+    "kind_admin_lock": "قفل إداري",
+    "kind_other": "آخر"
+  }
+}

@@ -32,11 +32,11 @@ describe('Site Master menus on the Sites page', () => {
     await signIn('pm');
     renderApp(<Sites />, { route: '/sites?section=cw' });
     await screen.findByTestId('site-row-S360-001');
-    const head = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    const head = [...screen.getByTestId('site-master-list-head').querySelectorAll('[data-col]')].map((h) => h.textContent);
     expect(head).toEqual(expect.arrayContaining(['Site ID', 'Site Name', 'Pre-CW Readiness', 'CW Delivery Model', 'Current Milestone', 'Remark']));
     expect(head).not.toContain('Pipeline'); // a column of the generic list
     expect(head).not.toContain('TE Access Date'); // a column of another menu
-    expect(screen.getAllByRole('columnheader').find((h) => h.textContent === 'CW Delivery Model')).toHaveAttribute('title', 'PRE-CW / CW Procurement');
+    expect([...screen.getByTestId('site-master-list-head').querySelectorAll('[data-col]')].find((h) => h.textContent === 'CW Delivery Model')).toHaveAttribute('title', 'PRE-CW / CW Procurement');
     expect(within(screen.getByTestId('site-row-S360-001')).getByText('outsourced')).toBeTruthy();
     expect(screen.getByTestId('site-select-S360-001')).toBeTruthy();
   });

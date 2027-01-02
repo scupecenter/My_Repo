@@ -1,0 +1,188 @@
+# arc20-order: 353
+  /ask:
+    post:
+      tags: [ask]
+      operationId: askAsk
+      summary: Ask a question (deterministic engine; the local-model tier takes what it cannot resolve)
+      description: |
+        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on. 0.15.3220 (migration 3220): with tier `local_model`, a question the deterministic engine cannot resolve goes through the AI system via the one AiInterface (3240: no Ask-side model endpoint; AI provider/key/egress/DLP/governance/audit apply; unavailable answers 503 `ask_model_unavailable`); the model's JSON (a filter tree of one list screen, validated against the filter catalogue before anything runs, or an explicit "no reliable answer") is never executed raw. With `confirm_query` on, the answer is `engine: model, pending: true, generated`; the caller echoes it back as `confirmed` to run it. Every model prompt, generated query and executed row count is written to the system log, whatever `audit_all` says.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              additionalProperties: false
+              properties:
+                question: { type: string, minLength: 2, maxLength: 2000 }
+                records:
+                  type: array
+                  minItems: 1
+                  maxItems: 10000
+                  description: 'Anchored ask (Ask about this record): exactly these records, read as the caller through the AI record reader via the one AiInterface.'
+                  items:
+                    type: object
+                    required: [kind, id]
+                    additionalProperties: false
+                    properties:
+                      kind: { type: string, maxLength: 60 }
+                      id: { type: string, maxLength: 64 }
+                confirmed: { $ref: '#/components/schemas/AskGenerated' }
+                context:
+                  type: object
+                  additionalProperties: false
+                  description: '0.15.9939: the visible screen context envelope; grants nothing by itself, every read still runs as the caller.'
+                  properties:
+                    surface: { type: string, maxLength: 40 }
+                    screen: { type: string, maxLength: 200 }
+                    entity: { type: object, additionalProperties: false, required: [kind, id], properties: { kind: { type: string, maxLength: 60 }, id: { type: string, maxLength: 64 }, label: { type: string, maxLength: 200 } } }
+                    selection: { type: array, maxItems: 500, items: { type: object, additionalProperties: false, required: [kind, id], properties: { kind: { type: string, maxLength: 60 }, id: { type: string, maxLength: 64 }, label: { type: string, maxLength: 200 } } } }
+                    filters: { type: object, additionalProperties: true }
+                    period: { type: [string, 'null'], maxLength: 60 }
+                    locale: { type: string, maxLength: 10 }
+                    project_id: { type: string, format: uuid, description: 'PMO39 project scope: the caller must be a member of this project (or a System Admin) and only that project records are read or cited; global records are excluded and the deterministic portfolio engines never run under a scope. 403 for a non-member.' }
+                    portfolio_id: { type: string, format: uuid, description: 'Portfolio scope: the caller must be a member of this portfolio (or a System Admin) and only that portfolio projects records are read or cited; global records are excluded, the deterministic engines never run under a scope, and the audit row carries portfolio_id. 403 for a non-member.' }
+                history:
+                  type: array
+                  maxItems: 40
+                  description: '0.15.9939: prior turns of this conversation for follow-ups.'
+                  items: { type: object, additionalProperties: false, required: [role, text], properties: { role: { type: string, enum: [question, answer] }, text: { type: string, maxLength: 8000 } } }
+                state: { type: object, additionalProperties: true, description: '0.15.9939: the state the previous answer returned (engine/term/period/filters/selection), echoed back for follow-ups.' }
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskAnswer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 354
+  /ask/extensions:
+    post:
+      tags: [ask]
+      operationId: askExtension
+      summary: One Ask extension action (multi-step, compare, report, convert, glossary, save/share, research, writing, feedback)
+      description: '0.15.3240 + 0.15.11986 (migrations 3240/11986): every extension is off by default in ask.features.extensions; 403 while the named extension (or Ask itself) is off. Multi-step: visible plan, checkpoint/resume, trace, write steps await confirmation. Compare: cited deltas/reasons, op export for markdown. Convert: draft proposal with owner/due/linked record/duplicate flag; confirm_write hands it to the owning proposal/decision door when merged, else wiring status says so. Glossary: matches, op export/import (versioned). Save/share: op save/list/open/share/revoke/bookmark; named user/group shares re-checked at open; external token share needs allow_external_share (off by default). Research: executed dossier with gaps/contradictions/confidence/limits.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              additionalProperties: false
+              properties:
+                action: { type: string, enum: [multi_step, research, compare, report_from_chat, convert, glossary, save_share, writing, feedback] }
+                question: { type: string, maxLength: 2000 }
+                answer: { type: string, maxLength: 50000 }
+                title: { type: string, maxLength: 200 }
+                execute: { type: boolean }
+                format: { type: string, enum: [markdown, text] }
+                target: { type: string, enum: [task, issue, decision] }
+                share: { type: boolean }
+                op: { type: string, enum: [save, list, open, share, revoke, bookmark, export, import] }
+                chat_id: { type: string, format: uuid }
+                bookmarked: { type: boolean }
+                grantee_user_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                grantee_group_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                resume_from: { type: integer, minimum: 0, maximum: 10 }
+                confirm_write: { type: boolean }
+                owner_id: { type: string, format: uuid }
+                due_days: { type: integer, minimum: 0, maximum: 365 }
+                conversation_id: { type: string, maxLength: 120 }
+                existing_titles: { type: array, maxItems: 100, items: { type: string } }
+                import_text: { type: string, maxLength: 100000 }
+                mode: { type: string, enum: [draft, rewrite, summarize, translate], description: '0.15.9939 writing mode; the result is always a draft for human review, never sent or published.' }
+                text: { type: string, maxLength: 20000, description: '0.15.9939 writing input text.' }
+                tone: { type: string, maxLength: 60 }
+                target_language: { type: string, enum: [ar, en] }
+                rating: { type: string, enum: [up, down], description: '0.15.9939 answer feedback, audited as ask_feedback.' }
+                feedback_reason: { type: string, maxLength: 500 }
+                request_id: { type: string, maxLength: 120 }
+                items: { type: array, maxItems: 10, items: { type: object, required: [label, fields], properties: { label: { type: string }, fields: { type: object, additionalProperties: true } } } }
+                sources: { type: array, maxItems: 50, items: { type: object, required: [entity, id, display], properties: { entity: { type: string }, id: { type: string }, display: { type: string }, href: { type: string } } } }
+      responses:
+        '200':
+          description: The extension result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 355
+  /ask/shared/{token}:
+    get:
+      tags: [ask]
+      operationId: getAskShared
+      summary: A shared saved Ask chat by token
+      description: '0.15.3240 + 0.15.11986: only while save_share, allow_share and allow_external_share are on; revoked, expired or unknown tokens are 404.'
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The saved chat.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 356 blank-after: 1
+  /ask/features:
+    get:
+      tags: [ask]
+      operationId: getAskModuleFeatures
+      summary: The public Ask feature flags
+      description: '0.15.3210 (migration 3210): any signed-in user reads whether Ask is on, the tier and the confirm-query switch; the full state is `GET /settings/ask-features`.'
+      x-db-path: ask_features
+      responses:
+        '200':
+          description: The flags.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 1063
+  /ask/pmi-report-context:
+    post:
+      tags: [ask]
+      operationId: pmiReportAskContext
+      summary: PMI/PRINCE2 report Ask context (topic 9)
+      description: Sourced, proposal-only context over an exception/checkpoint/highlight report; decision reference must match the report's own, unsourced claims are refused. Gated by the one Ask switch and dashboard view scope.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Context with claims, lineage and suggested questions.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1064
+  /ask/initiation-proposal:
+    post:
+      tags: [ask]
+      operationId: initiationProposal
+      summary: Project-initiation assistant proposal decision (12114)
+      description: Draft-only proposals in the initiation topics (business case, document, plan, task, milestone, workflow, WBS, sequence, risk, resource, quality, communications, finance, contracts, stakeholder, steering committee) with correct place, attributes, relations, owner, dates, dependencies, evidence, Diff/preview, sources and copied-vs-inferred separation. Propose/review/edit/approve/reject/undo under the role+permission matrix (server-derived dashboard grants/roles); official entry only on approval, through the record owner; idempotency and audit enforced; Ask never commits, sends, activates or changes evidence. Settings ask.features.initiation, off by default.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Decision with next status, preview and (on approval) the record-owner entry instruction.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1065
+  /ask/supporting-draft:
+    post:
+      tags: [ask]
+      operationId: supportingDraft
+      summary: Fully Supporting Ask draft preview for any suitable surface (INIT-07)
+      description: One clear Ask in initiation/projects/tasks/milestones/workflow/WBS/sequence/risks/resources/quality/finance/contracts/documents/reports/tables/Dashboard/PMO/Connect/mobile, explanation-only in Settings (no draft there). Analysis and Draft creation only inside the requester permissions/membership/scope (server-derived dashboard regions); place, values, attributes, relations, owner, dates, dependencies, sources and Diff for Review. Approve only by an authorised human other than the creator, through the owning door; AI never approves, sends, activates or changes evidence.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Draft-only preview with placement and review state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
