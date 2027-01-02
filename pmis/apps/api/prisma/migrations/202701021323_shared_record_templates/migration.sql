@@ -29,8 +29,10 @@ CREATE UNIQUE INDEX shared_record_templates_name_uq ON shared_record_templates (
 ALTER TABLE shared_record_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared_record_templates FORCE ROW LEVEL SECURITY;
 -- Select only for people who can read that register: the module right of the register (sv_module_ok, 0138: System Admin, or the view right of its module).
-CREATE POLICY rls_select ON shared_record_templates FOR SELECT USING (app_is_seeding() OR public.sv_module_ok('register-' || register_key, app_actor()));
-CREATE POLICY rls_seed_write ON shared_record_templates FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON shared_record_templates FOR SELECT TO sham_app, pmis_app
+  USING (app_is_seeding() OR public.sv_module_ok('register-' || register_key, app_actor()));
+CREATE POLICY rls_seed_write ON shared_record_templates FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION shared_tpl_on() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -145,17 +147,9 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152): administrator configuration, KEPT with saved_views (0361 pattern).
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''shared_record_templates''' IN def) = 0 THEN
-    IF position('''saved_views''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''saved_views''', '''saved_views'', ''shared_record_templates''');
-  END IF;
-  EXECUTE def;
-END $$;
-GRANT SELECT, UPDATE ON public.shared_record_templates TO pmis_reset_owner;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021323_shared_record_templates).
+SELECT public.cat_reset_table_upsert('shared_record_templates', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021323_shared_record_templates)');
+GRANT SELECT, UPDATE ON public.shared_record_templates TO sham_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('shared_record_templates_applied', 'workflow', NULL,

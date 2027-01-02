@@ -5,9 +5,9 @@ import type { components } from './schema';
 /** Personal record templates (contract 0.15.621). Everything here is the caller's own. */
 export type RecordTemplate = components['schemas']['RecordTemplate'];
 type RecordTemplateInput = components['schemas']['RecordTemplateInput'];
-export type SharedRecordTemplate = components['schemas']['SharedRecordTemplate'];
-export type SharedRecordTemplateInput = components['schemas']['SharedRecordTemplateInput'];
-export type RecordTemplateInput = components['schemas']['RecordTemplateInput'];
+type SharedRecordTemplate = components['schemas']['SharedRecordTemplate'];
+type SharedRecordTemplateInput = components['schemas']['SharedRecordTemplateInput'];
+type RecordTemplateInput = components['schemas']['RecordTemplateInput'];
 
 export const useRecordTemplates = (registerKey: string, enabled = true) =>
   useQuery({ queryKey: ['record-templates', registerKey], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<{ items: RecordTemplate[] }>('/record-templates', { query: { register_key: registerKey } }).then((r) => r.items) });
