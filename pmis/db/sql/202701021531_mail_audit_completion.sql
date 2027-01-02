@@ -53,6 +53,7 @@ CREATE OR REPLACE FUNCTION public.mail_queue_sync() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE v_status text; v_available timestamptz;
 BEGIN
+  PERFORM public.arc19_caller_check('mail_queue_sync');
   v_status := CASE NEW.status
     WHEN 'queued' THEN 'pending' WHEN 'sending' THEN 'pending'
     WHEN 'dead' THEN 'dead' WHEN 'suppressed' THEN 'dead'

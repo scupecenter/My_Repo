@@ -124,7 +124,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true)', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')) THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
         (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')));
@@ -379,16 +379,10 @@ BEGIN
     '[]'::jsonb));
 END $$;
 
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('calendar_sync_links' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker
-      || '''calendar_sync_links'', ''calendar_sync_runs'', ''calendar_oauth_states'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021528_calendar_sync_google_outlook).
+SELECT public.cat_reset_table_upsert('calendar_sync_links', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021528_calendar_sync_google_outlook)');
+SELECT public.cat_reset_table_upsert('calendar_sync_runs', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021528_calendar_sync_google_outlook)');
+SELECT public.cat_reset_table_upsert('calendar_oauth_states', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021528_calendar_sync_google_outlook)');
 
 DO $$
 DECLARE f text;

@@ -39,7 +39,7 @@ BEGIN
   EXECUTE 'ALTER TABLE public.job_monitor_controls ENABLE ROW LEVEL SECURITY';
   EXECUTE 'ALTER TABLE public.job_monitor_controls FORCE ROW LEVEL SECURITY';
   EXECUTE 'DROP POLICY IF EXISTS rls_definer ON public.job_monitor_controls';
-  EXECUTE 'CREATE POLICY rls_definer ON public.job_monitor_controls TO sham_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)';
+  EXECUTE 'CREATE POLICY rls_definer ON public.job_monitor_controls TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true)';
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')) THEN
     EXECUTE format('REVOKE ALL ON public.job_monitor_controls FROM %s',
       (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')));
@@ -170,6 +170,7 @@ CREATE OR REPLACE FUNCTION public.job_monitor_purge() RETURNS bigint
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_days integer; v_n bigint;
 BEGIN
+  PERFORM public.arc19_caller_check('job_monitor_purge');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed log_purge job'
       USING ERRCODE = 'insufficient_privilege';
@@ -222,15 +223,8 @@ BEGIN
 END $$;
 
 -- Data-reset coverage: the controls row is operator state, KEEP (99968 pattern).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('job_monitor_controls' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''job_monitor_controls'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021529_push_subscriptions_job_monitor).
+SELECT public.cat_reset_table_upsert('job_monitor_controls', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021529_push_subscriptions_job_monitor)');
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('push_subscriptions_job_monitor_applied', 'workflow', NULL,

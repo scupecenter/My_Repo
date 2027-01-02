@@ -72,6 +72,7 @@ CREATE OR REPLACE FUNCTION public.mail_delivery_record(p_json jsonb) RETURNS jso
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE n integer; prov text:=p_json->>'provider'; recip text:=lower(NULLIF(p_json->>'recipient',''));
 BEGIN
+  PERFORM public.arc19_caller_check('mail_delivery_record');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_delivery_webhook' THEN
     RAISE EXCEPTION 'mail delivery record: signed webhook context required' USING ERRCODE='insufficient_privilege'; END IF;
   IF prov NOT IN ('resend','sendgrid','mailgun') OR NULLIF(p_json->>'dedupe_key','') IS NULL THEN

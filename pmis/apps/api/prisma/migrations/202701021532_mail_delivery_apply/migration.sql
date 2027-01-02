@@ -30,6 +30,7 @@ CREATE OR REPLACE FUNCTION public.mail_delivery_apply() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE m record;
 BEGIN
+  PERFORM public.arc19_caller_check('mail_delivery_apply');
   IF NEW.custom_fields->>'idempotency_key' ~ '^[0-9a-fA-F-]{36}$' THEN
     SELECT id, status INTO m FROM public.mail_outbox
      WHERE id = (NEW.custom_fields->>'idempotency_key')::uuid;
@@ -68,6 +69,7 @@ CREATE OR REPLACE FUNCTION public.mail_delivery_record(p_json jsonb) RETURNS jso
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE n integer; prov text:=p_json->>'provider'; recip text:=lower(NULLIF(p_json->>'recipient',''));
 BEGIN
+  PERFORM public.arc19_caller_check('mail_delivery_record');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_delivery_webhook' THEN
     RAISE EXCEPTION 'mail delivery record: signed webhook context required' USING ERRCODE='insufficient_privilege'; END IF;
   IF prov NOT IN ('resend','sendgrid','mailgun') OR NULLIF(p_json->>'dedupe_key','') IS NULL THEN
@@ -280,13 +282,6 @@ END $$;
 
 -- Data-reset classification (docs/ops/data-reset.md): the delivery log and the
 -- suppression list are KEEP, like mail_outbox; register both in the plan.
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('mail_delivery_events' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker
-      || '''mail_delivery_events'', ''mail_suppressions'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021532_mail_delivery_apply).
+SELECT public.cat_reset_table_upsert('mail_delivery_events', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021532_mail_delivery_apply)');
+SELECT public.cat_reset_table_upsert('mail_suppressions', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021532_mail_delivery_apply)');
