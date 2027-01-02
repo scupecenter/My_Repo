@@ -122,6 +122,8 @@
       "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
       "outside_libya": "These coordinates are outside Libya. Check them.",
       "list_other": "This value is not in the list; the list allows another value."
-    }
+    },
+    "duplicate": "Duplicate",
+    "duplicate_hint": "Start a new site draft with the same setup. The code, names, coordinates, address and status start blank."
   }
 }

@@ -567,6 +567,8 @@ import { StaffRegistryController } from './staff-registry/staff-registry.control
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { RecordDuplicateSettingsController } from './settings/record-duplicate-settings.controller';
+import { RecordDuplicateSettingsService } from './settings/record-duplicate-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -690,6 +692,9 @@ GuestAccessController,
       PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
       MailController, HealthController, SecurityCompletionController,
+      RecordDuplicateSettingsController,
+      ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
+      MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ...CONTRACTORS_CONTROLLERS,
@@ -826,6 +831,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
+      RecordDuplicateSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)
