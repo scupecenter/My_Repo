@@ -1,0 +1,9 @@
+{
+  "linkProposals": {
+    "title": "Proposed updates",
+    "intro": "A linked record changed. Make the new version of the record below, or dismiss the proposal. The approved version stays in force until the new version is approved.",
+    "empty": "No proposed updates.",
+    "apply": "Make the new version",
+    "dismiss": "Dismiss"
+  }
+}

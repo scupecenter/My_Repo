@@ -1,4 +1,4 @@
-## أوزان الخطوط
+## Font weights
 
-**إضافة**
-- أوزان الخطوط تطابق الخط المرفق (N-015). دون تغيير في النصوص.
+**Added**
+- Font weights match the bundled font (N-015). No change to the texts.

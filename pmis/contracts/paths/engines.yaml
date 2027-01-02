@@ -1,0 +1,945 @@
+# arc20-order: 603
+  /engines/switches:
+    get:
+      operationId: getEngineSwitches
+      summary: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state'
+      description: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default). With dry_run=user-delete and user_id, or dry_run=retention with table and before, counts the delete/retention impact only and writes nothing.'
+      tags: [engines]
+      parameters:
+        - {name: dry_run, in: query, required: false, schema: {type: string, enum: [user-delete, retention]}}
+        - {name: user_id, in: query, required: false, schema: {type: string}}
+        - {name: table, in: query, required: false, schema: {type: string}}
+        - {name: before, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: 'Engine switches state, or the dry-run impact counts when dry_run is given'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/EngineSwitches'
+                  - {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 604
+  /engines/search/coverage:
+    get:
+      operationId: getEngineSearchCoverage
+      summary: 'Required-corpus coverage of the stored unified-search completion setting'
+      description: 'Required-corpus coverage of the stored search.unified_completion setting (admin.settings view; complete while the setting is off)'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Unified-search required-corpus coverage'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchCoverage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 605
+  /engines/search/expand:
+    post:
+      operationId: expandEngineSearchTerm
+      summary: 'Expand one search term by the stored admin synonym groups'
+      description: 'Expand one search term by the stored search.unified_completion synonym groups (admin.settings view; identity while the setting is off)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchExpandInput'
+      responses:
+        '200':
+          description: 'Expanded search term'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchExpandResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 606
+  /engines/platform/test-matrix/evaluate:
+    post:
+      operationId: evaluatePlatformTestMatrix
+      summary: 'Entry/exit decision of the stored platform integration test matrix over a reported run'
+      description: 'Entry/exit decision of the stored platform.integration_test_matrix setting over the executed case ids and exact head a caller reports (admin.settings view; runs nothing)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestMatrixEvaluateInput'
+      responses:
+        '200':
+          description: 'Test-matrix entry/exit decision'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestMatrixEvaluateResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 607
+  /engines/status:
+    get:
+      operationId: getEngineStatus
+      summary: 'Counters and settings of the five engines'
+      description: 'Counters and settings of the five engines'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Counters and settings of the five engines'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineStatus'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 608
+  /engines/search/corpora:
+    get:
+      operationId: listSearchCorpora
+      summary: 'Search corpus registry with entry counts'
+      description: 'Search corpus registry with entry counts'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Search corpus registry with entry counts'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchCorpora'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: registerSearchCorpus
+      summary: 'Register or update a search corpus (System Admin, reason, audited)'
+      description: 'Register or update a search corpus (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchCorpusInput'
+      responses:
+        '200':
+          description: 'Register or update a search corpus (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchCorpus'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 609
+  /engines/search:
+    get:
+      operationId: engineSearch
+      summary: 'One search query over registered corpora, permission and region filtered'
+      description: 'One search query over registered corpora, permission and region filtered'
+      tags: [engines]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: corpora
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        '200':
+          description: 'One search query over registered corpora, permission and region filtered'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchEngineResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 610
+  /engines/search/index:
+    post:
+      operationId: indexSearchEntry
+      summary: 'Upsert one index entry through the search door'
+      description: 'Upsert one index entry through the search door'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchIndexInput'
+      responses:
+        '200':
+          description: 'Upsert one index entry through the search door'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchIndexEntry'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 611
+  /engines/search/index/remove:
+    post:
+      operationId: removeSearchEntry
+      summary: 'Remove one index entry'
+      description: 'Remove one index entry'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchIndexRemoveInput'
+      responses:
+        '200':
+          description: 'Remove one index entry'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineRemoved'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 612
+  /engines/scoring/profiles:
+    get:
+      operationId: listScoreProfiles
+      summary: 'Score profiles, factors and bands'
+      description: 'Score profiles, factors and bands'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Score profiles, factors and bands'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreProfiles'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: saveScoreProfile
+      summary: 'Save a score profile with factors and bands (System Admin, reason, audited)'
+      description: 'Save a score profile with factors and bands (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreProfileInput'
+      responses:
+        '200':
+          description: 'Save a score profile with factors and bands (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 613
+  /engines/scoring/evaluate:
+    post:
+      operationId: evaluateScore
+      summary: 'Evaluate one subject: mapping, weighting, banding, history'
+      description: 'Evaluate one subject: mapping, weighting, banding, history'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreEvaluateInput'
+      responses:
+        '200':
+          description: 'Evaluate one subject: mapping, weighting, banding, history'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreEvaluation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 614
+  /engines/scoring/history:
+    get:
+      operationId: listScoreHistory
+      summary: 'Score history of a subject'
+      description: 'Score history of a subject'
+      tags: [engines]
+      parameters:
+        - name: profile_key
+          in: query
+          required: false
+          schema: { type: string }
+        - name: subject_type
+          in: query
+          required: false
+          schema: { type: string }
+        - name: subject_id
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        '200':
+          description: 'Score history of a subject'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreHistory'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 615
+  /engines/contracts/schemas:
+    get:
+      operationId: listContractSchemas
+      summary: 'Contract schema registry with generated artefacts'
+      description: 'Contract schema registry with generated artefacts'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Contract schema registry with generated artefacts'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSchemas'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: saveContractSchema
+      summary: 'Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)'
+      description: 'Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractSchemaInput'
+      responses:
+        '200':
+          description: 'Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSchema'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 616
+  /engines/contracts/validate:
+    post:
+      operationId: validateContract
+      summary: 'Validate a payload against a declared schema'
+      description: 'Validate a payload against a declared schema'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractValidateInput'
+      responses:
+        '200':
+          description: 'Validate a payload against a declared schema'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractValidation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 617
+  /engines/labels/drafts:
+    get:
+      tags: [settings]
+      operationId: getLabelDrafts
+      summary: Arabic label draft queue
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: label_draft_queue
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: saveLabelDraft
+      summary: Save an Arabic label draft
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: label_draft_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 618
+  /engines/labels/drafts/{id}/review:
+    post:
+      tags: [settings]
+      operationId: reviewLabelDraft
+      summary: Review an Arabic label draft
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; approving writes the Arabic text to the label catalogue, rejecting keeps the queue row. System Admin with a reason, audited.
+      x-db-path: label_draft_review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 619
+  /engines/scoring/schema/propose:
+    post:
+      tags: [settings]
+      operationId: proposeScoreSchema
+      summary: Propose a score schema from history
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: score_schema_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 620
+  /engines/labels:
+    get:
+      operationId: listEngineLabels
+      summary: 'Label catalogue with missing-Arabic count'
+      description: 'Label catalogue with missing-Arabic count'
+      tags: [engines]
+      parameters:
+        - name: namespace
+          in: query
+          required: false
+          schema: { type: string }
+        - name: prefix
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: 'Label catalogue with missing-Arabic count'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelCatalogue'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: upsertLabel
+      summary: 'Upsert one label (System Admin, reason, audited)'
+      description: 'Upsert one label (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EngineLabelInput'
+      responses:
+        '200':
+          description: 'Upsert one label (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelEntry'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 621
+  /engines/labels/resolve:
+    get:
+      operationId: resolveLabel
+      summary: 'Resolve one label with the one fallback rule'
+      description: 'Resolve one label with the one fallback rule'
+      tags: [engines]
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { type: string }
+        - name: locale
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: 'Resolve one label with the one fallback rule'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelResolution'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 622
+  /engines/labels/resolve-batch:
+    post:
+      operationId: resolveLabelsBatch
+      summary: 'Resolve many labels at once'
+      description: 'Resolve many labels at once'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelResolveBatchInput'
+      responses:
+        '200':
+          description: 'Resolve many labels at once'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelResolutions'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 623
+  /engines/attachments/profiles:
+    get:
+      operationId: listAttachmentProfiles
+      summary: 'Attachment profiles over the existing storage door'
+      description: 'Attachment profiles over the existing storage door'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Attachment profiles over the existing storage door'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentProfiles'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: saveAttachmentProfile
+      summary: 'Save an attachment profile (System Admin, reason, audited)'
+      description: 'Save an attachment profile (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentProfileInput'
+      responses:
+        '200':
+          description: 'Save an attachment profile (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 624
+  /engines/attachments:
+    post:
+      operationId: registerAttachment
+      summary: 'Register an attachment record over stored bytes, validated by its profile'
+      description: 'Register an attachment record over stored bytes, validated by its profile'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentInput'
+      responses:
+        '200':
+          description: 'Register an attachment record over stored bytes, validated by its profile'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentRecord'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    get:
+      operationId: listAttachments
+      summary: 'Attachments of one owner, region filtered'
+      description: 'Attachments of one owner, region filtered'
+      tags: [engines]
+      parameters:
+        - name: owner_type
+          in: query
+          required: true
+          schema: { type: string }
+        - name: owner_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: 'Attachments of one owner, region filtered'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 625
+  /engines/attachments/{id}/download-audit:
+    post:
+      operationId: auditAttachmentDownload
+      summary: 'Record a download before bytes are served'
+      description: 'Record a download before bytes are served'
+      tags: [engines]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentDownloadInput'
+      responses:
+        '200':
+          description: 'Record a download before bytes are served'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentRecord'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 626
+  /engines/attachments/{id}/status:
+    post:
+      operationId: setAttachmentStatus
+      summary: 'Move an attachment along its status machine (System Admin, reason, audited)'
+      description: 'Move an attachment along its status machine (System Admin, reason, audited)'
+      tags: [engines]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentStatusInput'
+      responses:
+        '200':
+          description: 'Move an attachment along its status machine (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentRecord'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 1273
+  /engines/catalogue:
+    get:
+      tags: [engines]
+      operationId: getEngineCatalogue
+      summary: Unified engine catalogue (relations, graph, documents, e-sign)
+      description: '0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers'' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds. For a caller holding view on admin.settings the answer also carries orchestration: the one registry of every engine (layer PMIS/PMO/both, triggers, links, complete-settings door, scheduler codes, carrier) joined live with job_registry/job_runs health and the automation.orchestration settings; it activates and stores nothing.'
+      responses:
+        '200':
+          description: The engine catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EngineCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 1274
+  /engines/graph/validate:
+    post:
+      tags: [engines]
+      operationId: validateDependencyGraph
+      summary: Validate and analyse a dependency graph
+      description: '0.15.10460 (package I). Pure compute, nothing stored. Typed edges FS/SS/FF/SF with lag, each type constraining earliest start/finish by its own rule (FS start after predecessor finish, SS start after predecessor start, FF finish after predecessor finish, SF finish after predecessor start); answers the cycle as a closed path, the topological order, the critical (binding) path and the earliest-finish length, shape errors (unknown endpoint, self loop, duplicate), and bounded impact when `impact_from` is given. At most 500 nodes and 2000 edges.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphValidateInput'}
+      responses:
+        '200':
+          description: The graph analysis.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphValidateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2102
+  /engines/import/column-mapping/learn:
+    post:
+      tags:
+      - settings
+      operationId: learnImportColumnMapping
+      summary: Learn confirmed import column mappings
+      description: '0.15.10960 (migration 10960): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+
+        '
+      x-db-path: import_mapping_learn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2103
+  /engines/import/column-mapping/suggest:
+    post:
+      tags:
+      - settings
+      operationId: suggestImportColumnMapping
+      summary: Suggest learned import column mappings
+      description: '0.15.10960 (migration 10960): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+
+        '
+      x-db-path: import_mapping_suggest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2104
+  /engines/import/paste-preview:
+    post:
+      tags: [engines]
+      operationId: previewPastedImport
+      summary: Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+      description: Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              - fields
+              properties:
+                text:
+                  type: string
+                  maxLength: 2000000
+                fields:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  maxItems: 100
+                delimiter:
+                  type: string
+                  enum:
+                  - "\t"
+                  - ','
+                  - ;
+                header:
+                  type: boolean
+      responses:
+        '200':
+          description: Staged rows, unknown columns and errors.
+        '403':
+          description: The import engine is switched off in the engines settings.
+# arc20-order: 2105
+  /engines/import/profiles:
+    get:
+      tags: [engines]
+      operationId: listImportProfiles
+      summary: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
+      description: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
+      responses:
+        '200':
+          description: The registry.
+        '401':
+          description: A signed-in user is required.
+# arc20-order: 2106
+  /engines/settings:
+    get:
+      tags: [engines]
+      operationId: getEnginesSettings
+      summary: The unified engines settings (10900) with version and can_edit.
+      description: The unified engines settings (10900) with version and can_edit.
+      responses:
+        '200':
+          description: The settings.
+        '401':
+          description: A signed-in user is required.
+    put:
+      tags: [engines]
+      operationId: putEnginesSettings
+      summary: Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
+      description: Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnginesSettingsUpdate'
+      responses:
+        '200':
+          description: The settings.
+        '412':
+          description: Stale version.
+        '428':
+          description: If-Match is required.
+# arc20-order: 2107
+  /engines/templates/kinds:
+    get:
+      tags: [engines]
+      operationId: listTemplateKinds
+      summary: The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
+      description: The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
+      responses:
+        '200':
+          description: The registry.
+        '401':
+          description: A signed-in user is required.
+# arc20-order: 2108
+  /engines/templates/render:
+    post:
+      tags: [engines]
+      operationId: renderTemplatePreview
+      summary: Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
+      description: Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateRenderRequest'
+      responses:
+        '200':
+          description: The rendered text or sanitized HTML.
+        '403':
+          description: The render preview is switched off in the engines settings.
+        '422':
+          description: A placeholder the kind does not allow.

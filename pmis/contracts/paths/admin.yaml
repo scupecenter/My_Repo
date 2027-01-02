@@ -1,0 +1,1228 @@
+# arc20-order: 287
+  /admin/notification-personal:
+    get:
+      tags: [notifications]
+      operationId: getNotificationPersonalSettings
+      summary: Org switches of the personal notification layer (System Admin)
+      description: 0.15.531. Whether people may choose their own types, do-not-disturb and snooze, the dedupe window and how long decisions are kept. The ETag is the version.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPersonalSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationPersonalSettings
+      summary: Change the org switches (audited, reason required)
+      description: 0.15.531. Send `If-Match`. `dedupe_minutes` 0 turns the cross-transaction dedupe off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                allow_personal: { type: boolean }
+                allow_dnd: { type: boolean }
+                dedupe_minutes: { type: integer, minimum: 0, maximum: 1440 }
+                decision_retention_days: { type: integer, minimum: 1, maximum: 365 }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPersonalSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 288
+  /admin/notification-quiet-summary:
+    get:
+      tags: [notifications]
+      operationId: getNotificationQuietSummary
+      summary: Quiet-time summary and channel digest switches (System Admin)
+      description: 0.15.9652. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
+      responses:
+        '200':
+          description: The switches.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationQuietSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationQuietSummary
+      summary: Change the switches (audited, reason required)
+      description: 0.15.9652. Send `If-Match`. A field left out keeps its value.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                quiet_summary: { type: boolean }
+                channel_digest: { type: boolean }
+                channel_digest_hour: { type: integer, minimum: 0, maximum: 23 }
+                channel_digest_weekday: { type: integer, minimum: 0, maximum: 6 }
+                channel_digest_channels: { type: array, items: { type: string, enum: [sms, whatsapp, telegram, web_push] } }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationQuietSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 289
+  /admin/notification-channel-failure:
+    get:
+      tags: [notifications]
+      operationId: getNotificationChannelFailure
+      summary: Channel-failure feed to escalation switches (System Admin)
+      description: 0.15.9652. The complete settings of the 4038 feed that sends a dead channel delivery to escalation. Off by default. The ETag is the version.
+      responses:
+        '200':
+          description: The switches.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationChannelFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationChannelFailure
+      summary: Change the switches (audited, reason required)
+      description: 0.15.9652. Send `If-Match`. A field left out keeps its value.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                enabled: { type: boolean }
+                escalate_after_dead: { type: integer, minimum: 1, maximum: 100 }
+                notify_system_admins: { type: boolean }
+                automation_event: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationChannelFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 290
+  /admin/notification-alert-dedupe:
+    get:
+      tags: [notifications]
+      operationId: getNotificationAlertDedupe
+      summary: Repeated-alert grouping switches (System Admin)
+      description: 0.15.9688. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
+      responses:
+        '200':
+          description: The switches and 24-hour metrics.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationAlertDedupe'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationAlertDedupe
+      summary: Change the switches (audited, reason required)
+      description: 0.15.9688. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                enabled: { type: boolean }
+                window_minutes: { type: integer, minimum: 1, maximum: 10080 }
+                grouping_keys: { type: array, minItems: 1, maxItems: 7, items: { type: string, enum: [kind, title, link, task, channel, module, region] } }
+                urgent_bypass: { type: boolean, enum: [true] }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationAlertDedupe'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 295
+  /admin/attendance/config:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceConfig
+      summary: The attendance setting
+      description: 0.15.9416. Readable by every signed-in person.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [attendance]
+      operationId: setAttendanceConfig
+      summary: Change the attendance setting (audited, reason required)
+      description: 0.15.9416. Send `If-Match`. Only the fields sent change. admin.settings.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceConfigInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+# arc20-order: 296
+  /admin/attendance/daily:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceDaily
+      summary: Daily attendance report
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The day.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceDaily'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 297
+  /admin/attendance/register:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceRegister
+      summary: The one attendance register, PMO or project perspective
+      description: 0.15.9490. admin.settings, or attendance.read for the regions of the grant. perspective=pmo reads all the caller is allowed; perspective=project with project_id reads only that project's records and needs project membership or System Admin (an unknown or unjoined project answers 404). Rows, search, totals and timesheets come from the same filtered set.
+      parameters:
+        - { name: perspective, in: query, required: false, schema: { type: string, enum: [pmo, project], default: pmo } }
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: The register perspective.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceRegister'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 298
+  /admin/attendance/linkage:
+    post:
+      tags: [attendance]
+      operationId: setAttendanceLinkage
+      summary: Set or clear the PMO linkage of one attendance or timesheet row
+      description: 0.15.9490. admin.settings. All-or-none project, plan item, unified request, responsible and due date; a partial set, a fake reference or a project that is not the row site/task project is refused. All five null clears the linkage. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceLinkageInput'}
+      responses:
+        '200':
+          description: The linkage now on the row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceLinkageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 299
+  /admin/attendance/holidays:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceHolidays
+      summary: The holidays the attendance reports use
+      description: 0.15.9417. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)$' } }
+      responses:
+        '200':
+          description: The year.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceHolidays'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 300
+  /admin/attendance/exceptions:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceExceptions
+      summary: Punches that need a manager's look
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceExceptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 301
+  /admin/attendance/payroll:
+    get:
+      tags: [attendance]
+      operationId: getAttendancePayroll
+      summary: Monthly payroll figures per person
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200':
+          description: The month.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendancePayroll'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 302
+  /admin/attendance/payroll.csv:
+    get:
+      tags: [attendance]
+      operationId: getAttendancePayrollCsv
+      summary: Monthly payroll as a CSV file
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200':
+          description: The file.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 303
+  /admin/attendance/approvals:
+    get:
+      tags: [attendance]
+      operationId: listAttendanceApprovals
+      summary: The off-site approval queue
+      description: 0.15.9418. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, decided, all], default: pending } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceApprovals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 304
+  /admin/attendance/entries/decide-many:
+    post:
+      tags: [attendance]
+      operationId: decideAttendanceMany
+      summary: Decide many off-site punches with one reason
+      description: 0.15.9418. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceDecideMany'}
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [decided, items]
+                properties:
+                  decided: { type: integer }
+                  items: { type: array, items: {$ref: '#/components/schemas/AttendanceEntry'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+# arc20-order: 305
+  /admin/attendance/entries/{id}/decide:
+    post:
+      tags: [attendance]
+      operationId: decideAttendanceEntry
+      summary: Approve or reject an off-site punch
+      description: 0.15.9416. admin.settings. Only an entry in the pending state.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approve, note]
+              properties:
+                approve: { type: boolean }
+                note: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+# arc20-order: 306
+  /admin/attendance/entries/{id}/adjust:
+    post:
+      tags: [attendance]
+      operationId: adjustAttendanceEntry
+      summary: Adjust the times of a closed punch (audited, reason required)
+      description: 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                in_at: { type: string, format: date-time }
+                out_at: { type: string, format: date-time }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Adjusted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 307
+  /admin/notification-escalation:
+    get:
+      tags: [notifications]
+      operationId: getNotificationEscalation
+      summary: Notify-only escalation steps (System Admin)
+      description: 0.15.1010. Unread notices of a kind are passed up the manager line (`to_manager`, one person per step up to `max_steps`) or to the holders of a role (`to_role`, one step), only to people whose role assignment covers the record. Empty by default (off). The ETag is the version.
+      responses:
+        '200':
+          description: The steps.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationEscalation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationEscalation
+      summary: Replace the escalation steps (audited, reason required)
+      description: 0.15.1010. Send `If-Match`. The whole list is replaced; an empty list turns escalation off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [steps, reason]
+              properties:
+                steps:
+                  type: array
+                  maxItems: 20
+                  items: {$ref: '#/components/schemas/NotificationEscalationStep'}
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationEscalation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 323
+  /admin/web-push:
+    get:
+      tags: [notifications]
+      operationId: getAdminWebPush
+      summary: Web Push on or off, with counts (System Admin)
+      description: 0.15.156. 403 for anyone but a System Admin.
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminWebPush'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 324
+  /admin/web-push/transport:
+    get:
+      tags: [notifications]
+      operationId: getWebPushTransportSetting
+      summary: the stored VAPID settings (sealed dormant store, migration 12225)
+      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: saveWebPushTransportSetting
+      summary: Save the stored VAPID settings (admin.settings, reason, audited)
+      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationTransportSettingInput'}
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 325
+  /admin/web-push/generate:
+    post:
+      tags: [notifications]
+      operationId: generateWebPushVapid
+      summary: Generate VAPID keys and switch Web Push on (System Admin)
+      description: '0.15.99980 (migration 99980, item 23). The server generates the pair, seals the private key in the transport store and enables the channel; the public key is returned. Reason required, audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject, reason]
+              properties:
+                subject: { type: string, maxLength: 320 }
+                sender_name: { type: string, maxLength: 200 }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: The generated public key and state.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 326
+  /admin/web-push/test:
+    post:
+      tags: [notifications]
+      operationId: testWebPush
+      summary: Send a test push to the admin's own browsers (System Admin)
+      description: '0.15.99980 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.'
+      responses:
+        '200':
+          description: Sent and failed counts.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 327
+  /admin/web-push/subscriptions:
+    get:
+      tags: [notifications]
+      operationId: listWebPushSubscriptions
+      summary: Every push subscription (System Admin)
+      description: '0.15.99980 (item 23). Masked endpoint host, owner and health; keys never returned.'
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        '200':
+          description: The subscriptions.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 328
+  /admin/web-push/subscriptions/{id}:
+    delete:
+      tags: [notifications]
+      operationId: deleteWebPushSubscription
+      summary: Remove one push subscription (System Admin)
+      description: '0.15.99980 (item 23). Reason required, audited.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Removed count.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 329
+  /admin/document-search-index:
+    get:
+      tags: [documents]
+      operationId: getDocumentSearchIndex
+      summary: Status of the document contents search index (System Admin)
+      description: 0.15.155. Counts of the files whose text is searchable. Indexing runs in the background every few minutes. 403 for anyone but a System Admin.
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSearchIndex'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 330
+  /admin/document-search-index/ocr-enabled:
+    put:
+      tags: [documents]
+      operationId: setDocumentSearchOcrEnabled
+      summary: Switch OCR of scanned documents on or off (System Admin)
+      description: '0.15.892 (migration 0892, `admin_save_document_ocr`): when on, the background indexing pass reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer (their pages rendered, the first 20), with OCR (English and Arabic). Off by default. A reason and If-Match (the `ocr_version` of `GET /admin/document-search-index`); audited `document_ocr_update`.'
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSearchOcrSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 734
+  /admin/sessions:
+    get:
+      tags: [security]
+      operationId: listAdminSessions
+      summary: Online now, for the logs screens (device, sign-in method, MFA)
+      description: "Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Workspace-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first."
+      parameters:
+        - $ref: '#/components/parameters/LivePoll'
+        - { name: status, in: query, schema: { type: string, enum: [online, idle] } }
+        - { name: q, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Sessions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/AdminSession' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 735
+  /admin/sessions/{session_id}/end:
+    post:
+      tags: [security]
+      operationId: endAdminSession
+      summary: End one session (same rules as `POST /sessions/{session_id}/revocation`)
+      description: System Admin or `manage_users`, a reason and step-up. The person's next request answers 401. Security log `session_revoked_by_admin` (written by the database), audit row `session_revoked` with the reason. The caller's own session is 422 (`own_session`). An already ended session answers 200 with `revoked_count` 0.
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: Ended.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 736
+  /admin/job-runs:
+    get:
+      tags: [system]
+      operationId: listJobRuns
+      summary: Job run log (every scheduled job run, newest first)
+      description: System Admin or `view` on `admin.system_log`. Jobs today are `daily` (SLA versions, holiday reminders), `dashboard_snapshot`, `security_alerts` (every 5 minutes), `log_purge` (daily, also the mail outbox), `mail_send` (one row per run that had mail to send; 0.12.3) and `audit_integrity_check` (nightly and on demand, `detail.progress` 0 to 100; 0.12.3).
+      parameters:
+        - { name: name, in: query, schema: { type: string } }
+        - { name: outcome, in: query, schema: { type: string, enum: [running, ok, failed, skipped] } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Runs.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/JobRun' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 737
+  /admin/deployments:
+    get:
+      tags: [system]
+      operationId: listDeployments
+      summary: Deployment log (written by the installer and update.sh after migrating; newest first)
+      description: System Admin or `view` on `admin.system_log`.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Deployments.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/Deployment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 738
+  /admin/security-alerts:
+    get:
+      tags: [security]
+      operationId: listSecurityAlerts
+      summary: Security alerts (newest first; `page.total` counts the matching alerts)
+      description: |
+        System Admin or `view_security_log`. The rules run every 5 minutes (job `security_alerts`) over the rows sealed since the last run: repeated failed sign-ins for one identifier or account (`failed_sign_ins`) or one address (`failed_sign_ins_ip`), a sign-in from an address the person never used (`new_ip`), an export above the row threshold (`large_export`), a change of the System Admins group (`admin_set_changed`), retention reduced (`retention_reduced`, also raised at once) and a broken chain (`audit_integrity_failure`), an infected upload (`malware_upload`) and every use of the break-glass account (`break_glass_used`, 0.12.3). Each alert is raised once and notifies every active System Admin in-app (kind `security_alert`) and, from `email_min_severity` up, by mail (0.12.3). The severity is the rule's setting (`severity`); a new address inside a `trusted_networks` range is one level softer (`info` from `low`). Thresholds: `GET /settings/security-alerts`.
+      parameters:
+        - $ref: '#/components/parameters/LivePoll'
+        - { name: status, in: query, schema: { type: string, enum: [open, acknowledged] } }
+        - { name: rule, in: query, schema: { $ref: '#/components/schemas/SecurityAlertRule' } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Alerts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/SecurityAlert' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 739
+  /admin/mail/status:
+    get:
+      tags: [system]
+      operationId: getMailStatus
+      summary: Mail delivery status (0.12.3, Q167)
+      description: System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 740
+  /admin/mail/transport:
+    get:
+      tags: [notifications]
+      operationId: getMailTransportSetting
+      summary: the stored SMTP settings (sealed dormant store, migration 12225)
+      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: saveMailTransportSetting
+      summary: Save the stored SMTP settings (admin.settings, reason, audited)
+      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationTransportSettingInput'}
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 741
+  /admin/mail/test:
+    post:
+      tags: [system]
+      operationId: sendTestMail
+      summary: Send a test mail to the caller now (System Admin; audited as `mail_test_sent`)
+      description: The mail is sent inside the request and the outcome is answered. Without SMTP configured, 422 `mail_not_configured`. A failed test is not retried.
+      responses:
+        '200':
+          description: Outcome.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 742
+  /admin/mail/outbox:
+    get:
+      tags: [system]
+      operationId: listMailOutbox
+      summary: The mail outbox, newest first (no bodies)
+      description: System Admin or `view` on `admin.system_log`. Every queued, sent, failed and given-up mail also writes a System Log row (source `mail`, masked address, never the body). Kept for the setting `mail.retention_days` (30 since 0.13.1; it was 90).
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [queued, retrying, sending, sent, dead, logged, suppressed] } }
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: register_key, in: query, schema: { type: string }, description: '0.15.4285: only mails about a record of this register.' }
+        - { name: record_id, in: query, schema: { type: string, format: uuid }, description: '0.15.4285: only mails about this record.' }
+        - { name: task_id, in: query, schema: { type: string, format: uuid }, description: '0.15.4285: only mails about this task.' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Mails.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MailOutboxItem' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 743
+  /admin/mail/outbox/{mail_id}/retry:
+    post:
+      tags: [system]
+      operationId: retryMail
+      summary: Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
+      description: Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
+      parameters:
+        - { name: mail_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, const: queued }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 744
+  /admin/log-integrity/runs:
+    get:
+      tags: [system]
+      operationId: listLogIntegrityRuns
+      summary: Integrity check runs, newest first (0.12.3, Q171)
+      description: System Admin or `view` on `admin.system_log`.
+      parameters:
+        - { name: log, in: query, schema: { type: string, enum: [audit, security] } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Runs.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/LogIntegrityRun' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [system]
+      operationId: startLogIntegrityRun
+      summary: Check a whole chain as a job with progress (System Admin; audited)
+      description: Checks the live chain (after the purged prefix, up to the head when it starts) in steps; the result is stored with its range and head, and the head is appended to the external anchor file (`LOG_ANCHOR_DIR`). The previous anchor must still match the chain (else `anchor_mismatch`). A break raises the mandatory alert `audit_integrity_failure`. One run per log at a time (409 `invalid_transition` while one runs). The same check runs every night at 03:00 Africa/Tripoli.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [log]
+              properties:
+                log: { type: string, enum: [audit, security] }
+      responses:
+        '202':
+          description: Started; poll `GET /admin/log-integrity/runs/{run_id}`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogIntegrityRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 745
+  /admin/log-integrity/runs/{run_id}:
+    get:
+      tags: [system]
+      operationId: getLogIntegrityRun
+      summary: One integrity check run (progress and result)
+      description: One integrity check run (progress and result)
+      parameters:
+        - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogIntegrityRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 747
+  /admin/security-alerts/{alert_id}/ack:
+    post:
+      tags: [security]
+      operationId: ackSecurityAlert
+      summary: Acknowledge an open alert with a note (System Admins only; audited)
+      description: Acknowledge an open alert with a note (System Admins only; audited)
+      parameters:
+        - { name: alert_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Acknowledged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityAlert' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1748
+  /admin/voice-notes/purge:
+    post:
+      tags: [voice]
+      operationId: purgeVoiceNotes
+      summary: Remove the notes older than the retention (admin run)
+      description: 0.15.2520. admin.settings. Refused (422) while `retention_days` is null. Marks the old notes purged and removes their objects from the store. No background job runs this.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [purged, removed]
+                properties:
+                  purged: { type: integer }
+                  removed: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2274
+  /admin/attendance/field-link/config:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceFieldLinkConfig
+      summary: The field clock-in link setting
+      description: 0.15.9957. Readable by every signed-in person; changed by admin.settings with a reason and If-Match, audited. Off by default.
+      responses:
+        '200':
+          description: The setting.
+          headers: { ETag: { schema: { type: string } } }
+          content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldLinkConfigState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [attendance]
+      operationId: setAttendanceFieldLinkConfig
+      summary: Change the field clock-in link setting (audited, reason required)
+      description: 0.15.9957. Send If-Match. Only the fields sent change. admin.settings.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceFieldLinkConfigInput'}
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldLinkConfigState'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2275
+  /admin/attendance/distance-report:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceDistanceReport
+      summary: Aggregated distance report by site, day, task, Permit to Work and contractors team
+      description: '0.15.9957 (ISDP-07). admin.settings or attendance.read, region-scoped. Totals plus by_site, by_day, by_task, by_ptw and by_team aggregates and capped rows. Distances and counts only, never coordinates. At most 367 days.'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The report., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceDistanceReport'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2276
+  /admin/attendance/distance-report.csv:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceDistanceReportCsv
+      summary: The aggregated distance report rows as CSV
+      description: 0.15.9957. Same scope and rules as the JSON report; distances and counts only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: CSV., content: { text/csv: { schema: { type: string } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2277
+  /admin/attendance/field-dashboard:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceFieldDashboard
+      summary: Today field clock-in live readings
+      description: 0.15.9957. admin.settings or attendance.read, region-scoped. Live counts only.
+      responses:
+        '200': { description: Today., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldDashboard'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2278
+  /admin/attendance/field-ask-draft:
+    post:
+      tags: [attendance]
+      operationId: attendanceFieldAskDraft
+      summary: AI/Ask draft summary of the distance report (human review, writes nothing)
+      description: '0.15.9957. Off by default (ai_draft_enabled). Sourced draft with citations and suggested questions; requires human review and never approves or writes.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from, to]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+      responses:
+        '200': { description: The draft., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /admin/notification-deliveries:
+    get:
+      tags: [notifications]
+      operationId: getNotificationDeliveries
+      summary: Did a notification reach the person, per channel (U-04)
+      description: 'U-04 (0.15.4430, migration 4430). Read only. System Admin or a delegate of admin.settings. One delivery record per notification and channel (in_app, push, mail, webhook; queued, sent, failed, skipped), written by database triggers and the senders. `counts` aggregates every row by channel and status; `items` lists the newest deliveries with the kind and title of their notification.'
+      parameters:
+        - {name: channel, in: query, required: false, schema: {type: string, enum: [in_app, push, mail, webhook]}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [queued, sent, failed, skipped]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: The counts and the newest deliveries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts, items]
+                properties:
+                  counts:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, status, count]
+                      properties:
+                        channel: {type: string}
+                        status: {type: string}
+                        count: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, notification_id, kind, title, user, channel, status, attempts, next_attempt_at, last_error, created_at, updated_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        notification_id: {type: string, format: uuid}
+                        kind: {type: string}
+                        title: {type: string}
+                        user: { oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}] }
+                        channel: {type: string, enum: [in_app, push, mail, webhook]}
+                        status: {type: string, enum: [queued, sent, failed, skipped]}
+                        attempts: {type: integer}
+                        next_attempt_at: {type: [string, 'null'], format: date-time}
+                        last_error: {type: [string, 'null']}
+                        created_at: {type: string, format: date-time}
+                        updated_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

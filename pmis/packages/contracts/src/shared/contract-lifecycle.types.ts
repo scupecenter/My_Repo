@@ -1,0 +1,17 @@
+/**
+ * Contract lifecycle shapes shared by the API service and the web client
+ * (one owner, jscpd wave 3). Pure types only: no framework, database or
+ * validation imports, so the web typecheck never pulls the service in.
+ */
+export type ContractState = 'draft' | 'awarded' | 'active' | 'suspended' | 'expired' | 'renewal_pending' | 'closed' | 'terminated';
+
+export interface ContractListItem {
+  id: string; contract_ref: string; title_en: string; title_ar: string | null; project_label: string | null;
+  site_id: string | null; site_code: string | null; site_name: string | null;
+  contractor_record_id: string | null; contractor_name: string | null;
+  contract_value: number; currency: string; advance_amount: number;
+  start_date: string | null; end_date: string | null; state: ContractState; version: number;
+  current_amendment_no: number; renewal_due_date: string | null; auto_renewal: boolean;
+  days_to_expiry: number | null; days_to_renewal: number | null;
+  created_at: string; updated_at: string;
+}

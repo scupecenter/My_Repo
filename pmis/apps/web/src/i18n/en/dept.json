@@ -1,0 +1,26 @@
+{
+  "dept": {
+    "tab": "Departments",
+    "subtitle": "The list of departments that people are placed in. A department is never deleted; deactivate it instead.",
+    "new": "New department",
+    "edit": "Edit department",
+    "code": "Code",
+    "code_hint": "2 to 20 letters, digits or underscores. Stored in upper case.",
+    "name": "Name",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "members": "People",
+    "active": "Active",
+    "inactive": "Inactive",
+    "deactivate": "Deactivate",
+    "activate": "Activate",
+    "deactivate_title": "Deactivate {{name}}",
+    "activate_title": "Activate {{name}}",
+    "deactivate_note": "People keep their link to the department, but it can no longer be chosen for anyone.",
+    "activate_note": "The department can be chosen again.",
+    "empty": "No departments yet.",
+    "done_create": "Department created.",
+    "done_edit": "Department saved.",
+    "done_toggle": "Department updated."
+  }
+}

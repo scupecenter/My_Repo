@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /** U-04 (migration 4430): the mirror is byte-identical and the migration keeps its promises. Source text only, no database needed. */
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '4430_notification_deliveries', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '4430_notification_deliveries.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021538_notification_deliveries', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021538_notification_deliveries.sql'), 'utf8');
 
 describe('migration 4430 notification_deliveries', () => {
   it('has a byte-identical db/sql mirror', () => expect(mirror).toBe(mig));

@@ -1,0 +1,14 @@
+# arc20-order: 751
+  /data-hub/summary:
+    get:
+      tags: [templates]
+      operationId: getDataHubSummary
+      summary: The Data hub landing page, in one call (0.15.311)
+      description: 0.15.311. Batches waiting for the caller (count and up to 5, with why each waits), templates whose current version was issued in the last 45 days with the column diff against the version before, and the caller's last download of each template (read from the template_download audit rows of the caller only). Read only. A caller without the templates module sees no batches. The other hub widgets use the endpoints of their own screens.
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataHubSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
