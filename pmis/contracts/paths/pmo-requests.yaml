@@ -1,0 +1,60 @@
+# arc20-order: 904
+  /pmo-requests:
+    get:
+      tags: [daily-plan]
+      operationId: listPmoRequests
+      summary: The unified PMO requests visible to the caller
+      description: 'Filter by `status` and `kind`. The PMO, the specialist, the requester and the plan entry holders see their requests (12527).'
+      x-db-path: pmo_requests_json
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [vehicle, advance, assignment]}}
+      responses:
+        '200': {description: The requests., content: {application/json: {schema: {type: array, items: {type: object, additionalProperties: true}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 905
+  /pmo-requests/dashboard:
+    get:
+      tags: [daily-plan]
+      operationId: pmoRequestsDashboard
+      summary: PMO request counts by status and specialist (Dashboard feed)
+      description: 'Counts of the unified PMO requests by status and specialist for the Dashboard feed; display only, the requests themselves live in the PMO cycle register (12527).'
+      x-db-path: pmo_requests_dashboard
+      responses:
+        '200': {description: The counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 906
+  /pmo-requests/{id}/letter:
+    get:
+      tags: [daily-plan]
+      operationId: pmoAssignmentLetter
+      summary: The issued assignment letter (system-generated, for printing)
+      description: 'The assignment letter generated and sealed inside the system for the issued request, returned as text for printing; the printed copy is never the record (12527).'
+      x-db-path: pmo_assignment_letter
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The letter text., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 907
+  /pmo-requests/{id}/transition:
+    post:
+      tags: [daily-plan]
+      operationId: transitionPmoRequest
+      summary: Complete / reject / submit draft / approve / issue / close a PMO request
+      description: 'Only the specialist completes or rejects (reason mandatory); the assignment draft is prepared by the chosen PMO position; the PMO alone approves, issues, raises and closes (12527).'
+      x-db-path: pmo_request_transition
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [action], properties: {action: {type: string, enum: [complete, reject, submit_draft, approve, issue, close]}, reason: {type: string}, body: {type: string}}}
+      responses:
+        '200': {description: The request after the transition., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

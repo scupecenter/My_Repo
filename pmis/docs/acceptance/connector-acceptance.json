@@ -1,0 +1,145 @@
+{
+  "rule": "No connector is activation-ready without Cold Start (39) + Live Test with wrong-key rejection (40) + Round-Trip with audit trail (41) + diff review, heartbeat and restore drill (42). Settings keys and test doors are verified by pmis/tools/quality/acceptance/connector-acceptance.mjs. Evidence never contains a secret value.",
+  "connectors": [
+    {
+      "id": "teams",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "zoom",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "google_meet",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "connect",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "livekit",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "e2e",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "ai_assistant",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "ai_providers",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "voice_translation",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "sharepoint_onedrive",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "push",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "smtp",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "calendar_sync",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "background_jobs",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    }
+  ]
+}

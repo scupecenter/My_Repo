@@ -1,0 +1,1 @@
+- For a System Admin who kept two-factor verification disabled on their account, a banner appears at the top of every screen reminding them to enable it and linking them to the My Profile page. And on the server, the two-factor reset command itself now also removes the sign-in lock after too many wrong passwords (migration 1852), and removing the lock is audited.

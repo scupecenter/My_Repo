@@ -1,0 +1,14 @@
+{
+  "threads": {
+    "title": "Comment threads",
+    "note": "Replies under a comment, and comments about one field of a record. It does not change who can see or write comments.",
+    "enabled": "Allow replies and comments on a field",
+    "enabled_note": "When off, new replies and field comments are refused. Existing comments stay as they are.",
+    "notify": "Tell the author of a comment when it is answered",
+    "notify_note": "Only if that person can read the record.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. Replies are on.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the comment thread settings?"
+  }
+}

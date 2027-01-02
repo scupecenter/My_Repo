@@ -1,0 +1,8 @@
+{
+  "streamState": {
+    "not_started": "لم يبدأ",
+    "in_progress": "قيد التنفيذ",
+    "done": "منجز",
+    "na": "لا ينطبق"
+  }
+}
