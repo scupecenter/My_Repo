@@ -1,6 +1,8 @@
 # Telecom Asset Lifecycle Management (ALM) Platform
+# Telecom Site Delivery Workspace
 
 An on-premise Asset Lifecycle Management (ALM) platform for telecom. It unifies Portfolio and PMO governance, optional Programs, project Delivery (PMIS), and Operations & Maintenance (O&M) in one product, with shared registers, documents, reporting, and settings. A project may sit directly under the Portfolio or within an optional Program; governance and operations read the same governed data according to permission.
+A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
 
 ## Overview
 
@@ -38,6 +40,14 @@ The system covers the full telecom asset lifecycle:
   assets, faults, preventive and corrective maintenance, and performance.
 - **Dismantle & restoration** — controlled decommissioning and site
   restoration.
+- **Design** — RF design and detailed design deliverables.
+- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
+- **Civil works (CW)** — foundations, towers, shelters, and site construction.
+- **Telecom equipment (TE)** — installation, integration, and on-air readiness.
+- **Power and utilities** — utility coordination and power-on evidence.
+- **Quality, snags, and rectification** — quality checks with photo evidence rules.
+- **Acceptance and handover** — readiness, handover/takeover, and as-built records.
+- **Dismantle** — controlled decommissioning and site restoration.
 
 ## Key Features
 

@@ -429,6 +429,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | integration_field_ownership | KEEP | ERP linkage (9780): which side owns a field (owner, warn-on-edit) is configuration of the link. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
+| report_schedules | KEEP | Report Center schedules (0896): who gets which report and when; configuration, not project data. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
 | mail_messages | KEEP | Synced mail messages (2200): kept with mail_accounts. |
 | mail_message_attachments | KEEP | Attachments of synced mail (2200): kept with mail_accounts. |
@@ -747,6 +748,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 | report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
+| report_deliveries | KEEP | Report Center deliveries (0895): what was sent, when, and the snapshot. A delivery log; evidence, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each Report Center delivery (0895). Part of the delivery log; evidence, never deleted. |
 
 ### MIXED
 

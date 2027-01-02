@@ -8,24 +8,52 @@
     "reopen": "Reopen",
     "edit_date": "Edit any date",
     "reassign": "Reassign tasks",
-    "users.edit": "Edit users",
-    "assignments.edit": "Edit assignments",
-    "groups.edit": "Edit groups",
-    "matrix.edit": "Edit matrix",
-    "roles.edit": "Edit roles",
-    "profiles.edit": "Edit profiles",
-    "settings.edit": "Edit settings",
     "integrations.view": "View integrations",
     "settings.view": "View settings",
-    "documents.edit": "Edit documents",
-    "templates.edit": "Edit templates",
-    "fields.edit": "Edit fields",
-    "workflow.edit": "Edit workflow",
-    "workflow.publish": "Publish workflow",
-    "workflow.migrate": "Migrate sites",
-    "warehouse.items.edit": "Edit warehouse items",
-    "users.two_factor": "Turn two-factor on or off for users",
-    "views.share": "Share saved views",
-    "views.manage": "Manage everyone's shared views"
+    "users": {
+      "edit": "Edit users",
+      "two_factor": "Turn two-factor on or off for users"
+    },
+    "assignments": {
+      "edit": "Edit assignments"
+    },
+    "groups": {
+      "edit": "Edit groups"
+    },
+    "matrix": {
+      "edit": "Edit matrix"
+    },
+    "roles": {
+      "edit": "Edit roles"
+    },
+    "profiles": {
+      "edit": "Edit profiles"
+    },
+    "settings": {
+      "edit": "Edit settings"
+    },
+    "documents": {
+      "edit": "Edit documents"
+    },
+    "templates": {
+      "edit": "Edit templates"
+    },
+    "fields": {
+      "edit": "Edit fields"
+    },
+    "workflow": {
+      "edit": "Edit workflow",
+      "publish": "Publish workflow",
+      "migrate": "Migrate sites"
+    },
+    "warehouse": {
+      "items": {
+        "edit": "Edit warehouse items"
+      }
+    },
+    "views": {
+      "share": "Share saved views",
+      "manage": "Manage everyone's shared views"
+    }
   }
 }
