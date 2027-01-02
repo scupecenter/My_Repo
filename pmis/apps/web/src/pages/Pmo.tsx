@@ -8,6 +8,7 @@ import {
   PMO_TOTAL_METRIC_KEYS,
   pmoDashboardModel,
   pmoHierarchyReconcile,
+  pmoP95,
   pmoTabAllowed,
   pmoTrend,
   usePmoExceptionSettings,
@@ -128,6 +129,10 @@ export function Pmo() {
   // The compute time is measured in an effect (render stays pure): it times the same
   // one memoised pass over the same inputs and feeds the perf line only.
   const [computeMs, setComputeMs] = useState(0);
+  // Real p95 samples: every measured dashboard compute in this session is
+  // kept (capped), so p95 is over repeated real measurements — never one
+  // sample dressed up as a percentile. The count travels with the value.
+  const [computeSamples, setComputeSamples] = useState<number[]>([]);
   useEffect(() => {
     if (!rollup.data) return;
     const started = performance.now();
@@ -138,7 +143,10 @@ export function Pmo() {
       new Date().toISOString().slice(0, 10),
     );
     const elapsed = performance.now() - started;
-    const raf = requestAnimationFrame(() => setComputeMs(elapsed));
+    const raf = requestAnimationFrame(() => {
+      setComputeMs(elapsed);
+      setComputeSamples((prev) => [...prev.slice(-199), elapsed]);
+    });
     return () => cancelAnimationFrame(raf);
   }, [rollup.data, exceptionSettings.data]);
   const model = useMemo(() => {
@@ -149,8 +157,8 @@ export function Pmo() {
       exceptionSettings.data ?? undefined,
       new Date().toISOString().slice(0, 10),
     );
-    return { ...built, compute_ms: computeMs };
-  }, [rollup.data, exceptionSettings.data, computeMs]);
+    return { ...built, compute_ms: computeMs, compute_samples: computeSamples };
+  }, [rollup.data, exceptionSettings.data, computeMs, computeSamples]);
   const portfolios = usePmoPortfoliosRollup(on);
   const snapshots = useProjectStatusSnapshots(on);
   const siteMap = useSiteMap(on);
@@ -411,7 +419,7 @@ function RegionsTable({ p, lang, testid, compact }: { p: PortfolioProject; lang:
 function Executive({ compact, enabled, model, projects, portfolios, snapshots, lang, onOpenPortfolio }: {
   compact: boolean;
   enabled: boolean;
-  model: (PmoDashboardModel & { compute_ms: number }) | null;
+  model: (PmoDashboardModel & { compute_ms: number; compute_samples: number[] }) | null;
   projects: PortfolioProject[];
   portfolios: ReturnType<typeof usePmoPortfoliosRollup>;
   snapshots: ReturnType<typeof useProjectStatusSnapshots>;
@@ -529,7 +537,7 @@ function Executive({ compact, enabled, model, projects, portfolios, snapshots, l
 
 
 /** Decision exceptions first: reason, accountable owner and next (decision) date, from the same rollup rows as the totals. */
-function ExceptionsFirst({ compact, model }: { compact: boolean; model: PmoDashboardModel & { compute_ms: number } }) {
+function ExceptionsFirst({ compact, model }: { compact: boolean; model: PmoDashboardModel & { compute_ms: number; compute_samples: number[] } }) {
   const { t } = useTranslation();
   const m = model.exception_metrics;
   const reason = (e: PmoException): string => {
@@ -549,11 +557,17 @@ function ExceptionsFirst({ compact, model }: { compact: boolean; model: PmoDashb
           className="ms-auto text-xs text-mute"
           data-testid="pmo-perf"
           data-open-ms={model.compute_ms.toFixed(2)}
+          data-p95-ms={pmoP95(model.compute_samples)?.toFixed(2) ?? ''}
+          data-p95-samples={model.compute_samples.length}
           data-p95-budget-ms={model.settings.perf_p95_budget_ms}
           data-freshness-days={model.freshness_days}
           data-totals-details-diff={model.reconcile.sites_diff}
         >
           {t('pmo.perf_line', { freshness: model.freshness_days, diff: model.reconcile.sites_diff })}
+          {' · p95 '}
+          {model.compute_samples.length >= 2
+            ? `${pmoP95(model.compute_samples)?.toFixed(2)} ms (n=${model.compute_samples.length})`
+            : `— (n=${model.compute_samples.length})`}
           {model.freshness_days > model.settings.freshness_warn_days && (
             <span className="chip" data-testid="pmo-freshness-warn">{t('pmo.freshness_warn')}</span>
           )}

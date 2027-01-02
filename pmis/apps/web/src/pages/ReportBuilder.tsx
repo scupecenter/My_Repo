@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { ReportLibrary } from '@/components/ReportLibrary';
 import { ReportTemplates } from '@/components/ReportTemplates';
 import { ReportLayoutPanel } from '@/components/ReportLayoutPanel';
+import { CreateSignedEmbed, SignedEmbeds } from '@/components/ReportSignedEmbed';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
@@ -197,6 +198,20 @@ export function ReportBuilderPage() {
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
             </span>
           </div>
+          {/* Signed embeds share ONE saved view: the id is the opened saved
+              view's own uuid (saved_views.id), never the report/register key.
+              With no saved view open there is nothing to share, and the
+              surface says so instead of inventing an id. */}
+          {open ? (
+            <div className="space-y-4 border-t border-line pt-3" data-testid="reports-signed-embeds">
+              <CreateSignedEmbed reportViewId={open.id} />
+              <SignedEmbeds />
+            </div>
+          ) : (
+            <p className="border-t border-line pt-3 text-sm text-mute" data-testid="reports-signed-embeds-unavailable">
+              {t('signedEmbed.title')}: {t('reports.no_saved')}
+            </p>
+          )}
           <p className="text-xs text-mute">{t('reports.rights_note')} <Link to="/admin/settings/data/export" className="text-link underline" data-testid="reports-schedules-link">{t('reports.manage_schedules')}</Link> <Link to={`/reports/designer/${open?.id || 'register-' + source}`} className="text-link underline" data-testid="reports-design-layout">{t('reports.design_layout')}</Link></p>
         </section>
       </div>

@@ -150,7 +150,7 @@ export function askLoadPlan(): AskLoadPlan {
   };
 }
 
-interface AskUsageEvent {
+export interface AskUsageEvent {
   type: 'open' | 'close' | 'blocked' | 'answer_shown';
   surface: string;
   openLatencyMs?: number;

@@ -8,9 +8,13 @@ import { api } from "@/api/client";
 import {
   PLC_RISK_DOOR_DEFAULTS,
   PLC_RISK_DOOR_KEYS,
+  plcGateAssessmentBody,
   plcRiskContextLabel,
+  sortPlcRiskSurfaceRows,
   type PlcRiskDoorSettings,
+  type PlcRiskExceptionRow,
   type PlcRiskLinkRow,
+  type PlcRiskSurfaceRow,
 } from "@/lib/pmoRisk";
 
 // PLC risk doors screen (carrier #3869, migration 9924): stored door
@@ -38,7 +42,7 @@ export function PlcRiskPanel() {
   const linksQuery = useQuery({
     queryKey: ["plc-risk-links"],
     queryFn: () =>
-      api.get<{ items: PlcRiskLinkRow[]; exceptions: unknown[] }>(
+      api.get<{ items: PlcRiskLinkRow[]; exceptions: PlcRiskExceptionRow[] }>(
         "/pmo/risks/plc/links",
       ),
   });
@@ -57,9 +61,25 @@ export function PlcRiskPanel() {
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({ risk_id: "", owner_id: "", issue_id: "", evidence_ref: "",
     role: "pmo_controlling", action: "assure", category: "schedule", expires_at: today });
+  const items = linksQuery.data?.items ?? [];
+  const exceptions = linksQuery.data?.exceptions ?? [];
+  // The surface rows (blocking / excepted / overdue) are the server's
+  // verdict from the existing gate-assessment door over the stored links
+  // and exceptions — never false-filled on the web. A refusal (for
+  // example a high risk with no stored response plan) leaves the surface
+  // unavailable, shown with the server's reason.
+  const gateQuery = useQuery({
+    queryKey: ["plc-risk-gate-assessment", items.map((r) => `${r.risk_id}:${r.row_version}`).join(","), exceptions.map((e) => e.id).join(",")],
+    enabled: items.length > 0 && settingsQuery.data?.settings.gate_assessment_enabled === true,
+    retry: false,
+    queryFn: () =>
+      api.post<{ gate_may_proceed: boolean; rows: PlcRiskSurfaceRow[] }>(
+        "/pmo/risks/plc/gate-assessment",
+        { body: plcGateAssessmentBody(items, exceptions, new Date().toISOString().slice(0, 10)) },
+      ),
+  });
   if (!settingsQuery.data) return null;
   const st = settingsQuery.data.settings;
-  const items = linksQuery.data?.items ?? [];
   return (
     <section
       className="space-y-3 rounded-lg border border-line bg-card p-4"
@@ -154,6 +174,35 @@ export function PlcRiskPanel() {
             </li>
           ))}
         </ul>
+      )}
+      {items.length > 0 && (
+        <div className="space-y-1 border-t border-line pt-3" data-testid="plc-risk-surface">
+          {gateQuery.isPending ? (
+            <p className="text-sm text-mute" data-testid="plc-risk-surface-loading">{t("pmoRisk.loading")}</p>
+          ) : gateQuery.isError || !gateQuery.data ? (
+            <p className="text-sm text-mute" role="alert" data-testid="plc-risk-surface-unavailable">
+              {t("pmoRisk.unavailable")} {errText(gateQuery.error, t)}
+            </p>
+          ) : (
+            <>
+              <p className="text-sm" data-testid="plc-risk-gate-verdict">
+                {t("pmoRisk.plc_gate_assessment_enabled")}: {gateQuery.data.gate_may_proceed ? "✓" : "✗"}
+              </p>
+              <ul className="space-y-1 text-sm">
+                {sortPlcRiskSurfaceRows(gateQuery.data.rows).map((row) => (
+                  <li key={row.risk_id} data-testid={`plc-risk-surface-${row.risk_id}`}>
+                    <span className="font-semibold">{row.title}</span> <span>{row.band}</span>{" "}
+                    <span>{row.status}</span>{" "}
+                    <span className="text-mute">{plcRiskContextLabel(row)}</span>
+                    {row.blocking && <span className="chip" data-testid={`plc-risk-blocking-${row.risk_id}`}>blocking</span>}
+                    {row.overdue_response && <span className="chip" data-testid={`plc-risk-overdue-${row.risk_id}`}>{t("pmoRisk.overdue")}</span>}
+                    {row.excepted && <span className="chip" data-testid={`plc-risk-excepted-${row.risk_id}`}>excepted</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       )}
       <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-3" data-testid="plc-risk-actions">
         <h3 className="font-semibold sm:col-span-3">{t("pmoCore.plc_risk_actions")}</h3>

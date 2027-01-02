@@ -198,6 +198,9 @@ export interface PlcRiskLinkRow {
   plc_version_id: string;
   stage_id: string;
   wbs_package_id: string | null;
+  /** Real stored values from plc_risk_link_json (9924), not derived here. */
+  probability: number;
+  impact: number;
   score: number;
   band: RiskBand;
   status: string;
@@ -217,4 +220,57 @@ export interface PlcRiskLinkRow {
   residual_band: RiskBand | null;
   residual_visible: boolean;
   context_visible: boolean;
+}
+
+/** One stored PLC risk exception, as GET /pmo/risks/plc/links returns it. */
+export interface PlcRiskExceptionRow {
+  id: string;
+  risk_id: string;
+  reason: string;
+  scope: string;
+  owner_id: string;
+  expires_at: string;
+  category: string;
+}
+
+/**
+ * The body of the EXISTING gate-assessment door
+ * (POST /pmo/risks/plc/gate-assessment), built only from stored link rows
+ * and stored exceptions. blocking / excepted / overdue_response are the
+ * server verdict on those real inputs — the web never fills them with
+ * false. Responses are not stored on a link, so none are invented: a
+ * high/critical risk without a response plan makes the server refuse,
+ * and the panel then shows the surface as unavailable with its reason.
+ */
+export function plcGateAssessmentBody(
+  items: PlcRiskLinkRow[],
+  exceptions: PlcRiskExceptionRow[],
+  today: string,
+) {
+  return {
+    risks: items.map((r) => ({
+      risk_id: r.risk_id,
+      title: r.title,
+      project_id: r.project_id,
+      plc_version_id: r.plc_version_id,
+      stage_id: r.stage_id,
+      wbs_package_id: r.wbs_package_id,
+      probability: r.probability,
+      impact: r.impact,
+      status: r.status,
+      owner_id: r.owner_id,
+      row_version: r.row_version,
+      content_version: r.content_version,
+      realised_issue_id: r.realised_issue_id,
+    })),
+    exceptions: exceptions.map((e) => ({
+      risk_id: e.risk_id,
+      reason: e.reason,
+      scope: e.scope,
+      owner_id: e.owner_id,
+      expires_at: e.expires_at,
+      category: e.category,
+    })),
+    today,
+  };
 }
