@@ -23,8 +23,8 @@ export class PmoIntegrationController {
   }
 
   @Get('wiring')
-  wiring() {
-    return this.svc.wiring();
+  wiring(@Auth() auth: AuthContext) {
+    return this.svc.wiring(auth);
   }
 
   @Post('wiring/verify')
@@ -39,7 +39,7 @@ export class PmoIntegrationController {
   }
 
   @Get('error-states')
-  errorStates() {
-    return this.svc.errorStates();
+  errorStates(@Auth() auth: AuthContext) {
+    return this.svc.errorStates(auth);
   }
 }

@@ -21,6 +21,7 @@ describe('Files and exports limits (Settings > Data)', () => {
     expect(screen.getByTestId('file-limits-media_export_max_items')).toHaveValue(1000);
     expect(screen.getByTestId('file-limits-presence_minutes')).toHaveValue(5);
     expect(screen.getByTestId('file-limits-finance_scan_max_rows')).toHaveValue(200);
+    expect(screen.getByTestId('file-limits-env-WORKSPACE_IMPORT_MAX_BYTES')).toHaveTextContent('5,242,880');
     // ARCH46-24: upload/AI memory-protection limits, defaults are the former code values
     expect(screen.getByTestId('file-limits-upload_max_mb')).toHaveValue(200);
     expect(screen.getByTestId('file-limits-upload_concurrent_max')).toHaveValue(8);

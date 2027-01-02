@@ -35,7 +35,7 @@ const is = (v: unknown, s: string) => typeof v === 'string' && v.toLowerCase() =
 /** Q63c: the switch decides whether the expiry date exists. Unset counts as Yes (the permit type's default is a Setting, not in the contract). */
 export const hasExpiry = (d: Data) => d.has_expiry !== false;
 
-export type FormSection = { id: string; title: string; title_ar?: string; fields: RegisterField[] };
+type FormSection = { id: string; title: string; title_ar?: string; fields: RegisterField[] };
 
 /** Sections to show, in the order the server lists the fields: only fields the caller may see and that apply (see `isHidden`). Custom fields land in "details". */
 export function sectionsFor(def: RegisterDefinition, data: Data): FormSection[] {

@@ -28,6 +28,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'pmo_dashboards', to: '/pmo/dashboards', icon: 'dashboard', group: 'home' },
   { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'registers' },
   { key: 'pmo_command_center', to: '/pmo/command-center', icon: 'dashboard', group: 'registers' },
+  { key: 'pmo_control', to: '/pmo/control/changes', icon: 'dashboard', group: 'registers' },
+  { key: 'pmo_strategies', to: '/pmo/strategies', icon: 'dashboard', group: 'registers' },
   // Ask (3210/9939): drawn only while the one Ask gate (useAskGate) is visible (Shell and the command palette filter it otherwise)
   { key: 'ask', to: '/ask', icon: 'ask', group: 'ai' },
   { key: 'messages', to: '/connect/chat', icon: 'message', group: 'connect' },
@@ -61,6 +63,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'benefits_realization', to: '/registers/benefits_realization', icon: 'handover', group: 'registers' },
   { key: 'benefit_reviews', to: '/registers/benefit_reviews', icon: 'handover', group: 'registers' },
   { key: 'warehouse', to: '/warehouse', icon: 'warehouse', group: 'registers' },
+  { key: 'assets', to: '/assets', icon: 'asset', group: 'registers' }, // 999611: asset register
   { key: 'quality', to: '/registers/quality', icon: 'quality', group: 'registers' },
   { key: 'issues', to: '/registers/issues', icon: 'issue', group: 'registers' },
   { key: 'risks', to: '/registers/risks', icon: 'late', group: 'registers' },
@@ -132,7 +135,7 @@ export const ANY_OF: Record<string, string[]> = { integration: ['admin.integrati
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
  */
-export const BY_MODULE_VIEW: Record<string, string> = { 'steering_committee': 'dashboard', 'pmo_dashboards': 'dashboard', 'pmo': 'dashboard', 'pmo_command_center': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
+export const BY_MODULE_VIEW: Record<string, string> = { 'steering_committee': 'dashboard', 'pmo_dashboards': 'dashboard', 'pmo': 'dashboard', 'pmo_command_center': 'dashboard', 'pmo_control': 'dashboard', 'pmo_strategies': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
 export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];

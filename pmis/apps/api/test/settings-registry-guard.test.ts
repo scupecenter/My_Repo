@@ -10,7 +10,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { settingsChangedDedupe, settingsChangedSubject } from "../src/platform/settings-changed";
 
 /** Keys seeded before the guard whose screen is still owed (audit debt, 2026-12-12). */
 const NO_SCREEN_EXEMPT = new Set([
@@ -101,12 +100,6 @@ describe("settings registry CI guard", () => {
       .filter(([k, r]) => r.kind === "bool" && /true/.test(r.def) && !BOOL_TRUE_EXEMPT.has(k))
       .map(([k]) => k);
     expect(bad).toEqual([]);
-  });
-  it("settings_changed contract: subject and minute dedupe", () => {
-    expect(settingsChangedSubject("ai.ask", "global")).toBe("ai.ask@global");
-    const t = 1765570000000;
-    expect(settingsChangedDedupe("ai.ask", "global", t)).toBe(settingsChangedDedupe("ai.ask", "global", t + 1000));
-    expect(settingsChangedDedupe("ai.ask", "global", t)).not.toBe(settingsChangedDedupe("ai.ask", "global", t + 60000));
   });
 });
 

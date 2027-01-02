@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -353,7 +354,7 @@ describe('Q84: the daily job applies due SLA versions and reminds the System Adm
   it('is off in the test configuration, and loadConfig defaults it on except in tests', () => {
     expect(jobs().enabled).toBe(false);
     expect(jobs().nextRun).toBeNull();
-    const env = { DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: 'a'.repeat(32), TOTP_ENC_KEY: 'b'.repeat(64), FILE_ENC_KEY: 'c'.repeat(64), SHAM_CONTEXT_KEY: 'd'.repeat(64) };
+    const env = { DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: 'a'.repeat(32), TOTP_ENC_KEY: 'b'.repeat(64), FILE_ENC_KEY: 'c'.repeat(64), INTEGRATION_ENC_KEY: 'e'.repeat(64), SHAM_CONTEXT_KEY: 'd'.repeat(64) , TRUST_BUNDLE_PATH: join(__dirname, 'fixtures-trust-bundle.json') }; // ARC-21: production loadConfig needs an active trust key
     expect(loadConfig({ ...env, NODE_ENV: 'production' }).jobsEnabled).toBe(true);
     expect(loadConfig({ ...env, NODE_ENV: 'test' }).jobsEnabled).toBe(false);
     expect(loadConfig({ ...env, NODE_ENV: 'production', JOBS_ENABLED: 'false' }).jobsEnabled).toBe(false);

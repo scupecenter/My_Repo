@@ -13,10 +13,16 @@ import { EnginesService } from './engines.service';
 export class EnginesController {
   constructor(private readonly engines: EnginesService) {}
 
-  @Get('status')
-  status(@Auth() _auth: AuthContext) {
+  @Get('switches')
+  switches(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     void _auth;
-    return this.engines.status();
+    return this.engines.switches(query);
+  }
+
+  @Get('status')
+  status(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
+    void _auth;
+    return this.engines.status(query);
   }
 
   @Get('search/corpora')
@@ -34,6 +40,26 @@ export class EnginesController {
   @Get('search')
   search(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     return this.engines.search(query);
+  }
+
+  @Get('search/coverage')
+  searchCoverage(@Auth() _auth: AuthContext) {
+    void _auth;
+    return this.engines.searchCoverage();
+  }
+
+  @Post('search/expand')
+  @HttpCode(200)
+  expandSearch(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    void _auth;
+    return this.engines.expandStoredSearchTerm(body);
+  }
+
+  @Post('platform/test-matrix/evaluate')
+  @HttpCode(200)
+  evaluateTestMatrix(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    void _auth;
+    return this.engines.evaluateTestMatrix(body);
   }
 
   @Post('search/index')

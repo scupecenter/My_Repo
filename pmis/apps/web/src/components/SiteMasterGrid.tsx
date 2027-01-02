@@ -24,7 +24,7 @@ export interface SiteMasterGridRow {
 
 
 /** A value typed into a cell: the target and the new value (an empty text clears the value). */
-export interface SiteMasterCellEdit {
+interface SiteMasterCellEdit {
   row: SiteMasterGridRow;
   ord: number;
   target: SiteMasterCellTarget;

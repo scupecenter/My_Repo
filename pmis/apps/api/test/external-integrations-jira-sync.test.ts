@@ -4,7 +4,8 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExternalIntegrationsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
-import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { integrationEncKeys } from '../src/config/enc-keys';
 
 /** FT-42 (migration 9625): Jira issue-type/status mapping and the scheduled sync tick that consumes
  * direction, conflict_policy and sync_interval_minutes. The tick is due with no runs; a run-now pass

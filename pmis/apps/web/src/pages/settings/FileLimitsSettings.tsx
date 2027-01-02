@@ -11,9 +11,9 @@ import { FieldErr } from "./Calendar";
 
 const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows", "upload_max_mb", "upload_concurrent_max", "upload_inflight_max_mb", "json_body_max_kb", "ai_doc_json_max_mb", "ai_visual_json_max_mb", "ai_concurrent_max"] as const;
 const ENV_LABEL: Record<string, string> = {
-  SHAM_IMPORT_MAX_BYTES: "env_import_bytes",
-  SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES: "env_import_unzipped",
-  SHAM_IMPORT_MAX_ROWS: "env_import_rows",
+  WORKSPACE_IMPORT_MAX_BYTES: "env_import_bytes",
+  WORKSPACE_IMPORT_MAX_UNCOMPRESSED_BYTES: "env_import_unzipped",
+  WORKSPACE_IMPORT_MAX_ROWS: "env_import_rows",
 };
 
 /**
