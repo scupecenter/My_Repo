@@ -93310,7 +93310,6 @@ components:
         settings_show_changed_dots: { type: string, enum: [on, off], description: '0.15.10182 (10182): the Changed dots in the Settings navigation (on, default).' }
         settings_show_defaults: { type: string, enum: [on, off], description: '0.15.10182 (10182): the shipped default beside each setting (on, default).' }
         settings_search_shortcut: { type: string, enum: [on, off], description: '0.15.10182 (10182): the `/` shortcut that focuses the Settings search (on, default).' }
-        record_open: { type: string, enum: [drawer, page], description: '202701011605 (K-1): where a register record opens when its row is clicked: the side drawer (default) or its own full page. A personal choice; the organization default is set in Settings > Identity.' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
