@@ -52,9 +52,11 @@ CREATE INDEX IF NOT EXISTS report_deliveries_schedule_idx ON report_deliveries (
 ALTER TABLE report_deliveries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_deliveries FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON report_deliveries;
-CREATE POLICY rls_select ON report_deliveries FOR SELECT USING (true);
+CREATE POLICY rls_select ON report_deliveries FOR SELECT TO sham_app, pmis_app
+  USING (true);
 DROP POLICY IF EXISTS rls_seed_write ON report_deliveries;
-CREATE POLICY rls_seed_write ON report_deliveries FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_seed_write ON report_deliveries FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE TABLE IF NOT EXISTS report_delivery_contacts (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -72,9 +74,11 @@ CREATE INDEX IF NOT EXISTS report_delivery_contacts_delivery_idx ON report_deliv
 ALTER TABLE report_delivery_contacts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_delivery_contacts FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON report_delivery_contacts;
-CREATE POLICY rls_select ON report_delivery_contacts FOR SELECT USING (true);
+CREATE POLICY rls_select ON report_delivery_contacts FOR SELECT TO sham_app, pmis_app
+  USING (true);
 DROP POLICY IF EXISTS rls_seed_write ON report_delivery_contacts;
-CREATE POLICY rls_seed_write ON report_delivery_contacts FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_seed_write ON report_delivery_contacts FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 2. Settings seed (m-12): the key and its setter are R1-1's; seed only when absent, with R1-1's exact value ---------
 INSERT INTO settings (key, value, description, updated_at)
@@ -343,23 +347,21 @@ COMMENT ON FUNCTION report_company_contacts_json(uuid) IS '10120 (R1-5, m-37): t
 
 -- 9. The mail kind joins the catalogue (0364 pattern, patched in place) so an admin can set its mail-policy mode ----
 -- (external contacts are refused by the policy while the kind is internal_only and internal domains are listed).
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
-  IF position('''report_contact_notice''' IN def) = 0 THEN
-    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''report_contact_notice''\\1]) WITH ORDINALITY');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: mail kind as a catalogue row (mail_kind_catalogue reads cat_enum_item).
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'mail_kind_catalogue', 'report_contact_notice',
+       jsonb_build_object('kind', 'report_contact_notice', 'recommended', false),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'mail_kind_catalogue' AND key <> '__shape'), 0) + 1,
+       '202701021354_report_company_contact_notices'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
 
 -- 10. Grants (1097 pattern) -----------------------------------------------------------------------------------------
 DO $$
 DECLARE f text;
 BEGIN
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.report_deliveries, public.report_delivery_contacts TO sham_definer;
-  GRANT SELECT, UPDATE ON public.report_deliveries, public.report_delivery_contacts TO pmis_reset_owner;
+  GRANT SELECT, UPDATE ON public.report_deliveries, public.report_delivery_contacts TO sham_reset_owner;
   FOREACH f IN ARRAY ARRAY['report_contact_notice_eligible(uuid)', 'report_contact_notice_opt_in(uuid,boolean,text)',
     'report_contact_notice_send(text,uuid,text,uuid[],uuid,uuid)', 'report_contact_notices_json(uuid)',
     'report_company_contacts_json(uuid)'] LOOP
