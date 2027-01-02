@@ -338,6 +338,49 @@ describe('hybrid mode list', () => {
       'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases',
       'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases',
       'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
+      // GAP2-06..09 (migration 9120): advanced operations
+      'GET /settings/advanced-ops', 'PUT /settings/advanced-ops', 'POST /approval-quorum/policies', 'POST /approval-quorum/evaluate', 'POST /approval-quorum/votes', 'POST /vendor-sla/rules', 'POST /vendor-sla/assess', 'POST /vendor-sla/scorecards/generate', 'GET /vendor-sla/scorecards', 'POST /document-review/compare', 'POST /document-review/stamps', 'GET /document-review/files/:file_id/stamps', 'POST /incident-investigations', 'POST /incident-investigations/capa', 'POST /incident-investigations/close', 'GET /incident-investigations/indicators',
+
+      'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request', 'POST /auth/local/password-reset/confirm', 'POST /auth/local/step-up',
+      // contract 0.5.0: two-factor
+      'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start',
+      'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes', 'GET /auth/session', 'POST /auth/logout', 'GET /me',
+      'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
+      'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset', 'POST /users/:id/two-factor/enrol-code',
+      'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id', 'POST /groups/:id/members',
+      // contract 0.4.0
+      'DELETE /groups/:id/members/:userId', 'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
+      'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
+      'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses',
+      // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
+      'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond', 'GET /me/announcements/pending', 'GET /regions', 'GET /roles',
+      'POST /roles', 'GET /roles/:id', 'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests',
+      'GET /access-requests/texts', 'PUT /access-requests/texts', 'GET /access-requests', 'POST /access-requests/:id/decision', 'GET /permissions/unopenable-modules',
+      'GET /permission-profiles', 'POST /permission-profiles', 'GET /permission-profiles/:id', 'PUT /permission-profiles/:id', 'GET /users/:id/assignments',
+      'GET /assignments', 'GET /assignments/unknown-modules', 'POST /assignments/bulk-assign', 'POST /assignments/bulk-update', 'POST /assignments/bulk-end', 'POST /assignments/copy',
+      // contract 0.4.1: Site Register, tasks, approvals
+      'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke', 'GET /sites', 'GET /sites/:id',
+      'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft', 'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks/:id/start',
+      'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject', 'POST /tasks/:id/claim',
+      'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments', 'GET /approvals',
+      // contract 0.4.6: the Responsibility Matrix
+      'POST /approvals/bulk', 'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate',
+      // contract 0.4.5: registers
+      'GET /matrix/levels', 'GET /recycle-bin', 'PUT /recycle-bin/retention', 'POST /recycle-bin/:id/restore', 'GET /registers',
+      'GET /registers/:key/duplicate-check', 'GET /registers/:key/records', 'POST /registers/:key/records', 'POST /registers/:key/records/:id/duplicate', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',
+      'POST /registers/:key/records/:id/submit', 'POST /registers/:key/records/:id/review', 'POST /registers/:key/records/:id/approve', 'POST /registers/:key/records/:id/reject', 'POST /registers/:key/records/:id/claim',
+      'POST /registers/:key/records/:id/release', 'POST /registers/:key/records/:id/void', 'GET /registers/:key/records/:id/history', 'GET /registers/:key/records/:id/versions', 'POST /registers/:key/records/:id/versions',
+      // contract 0.7.0: approved-template entry (templates and import batches)
+      'POST /registers/:key/records/:id/triage', 'GET /templates', 'GET /templates/:id/changes', 'GET /templates/:id/download', 'GET /import-batches',
+      'GET /import-batches/limits', 'GET /data-hub/summary', 'GET /finance-hub/summary', 'GET /finance-hub/controls', 'GET /finance-hub/outstanding',
+      'GET /finance-hub/budget', 'GET /settings/finance-budgets', 'PUT /settings/finance-budgets', 'GET /custom-registers', 'POST /custom-registers',
+      'GET /custom-registers/:key', 'PATCH /custom-registers/:key', 'POST /custom-registers/:key/enable', 'POST /import-batches', 'GET /import-batches/:id',
+      'GET /import-batches/:id/rows', 'GET /import-batches/:id/error-report', 'POST /import-batches/:id/submit', 'POST /import-batches/:id/decisions', 'POST /import-batches/:id/undo',
+      // contract 0.12.8 (P3): the legacy Master import and its comparison report, the template mapping screen and the import aliases
+      'GET /master-import/runs', 'POST /master-import/runs', 'GET /master-import/runs/:id', 'GET /master-import/runs/:id/diffs', 'GET /master-import/runs/:id/export',
+      'GET /master-import/runs/:id/file', 'POST /master-import/runs/:id/apply', 'PATCH /master-import/diffs/:id', 'GET /template-mapping', 'POST /template-mapping',
+      'GET /import-aliases', 'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases', 'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
+      // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows',
       'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow',
@@ -542,6 +585,48 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup', 'PUT /settings/client-setup/branding', 'PUT /settings/client-setup/trial', 'GET /settings/client-setup/trial/status', 'GET /ui/public/client-branding', 'GET /settings/client-setup/footer', 'PUT /settings/client-setup/footer', 'GET /ui/public/system-footer',
       'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms',
       'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature', 'GET /field-forms/:id/photos/:key', 'GET /field-forms/:id/qc', 'POST /field-forms/:id/qc-decision', 'GET /sites/:id/field-forms/qc-report', 'POST /field-forms/:id/qc-ai-draft',
+      'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
+      // contract 0.15.245 (0344): pin a saved view as a personal home card
+      'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin',
+      // contract 0.15.582 (0655): a default saved view per screen
+      'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
+      // contract 0.15.620 (0740): personal coloured labels on records
+      'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive',
+      'POST /labels/:id/assign', 'POST /labels/:id/unassign',
+      // contract 0.15.621 (0741): personal record templates
+      'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive', 'GET /me/drafts', 'GET /me/drafts/:key',
+      'PUT /me/drafts/:key', 'DELETE /me/drafts/:key',
+      // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
+      'POST /registers/quality/records/:id/cancel-snag', 'GET /registers/meetings/records/:id/carry-state', 'POST /registers/meetings/records/:id/carry-actions',
+      // contract 0.14.0: site creation (Q460): the draft and its life
+      'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id',
+      'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
+      // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/calendar/engine',
+      'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds',
+      'PUT /settings/mail-notification-kinds',
+      // contract 0.14.3: the one-time historical-load document waiver (Q462)
+      'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
+      // contract 0.14.5: the site map of the dashboard (OV-12)
+      'GET /dashboard/site-map',
+      // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
+      'GET /dashboard/activity-calendar',
+      // contract 0.15.804: the sparklines of the dashboard (item 10)
+      'GET /dashboard/sparklines',
+      // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
+      'GET /dashboard/alerts-strip',
+      // contract 0.14.6: the background threshold of batches (Settings, Imports)
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/record-duplicate', 'PUT /settings/record-duplicate', 'GET /settings/imports/upload-policy',
+      'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge',
+      'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      // contract 0.15.1: the shared layout of the side menu
+      'GET /settings/nav-layout', 'PUT /settings/nav-layout',
+      // contract 0.15.5073: the App Marketplace approval workflow and release records (FT-32 PART 2)
+      'GET /settings/marketplace/approvals', 'PUT /settings/marketplace/approvals', 'GET /settings/marketplace/requests', 'POST /settings/marketplace/requests', 'POST /settings/marketplace/requests/:id/withdraw', 'PUT /settings/marketplace/requests/:id/decision', 'POST /settings/marketplace/requests/:id/apply', 'GET /settings/marketplace/releases', 'POST /settings/marketplace/releases', 'PUT /settings/marketplace/releases/:id/enabled',
+      // contract 0.15.41: Settings, Identity & themes
+      'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms', 'PUT /settings/field-forms', 'POST /sites/:id/field-forms',
+      'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature',
+      // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits',
       'PUT /settings/file-limits', 'GET /settings/connect-mobile-features', 'PUT /settings/connect-mobile-features',
       'GET /settings/connect-mobile-push-keys', 'PUT /settings/connect-mobile-push-keys', 'POST /settings/connect-mobile-test-send', 'POST /settings/connect-mobile-signing-key/generate',
