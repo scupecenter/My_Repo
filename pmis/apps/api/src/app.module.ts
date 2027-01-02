@@ -1,6 +1,62 @@
-import { SETTINGS_CONTROLLERS, SUPPORT_UPDATER_CONTROLLERS, SUPPORT_UPDATER_PROVIDERS } from './settings/settings-controllers.providers';
-import { PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
-import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS } from './settings/client-setup.providers';
+// ARC-20 decision: area controller/provider bundles come from the generated
+// registry (tools/checks/gen-modules.mjs) into this one root module -- not
+// per-domain Nest modules, which would reorder the interleaved controller
+// spreads below (route precedence) and encapsulate cross-area DI. A new
+// area adds its own *.providers.ts file, regenerates, and records its
+// mounting position in tools/checks/check-module-mounting.mjs, which proves
+// every bundle is mounted exactly once in the recorded order.
+import {
+  SETTINGS_CONTROLLERS,
+  SUPPORT_UPDATER_CONTROLLERS,
+  SUPPORT_UPDATER_PROVIDERS,
+  PERF_UI_CONTROLLERS,
+  PERF_UI_PROVIDERS,
+  CLIENT_SETUP_CONTROLLERS,
+  CLIENT_SETUP_PROVIDERS,
+  AI_CONTROLLERS,
+  AI_PROVIDERS,
+  DESIGN48_SURFACE_CONTROLLERS,
+  DESIGN48_SURFACE_PROVIDERS,
+  AI_QAL22_CONTROLLERS,
+  AI_QAL22_PROVIDERS,
+  AI_GOVERNANCE52_CONTROLLERS,
+  AI_GOVERNANCE52_PROVIDERS,
+  BI_CONTROLLERS,
+  BI_PROVIDERS,
+  PMO_REPORTS_CONTROLLERS,
+  PMO_REPORTS_PROVIDERS,
+  REPORTS_CONTROLLERS,
+  REPORTS_PROVIDERS,
+  PMO_BUNDLE_CONTROLLERS,
+  PMO_BUNDLE_PROVIDERS,
+  PMO_EXPORTS_CONTROLLERS,
+  PMO_EXPORTS_PROVIDERS,
+  PMO_FOUNDATION_CONTROLLERS,
+  PMO_FOUNDATION_PROVIDERS,
+  PMO_RISK_CONTROLLERS,
+  PMO_RISK_PROVIDERS,
+  APPROVAL_ENGINE_CONTROLLERS,
+  APPROVAL_ENGINE_PROVIDERS,
+  DESIGN48_AUTOMATION_CONTROLLERS,
+  DESIGN48_AUTOMATION_PROVIDERS,
+  ATTENDANCE_AREA_CONTROLLERS,
+  ATTENDANCE_AREA_PROVIDERS,
+  ERP_SYNC_CONTROLLERS,
+  ERP_SYNC_PROVIDERS,
+  GIS_AREA_CONTROLLERS,
+  GIS_AREA_PROVIDERS,
+  RELATIONS_CONTROLLERS,
+  RELATIONS_PROVIDERS,
+  CONTRACTORS_CONTROLLERS,
+  CONTRACTORS_PROVIDERS,
+  JIRA_SYNC_CONTROLLERS,
+  JIRA_SYNC_PROVIDERS,
+  GOVERNANCE_CONTROLLERS,
+  GOVERNANCE_PROVIDERS,
+  METHODOLOGY_CONTROLLERS,
+  METHODOLOGY_LINKAGE_PROVIDERS,
+  METHODOLOGY_PROVIDERS,
+} from './modules.generated';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
@@ -13,16 +69,11 @@ import { Design48Ask29Controller } from './ai-design48/ask29.controller';
 import { Design48Ask29Service } from './ai-design48/ask29.service';
 import { Design48FoundationService } from './ai-design48/foundation.service';
 import { DashboardFlowController } from './dashboard/dashboard-flow.controller';
-import { AI_CONTROLLERS, AI_PROVIDERS } from './ai/ai-area.providers';
 import { MaskedFieldsService } from './auth/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
-import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
-import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
-import { REPORTS_CONTROLLERS, REPORTS_PROVIDERS } from './reports/reports.providers';
 import { SteeringCommitteeController } from './steering-committee/steering-committee.controller';
 import { SteeringCommitteeService } from './steering-committee/steering-committee.service';
-import { PMO_BUNDLE_CONTROLLERS, PMO_BUNDLE_PROVIDERS, PMO_EXPORTS_CONTROLLERS, PMO_EXPORTS_PROVIDERS, PMO_FOUNDATION_CONTROLLERS, PMO_FOUNDATION_PROVIDERS, PMO_RISK_CONTROLLERS, PMO_RISK_PROVIDERS } from './pmo/pmo-area.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { KnowledgeBaseController } from './knowledge-base/knowledge-base.controller';
@@ -151,6 +202,7 @@ import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { DbCallService } from './db/db-call.service';
+import { EsignController, JiraWebhookController, ReleasesController, ScimController, SlackEventsController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController, GoogleMeetWebhookController } from './integrations/external-integrations.controller';
 import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
 import { EsignController, JiraWebhookController, ReleasesController, ScimController, SlackEventsController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController, GoogleMeetWebhookController, PbxWebhookController } from './integrations/external-integrations.controller';
 import { ATTENDANCE_AREA_CONTROLLERS, ATTENDANCE_AREA_PROVIDERS } from './attendance/attendance-area.providers';
@@ -201,8 +253,6 @@ import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
 import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
-import { ERP_SYNC_CONTROLLERS, ERP_SYNC_PROVIDERS } from './erp-sync/erp-sync.providers';
-import { JIRA_SYNC_CONTROLLERS, JIRA_SYNC_PROVIDERS } from './jira-sync/jira-sync.module-providers'; // 7230 Jira mirror doors (own line)
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
@@ -234,7 +284,6 @@ import { SettingsChangesService } from './settings/settings-changes.service';
 import { PmoSettingsDigestService } from './settings/pmo-settings-digest.service';
 import { SettingsSystemController } from './settings/settings-system.controller';
 import { SettingsSystemService } from './settings/settings-system.service';
-import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
 import { MapsGoogleController } from './maps/maps-google.controller';
 import { MapsGoogleService } from './maps/maps-google.service';
 import { MapsGoogleSettingsController } from './settings/maps-google-settings.controller';
@@ -298,6 +347,7 @@ import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { FileLimitsService } from './file-limits/file-limits.service';
+import { AskModelHostsService } from './ask/ask-model-hosts.service'; // SET-18 (202612310702)
 import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsService } from './ops/ops-limits.service';
@@ -372,7 +422,6 @@ import { CustomFieldsService } from './custom-fields/custom-fields.service';
 import { SiteMasterColumnsController } from './site-master/site-master-columns.controller';
 import { SiteMasterColumnsService } from './site-master/site-master-columns.service';
 import { SiteMasterService } from './site-master/site-master.service';
-import { RELATIONS_CONTROLLERS, RELATIONS_PROVIDERS } from './relations/relations.providers';
 import { EnginesCatalogueController } from './engines/engines-catalogue.controller';
 import { EnginesCatalogueService } from './engines/engines-catalogue.service';
 import { P4cController } from './registers/p4c.controller';
@@ -424,7 +473,6 @@ import { UsersController } from './users/users.controller';
 import { InvitationsController, PublicInvitationsController } from './invitations/invitations.controller';
 import { InvitationsService } from './invitations/invitations.service';
 import { InvitationAcceptPort } from './common/invitation-accept.port';
-import { CONTRACTORS_CONTROLLERS, CONTRACTORS_PROVIDERS } from './contractors/contractors.providers';
 import { UsersRepo } from './me/users.repo';
 import { ApprovalsService } from './workflow/approvals.service';
 import { MyDayService } from './workflow/my-day.service';
@@ -474,6 +522,8 @@ import { CompanyRecordsController } from './contractors/company-records.controll
 import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
+import { TrustConditionalController } from './trust/trust-conditional.controller';
+import { TrustConditionalService } from './trust/trust-conditional.service';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
@@ -505,12 +555,16 @@ import { FinanceBudgetController } from './finance-hub/finance-budget.controller
 import { PmoFinanceController } from './finance-hub/pmo-finance.controller';
 import { FinanceBudgetService } from './finance-hub/finance-budget.service';
 import { PmoFinanceService } from './finance-hub/pmo-finance.service';
+import { PmoTailController } from './settings/pmo-tail.controller';
+import { PmoTailService } from './pmo-tail/pmo-tail.service';
 import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
 import { FinanceControlsService } from './finance-hub/finance-controls.service';
 import { ContractLifecycleController } from './contract-lifecycle/contract-lifecycle.controller';
 import { ContractLifecycleService } from './contract-lifecycle/contract-lifecycle.service';
+import { AssetsController } from './assets/assets.controller';
+import { AssetsService } from './assets/assets.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
@@ -529,13 +583,14 @@ import { SiteHealthService } from './dashboard/site-health.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      TrustConditionalController, // trust conditional 4,6,7,20,21
       ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
       Design48DomainController, // ai-design48 domain wiring
       ...BI_CONTROLLERS,
-      ...AI_CONTROLLERS, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
+      ...AI_CONTROLLERS, ...DESIGN48_SURFACE_CONTROLLERS, ...AI_QAL22_CONTROLLERS, ...AI_GOVERNANCE52_CONTROLLERS, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
       ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -554,7 +609,7 @@ export function appModuleFor(config: AppConfig) {
 DashboardController, SiteHealthController, DashboardSharesController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, SupportAccessController, ...SUPPORT_UPDATER_CONTROLLERS, UiPublicController, UiAssetsController, DelayPeriodsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, CommitteePolicyController, ProjectLinksController, AlertRulesController, AutomationFlowsController, AutomationReliabilityController, RegisterRecordAutomationsController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, ApiTokensController, AiWriteController, Design48PlcExternal9Controller,
 CapacityController,
 StartChecklistController,
-      ...APPROVAL_ENGINE_CONTROLLERS, WeeklyDraftController, 
+      ...APPROVAL_ENGINE_CONTROLLERS, ...GOVERNANCE_CONTROLLERS, ...METHODOLOGY_CONTROLLERS, WeeklyDraftController, 
 LinkTriggersController, AutomationTowerController, 
 GuestAccessController,
       LegalHoldController,
@@ -673,14 +728,17 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
       ...RELATIONS_CONTROLLERS,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
+      AssetsController, // 999611: asset register, automatic creation, asset PM, disposal
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
+      PmoTailController, // 1D-C (202612310701-202612310705): PMO/settings tail doors
     ],
     providers: [
+      TrustConditionalService, // trust conditional 4,6,7,20,21
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
       Design48DomainService, // ai-design48 domain wiring
-      ...AI_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
+      ...AI_PROVIDERS, ...DESIGN48_SURFACE_PROVIDERS, ...AI_QAL22_PROVIDERS, ...AI_GOVERNANCE52_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
@@ -705,7 +763,7 @@ CapacityService,
 OpsLimitsService, 
 StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
-      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
+      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, ...GOVERNANCE_PROVIDERS, ...METHODOLOGY_PROVIDERS, ...METHODOLOGY_LINKAGE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
@@ -768,6 +826,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ...GIS_AREA_PROVIDERS, WeatherService, MapsGoogleService, // 2770 + 9635 + 12308
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
+      AskModelHostsService, // SET-18 (202612310702): security.ask_model_host_allowlist consumer
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
@@ -806,7 +865,9 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       ContractLifecycleService, // PMO-12 (9636)
+      AssetsService, // 999611
       PmoFinanceService, // 0.15.9613 (9613)
+      PmoTailService, // 1D-C (202612310701-202612310705)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       ApiPerfService, // 9612 measurement buffer and flush
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface

@@ -6,12 +6,13 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
  * installation carries only this public bundle (trust-bundle.json):
  * Ed25519 public keys with key_id, status active|retired|revoked and a
  * not_before/expires_at window. Verification is fully offline and
- * fail-closed: an empty bundle, a REPLACE placeholder, a revoked/expired/
- * not-yet-valid key, a forged signature or a rollback (older package or
- * older bundle) is refused. REPLACE may be bypassed only in development/
- * test with an explicit flag; production never bypasses it. */
-export type TrustKeyStatus = 'active' | 'retired' | 'revoked';
-export interface TrustBundleKey {
+ * fail-closed for packages: an empty bundle, a REPLACE placeholder, a
+ * revoked/expired/not-yet-valid key, a forged signature or a rollback
+ * (older package or older bundle) is refused. Boot is not tied to the
+ * vendor key: the API starts and reports the trust state as degraded,
+ * while update packages and vendor-signed files remain refused. */
+type TrustKeyStatus = 'active' | 'retired' | 'revoked';
+interface TrustBundleKey {
   key_id: string;
   public_key_pem: string;
   status: TrustKeyStatus;
@@ -59,21 +60,28 @@ export function parseTrustBundle(raw: unknown): TrustBundle {
   return { bundle_version: b.bundle_version as number, keys };
 }
 
-/** Boot gate: production refuses an empty/REPLACE bundle or a bundle with no
- * currently active key. Development/test may bypass only with the explicit
- * allowReplaceDev flag; the flag is ignored in production. */
-export function assertTrustBundleForBoot(
+export type TrustBundleWord = 'ok' | 'missing';
+
+/** One health word for the vendor trust bundle. Missing covers absent,
+ * empty, REPLACE, revoked, retired, not-yet-valid and expired bundles. */
+export function trustBundleWord(
   bundle: TrustBundle | null,
-  opts: { production: boolean; allowReplaceDev?: boolean; now?: Date },
-): void {
+  opts: { now?: Date } = {},
+): TrustBundleWord {
   const now = opts.now ?? new Date();
   const usable = bundle !== null && bundle.keys.some((k) => k.status === 'active'
     && Date.parse(k.not_before) <= now.getTime() && now.getTime() < Date.parse(k.expires_at)
     && !k.public_key_pem.includes('REPLACE'));
-  if (usable) return;
-  if (!opts.production && opts.allowReplaceDev === true) return;
-  throw new Error('ARC-21 fail-closed: no active vendor Ed25519 key in trust-bundle.json (empty, REPLACE, revoked or expired); production refuses to boot and unsigned packages are refused. Embed the vendor public bundle at release packaging; development/test may pass the explicit allowReplaceDev flag.');
+  return usable ? 'ok' : 'missing';
 }
+
+/** Boot is deliberately not tied to the vendor key (RUN-01): a missing or
+ * empty bundle degrades System health and refuses packages, but it must
+ * never stop an installed API from starting after an upgrade. */
+export function assertTrustBundleForBoot(
+  _bundle: TrustBundle | null,
+  _opts: { production: boolean; allowReplaceDev?: boolean; now?: Date },
+): void {}
 
 function versionCmp(a: string, b: string): number {
   const pa = a.replace(/^v/, '').split('-')[0]!.split('.').map(Number);

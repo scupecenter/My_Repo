@@ -1,0 +1,192 @@
+# arc20-order: 1932
+  /pmo-business-cases:
+    get:
+      tags: [pmo]
+      operationId: listPmoBusinessCasesWithEconomics
+      summary: List business cases with economics, leakage and PIR verdicts (11624)
+      description: |
+        0.15.11624. Optional `status` and `limit`. Economics, leakage and PIR are judged with the stored
+        settings only. Reads need `admin.settings` or `benefits_realization` view.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, submitted, approved, rejected] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: The cases.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCaseList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [pmo]
+      operationId: createPmoBusinessCase
+      summary: Create a draft business case (step-up, reason, audited)
+      description: |
+        0.15.11624. System Admin, step-up, reason; refused while the stored setting is off.
+      x-step-up: true
+      x-db-path: pmo_business_case_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoBusinessCaseInput' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1933
+  /pmo-business-cases/ai-drafts:
+    get:
+      tags: [pmo]
+      operationId: listPmoAiDrafts
+      description: Lists AI drafts for business cases, plans and documents. A draft is a proposal only and commits, sends and approves nothing.
+      summary: List AI drafts for business cases, plans and documents (proposal only)
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [pmo]
+      operationId: createPmoAiDraft
+      description: Creates an AI draft from authorised context only, naming its exact place, values, attributes, relations, owner, dates, evidence, sources and field-level diff. Creation is idempotent and commits, sends and approves nothing.
+      summary: Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
+      x-db-path: pmo_ai_draft_create
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1934
+  /pmo-business-cases/ai-drafts/{id}/decide:
+    post:
+      tags: [pmo]
+      operationId: decidePmoAiDraft
+      description: Reviews, approves, rejects, applies after approval, or undoes an AI draft. The approver is never the creator.
+      summary: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
+      x-db-path: pmo_ai_draft_decide
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1935 blank-after: 1
+  /pmo-business-cases/benefit-dashboard:
+    get:
+      tags: [pmo]
+      operationId: pmoBenefitDashboard
+      description: Returns the PMO benefit dashboard with expected, realised and deviation per business case and benefit.
+      summary: PMO benefit dashboard (expected, realised and deviation per case and benefit)
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1936
+  /pmo-business-cases/leakage-register:
+    get:
+      tags: [pmo]
+      operationId: getPmoBenefitsLeakageRegister
+      summary: Benefits-register leakage per portfolio (11624)
+      description: |
+        0.15.11624. Planned (target) against realized from the one benefits register, per portfolio code,
+        with the stored warning threshold. Read only.
+      responses:
+        '200':
+          description: The register leakage.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBenefitsLeakageRegister' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1937
+  /pmo-business-cases/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [pmo]
+      operationId: getPmoBusinessCase
+      description: Returns one PMO business case with its benefits, economics and governance state.
+      summary: One business case with economics, leakage, PIR and completeness errors (11624)
+      responses:
+        '200':
+          description: The case.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [pmo]
+      operationId: updatePmoBusinessCase
+      description: Updates one PMO business case under optimistic concurrency, with the change assessed before it is stored.
+      summary: Edit a draft or rejected business case (step-up, reason, If-Match, audited)
+      x-step-up: true
+      x-db-path: pmo_business_case_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoBusinessCaseInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1938
+  /pmo-business-cases/{id}/decide:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [pmo]
+      operationId: decidePmoBusinessCase
+      summary: Submit, approve, reject or close the PIR (step-up, reason, If-Match, audited)
+      description: |
+        0.15.11624. Completeness is enforced in the database on submit/approve; the approver is never
+        the creator; PIR closure needs lessons and a benefits verdict.
+      x-step-up: true
+      x-db-path: pmo_business_case_decide
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoBusinessCaseDecideInput' }
+      responses:
+        '200':
+          description: Decided.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

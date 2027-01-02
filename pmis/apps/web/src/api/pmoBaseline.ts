@@ -35,6 +35,27 @@ type PmoBaselineRollupInput = S["PmoBaselineRollupInput"];
 
 const KEY = "pmoBaseline";
 
+/** Project initiation orchestration readiness (202612310901): missing links named
+ * by the one rules mirror; read only, can_execute hard false. */
+export interface ProjectOrchestrationReadiness {
+  project_id: string;
+  project_code?: string;
+  enabled: boolean;
+  ready: boolean;
+  missing: string[];
+  can_execute: false;
+  checks?: Record<string, unknown>;
+}
+
+export const useProjectOrchestrationReadiness = (projectId: string) =>
+  useQuery({
+    queryKey: [KEY, "orchestration-readiness", projectId],
+    queryFn: () =>
+      api.get<ProjectOrchestrationReadiness>(
+        `/pmo-baseline/status?project_id=${encodeURIComponent(projectId)}`),
+    enabled: projectId.length > 0,
+  });
+
 export const usePmoBaselineStatus = () =>
   useQuery({ queryKey: [KEY, "status"], queryFn: () => api.get<PmoBaselineStatus>("/pmo-baseline/status") });
 

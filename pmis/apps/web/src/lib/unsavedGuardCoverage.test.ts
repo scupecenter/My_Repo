@@ -6,6 +6,12 @@ import { describe, expect, it } from 'vitest';
 // (lib/unsavedGuard or useReportDirty in a drawer), or be listed here with the reason it needs none. A new screen with an unsaved draft fails this test until it
 // is wired or listed, so the guard cannot silently miss a screen.
 const EXCLUDED: Record<string, string> = {
+  'pages/PmoControl.tsx': 'per-family create/edit values saved explicitly through the board door; nothing typed is long-lived',
+  'pages/PmoStrategies.tsx': 'strategy draft saved explicitly through its door; nothing typed is long-lived',
+  'components/PlcRiskPanel.tsx': 'risk panel draft saved explicitly through its door; nothing typed is long-lived',
+  'components/PmoPortfolioManager.tsx': 'portfolio draft saved explicitly through its door; nothing typed is long-lived',
+  'components/PmoQualificationWaivers.tsx': 'waiver draft saved explicitly through its door; nothing typed is long-lived',
+  'components/ProjectOrchestrationSettings.tsx': 'settings values saved explicitly per key with its own button; nothing typed is long-lived',
   'pages/Assignments.tsx': 'row selector for the edit-projects FormDialog, which guards its own typed input',
   'pages/CommitteePolicyReport.tsx': 'row selector for a FormDialog; the review draft lives inside the dialog, which guards its own typed input',
   'pages/ProjectLinks.tsx': 'row selector for FormDialogs (add, remove); the form drafts live inside the dialogs, which are guarded',
@@ -49,6 +55,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
   'components/PmoExportDialog.tsx': 'the options draft lives inside a FormDialog, which guards its own typed input; the site-package format is a radio selection and the started job is server state; nothing typed is lost when the dialog closes',
+  'pages/PmoTailPages.tsx': 'per-key inline setting values, each saved explicitly with its own Save button; nothing typed is a long-lived multi-field draft',
   'components/ReportAskPanel.tsx': 'the draft state only holds the server-held Ask draft reference, version and returned definition; rounds are explicit sends and nothing typed is edited locally',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;

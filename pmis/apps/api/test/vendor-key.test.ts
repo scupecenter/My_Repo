@@ -12,7 +12,6 @@ describe('vendor key (license.vendor_key stored format)', () => {
   const config = { totpEncKey: 'a'.repeat(64) } as never;
   const doorFor = (value: Record<string, unknown>) => {
     const queue: unknown[] = [
-      [{ ok: true }],
       [{ j: { value, version: 1 } }],
       [{ ok: false }],
     ];

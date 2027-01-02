@@ -1,0 +1,169 @@
+# arc20-order: 1723
+  /entity-locks:
+    get:
+      tags: [warehouse]
+      operationId: listEntityLocks
+      summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
+      description: Open locks of the Warehouse and the Daily Plan (0.15.408)
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+      responses:
+        '200':
+          description: The open record locks and column locks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records, columns]
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, kind, target_id, reason, locked_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        kind: {type: string}
+                        target_id: {type: string, format: uuid}
+                        reason: {type: string}
+                        locked_at: {type: string}
+                        locked_by: {type: [string, 'null']}
+                        label: {type: [string, 'null']}
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, kind, field, reason, locked_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        kind: {type: string}
+                        field: {type: string}
+                        reason: {type: string}
+                        locked_at: {type: string}
+                        locked_by: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1724
+  /entity-locks/columns/{kind}/{field}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row]}}
+    - {name: field, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [warehouse]
+      operationId: lockEntityColumn
+      summary: Lock a column for every record of the kind (0.15.408)
+      description: Administer in every region. A reason and step-up are required; audited. A locked column refuses a write that sets it (403 `register_locked`), except from a System Admin.
+      x-step-up: true
+      x-db-path: ent_column_lock_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Locked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, field, locked]
+                properties:
+                  kind: {type: string}
+                  field: {type: string}
+                  locked: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [warehouse]
+      operationId: unlockEntityColumn
+      summary: Unlock a column (0.15.408)
+      description: Unlock a column (0.15.408)
+      x-step-up: true
+      x-db-path: ent_column_lock_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Unlocked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, field, locked]
+                properties:
+                  kind: {type: string}
+                  field: {type: string}
+                  locked: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1725
+  /entity-locks/{kind}/{target_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+    - {name: target_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [warehouse]
+      operationId: lockEntity
+      summary: Lock one item, movement, plan or plan row (0.15.408)
+      description: The administer right of the target (items and movements in the Warehouse, plans and rows in the Daily Plan region). A reason and step-up are required; audited. A locked target refuses changes (403 `register_locked`) except from a System Admin.
+      x-step-up: true
+      x-db-path: ent_lock_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Locked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, id, locked]
+                properties:
+                  kind: {type: string}
+                  id: {type: string, format: uuid}
+                  locked: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [warehouse]
+      operationId: unlockEntity
+      summary: Unlock one item, movement, plan or plan row (0.15.408)
+      description: Unlock one item, movement, plan or plan row (0.15.408)
+      x-step-up: true
+      x-db-path: ent_lock_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Unlocked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, id, locked]
+                properties:
+                  kind: {type: string}
+                  id: {type: string, format: uuid}
+                  locked: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

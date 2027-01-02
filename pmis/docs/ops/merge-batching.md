@@ -91,7 +91,7 @@ exists. The rename carrier #3497 still merges absolutely last.
 
 ### Wave state (item 34)
 
-Gemini wave A is merged 5/5. Wave B is merged 4/5 after #4380 merged
+Review wave A is merged 5/5. Wave B is merged 4/5 after #4380 merged
 (2026-12-24, merge commit on `main` `5e329e866c26`); its one remaining
 carrier is #1812. Wave C is merged 1/6; its 5 remaining carriers are
 #4058, #4330, #4268, #4303 and #4272. Wave membership no longer dictates

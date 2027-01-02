@@ -73,7 +73,6 @@ multi_project_json() # read-only predicate/lookup used by doors and policies; re
 party_type_map_json() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 pmo07_contract_ref_basis(p_ref uuid) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 pmo_plc_governance_settings() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
-pmo_plc_governance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
 pmo_plc_tolerance_settings() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 pmo_plc_tolerance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
 pmo_risks_change_linkage_fill() # trigger function (12610): fills the mandatory PMO linkage on system site-change proposals and historical direct-approved rows from the record's own site/creator/batch; no direct table write beyond the row being written
@@ -93,3 +92,4 @@ wf_is_published(p_wf uuid) # read-only predicate/lookup used by doors and polici
 wf_milestone_auto_date(p_task uuid) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 wf_weight_publish_guard() # trigger function: invoked by table triggers, direct call has no row context
 workflow_has_sites(p_wf uuid) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
+

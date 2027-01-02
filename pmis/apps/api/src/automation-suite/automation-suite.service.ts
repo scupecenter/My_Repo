@@ -13,15 +13,16 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { Prisma } from '../generated/prisma/client';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
-import { checkWebhookUrl } from '../integrations/pinned-https';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { PdfService } from '../pdf/pdf.service';
 import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';
 import {
   activationReadiness, complianceHtml, effectiveSettings, leadBucket, manifestLines, minimalPdf, nightlyDue,
-  reconcileDiffs, sha256Hex, signApprovalToken, signPack, sourceEnabled, verifyApprovalToken,
+  reconcileDiffs, sha256Hex, signApprovalToken, sourceEnabled, verifyApprovalToken,
   type AutomationSuiteSettings, type JiraItem, type PmisItem,
 } from './automation-suite.rules';
+import { signPackRouted, verifyPackRouted } from './pack-signing';
 
 type J = Record<string, unknown>;
 const TICK_MS = 15 * 60_000;
@@ -291,7 +292,12 @@ export class AutomationSuiteService extends TickingJobService {
           pdf = minimalPdf(title, manifestLines(manifest));
         }
         const sha = sha256Hex(pdf);
-        const signature = signPack(this.secret(), sha, cfg.signer_name);
+        const signature = await signPackRouted(this.secret(), sha, cfg.signer_name);
+        // The seal is verified through the same routed door before the pack
+        // is archived; a seal that does not verify refuses the pack.
+        if (!(await verifyPackRouted(this.secret(), sha, cfg.signer_name, signature))) {
+          throw new Error('Compliance pack seal did not verify; the pack was not archived.');
+        }
         const sql = Prisma.sql`SELECT auto_compliance_complete(${id}::uuid, ${pdf.toString('base64')},
           ${sha}, ${signature}, ${cfg.signer_name}) AS j`;
         if (job) await this.jobDoor(sql); else await this.door(sql);
@@ -319,19 +325,23 @@ export class AutomationSuiteService extends TickingJobService {
     if (!sealed) throw new Error('Jira is enabled but no API token is sealed in Settings.');
     const token = decryptSecret(this.encKey(), 'automation-suite:jira', sealed).toString('utf8');
     const base = cfg.jira.base_url.replace(/\/$/, '');
-    const bad = await checkWebhookUrl(base);
-    if (bad) throw new Error(`Jira URL refused: ${bad}`);
     const jql = cfg.jira.jql || 'updated >= -30d ORDER BY updated DESC';
     const url = `${base}/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=500&fields=status,summary`;
     const auth = cfg.jira.email
       ? `Basic ${Buffer.from(`${cfg.jira.email}:${token}`).toString('base64')}`
       : `Bearer ${token}`;
-    const res = await fetch(url, {
+    // ARC-18: resolve once, validate every address, connect only to the
+    // pinned addresses. A separate check then a bare request would resolve
+    // the name again at connect time (DNS rebinding with the token aboard).
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`Jira URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: 'GET',
       headers: { Authorization: auth, Accept: 'application/json' },
-      signal: AbortSignal.timeout(20_000), redirect: 'error',
+      timeoutMs: 20_000, maxResponseBytes: 16 * 1024 * 1024,
     });
-    if (!res.ok) throw new Error(`Jira answered ${res.status}`);
-    const data = (await res.json()) as J;
+    if (res.status < 200 || res.status >= 300) throw new Error(`Jira answered ${res.status}`);
+    const data = JSON.parse(res.body.toString('utf8')) as J;
     const issues = (data.issues as J[] | undefined) ?? [];
     return issues.map((i) => {
       const fields = (i.fields as J | undefined) ?? {};

@@ -13,7 +13,7 @@ import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
 import { limit } from '../common/ops-limits';
 import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
-import { signTemplateIdentity } from '../imports/excel-identity';
+import { signTemplateIdentityRouted } from '../imports/excel-identity';
 import { enforceExcelDownloadRateLimit } from '../imports/excel-upload-gate';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
@@ -802,6 +802,20 @@ export class TemplatesService {
     // BEFORE the identity is signed, so the signed sheet set is the issued sheet set and the
     // re-uploadable error report verifies instead of being refused for an unsigned extra sheet.
     meta.extra?.(wb);
+    const identityRows = await signTemplateIdentityRouted({
+      template_id: t.template_id,
+      version: t.current_version,
+      kind: t.kind,
+      project_scope: t.register_key ?? t.stream_code ?? t.module_key ?? '',
+      source: 'template_engine',
+      header_checksum: t.header_checksum,
+      field_set_hash: t.field_set_hash ?? '',
+      sheets: wb.worksheets.map((w) => w.name),
+      parts: extraKv.filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`),
+      issued_by: meta.employeeId ?? '',
+      issued_at: meta.issuedAt.toISOString(),
+      prefilled: meta.prefill,
+    });
     // the hidden sheet that makes the file an approved template
     const kv: [string, string | number][] = [
       ['template_id', t.template_id],
@@ -819,20 +833,8 @@ export class TemplatesService {
       ...extraKv,
       // Item 4: the cryptographic identity — an HMAC over template/project scope/source/version,
       // checksums and the exact sheet set, verified by the import engine before any row is read.
-      ...signTemplateIdentity({
-        template_id: t.template_id,
-        version: t.current_version,
-        kind: t.kind,
-        project_scope: t.register_key ?? t.stream_code ?? t.module_key ?? '',
-        source: 'template_engine',
-        header_checksum: t.header_checksum,
-        field_set_hash: t.field_set_hash ?? '',
-        sheets: wb.worksheets.map((w) => w.name),
-        parts: extraKv.filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`),
-        issued_by: meta.employeeId ?? '',
-        issued_at: meta.issuedAt.toISOString(),
-        prefilled: meta.prefill,
-      }),
+      // Item 11: routed through the imposed HSM/KMS provider when one is imposed (fail-closed).
+      ...identityRows,
     ];
     kv.forEach(([k, v], i) => { tpl.getCell(i + 1, 1).value = k; tpl.getCell(i + 1, 2).value = v; });
     tpl.state = 'veryHidden';

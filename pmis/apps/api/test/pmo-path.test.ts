@@ -352,7 +352,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     const ticks = await admin.api.call("get", "/pmo/ticks");
     expect(ticks.status).toBe(200);
     expect((ticks.body.ticks as { code: string; enabled: boolean }[]).map((t) => t.code).sort()).toEqual(
-      ["allocation_expiry", "benefit_review_due", "contract_expiry", "finance_overrun", "gate_due", "portfolio_review", "risk_snapshot"],
+      ["allocation_expiry", "benefit_review_due", "contract_expiry", "control_tower_scan", "delegation_expiry", "finance_overrun", "gate_due", "portfolio_review", "risk_snapshot", "telecom_metrics"],
     );
     expect((ticks.body.ticks as { enabled: boolean }[]).every((t) => t.enabled === false)).toBe(true);
     expect((await a.entry.api.call("post", "/pmo/ticks/run-all")).status).toBe(403);
