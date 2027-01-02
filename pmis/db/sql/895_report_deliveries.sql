@@ -1,5 +1,5 @@
 -- 0895: Report Center, send by email with a delivery log and a saved snapshot of each run (step 4a, contract 0.15.601).
--- Mirror: apps/api/prisma/migrations/0895_report_deliveries/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021525_report_deliveries/migration.sql (kept byte-identical).
 --
 -- Sending a report to system users writes one delivery: the report key, the options, the as-of time, the figures as they were read (the snapshot, so a number can be
 -- reproduced later) and one row per recipient with the outcome of its mail. The mail itself is plain text with a link and no data (the way scheduled exports mail),

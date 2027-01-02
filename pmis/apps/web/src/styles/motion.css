@@ -38,6 +38,9 @@
 @media (prefers-reduced-motion: reduce) { .celebrate-piece { display: none; } }
 html[data-motion='reduced'] .celebrate-piece { display: none; }
 
+/* 148: the important flag is load-bearing here and stays. The universal selector
+   has zero specificity, so without the flag every class rule that sets an animation
+   or transition (and every inline style) would beat the reduced-motion reset. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .motion-lift:hover { transform: none; }
