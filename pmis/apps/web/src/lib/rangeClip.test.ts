@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTsv, toTsv } from './rangeClip';
+import { parseTsv, rectCells, toTsv } from './rangeClip';
 
 describe('range clipboard text (N-054)', () => {
   it('writes tabs between cells and a line per row', () => {
@@ -16,5 +16,16 @@ describe('range clipboard text (N-054)', () => {
     expect(parseTsv('a\t\tc')).toEqual([['a', '', 'c']]);
     expect(parseTsv('only')).toEqual([['only']]);
     expect(parseTsv('')).toEqual([]);
+  });
+});
+
+describe('rectangle cells (G3-1)', () => {
+  it('lists a rectangle in reading order', () => {
+    expect(rectCells(0, 1, 2, 3)).toEqual([
+      { r: 0, c: 2 }, { r: 0, c: 3 }, { r: 1, c: 2 }, { r: 1, c: 3 },
+    ]);
+  });
+  it('a single cell is a rectangle of one', () => {
+    expect(rectCells(4, 4, 1, 1)).toEqual([{ r: 4, c: 1 }]);
   });
 });

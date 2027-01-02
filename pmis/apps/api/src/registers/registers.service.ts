@@ -76,12 +76,24 @@ const patchSchema = z
     data: z.record(z.string(), z.unknown()).optional(),
     custom: z.record(z.string(), z.unknown()).optional(),
     external_party_id: z.guid().nullable().optional(),
+    /** 10010 (G3-1): one bulk operation shares one id in the audit log (ADR 0006). The id is metadata only — it never changes what is saved. */
+    bulk_action_id: uuidSchema.optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
 const noteSchema = transitionNoteSchema.extend({
     break_glass_reason: z.string().trim().min(10).max(1000).optional(),
   }).strict();
+  .refine((v) => Object.keys(v).some((k) => k !== 'bulk_action_id'), 'send at least one field');
+const noteSchema = z
+  .object({
+    note: z.string().max(2000).optional(),
+    via: viaSchema.optional(),
+    // Q131: a rejection may name document slots of the record, as for a task (RejectRequest.rejected_slots)
+    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
+  })
+  .strict();
+const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
@@ -1274,6 +1286,11 @@ export class RegistersService {
     const { row } = await this.rowFor(auth, key, id, 'edit');
     const data = body.data ? await this.workOrderData(key, body.data, row.data ?? {}) : undefined;
     await this.assertFieldTypes(key, row.record_type, data);
+    await this.rowFor(auth, key, id);
+    // 10010 (G3-1): the bulk id travels as a transaction-local setting, not a reg_save_record argument — the NULL::uuid / NULL::text in
+    // the call below are the site id and the record type, not bulk slots (verified against the function definition). reg_audit reads the
+    // setting and writes audit_log.bulk_action_id; the setting is cleared when no id is sent, so one call can never inherit another's id.
+    await this.db.tx.$executeRaw`SELECT set_config('app.bulk_action_id', ${body.bulk_action_id ?? ''}, true)`;
     await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${data ? JSON.stringify(data) : null}::jsonb,

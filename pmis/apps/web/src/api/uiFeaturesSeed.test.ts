@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UI_FEATURES_SEED } from './uiFeatures';
+import { GRID_MENUS_SEED, UI_FEATURES_SEED } from './uiFeatures';
 import { FINANCE_HUB_SEED, FINANCE_WIDGETS } from './financeHub';
 
 describe('finance hub widget defaults', () => {
@@ -9,5 +9,12 @@ describe('finance hub widget defaults', () => {
       expect(FINANCE_HUB_SEED.widgets[k]).toBe(true);
     }
     expect(FINANCE_WIDGETS).toContain('outstanding');
+  });
+});
+
+describe('grid menus seed (G3-1, migration 10010)', () => {
+  it('the interface seed carries the grid_menus home: totals on, 5,000-cell paste limit', () => {
+    expect(UI_FEATURES_SEED.grid_menus).toEqual({ totals: true, paste_max_cells: 5000 });
+    expect(GRID_MENUS_SEED).toEqual({ totals: true, paste_max_cells: 5000 });
   });
 });
