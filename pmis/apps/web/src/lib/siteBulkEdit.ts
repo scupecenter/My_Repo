@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/client';
 import type { SiteMasterCellSave } from '@/api/siteMaster';
-import type { SiteMasterCellTarget } from '@/components/SiteMasterGrid';
+import type { SiteMasterCellTarget } from '@/lib/siteMasterCell';
 
 /**
  * Bulk edit of one Site Master column for the selected sites (owner request 2026-11-22, contract 0.15.50). No new right and no new endpoint: every eligible
@@ -8,20 +8,20 @@ import type { SiteMasterCellTarget } from '@/components/SiteMasterGrid';
  * validation of the server decide each cell. This file holds the pure parts: the editor kind, the options of a dependent list, the plan (what changes and what
  * is skipped, with the reason) and the runner with a small concurrency.
  */
-export type BulkInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
-export type BulkValue = string | number | boolean;
-export type BulkOption = { value: string; label_en: string; label_ar: string | null; parent?: string | null };
+type BulkInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
+type BulkValue = string | number | boolean;
+type BulkOption = { value: string; label_en: string; label_ar: string | null; parent?: string | null };
 
 export interface BulkRow { site_id: string; site_code: string; values: Record<string, string | null>; cells?: Record<string, SiteMasterCellTarget> }
 
 /** Why a site is skipped before anything is sent. A missing right is only known to the server, so it shows later as a failure. */
-export type SkipReason = 'not_editable' | 'locked' | 'unchanged' | 'not_allowed' | 'already_empty';
+type SkipReason = 'not_editable' | 'locked' | 'unchanged' | 'not_allowed' | 'already_empty';
 export const SKIP_REASONS: SkipReason[] = ['not_editable', 'locked', 'unchanged', 'not_allowed', 'already_empty'];
 
 const isTrue = (x: string) => /^(true|yes|1)$/i.test(x);
 
 /** The editor of a cell: the API's `input_type`, else a date for a date key or a date-shaped value, else text (an older answer without it). */
-export function inputKind(target: SiteMasterCellTarget, stored: string): BulkInput {
+function inputKind(target: SiteMasterCellTarget, stored: string): BulkInput {
   if (target.input_type) return target.input_type;
   return target.field || /^\d{4}-\d{2}-\d{2}$/.test(stored) ? 'date' : 'text';
 }
@@ -78,7 +78,7 @@ const same = (kind: BulkInput, stored: string, value: BulkValue): boolean => {
   return stored === value;
 };
 
-export interface BulkChange { row: BulkRow; target: SiteMasterCellTarget }
+interface BulkChange { row: BulkRow; target: SiteMasterCellTarget }
 export interface BulkPlan { change: BulkChange[]; skipped: { row: BulkRow; reason: SkipReason }[] }
 
 /**

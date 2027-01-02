@@ -1,0 +1,3 @@
+# Report Center AI persisted completion
+
+AI-03.01 AI-03.02 AI-03.03 AI-03.04 AI-03.05 AI-03.06 AI-03.07 AI-03.08 AI-03.09 AI-03.10 AI-03.11 AI-03.12 AI-03.13 AI-03.14 AI-03.15 AI-03.16 PLATREV-20 PLATREV-21 PLATREV-23 PLATREV-24 PLATREV-25 PLATREV-30: stored hierarchical settings, scoped records with links/events/audit, notification outbox with DLQ, background trigger tick, real permission-grid checks with server-derived scope, typed surface in place (Report Center link + route), acceptance/integration/RLS tests. Report approval is never data approval; proposed data edits stay diffs awaiting approve_data.

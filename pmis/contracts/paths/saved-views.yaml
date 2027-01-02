@@ -1,0 +1,542 @@
+# arc20-order: 1844
+  /saved-views:
+    get:
+      tags: [saved-views]
+      operationId: listSavedViews
+      summary: Saved views of a list screen that the caller may see (0.12.12, P10, Q117)
+      description: |
+        The caller's own views (private or shared) and the active views others shared with them (everyone, the caller, a role the caller holds, a group
+        the caller is in), only when the caller may open the screen's module. Hidden columns are stripped for the caller (`stripped_columns`). Another
+        user's private view is never listed, not even to a System Admin. `scope=orphaned` (views.manage only) lists the active shared views whose owner left.
+      parameters:
+      - {name: screen_key, in: query, required: false, schema: {$ref: '#/components/schemas/SavedViewScreenKey'}}
+      - {name: scope, in: query, required: false, schema: {type: string, enum: [all, mine, shared, orphaned], default: all}}
+      - {name: include_inactive, in: query, required: false, schema: {type: boolean, default: false}, description: 'Also the caller''s own deactivated views.'}
+      responses:
+        '200':
+          description: Own views first, then shared ones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, can_share, can_manage]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SavedView'}}
+                  can_share: {type: string, enum: [none, limited, all], description: 'The caller''s views.share scope: limited = roles, groups and users only; all = also everyone.'}
+                  can_manage: {type: boolean, description: 'The caller holds views.manage (edit, deactivate and transfer other people''s shared views).'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [saved-views]
+      operationId: createSavedView
+      summary: Save the current filters, columns and sort as a view (0.12.12)
+      description: |
+        A view is private unless `audience` names someone. Sharing needs views.share (seeded for System Admin, Team Leads and Project Manager, delegable);
+        `audience.everyone` needs it for all regions. A region filter of a shared view must lie in the caller's regions. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SavedViewInput'}
+      responses:
+        '201':
+          description: The new view.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1845
+  /saved-views/filter-fields:
+    get:
+      tags: [saved-views]
+      operationId: listFilterFields
+      summary: The filter fields of a list screen the caller may filter on (0.15.31, F3)
+      description: |
+        The whitelist of the AND/OR filter builder for `sites`, `sites-stream`, `site-tasks`, `tasks-board`, `register-<key>` and (0.15.45) `site360-<menu>` and
+        `dashboard`, with the operators of each type and the limits. Fields hidden from the caller by a field rule, inactive fields and fields not offered in list
+        filters are left out. A field that holds codes or repeating text is an `enum` with its `options` (the distinct values the caller can see, at most 500,
+        `truncated` when there are more; a list field: the values of its list catalogue), and every field carries a `group` for the one dropdown of the builder.
+        Needs the view right on the screen's module (403 `module_forbidden`; `dashboard` needs `dashboard.view` and `sites.view`); another screen answers 422.
+        0.15.49: a field whose `options` came back with `truncated: true` is searched on the server with `GET /saved-views/filter-fields/{field}/values`.
+      parameters:
+      - {name: screen_key, in: query, required: true, schema: {$ref: '#/components/schemas/SavedViewScreenKey'}}
+      responses:
+        '200':
+          description: The fields.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FilterFieldList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1846
+  /saved-views/filter-fields/{field}/values:
+    get:
+      tags: [saved-views]
+      operationId: listFilterFieldValues
+      summary: Search the values of an enum filter field on the server (0.15.49)
+      description: |
+        The values of one `enum` field of `GET /saved-views/filter-fields` that match `q`, so that every value is reachable when the field's `options` were cut at
+        500 (`truncated: true`). The same sources, scope and hidden-field rules as the catalogue: the distinct non-empty values of the rows the caller can see (the
+        caller's region scope and row security apply), the active values of the field's list catalogue, or its fixed options. `q` matches anywhere in the value or in
+        the label (English or Arabic), case-insensitively, with no wildcards; an empty `q` returns the first values in the order of the catalogue. At most `limit`
+        items, `truncated` when there are more. Read only, no audit row. Needs the view right on the screen's module (403 `module_forbidden`, as the catalogue).
+        422 `validation_failed`: `unknown_field` (a field outside the catalogue; a field hidden from the caller is unknown too), `not_enum` (the field has no value
+        list), `invalid` (`screen_key` is not a screen with a filter builder, or `q` is longer than 100 characters), `out_of_range` (`limit`).
+      parameters:
+      - {name: field, in: path, required: true, schema: {type: string, maxLength: 100}, description: 'The field key as the catalogue lists it, URL-encoded (for example `m%3A12` for the Master column 12 or `cluster_code`).'}
+      - {name: screen_key, in: query, required: true, schema: {$ref: '#/components/schemas/SavedViewScreenKey'}}
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 100}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 50}}
+      responses:
+        '200':
+          description: The matching values.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FilterFieldValues'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1847
+  /saved-views/import:
+    post:
+      tags: [saved-views]
+      operationId: importSavedViews
+      summary: First use of a screen, hand over the views the browser kept locally (0.12.12)
+      description: Each item becomes a private view of the caller. Idempotent per `local_id`; a name already used gets a " (2)" suffix. At most 50 items. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [screen_key, items]
+              properties:
+                screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
+                items:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [local_id, name]
+                    properties:
+                      local_id: {type: string, minLength: 1, maxLength: 100}
+                      name: {type: string, minLength: 1, maxLength: 120}
+                      filters: {type: object, additionalProperties: true}
+                      columns: {$ref: '#/components/schemas/SavedViewColumns'}
+                      sort: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/SavedViewSort'}}
+      responses:
+        '200':
+          description: What was imported.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, skipped, items]
+                properties:
+                  imported: {type: integer}
+                  skipped: {type: integer}
+                  items: {type: array, items: {$ref: '#/components/schemas/SavedView'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1848
+  /saved-views/{view_id}:
+    parameters:
+    - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [saved-views]
+      operationId: getSavedView
+      summary: One saved view (0.12.12)
+      description: 404 for a view the caller may not read (another user's private view, or a shared view of a screen the caller cannot open).
+      responses:
+        '200':
+          description: The view, hidden columns stripped.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [saved-views]
+      operationId: updateSavedView
+      summary: Change a view (name, filters, columns, sort, audience) (0.12.12)
+      description: The owner, or views.manage on a shared view (with a reason). A new version is kept and audited. A deactivated view is restored first (409).
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SavedViewPatch'}
+      responses:
+        '200':
+          description: The changed view.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1849
+  /saved-views/{view_id}/deactivate:
+    parameters:
+    - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [saved-views]
+      operationId: deactivateSavedView
+      summary: Deactivate a view; it is never deleted (0.12.12)
+      description: Deactivate a view; it is never deleted (0.12.12)
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SavedViewReason'}
+      responses:
+        '200':
+          description: The deactivated view.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1850
+  /saved-views/{view_id}/restore:
+    parameters:
+    - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [saved-views]
+      operationId: restoreSavedView
+      summary: Restore a deactivated view (0.12.12)
+      description: Restore a deactivated view (0.12.12)
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SavedViewReason'}
+      responses:
+        '200':
+          description: The restored view.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1851
+  /saved-views/{view_id}/transfer:
+    parameters:
+    - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [saved-views]
+      operationId: transferSavedView
+      summary: Hand a shared view to another owner (0.12.12, Q117)
+      description: The owner, or views.manage (for example when the creator left). The new owner must be active and hold views.share. A private view is never handed over (409).
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [owner_id, reason]
+              properties:
+                owner_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The view with its new owner.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1852
+  /saved-views/{view_id}/versions:
+    parameters:
+    - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [saved-views]
+      operationId: listSavedViewVersions
+      summary: Every version of a view, newest first (0.12.12)
+      description: The owner, or views.manage on a shared view.
+      responses:
+        '200':
+          description: Versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SavedViewVersion'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1877
+  /saved-views/{view_id}/set-default:
+    post:
+      tags: [saved-views]
+      operationId: setDefaultSavedView
+      summary: Make a saved view my default for its screen (0.15.582)
+      description: 0.15.582 (migration 0655). Personal. Replaces the caller's earlier default for the same screen. A view the caller may not read answers 404.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, screen_key, is_default]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
+                  is_default: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1878
+  /saved-views/{view_id}/clear-default:
+    post:
+      tags: [saved-views]
+      operationId: clearDefaultSavedView
+      summary: Clear my default view of a screen (0.15.582)
+      description: 0.15.582 (migration 0655). Removes the caller's default when it is this view; otherwise a no-op.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, is_default]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  screen_key: {type: [string, 'null']}
+                  is_default: {type: boolean, enum: [false]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 1891
+  /saved-views/{view_id}/pin:
+    post:
+      tags: [saved-views]
+      operationId: pinSavedViewHome
+      summary: Pin a saved view as a card on the home dashboard (0.15.245)
+      description: >-
+        0.15.245 (migration 0344). Personal: the pin is the caller's own. A view the caller may not read answers 404, exactly like
+        `GET /saved-views/{view_id}`. At most 12 pins per caller (422 `validation_failed`, `/view` `too_many`); pinning again is a no-op.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Pinned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, pinned_home]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  pinned_home: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1892
+  /saved-views/{view_id}/unpin:
+    post:
+      tags: [saved-views]
+      operationId: unpinSavedViewHome
+      summary: Unpin a saved view from the home dashboard (0.15.245)
+      description: 0.15.245 (migration 0344). Removes the caller's pin; a missing pin is a no-op.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Unpinned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, pinned_home]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  pinned_home: {type: boolean, enum: [false]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2682
+  /saved-views/{view_id}/watch:
+    post:
+      tags: [saved-views]
+      operationId: watchSavedView
+      summary: Alert me when a saved view has at least N rows (0.15.8016)
+      description: >-
+        0.15.8016 (migration 8016). Personal: the watch is the caller's own. A view the caller may not read answers 404. At most 20 watches per
+        caller (422 `validation_failed`, `/view` `too_many`). Setting it again changes the limit and allows a new notification today.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [min_rows]
+              additionalProperties: false
+              properties:
+                min_rows: {type: integer, minimum: 1, maximum: 100000}
+      responses:
+        '200':
+          description: Watching.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, min_rows]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  min_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /saved-views/{view_id}/unwatch:
+    post:
+      tags: [saved-views]
+      operationId: unwatchSavedView
+      summary: Stop watching a saved view (0.15.8016)
+      description: 0.15.8016 (migration 8016). Removes the caller's watch; a missing watch is a no-op.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Not watching.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, min_rows]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  min_rows: {type: [integer, 'null'], description: Always null.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2684
+  /saved-views/{view_id}/watch-report:
+    post:
+      tags: [saved-views]
+      operationId: reportSavedViewWatch
+      summary: Report the row count of a watched view (0.15.8016)
+      description: >-
+        0.15.8016 (migration 8016). The home pin card sends the count the screen's own list endpoint gave the caller. When the caller watches the
+        view, the count is at or above the limit and no notification was written today, one in-app notification (kind `alert_rule`) goes to the
+        caller. Nothing else changes; a missing watch answers `notified: false`.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count]
+              additionalProperties: false
+              properties:
+                count: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Whether a notification was written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, notified]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  notified: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [notifications]
+      operationId: setMyNotificationPrefs
+      summary: Save the caller's type choices and do-not-disturb
+      description: 0.15.531. Send `If-Match`. `types` replaces the whole set of choices (a type left out is on). A mandatory type is ignored. `dnd.start` and `dnd.end` are minutes of the day; a window that ends before it starts crosses midnight. 403 when the administrator switched personal settings off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                digest_frequency: { type: string, enum: [default, daily, weekly, off] }
+                types:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      in_app: { type: boolean }
+                      email: { type: boolean }
+                dnd:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    enabled: { type: boolean }
+                    start: { type: integer, minimum: 0, maximum: 1439 }
+                    end: { type: integer, minimum: 0, maximum: 1439 }
+                    days: { type: array, maxItems: 7, items: { type: integer, minimum: 0, maximum: 6 } }
+                    timezone: { type: [string, 'null'], maxLength: 64 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPrefs'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

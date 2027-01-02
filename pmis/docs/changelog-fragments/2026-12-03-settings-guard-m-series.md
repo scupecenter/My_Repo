@@ -1,0 +1,1 @@
+- Completing the Connect meetings settings guard: the meetings.features key is now protected by the same trigger trio (insert, update and delete) that the messaging and channels keys carry, so it changes only through its documented door with a reason, version and audit log; any direct write is rejected.

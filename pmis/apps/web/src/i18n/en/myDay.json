@@ -1,0 +1,15 @@
+{
+  "myDay": {
+    "title": "My day",
+    "late": "Late",
+    "due_today": "Due today",
+    "awaiting": "Awaiting my approval",
+    "followed": "Followed sites changed ({{count}}d)",
+    "followed_zero": "Followed sites changed (1d)",
+    "followed_one": "Followed sites changed ({{count}}d)",
+    "followed_two": "Followed sites changed ({{count}}d)",
+    "followed_few": "Followed sites changed ({{count}}d)",
+    "followed_many": "Followed sites changed ({{count}}d)",
+    "followed_other": "Followed sites changed ({{count}}d)"
+  }
+}
