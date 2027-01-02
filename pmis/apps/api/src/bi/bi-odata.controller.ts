@@ -21,7 +21,7 @@ export class BiODataController {
   @Get()
   async serviceDocument(@Auth() auth: AuthContext, @Req() req: Request, @Res() res: Response): Promise<void> {
     try {
-      this.json(res, await this.svc.serviceDocument(auth, this.base(req)));
+      this.json(res, await this.svc.serviceDocument(auth, this.base(req), req.get('x-bi-odata-secret')));
     } catch (e) { this.fail(res, e); }
   }
 
@@ -36,13 +36,18 @@ export class BiODataController {
   async entitySet(@Auth() auth: AuthContext, @Param('set') set: string, @Query() query: Record<string, unknown>, @Req() req: Request, @Res() res: Response): Promise<void> {
     try {
       this.json(res, await this.svc.entitySet(auth, set, query ?? {}, this.base(req)));
+      if (set === '$metadata') {
+        res.status(200).setHeader('Content-Type', 'application/xml').setHeader('OData-Version', '4.0').send(await this.svc.metadata(auth, req.get('x-bi-odata-secret')));
+        return;
+      }
+      this.json(res, await this.svc.entitySet(auth, set, query ?? {}, this.base(req), req.get('x-bi-odata-secret')));
     } catch (e) { this.fail(res, e); }
   }
 
   @Get(':set/$count')
-  async count(@Auth() auth: AuthContext, @Param('set') set: string, @Query() query: Record<string, unknown>, @Res() res: Response): Promise<void> {
+  async count(@Auth() auth: AuthContext, @Param('set') set: string, @Query() query: Record<string, unknown>, @Req() req: Request, @Res() res: Response): Promise<void> {
     try {
-      res.status(200).setHeader('Content-Type', 'text/plain').setHeader('OData-Version', '4.0').send(await this.svc.count(auth, set, query ?? {}));
+      res.status(200).setHeader('Content-Type', 'text/plain').setHeader('OData-Version', '4.0').send(await this.svc.count(auth, set, query ?? {}, req.get('x-bi-odata-secret')));
     } catch (e) { this.fail(res, e); }
   }
 

@@ -13,6 +13,7 @@ export interface ReportDef {
   /** A report that is not a register read: the company ranking reads the scoring engine (K5),
    *  the board pack assembles existing ready reports (board-pack.rules). */
   source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys';
+  source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'bi_odata';
   /** The real definition version a run may pin to (built-ins are version 1;
    *  an admin catalogue entry carries its own stored version). */
   definition_version?: number;
@@ -50,6 +51,7 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'invoices_overview', register: 'invoices', group: 'finance', title_en: 'Invoices', title_ar: 'الفواتير', group_by: 'state', default_view: 'grouped' },
   { key: 'trust_keys', register: 'trust_keys', source: 'trust_keys', group: 'quality', title_en: 'KMS/HSM key registry and rotation', title_ar: 'سجل مفاتيح KMS/HSM وتدويرها', group_by: 'state', default_view: 'table' },
   { key: 'advances_overview', register: 'financial_advances', group: 'finance', title_en: 'Financial advances', title_ar: 'السلف المالية', group_by: 'state', default_view: 'grouped' },
+  { key: 'connector_bi_odata', register: 'bi_odata', source: 'bi_odata', group: 'finance', title_en: 'BI / Power BI / OData', title_ar: 'ذكاء الأعمال وPower BI وOData', group_by: 'state', default_view: 'table' },
 ];
 
 export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find((r) => r.key === key);
@@ -66,4 +68,5 @@ export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find(
  * the metrics dictionary), never a private query.
  */
 export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys';
+export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'bi_odata';
 export const sourceKindOf = (r: ReportDef): ReportSourceKind => r.source ?? 'register';

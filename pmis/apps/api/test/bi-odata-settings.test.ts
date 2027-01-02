@@ -42,15 +42,25 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok", ""], reason: "an empty key" }, { "if-match": String(cur.body.version) })).status).toBe(422);
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["dup", "dup"], reason: "a duplicate key" }, { "if-match": String(cur.body.version) })).status).toBe(422);
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok"], reason: "no" }, { "if-match": String(cur.body.version) })).status).toBe(422);
+    // exposing datasets is fingerprint-bound: sealed secret first, then a
+    // recorded Test of exactly this configuration, only then the save
+    const untested = await admin.api.call("put", "/settings/bi-odata", { datasets: ["reports.weekly_status"], reason: "expose without test" }, { "if-match": String(cur.body.version) });
+    expect(untested.status).toBe(422);
+    expect((await admin.api.call("put", "/settings/bi-odata/secret", { secret: "bi-odata-test-secret-0123456789", reason: "seal the BI secret" })).status).toBe(200);
+    const tested = await admin.api.call("post", "/settings/bi-odata/test-connection",
+      { datasets: ["reports.weekly_status", "reports.contractor_performance"] });
+    expect(tested.status).toBe(200);
+    expect(tested.body.ok).toBe(true);
+    const afterTest = await admin.api.call("get", "/settings/bi-odata");
     // an edit goes through the audited door
-    const ok = await admin.api.call("put", "/settings/bi-odata", { datasets: ["reports.weekly_status", "reports.contractor_performance"], reason: "expose two datasets over OData" }, { "if-match": String(cur.body.version) });
+    const ok = await admin.api.call("put", "/settings/bi-odata", { datasets: ["reports.weekly_status", "reports.contractor_performance"], reason: "expose two datasets over OData" }, { "if-match": String(afterTest.body.version) });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ datasets: ["reports.weekly_status", "reports.contractor_performance"] });
     // the house etag is an opaque hash of value+updated_at (settings_etag, migration 0072), never sequential: the write must
     // change it and the new value must round-trip as the next If-Match (the "put it back" write below proves that)
     expect(typeof ok.body.version).toBe("number");
     expect(ok.body.version).not.toBe(cur.body.version);
-    expect(await getValue()).toEqual({ datasets: ["reports.weekly_status", "reports.contractor_performance"] });
+    expect(await getValue()).toMatchObject({ datasets: ["reports.weekly_status", "reports.contractor_performance"] });
     const audit = await db.query(`SELECT before, after, reason FROM audit_log WHERE action = 'bi_odata_update' AND entity_id = 'integrations.bi_odata' ORDER BY id DESC LIMIT 1`);
     expect(audit.rows[0]?.reason).toBe("expose two datasets over OData");
     expect(audit.rows[0]?.before).toMatchObject({ datasets: [] });
@@ -76,5 +86,73 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
       'b_settings_ui_product_name_update',
     ]);
     expect(trig.rows.every((r) => r.tgenabled === 'O')).toBe(true);
+  });
+});
+
+import { BI_PACKAGE, BI_TOOL_TEMPLATES, biMapRow, biOdataFingerprint, biResolveMapping } from '../src/bi/bi-package';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+describe('bi package audit completion', () => {
+  it('tab/settings/report/outbox, OFF, template per tool, sealed secret, mobile', () => {
+    expect(BI_PACKAGE.tab).toBe(3);
+    expect(BI_PACKAGE.defaultEnabled).toBe(false);
+    expect(BI_PACKAGE.outbox).toBe('automation_event_outbox');
+    expect(BI_PACKAGE.secret).toBe('vault');
+    expect(BI_PACKAGE.mobile).toBe('executive');
+    expect(BI_TOOL_TEMPLATES.map((t) => t.tool)).toContain('power_bi');
+    expect(BI_TOOL_TEMPLATES.every((t) => t.labelAr && t.pagination !== 'none')).toBe(true);
+  });
+  it('field mapping and Test fingerprint binding', () => {
+    expect(biMapRow({ a: 1 }, { a: 'alpha' })).toEqual({ alpha: 1 });
+    const fp = biOdataFingerprint(['reports.weekly_status'], 'secretfp1');
+    expect(fp).toMatch(/^[0-9a-f]{64}$/);
+    expect(biOdataFingerprint(['reports.weekly_status'], null)).not.toBe(fp);
+    expect(biOdataFingerprint(['reports.other'], 'secretfp1')).not.toBe(fp);
+    expect(biOdataFingerprint(['reports.weekly_status'], 'secretfp2')).not.toBe(fp);
+  });
+});
+
+describe('bi audit wave: fingerprint binding, mapping/conflict, delivery, report center', () => {
+  const src = (rel: string) => readFileSync(join(__dirname, '..', 'src', rel), 'utf8');
+  it('mapping conflict resolution is deterministic per policy', () => {
+    const cols = ['amount', 'total', 'name'];
+    const map = { amount: 'total', name: 'label' };
+    expect(biResolveMapping(cols, map, 'manual')).toMatchObject({ conflicts: ['total'] });
+    expect(biResolveMapping(cols, map, 'manual').effective).toEqual({ name: 'label' });
+    expect(biResolveMapping(cols, map, 'external_wins').effective).toEqual({ amount: 'total', name: 'label' });
+    expect(biResolveMapping(cols, map, 'external_wins').shadowed).toEqual(['total']);
+    expect(biResolveMapping(cols, map, 'local_wins').effective).toEqual({ name: 'label' });
+    expect(biMapRow({ amount: 1, name: 'x' }, biResolveMapping(cols, map, 'external_wins').effective))
+      .toEqual({ total: 1, label: 'x' });
+  });
+  it('every save/activation door is fingerprint-bound and the OData read verifies the secret', () => {
+    const svc = src('bi/bi-settings.service.ts');
+    expect(svc).toContain('requireTestedFingerprint');
+    expect(svc).toContain('bi_odata_test_record');
+    const odata = src('bi/bi-odata.service.ts');
+    expect(odata).toContain('verifyOdataSecret');
+    expect(odata).toContain('biResolveMapping');
+    // the secret seals in the one vault (9991), never under an env/TOTP key
+    expect(svc).toContain('makeVault(this.config.fileEnc)');
+    expect(odata).toContain('makeVault(this.config.fileEnc)');
+    expect(svc).not.toContain('totpEncKey');
+    expect(odata).not.toContain('totpEncKey');
+    expect(src('bi/bi-feed.service.ts')).toContain('biMapRow');
+  });
+  it('pinned-https delivery with retry/DLQ on automation_event_outbox, deterministic dedupe', () => {
+    const svc = src('bi/bi-settings.service.ts');
+    expect(svc).toContain('requestPinnedHttpsBody');
+    expect(svc).toContain('resolveWebhookUrl');
+    expect(svc).toContain('bi_delivery_record');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021505_bi_delivery_fingerprint', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '202701021505_bi_delivery_fingerprint.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    expect(mig).not.toContain('md5(clock_timestamp()');
+    expect(mig).toContain('automation_event_outbox');
+    expect(mig).toContain('bi_report_center_json');
+  });
+  it('Report Center catalogue carries the BI OData report with a real run path', () => {
+    expect(src('reports/report-catalogue.ts')).toContain("key: 'connector_bi_odata'");
+    expect(src('reports/reports.service.ts')).toContain('biOdataRun');
   });
 });

@@ -1464,11 +1464,37 @@ export const useSetBiFeedSetting = () => {
   });
 };
 /** ERP-SET-Odata-001 (migration 9789): the per-dataset OData allowlist of the feed (empty = every dataset off). System Admin only, a reason and a fresh step-up to change. */
-interface BiOdataSettingView { datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+interface BiOdataSettingView { datasets: string[]; secret_configured: boolean; secret_fingerprint: string | null; fingerprint: string; field_map: Record<string, string>; conflict_policy: 'manual' | 'external_wins' | 'local_wins'; push_url: string | null; tested_fingerprint: string | null; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 export const useBiOdataSetting = () => useQuery({ queryKey: ['bi-odata-setting'], retry: false, queryFn: () => api.get<BiOdataSettingView>('/settings/bi-odata') });
+export interface BiOdataTestResult { ok: boolean; detail: string; datasets: number; secret_configured: boolean; secret_fingerprint: string | null; fingerprint: string }
+export const useSetBiOdataSecret = () => {
+  const qc = useQueryClient();
+  return useMutation<BiOdataSettingView, ApiError, { secret?: string; clear_secret?: boolean; reason: string }>({
+    mutationFn: (body) => api.put('/settings/bi-odata/secret', { body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
+  });
+};
+export const useTestBiOdata = () => useMutation<BiOdataTestResult, ApiError,
+  { datasets?: string[]; field_map?: Record<string, string>; conflict_policy?: string; push_url?: string | null }>({
+  mutationFn: (body) => api.post('/settings/bi-odata/test-connection', { body }),
+});
+export const useDeleteBiOdata = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/settings/bi-odata', { body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
+  });
+};
+export const useDeliverBiOdata = () => {
+  const qc = useQueryClient();
+  return useMutation<{ delivered: boolean; status: string; attempts: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/bi-odata/deliver', { body }),
+    onSettled: () => { void refresh(qc, 'bi-odata-report'); },
+  });
+};
+export const useBiOdataReport = () => useQuery({ queryKey: ['bi-odata-report'], retry: false,
+  queryFn: () => api.get<{ report: { datasets: string[]; pending: number; dead_letters: number } | null }>('/settings/bi-odata/report') });
 export const useSetBiOdataSetting = () => {
   const qc = useQueryClient();
-  return useMutation<BiOdataSettingView, ApiError, { version: number; datasets: string[]; reason: string }>({
+  return useMutation<BiOdataSettingView, ApiError, { version: number; datasets: string[]; field_map?: Record<string, string>; conflict_policy?: string; push_url?: string | null; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-odata', { version, body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
   });
 };

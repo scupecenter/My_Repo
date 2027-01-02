@@ -20122,7 +20122,11 @@ export interface paths {
          */
         put: operations["putBiOdataSetting"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete the OData connection completely (999505)
+         * @description System Admin only; a reason and a fresh step-up are required. Removes the dataset allowlist row and the sealed secret (full delete, not blanking), audited as bi_odata_delete with an automation_event_outbox delivery row.
+         */
+        delete: operations["deleteBiOdataSetting"];
         options?: never;
         head?: never;
         patch?: never;
@@ -58056,6 +58060,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/bi-odata/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * BI/OData package and Report Center row (999505)
+         * @description System Admin only. Package catalogue (tab 3, OFF by default), one template per BI tool, dataset count and automation_event_outbox pending/dead counts. No secret value.
+         */
+        get: operations["getBiOdataReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/bi-odata/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save or clear the sealed BI/OData secret (999505)
+         * @description System Admin only; a reason and a fresh step-up are required. The secret is write-only, sealed server-side in the one secret vault (9991) and never returned; only secret_configured and its fingerprint are shown. Audited by presence only.
+         */
+        put: operations["putBiOdataSecret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/bi-odata/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the BI/OData connection, fingerprint-bound (999505)
+         * @description System Admin only. Unseals the stored secret server-side and returns ok/detail plus the config fingerprint (datasets + secret presence, never the secret value).
+         */
+        post: operations["testBiOdataConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/bi-odata/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manual (re)delivery to the BI push URL (999506)
+         * @description System Admin only; a reason and a fresh step-up are required. One pinned-https signed delivery to the admin push URL, bounded retry, outcome recorded on the one automation_event_outbox.
+         */
+        post: operations["deliverBiOdata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -70562,6 +70646,18 @@ export interface components {
         };
         BiOdataSetting: {
             datasets: string[];
+            secret_configured: boolean;
+            secret_fingerprint: string | null;
+            fingerprint: string;
+            field_map?: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            conflict_policy?: "manual" | "external_wins" | "local_wins";
+            push_url?: string | null;
+            tested_fingerprint?: string | null;
+            /** Format: date-time */
+            tested_at?: string | null;
             updated_at: string | null;
             updated_by: {
                 [key: string]: unknown;
@@ -124396,6 +124492,36 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteBiOdataSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getContractorPerformance: {
@@ -189617,6 +189743,118 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiOdataReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putBiOdataSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: password */
+                    secret?: string;
+                    /** @default false */
+                    clear_secret?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The setting now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiOdataSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testBiOdataConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deliverBiOdata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The delivery outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

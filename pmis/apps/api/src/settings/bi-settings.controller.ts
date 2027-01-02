@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -37,5 +37,28 @@ export class BiSettingsController {
     const r = await this.svc.setOdata(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  @Get('settings/bi-odata/report')
+  async report(): Promise<unknown> { return this.svc.report(); }
+
+  /** Sealed secret (write-only) + Test connection with fingerprint. */
+  @Put('settings/bi-odata/secret')
+  async putOdataSecret(@Auth() auth: AuthContext, @Body() body: unknown): Promise<BiOdataSettingDto> {
+    return this.svc.setOdataSecret(auth, body);
+  }
+
+  @Post('settings/bi-odata/test-connection')
+  async testOdata(@Body() body: unknown): Promise<unknown> { return this.svc.testOdata(body ?? {}); }
+
+  /** Manual (re)delivery to the admin push URL; resends a dead letter. */
+  @Post('settings/bi-odata/deliver')
+  async deliver(@Auth() auth: AuthContext, @Body() body: unknown): Promise<unknown> {
+    return this.svc.deliverNow(auth, body);
+  }
+
+  @Delete('settings/bi-odata')
+  async deleteOdata(@Auth() auth: AuthContext, @Body() body: unknown): Promise<unknown> {
+    return this.svc.deleteOdata(auth, body);
   }
 }

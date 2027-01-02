@@ -608,6 +608,36 @@ export const settingsHandlers = [
     const j = biOdataView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.get(`${B}/settings/bi-odata/report`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ package: { key: 'bi_odata' }, tools: [], report: { datasets: biOdataView().datasets, pending: 0, dead_letters: 0 } }); }),
+  http.put(`${B}/settings/bi-odata/secret`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ secret?: string; clear_secret?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!b.clear_secret && (b.secret ?? '').length < 16) return fields({ path: '/secret', code: 'invalid' });
+    const j = { ...biOdataView(), secret_configured: !b.clear_secret,
+      secret_fingerprint: b.clear_secret ? null : 'mockfingerprint0', fingerprint: 'mockfingerprint0' };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/settings/bi-odata/test-connection`, () => { const g = needAdmin(); if (g) return g;
+    const j = biOdataView() as unknown as { datasets: string[]; secret_configured?: boolean };
+    return HttpResponse.json({ ok: true, detail: 'ok', datasets: j.datasets.length,
+      secret_configured: Boolean(j.secret_configured), secret_fingerprint: null, fingerprint: 'mockfingerprint0' }); }),
+  http.post(`${B}/settings/bi-odata/deliver`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ delivered: true, status: 'done', attempts: 1 });
+  }),
+  http.delete(`${B}/settings/bi-odata`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ deleted: true, rows_deleted: 1 });
+  }),
   http.get(`${B}/bi/datasets`, () => {
     const g = guard(); if (g) return g;
     if (!BI().enabled) return problem(409, 'invalid_transition', 'The BI feed is switched off (Settings > Data > BI feed).');

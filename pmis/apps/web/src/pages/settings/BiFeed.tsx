@@ -2,7 +2,7 @@ import { Database } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { useBiDatasets, useBiFeedSetting, useBiOdataSetting, useSetBiFeedSetting, useSetBiOdataSetting } from '@/api/settings';
+import { useBiDatasets, useBiFeedSetting, useBiOdataSetting, useDeleteBiOdata, useDeliverBiOdata, useSetBiFeedSetting, useSetBiOdataSecret, useSetBiOdataSetting, useTestBiOdata } from '@/api/settings';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -26,9 +26,21 @@ export function BiFeed() {
   const ds = useBiDatasets(setting.data?.enabled ?? false);
   const odata = useBiOdataSetting();
   const setOdata = useSetBiOdataSetting();
+  const setSecret = useSetBiOdataSecret();
+  const testOdata = useTestBiOdata();
+  const deleteOdata = useDeleteBiOdata();
+  const deliverOdata = useDeliverBiOdata();
+  const [secretDraft, setSecretDraft] = useState('');
+  const [secretConfirm, setSecretConfirm] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deliverConfirm, setDeliverConfirm] = useState(false);
+  const [clearSecretConfirm, setClearSecretConfirm] = useState(false);
   const [draft, setDraft] = useState<{ enabled: boolean; row_cap: number; daily_calls: number; owners: UserPickerItem[] } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [odataDraft, setOdataDraft] = useState<string | null>(null);
+  const [mapDraft, setMapDraft] = useState<string | null>(null);
+  const [policyDraft, setPolicyDraft] = useState<string | null>(null);
+  const [pushDraft, setPushDraft] = useState<string | null>(null);
   const [odataConfirm, setOdataConfirm] = useState(false);
   if (!setting.data || !odata.data) return <QueryFallback queries={[setting, odata]} testid="bi-loading" />;
   const cur = setting.data;
@@ -38,9 +50,18 @@ export function BiFeed() {
   const valid = Number.isInteger(v.row_cap) && v.row_cap >= 100 && v.row_cap <= 5000 && Number.isInteger(v.daily_calls) && v.daily_calls >= 0 && v.daily_calls <= 100000 && v.owners.length <= 20;
   const body = (reason: string) => ({ version: cur.version, enabled: v.enabled, row_cap: v.row_cap, daily_calls: v.daily_calls, owner_ids: v.owners.map((o) => o.id), reason });
   const oItems = (odataDraft ?? odata.data.datasets.join('\n')).split('\n').map((x) => x.trim()).filter((x) => x.length > 0);
-  const oDirty = !sameOwners(oItems, odata.data.datasets);
-  const oValid = oItems.length <= 200 && new Set(oItems).size === oItems.length && oItems.every((x) => x.length <= 100);
-  const oBody = (reason: string) => ({ version: odata.data.version, datasets: oItems, reason });
+  const oMapText = mapDraft ?? JSON.stringify(odata.data.field_map ?? {}, null, 2);
+  let oMap: Record<string, string> | null = null;
+  try { const v = JSON.parse(oMapText) as unknown; if (v && typeof v === 'object' && !Array.isArray(v)) oMap = v as Record<string, string>; } catch { oMap = null; }
+  const oPolicy = policyDraft ?? odata.data.conflict_policy ?? 'manual';
+  const oPush = pushDraft ?? odata.data.push_url ?? '';
+  const oCfgDirty = oMapText !== JSON.stringify(odata.data.field_map ?? {}, null, 2)
+    || oPolicy !== (odata.data.conflict_policy ?? 'manual') || oPush !== (odata.data.push_url ?? '');
+  const oDirty = !sameOwners(oItems, odata.data.datasets) || oCfgDirty;
+  const oValid = oItems.length <= 200 && new Set(oItems).size === oItems.length && oItems.every((x) => x.length <= 100)
+    && oMap !== null && (oPush === '' || /^https:\/\/[^/@\s]+(\/[^@\s]*)?$/.test(oPush));
+  const oCfg = () => ({ field_map: oMap ?? {}, conflict_policy: oPolicy, push_url: oPush === '' ? null : oPush });
+  const oBody = (reason: string) => ({ version: odata.data.version, datasets: oItems, ...oCfg(), reason });
 
   return (
     <section className="card space-y-5 p-4" data-testid="page-bi-feed">
@@ -93,7 +114,36 @@ export function BiFeed() {
         <textarea className="input mono min-h-28 w-full" dir="ltr" data-testid="bi-odata-items" value={odataDraft ?? odata.data.datasets.join('\n')}
           placeholder={t('bifeed.odata_placeholder')} onChange={(e) => setOdataDraft(e.target.value)} />
         <p className="text-xs text-mute">{t('bifeed.odata_items')}</p>
+        <label className="block text-sm">{t('bifeed.field_map')}
+          <textarea className="input mono mt-1 min-h-20 w-full" dir="ltr" data-testid="bi-odata-field-map"
+            value={oMapText} onChange={(e) => setMapDraft(e.target.value)} /></label>
+        <label className="block text-sm">{t('bifeed.conflict_policy')}
+          <select className="input ms-2" data-testid="bi-odata-conflict-policy" value={oPolicy}
+            onChange={(e) => setPolicyDraft(e.target.value)}>
+            <option value="manual">{t('bifeed.conflict_manual')}</option>
+            <option value="external_wins">{t('bifeed.conflict_external')}</option>
+            <option value="local_wins">{t('bifeed.conflict_local')}</option>
+          </select></label>
+        <label className="block text-sm">{t('bifeed.push_url')}
+          <input className="input mono mt-1 w-full" dir="ltr" data-testid="bi-odata-push-url"
+            value={oPush} placeholder="https://…" onChange={(e) => setPushDraft(e.target.value)} /></label>
+        <p className="text-xs text-mute">{t('bifeed.test_before_save')}</p>
         <button className="btn btn-accent" data-testid="bi-odata-save" disabled={!oDirty || !oValid || !odata.data.can_edit} onClick={() => setOdataConfirm(true)}>{t('bifeed.odata_save')}</button>
+        <div className="space-y-2 border-t border-line pt-3" data-testid="bi-odata-secret">
+          <label className="block text-sm">{t(odata.data.secret_configured ? 'bifeed.secret_set' : 'bifeed.secret')}
+            <input type="password" className="input mt-1 w-full font-mono" dir="ltr" data-testid="bi-odata-secret-input"
+              value={secretDraft} onChange={(e) => setSecretDraft(e.target.value)} autoComplete="new-password" /></label>
+          <p className="text-xs text-mute">{t('bifeed.secret_note')}{odata.data.secret_fingerprint ? ` · ${odata.data.secret_fingerprint}` : ''}</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" data-testid="bi-odata-secret-save" disabled={secretDraft.length < 16} onClick={() => setSecretConfirm(true)}>{t('bifeed.secret_save')}</button>
+            <button className="btn" data-testid="bi-odata-test" disabled={testOdata.isPending} onClick={() => testOdata.mutate({ datasets: oItems, ...oCfg() })}>{t('bifeed.test')}</button>
+            <button className="btn" data-testid="bi-odata-secret-clear" disabled={!odata.data.secret_configured} onClick={() => setClearSecretConfirm(true)}>{t('bifeed.secret_clear')}</button>
+            <button className="btn" data-testid="bi-odata-deliver" disabled={!odata.data.push_url} onClick={() => setDeliverConfirm(true)}>{t('bifeed.deliver')}</button>
+            <button className="btn" data-testid="bi-odata-delete" onClick={() => setDeleteConfirm(true)}>{t('bifeed.delete')}</button>
+          </div>
+          {testOdata.data && <p className="text-xs" data-testid="bi-odata-test-result">{testOdata.data.ok ? t('bifeed.test_ok') : testOdata.data.detail} · <span className="mono" dir="ltr">{testOdata.data.fingerprint.slice(0, 16)}</span></p>}
+          {testOdata.isError && <p className="text-xs text-mute" data-testid="bi-odata-test-error">{errText(testOdata.error as never, t)}</p>}
+        </div>
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
@@ -108,9 +158,33 @@ export function BiFeed() {
       </div>
 
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {secretConfirm && (
+        <FormDialog open onClose={() => setSecretConfirm(false)} testid="bi-odata-secret-dialog" title={t('bifeed.secret')} busy={setSecret.isPending} error={setSecret.isError ? errText(setSecret.error as never, t) : null}
+          onSubmit={(reason) => setSecret.mutate({ secret: secretDraft, reason }, { onSuccess: () => { toast(t('settings.audited')); setSecretConfirm(false); setSecretDraft(''); } })}>
+          <p className="text-sm text-mute">{t('bifeed.secret_note')}</p>
+        </FormDialog>
+      )}
+      {clearSecretConfirm && (
+        <FormDialog open onClose={() => setClearSecretConfirm(false)} testid="bi-odata-secret-clear-dialog" title={t('bifeed.secret_clear')} busy={setSecret.isPending} error={setSecret.isError ? errText(setSecret.error as never, t) : null}
+          onSubmit={(reason) => setSecret.mutate({ clear_secret: true, reason }, { onSuccess: () => { toast(t('settings.audited')); setClearSecretConfirm(false); } })}>
+          <p className="text-sm text-mute">{t('bifeed.secret_clear_note')}</p>
+        </FormDialog>
+      )}
+      {deliverConfirm && (
+        <FormDialog open onClose={() => setDeliverConfirm(false)} testid="bi-odata-deliver-dialog" title={t('bifeed.deliver')} busy={deliverOdata.isPending} error={deliverOdata.isError ? errText(deliverOdata.error as never, t) : null}
+          onSubmit={(reason) => deliverOdata.mutate({ reason }, { onSuccess: () => { toast(t('settings.audited')); setDeliverConfirm(false); } })}>
+          <p className="text-sm text-mute">{t('bifeed.deliver_note')}</p>
+        </FormDialog>
+      )}
+      {deleteConfirm && (
+        <FormDialog open onClose={() => setDeleteConfirm(false)} testid="bi-odata-delete-dialog" title={t('bifeed.delete')} busy={deleteOdata.isPending} error={deleteOdata.isError ? errText(deleteOdata.error as never, t) : null}
+          onSubmit={(reason) => deleteOdata.mutate({ reason }, { onSuccess: () => { toast(t('settings.audited')); setDeleteConfirm(false); setOdataDraft(null); } })}>
+          <p className="text-sm text-mute">{t('bifeed.delete_note')}</p>
+        </FormDialog>
+      )}
       {odataConfirm && (
         <FormDialog open onClose={() => setOdataConfirm(false)} testid="bi-odata-dialog" title={t('bifeed.odata')} busy={setOdata.isPending} error={setOdata.isError ? errText(setOdata.error as never, t) : null}
-          onSubmit={(reason) => setOdata.mutate(oBody(reason), { onSuccess: () => { toast(t('settings.audited')); setOdataConfirm(false); setOdataDraft(null); } })}>
+          onSubmit={(reason) => setOdata.mutate(oBody(reason), { onSuccess: () => { toast(t('settings.audited')); setOdataConfirm(false); setOdataDraft(null); setMapDraft(null); setPolicyDraft(null); setPushDraft(null); } })}>
           <p className="text-sm text-mute">{t('bifeed.odata_confirm', { count: oItems.length })}</p>
         </FormDialog>
       )}

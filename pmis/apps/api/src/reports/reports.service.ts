@@ -81,11 +81,14 @@ export class ReportsService {
     const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
     const pmoReady = await this.pmoEngineReady();
     const boardPack = await this.boardPackCfg();
+    const biOdata = await this.biOdataCfg();
     for (const r of REPORTS) {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
+      // The BI OData report is offered only while datasets are exposed.
+      if (r.source === 'bi_odata' && biOdata.datasets.length === 0) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -495,6 +498,7 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'bi_odata') base = await this.biOdataRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -557,6 +561,47 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, truncated);
   }
 
+
+  /** BI OData overview config for the Report Center (counts only, no secret). */
+  private async biOdataCfg(): Promise<{ datasets: string[]; conflict_policy: string;
+    push_configured: boolean; pending: number; dead_letters: number }> {
+    try {
+      const rows = await this.door.queryRows<{ r: never }[]>(Prisma.sql`SELECT bi_report_center_json() AS r`);
+      const r = (rows[0]?.r ?? {}) as Record<string, unknown>;
+      return {
+        datasets: Array.isArray(r.datasets) ? r.datasets as string[] : [],
+        conflict_policy: typeof r.conflict_policy === 'string' ? r.conflict_policy : 'manual',
+        push_configured: r.push_configured === true,
+        pending: typeof r.pending === 'number' ? r.pending : 0,
+        dead_letters: typeof r.dead_letters === 'number' ? r.dead_letters : 0,
+      };
+    } catch {
+      return { datasets: [], conflict_policy: 'manual', push_configured: false, pending: 0, dead_letters: 0 };
+    }
+  }
+
+  /** The BI OData report: one row per exposed dataset plus delivery counts,
+   *  read live through bi_report_center_json (the one outbox). */
+  private async biOdataRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const cfg = await this.biOdataCfg();
+    if (cfg.datasets.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'The BI OData connector exposes no datasets; enable it in Settings > Data > BI feed.' });
+    }
+    const columns: Col[] = [
+      { code: 'dataset', label_en: 'Dataset', label_ar: 'مجموعة البيانات', kind: 'text' },
+      { code: 'state', label_en: 'Conflict policy', label_ar: 'سياسة التعارض', kind: 'text' },
+      { code: 'push_configured', label_en: 'Push configured', label_ar: 'الدفع مهيأ', kind: 'text' },
+      { code: 'pending', label_en: 'Outbox pending', label_ar: 'بانتظار التسليم', kind: 'number' },
+      { code: 'dead_letters', label_en: 'Dead letters', label_ar: 'رسائل ميتة', kind: 'number' },
+    ];
+    const rows: Item[] = cfg.datasets.map((d) => ({
+      dataset: d, state: cfg.conflict_policy,
+      push_configured: cfg.push_configured ? 'yes' : 'no',
+      pending: cfg.pending, dead_letters: cfg.dead_letters,
+    }));
+    return this.finish(def, p, by, columns, rows, false);
+  }
 
   /** True once the PMO metrics engine (metrics dictionary, PMO-09) has landed; until then the PMO report is not offered. */
   private async pmoEngineReady(): Promise<boolean> {
