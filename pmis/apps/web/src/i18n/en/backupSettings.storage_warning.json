@@ -1,0 +1,3 @@
+{
+  "backupSettings.storage_warning": "Switching stores does not move existing files; reads fall back across the stores so old files stay readable."
+}

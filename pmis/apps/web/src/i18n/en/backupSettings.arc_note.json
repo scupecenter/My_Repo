@@ -1,0 +1,3 @@
+{
+  "backupSettings.arc_note": "One policy per domain. Nothing runs until you enable it; a legal hold stops every run. Enable the daily schedule and the system runs it once a day at the chosen hour. The audit domain is archive-only here."
+}

@@ -10,14 +10,14 @@ import { ARCHIVE_DOMAINS, archiveDue, type ArchiveRuntimePolicy } from '../src/s
  */
 const root = join(__dirname, '..', '..', '..');
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
-const sql = read('db/sql/12430_archive_retention.sql');
-const mirror = read('apps/api/prisma/migrations/12430_archive_retention/migration.sql');
+const sql = read('db/sql/202701021559_archive_retention.sql');
+const mirror = read('apps/api/prisma/migrations/202701021559_archive_retention/migration.sql');
 const svc = read('apps/api/src/settings/backup-activation.service.ts');
 const ctl = read('apps/api/src/settings/backup-settings.controller.ts');
 const screen = read('apps/web/src/pages/settings/BackupSettings.tsx');
 const contract = read('contracts/openapi.yaml');
-const scheduledSql = read('db/sql/12433_archive_scheduled_run.sql');
-const scheduledMirror = read('apps/api/prisma/migrations/12433_archive_scheduled_run/migration.sql');
+const scheduledSql = read('db/sql/202701021600_archive_scheduled_run.sql');
+const scheduledMirror = read('apps/api/prisma/migrations/202701021600_archive_scheduled_run/migration.sql');
 const reservations = read('docs/reference/migration-reservations.md');
 
 describe('archiving and retention policies (12430)', () => {

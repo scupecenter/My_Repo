@@ -1,0 +1,1254 @@
+# arc20-order: 28
+  /pmo-baseline/evm/settings:
+    get:
+      tags: [settings]
+      operationId: pmoEvmSettings
+      summary: EVM control account settings
+      description: EVM control account settings
+      x-db-path: pmo_evm_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: pmoEvmSettingsSave
+      summary: Save EVM settings (audited)
+      description: Save EVM settings (audited)
+      x-db-path: admin_set_pmo_evm_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 29
+  /pmo-baseline/pmi-uncertainty/settings:
+    get:
+      tags: [pmo-baseline]
+      operationId: getPmiUncertaintySettings
+      summary: PMI uncertainty simulation settings (0.15.12113)
+      description: Off by default; iterations, drivers, confidence levels and distribution.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo-baseline]
+      operationId: savePmiUncertaintySettings
+      summary: Save PMI uncertainty simulation settings (0.15.12113)
+      description: Save PMI uncertainty simulation settings (0.15.12113)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 30
+  /pmo-baseline/pmi-uncertainty/simulate:
+    post:
+      tags: [pmo-baseline]
+      operationId: simulatePmiUncertainty
+      summary: Dry PMI uncertainty simulation (0.15.12113)
+      description: Three-point PERT, seeded Monte Carlo, sensitivity and contingency over referenced schedule/cost drivers. Compute only; the baseline is never changed.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Simulation result with baseline_changed false., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 31
+  /pmo-baseline/plc-budget/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBudgetAssess
+      summary: Assess a budget and reserve position (compute only, writes nothing)
+      description: Cost baseline is base estimate plus contingency reserve; total budget adds management reserve; funding gap and forecast variance are reported, never assumed away.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 32
+  /pmo-baseline/procurement-match/assess:
+    post:
+      tags: [settings]
+      operationId: pmoProcurementMatchAssess
+      summary: Assess a three-way procurement match (compute only, writes nothing)
+      description: Purchase order, goods receipt and invoice discrepancies and duplicate invoices are review flags with citations, off by default; AI never approves a purchase and never pays.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 33
+  /pmo-baseline/plc-budget/budgets:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBudgetCreate
+      summary: Create a persisted budget with contingency and management reserve (idempotent, audited)
+      description: Create a persisted budget with contingency and management reserve (idempotent, audited)
+      x-db-path: plc_budget_create
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcBudgetList
+      summary: List persisted budgets with reserve drawdowns
+      description: List persisted budgets with reserve drawdowns
+      x-db-path: plc_budget_list
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 34
+  /pmo-baseline/plc-budget/budgets/{id}:
+    get:
+      tags: [settings]
+      operationId: pmoPlcBudgetGet
+      summary: One persisted budget with its reserve drawdowns
+      description: One persisted budget with its reserve drawdowns
+      x-db-path: plc_budget_get
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 35
+  /pmo-baseline/plc-budget/budgets/{id}/drawdown:
+    post:
+      tags: [settings]
+      operationId: pmoPlcReserveDrawdown
+      summary: Draw down contingency (inside tolerance) or management reserve (governance decision required)
+      description: Draw down contingency (inside tolerance) or management reserve (governance decision required)
+      x-db-path: plc_reserve_drawdown
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 36
+  /pmo-baseline/plc-business-case-finance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBusinessCaseFinanceAssess
+      summary: Assess Business Case finance limits and tolerance (INIT-02, compute only, writes nothing)
+      description: Budget cap, contingency, approval limit, cost/benefit tolerance and sensitivity over the one Business Case; forecast or approval-limit breach escalates to the lead Sponsor before commitment, budget-cap breach stops until an Executive/board decision, an unset cap refuses and is never unlimited, Controlling PMO never overrides Sponsor, board or independent acceptance, and silence is never approval.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 37 blank-after: 1
+  /pmo-baseline/plc-governance/layer:
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceLayerResolve
+      summary: Resolve the deciding governance layer over the one stored decision quorum
+      description: Portfolio, programme, project, stage and gate layers set amount ceilings and quorum floors only; the stored decision policy stays the only quorum and external approval-quorum areas are referenced by name.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 38
+  /pmo-baseline/plc-tolerance/settings:
+    get:
+      tags: [settings]
+      operationId: pmoPlcToleranceSettings
+      summary: PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
+      description: PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
+      x-db-path: pmo_plc_tolerance_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: pmoPlcToleranceSettingsSave
+      summary: Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
+      description: Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
+      x-db-path: admin_set_pmo_plc_tolerance_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 39
+  /pmo-baseline/plc-tolerance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcToleranceAssess
+      summary: Assess a commitment against the stored PLC tolerance caps (compute only, writes nothing)
+      description: Narrowest cap wins (PLC-069); a forecast breach escalates before commitment and an actual breach stops increasing it (PLC-070); cumulative anti-splitting inside the stored window and a variance record that opens a decision without rewriting the baseline (PLC-071). Caps, escalation target and window come from the stored settings only, never from the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 40
+  /pmo-baseline/plc-governance/settings:
+    get:
+      tags: [settings]
+      operationId: pmoPlcGovernanceSettings
+      summary: PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default)
+      description: PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default)
+      x-db-path: pmo_plc_governance_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceSettingsSave
+      summary: Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened)
+      description: Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened)
+      x-db-path: admin_set_pmo_plc_governance_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 41
+  /pmo-baseline/plc-governance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceAssess
+      summary: Assess a decision against the stored PLC responsibility matrix and policy (compute only, writes nothing)
+      description: One accountable per scope (PLC-063); quorum, majority, veto, abstention, absence and separation of creator, approver, executor, verifier and exception requester/granter (PLC-064); conflict bars the vote and delegation needs scope, type, dates and ceiling with no sub-delegation unless stored (PLC-065); alternate activation manual or automatic as stored, decision-only visibility (PLC-066); revocation blocks despite the submitted snapshot and reassigns by audited decision (PLC-067); graded escalation where a timeout escalates and never approves (PLC-068). Matrix and policy come from the stored settings only, never from the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 43
+  /pmo-baseline/plc-governance/decisions:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDecisionOpen
+      summary: Open a PLC decision with the stored matrix and policy snapshot frozen (PLC-063/064)
+      description: One accountable from the stored responsibility matrix; a missing row refuses closed. Matrix and policy come from the stored settings only.
+      x-db-path: plc_decision_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcDecisionList
+      summary: List PLC decisions visible to the caller (PLC-063..068)
+      description: List PLC decisions visible to the caller (PLC-063..068)
+      x-db-path: plc_decision_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 44
+  /pmo-baseline/plc-governance/decisions/{id}:
+    get:
+      tags: [settings]
+      operationId: pmoPlcDecisionGet
+      summary: One PLC decision with recorded votes and current revocations
+      description: One PLC decision with recorded votes and current revocations
+      x-db-path: plc_decision_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 45
+  /pmo-baseline/plc-governance/decisions/{id}/vote:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDecisionVote
+      summary: Record a vote and re-assess from persisted votes plus current revocations (PLC-064..068)
+      description: Quorum, majority, veto, abstention, absence, separation, conflict, delegation and alternate rules from the stored policy; revocation blocks despite the snapshot; a timeout escalates and never approves.
+      x-db-path: plc_decision_vote
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 46
+  /pmo-baseline/plc-governance/delegations:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDelegationCreate
+      summary: Create a delegation within the stored ceilings (PLC-065)
+      description: Create a delegation within the stored ceilings (PLC-065)
+      x-db-path: plc_delegation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcDelegationList
+      summary: List delegations visible to the caller (PLC-065)
+      description: List delegations visible to the caller (PLC-065)
+      x-db-path: plc_delegation_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 47
+  /pmo-baseline/plc-governance/delegations/{id}/revoke:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDelegationRevoke
+      summary: Revoke a delegation with a reason (PLC-065/067)
+      description: Revoke a delegation with a reason (PLC-065/067)
+      x-db-path: plc_delegation_revoke
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 48
+  /pmo-baseline/plc-governance/alternates:
+    post:
+      tags: [settings]
+      operationId: pmoPlcAlternateCreate
+      summary: Name an alternate as the stored activation setting allows (PLC-066)
+      description: Name an alternate as the stored activation setting allows (PLC-066)
+      x-db-path: plc_alternate_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcAlternateList
+      summary: List alternates visible to the caller (PLC-066)
+      description: List alternates visible to the caller (PLC-066)
+      x-db-path: plc_alternate_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 49
+  /pmo-baseline/plc-governance/alternates/{id}/activate:
+    post:
+      tags: [settings]
+      operationId: pmoPlcAlternateActivate
+      summary: Activate an alternate; decision-only visibility (PLC-066)
+      description: Activate an alternate; decision-only visibility (PLC-066)
+      x-db-path: plc_alternate_activate
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 50
+  /pmo-baseline/plc-governance/revocations:
+    post:
+      tags: [settings]
+      operationId: pmoPlcRevocationCreate
+      summary: Revoke authority with audited reassignment (PLC-067, admin)
+      description: Revoke authority with audited reassignment (PLC-067, admin)
+      x-db-path: plc_revocation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcRevocationList
+      summary: List revocations and currently revoked ids (PLC-067)
+      description: List revocations and currently revoked ids (PLC-067)
+      x-db-path: plc_revocation_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 51
+  /pmo-baseline/plc-governance/tick:
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceTick
+      summary: Graded escalation tick; a timeout escalates and never approves (PLC-068)
+      description: Graded escalation tick; a timeout escalates and never approves (PLC-068)
+      x-db-path: plc_gov_tick
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 52
+  /pmo-baseline/plc-tolerance/deviations:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDeviationOpen
+      summary: Register a tolerance deviation against the frozen baseline (PLC-069/070/071)
+      description: Narrowest stored cap wins; forecast breach or cumulative request-splitting inside the stored window escalates before commitment, actual breach stops increasing it; the variance opens a decision and never rewrites the baseline. Caps, window and escalation target come from the stored settings only.
+      x-db-path: plc_deviation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcDeviationList
+      summary: List the deviation register visible to the caller (PLC-071)
+      description: List the deviation register visible to the caller (PLC-071)
+      x-db-path: plc_deviation_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 53
+  /pmo-baseline/plc-tolerance/deviations/{id}:
+    get:
+      tags: [settings]
+      operationId: pmoPlcDeviationGet
+      summary: One registered deviation (PLC-071)
+      description: One registered deviation (PLC-071)
+      x-db-path: plc_deviation_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 54
+  /pmo-baseline/plc-tolerance/deviations/{id}/settle:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDeviationSettle
+      summary: Settle a deviation by explicit decision of a non-requester (PLC-070)
+      description: Settle a deviation by explicit decision of a non-requester (PLC-070)
+      x-db-path: plc_deviation_settle
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 55
+  /pmo-baseline/evm:
+    get:
+      tags: [settings]
+      operationId: pmoEvm
+      summary: Control accounts with period variance analysis
+      description: Control accounts with period variance analysis
+      x-db-path: pmo_evm_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 56
+  /pmo-baseline/evm-records/{kind}:
+    post:
+      tags: [settings]
+      operationId: pmoEvmSave
+      summary: Save a control account or a period (audited)
+      description: Save a control account or a period (audited)
+      x-db-path: pmo_evm_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [control_account, period]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 253
+  /pmo-baseline/status:
+    get:
+      tags: [settings]
+      operationId: getPmoBaselineStatus
+      summary: The baseline and measurement status (0.15.9686)
+      description: |
+        0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`). With `?project_id=<uuid>` (202612310901) this same door returns only the project initiation orchestration readiness (PLC -> initiation plans -> WBS -> stage gates -> steering chain, missing links named, can_execute hard false, settings OFF by default; project membership or System Admin in the database door, no counters or settings on that read).
+      parameters:
+        - name: project_id
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The status, or the orchestration readiness when project_id is given.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/PmoBaselineStatus'}
+                  - {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 254
+  /pmo-baseline/versions:
+    get:
+      tags: [settings]
+      operationId: listBaselineVersions
+      summary: The baseline versions (0.15.9680)
+      description: |
+        0.15.9680. The baseline versions, newest first, with their entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 255
+  /pmo-baseline/versions/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getBaselineVersion
+      summary: One baseline version (0.15.9680)
+      description: |
+        0.15.9680. One baseline version with its entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown version.
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 256
+  /pmo-baseline/versions/draft:
+    post:
+      tags: [settings]
+      operationId: createBaselineDraft
+      summary: Create a baseline draft (0.15.9680)
+      description: |
+        0.15.9680. Creates a draft baseline version (`baseline_create_draft`; label; optional cut-off date; optional project id; seed `latest_approved` or `proposal`; reason 3 to 500 characters, audited `baseline_version_create`). The seed `latest_approved` copies the entries of the latest approved version; `proposal` builds the entries from `baseline_proposal`. A project-scoped draft is refused 412 `precondition_failed` naming bundle J-1 until the project object exists. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: baseline_create_draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineCreateDraftInput'}
+      responses:
+        '201':
+          description: The created draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 257
+  /pmo-baseline/versions/{id}/entries:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: saveBaselineEntry
+      summary: Save one baseline entry (0.15.9680)
+      description: |
+        0.15.9680. Saves one baseline entry of a draft version (`baseline_entry_save`; the site; the milestone MS1 to MS10; the baseline date, which may be null; reason 3 to 500 characters, audited `baseline_entry_save`). Only a draft version can be edited; a dated milestone must not be earlier than the previous dated milestone of the same site. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_entry_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineEntryInput'}
+      responses:
+        '200':
+          description: The version with the saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 258
+  /pmo-baseline/versions/{id}/approve:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: approveBaselineVersion
+      summary: Approve a baseline version (0.15.9680)
+      description: |
+        0.15.9680. Approves a draft baseline version (`baseline_version_approve`; optional cut-off date; reason 3 to 500 characters, audited `baseline_version_approve`). The cut-off date is required while `pmo_baseline.require_cut_off` is on; approval supersedes every other approved version. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_version_approve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineApproveInput'}
+      responses:
+        '200':
+          description: The approved version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 259
+  /pmo-baseline/versions/{id}/costs:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: saveBaselineCost
+      summary: Save a planned cost (0.15.9681)
+      description: |
+        0.15.9681. Saves the planned cost of one site in one currency on a draft version (`baseline_cost_save`; the site; the currency; the planned cost; reason 3 to 500 characters, audited `baseline_cost_save`). Only a draft version can be edited. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_cost_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineCostInput'}
+      responses:
+        '200':
+          description: The version with the saved cost.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 260
+  /pmo-baseline/versions/{id}/match-costs:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: matchBaselineCosts
+      summary: Match actual costs to a baseline (0.15.9681)
+      description: |
+        0.15.9681. Matches actual costs to the approved baseline version (`pmo_baseline_cost_match`; reason 3 to 500 characters, audited `baseline_cost_match`). Only an approved version can be matched, and it needs a cut-off date. Invoices follow the register rule of 0.15.594/0.15.673 (latest version only, never Cancelled); labour follows approved timesheet weeks up to the cut-off, at the person's rate or the default rate, and a match with labour hours but no rate is incomplete. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: pmo_baseline_cost_match
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineReasonInput'}
+      responses:
+        '200':
+          description: The match result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineMatchResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 261
+  /pmo-baseline/evm/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoEvmStatus
+      summary: The earned value of one site (0.15.9681)
+      description: |
+        0.15.9681. The earned value of one site (`pmo_evm_status`). Earned value is only `valid` with an approved baseline and a matching; otherwise it is `unavailable` with reasons and every money value is null, never a misleading zero. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The earned value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvmStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 262
+  /pmo-baseline/evm/{site_id}/availability:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoEvmAvailability
+      summary: The earned-value availability of one site (0.15.9683)
+      description: |
+        0.15.9683. Whether earned value is available for one site (`pmo_evm_availability`), the same source as the earned-value status. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The availability.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvmAvailability'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 263
+  /pmo-baseline/progress/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoTaskProgress
+      summary: The operational progress of one site (0.15.9683)
+      description: |
+        0.15.9683. The operational progress of one site (`pmo_task_progress`): the share of approved milestone-counting tasks, with no baseline, cost or period in its path. The progress is null, never zero, with no milestone-counting tasks. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The progress.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskProgress'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 264
+  /pmo-baseline/actuals/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoActualsSummary
+      summary: The actuals of one site (0.15.9684)
+      description: |
+        0.15.9684. The timesheet actuals of one site (`pmo_actuals_summary`): task completion, hours, hours without a rate, labour cost per currency, and whether the cost is available. Only approved weeks count while `pmo_baseline.require_approved_weeks` is on. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The actuals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActualsSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 265
+  /pmo-baseline/periods:
+    get:
+      tags: [settings]
+      operationId: listFinancialPeriods
+      summary: The financial periods (0.15.9682)
+      description: |
+        0.15.9682. The financial periods, newest first. Period matching never consults ERP permissions. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The periods.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriods'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: saveFinancialPeriod
+      summary: Save a financial period (0.15.9682)
+      description: |
+        0.15.9682. Saves a financial period (`pmo_financial_period_save`; code; label; start and end dates; currency; reason 3 to 500 characters, audited `financial_period_save`). Periods overlap per currency only; the code is unique. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_financial_period_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/FinancialPeriodInput'}
+      responses:
+        '201':
+          description: The saved period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 266
+  /pmo-baseline/periods/match:
+    parameters:
+    - {name: date, in: query, required: true, schema: {type: string, format: date}}
+    - {name: currency, in: query, required: true, schema: {type: string, pattern: '^[A-Z]{3}$'}}
+    get:
+      tags: [settings]
+      operationId: matchFinancialPeriod
+      summary: The financial period of a date (0.15.9682)
+      description: |
+        0.15.9682. The open financial period that covers a date in a currency (`pmo_financial_period_match`); null when no period covers it. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The matched period, or null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriodMatch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 267
+  /pmo-baseline/periods/{id}/close:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: closeFinancialPeriod
+      summary: Close a financial period (0.15.9682)
+      description: |
+        0.15.9682. Closes a financial period (`pmo_financial_period_close`; reason 3 to 500 characters, audited `financial_period_close`). Close freezes, never deletes: matches that already point at the period stay readable. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown period; field errors (422 `validation_failed`).
+      x-db-path: pmo_financial_period_close
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineReasonInput'}
+      responses:
+        '200':
+          description: The closed period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 268
+  /pmo-baseline/person-rates:
+    post:
+      tags: [settings]
+      operationId: savePersonRate
+      summary: Save a person hourly rate (0.15.9684)
+      description: |
+        0.15.9684. Saves one person's hourly rate in the currency they are paid in (`pmo_person_rate_save`; the person; the hourly rate; the currency; reason 3 to 500 characters, audited `person_rate_save`). One rate per person; matching in another currency falls back to the default rate. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_person_rate_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PersonRateInput'}
+      responses:
+        '200':
+          description: The saved rate.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonRate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 269
+  /pmo-baseline/scenarios:
+    get:
+      tags: [settings]
+      operationId: listPmoScenarios
+      summary: The scenarios (0.15.9685)
+      description: |
+        0.15.9685. The scenarios, newest first, each with its linked sources. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenarios'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createPmoScenario
+      summary: Create a scenario (0.15.9685)
+      description: |
+        0.15.9685. Creates a scenario (`pmo_scenario_create`; code; kind `funding`, `capacity`, `schedule` or `combined`; label; reason 3 to 500 characters, audited `scenario_create`). The code is unique and lowercase. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioInput'}
+      responses:
+        '201':
+          description: The created scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 270
+  /pmo-baseline/scenarios/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoScenario
+      summary: One scenario (0.15.9685)
+      description: |
+        0.15.9685. One scenario with its linked sources. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown scenario.
+      responses:
+        '200':
+          description: The scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 271
+  /pmo-baseline/scenarios/{id}/links:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: linkPmoScenario
+      summary: Link a source to a scenario (0.15.9685)
+      description: |
+        0.15.9685. Links a source to a scenario (`pmo_scenario_link`; the source kind `funding`, `capacity`, `schedule` or `simulation`; the source id; reason 3 to 500 characters, audited `scenario_link`). An archived scenario cannot be linked. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioLinkInput'}
+      responses:
+        '200':
+          description: The scenario with the linked source.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 272
+  /pmo-baseline/scenarios/{id}/status:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: setPmoScenarioStatus
+      summary: Move a scenario (0.15.9685)
+      description: |
+        0.15.9685. Moves a scenario along the allowed path (`pmo_scenario_set_status`; draft to active, active to archived, archived is final; reason 3 to 500 characters, audited `scenario_set_status`). Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioStatusInput'}
+      responses:
+        '200':
+          description: The moved scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 273
+  /pmo-baseline/counters:
+    get:
+      tags: [settings]
+      operationId: getPmoBaselineCounters
+      summary: The baseline counters (0.15.9686)
+      description: |
+        0.15.9686. The baseline counters (`pmo_baseline_counters`): versions by status, sites with an approved baseline, cost matches, periods by status, scenarios by status, scenario references, person rates. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The counters.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineCounters'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 274
+  /pmo-baseline/rollup:
+    post:
+      tags: [settings]
+      operationId: getPmoBaselineRollup
+      summary: The baseline rollup (0.15.9686)
+      description: |
+        0.15.9686. The baseline rollup over any number of project ids (`pmo_baseline_rollup`; the project ids, or null for all projects). One row per project plus totals; `j1_pending` is true until the project object of bundle J-1 exists. Needs `admin.settings` view (403 `action_forbidden`).
+      x-db-path: pmo_baseline_rollup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBaselineRollupInput'}
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

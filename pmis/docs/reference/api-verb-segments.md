@@ -1,5 +1,12 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-31 on carrier #4542 unioned with main c309e88e: the grown segments (`accept` 3 -> 4, `apply` 9 -> 10, `approve` 8 -> 9, `compare` 4 -> 5, `preview` 12 -> 13, `promote` new at 1 on `POST /launch-scenarios/:code/promote`, `run` 27 -> 28, `undo` 2 -> 3) keep the classification of their existing rows below — the same workflow-transition, job and file-transfer actions on the carrier resources, no CRUD resource to rename them to.
+Re-measured 2026-12-28 on carrier #4542 unioned with main 2cbcc43baa7a: the grown segments `accept` 2 -> 3, `apply` 9 -> 10, `approve` 8 -> 9, `compare` 4 -> 5, `generate` 4 -> 5, `preview` 11 -> 12, `run` 27 -> 28, `undo` 2 -> 3 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
+Re-measured 2026-12-30 on carrier #4557 (all-methodologies ceremonies/linkage): the grown segments (`accept` 2 -> 3 on `POST /projects/:id/methodology/custody/:custodyId/accept`, `confirm` 5 -> 6 on `POST /projects/:id/methodology/outputs/:outputId/confirm`, `convert` 1 -> 2 on `POST /projects/:id/methodology/outputs/:outputId/convert`) keep the classification of their existing rows below — workflow-transition actions on the ceremony-output and custody resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+Re-measured 2026-12-30 on carrier #4538 unioned with main 01797658a3: the grown segment `transition` 29 -> 30 (carrier asset-register transition plus main privacy-request transition) keeps the classification of its existing rows below, and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
+Re-measured 2026-12-28 on carrier #4538 unioned with main 2cbcc43baa7a: the grown segments `complete` 1 -> 2, `decide` 14 -> 15, `export` 31 -> 32, `import` 12 -> 13, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
 Re-measured 2026-12-29 on carrier #3898 (backup settings) unioned with main eec552edaf34: the grown segments (`download` 19 -> 20, `withdraw` 4 -> 5 on `POST /settings/storage-driver/requests/:id/withdraw`) keep the classification of their existing rows below — the same file-transfer and workflow-transition actions — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-29 on carrier #4545 unioned with main a50341c8334f (#3345 merged): the grown segment `test` 8 -> 11 (`POST /settings/siem-export/test` on #4545 plus `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` on #3345) and `transition` 28 -> 29 (`POST /settings/privacy/requests/{id}/transition` on #4545) keep the classification of their existing rows below, and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-28 on carrier #4545 unioned with main 2cbcc43baa7a: the grown segments `test` 8 -> 9, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
@@ -27,8 +34,8 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `revoke` | 16 | `POST /dashboard/share-links/:id/revoke`, `POST /qr-labels/:id/revoke` (QR label revocation, item 178), `POST /external-gateway/invitations/:id/revoke` (external invitation revocation, #4412) |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 6 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
-| `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
-| `accept` | 1 | `POST /messages/external/accept` |
+| `confirm` | 6 | `POST /auth/local/2fa/enrol/confirm`, `POST /projects/:id/methodology/outputs/:outputId/confirm` (human confirmation of a ceremony output before conversion, #4557) |
+| `accept` | 3 | `POST /messages/external/accept`, `POST /projects/:id/methodology/custody/:custodyId/accept` (custody receiver acceptance before handover to O&M, #4557) |
 | `complete` | 1 | `POST /contract-lifecycle/:id/renewal/complete` |
 | `close` | 1 | `POST /incident-investigations/close` |
 | `open` | 2 | `GET /field-trips/open` |
@@ -53,6 +60,8 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
 | `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
+| `promote` | 1 | `POST /launch-scenarios/:code/promote` (workflow-transition action on this carrier resource, classified 2026-12-28) |
+| `reconcile` | 1 | `GET /assets/reconcile` (jobs/operations action on this carrier resource, classified 2026-12-28) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
@@ -77,13 +86,14 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `login` | 1 | `POST /auth/local/login` |
 | `logout` | 1 | `POST /auth/logout` |
-| `verify` | 4 | `POST /me/email-change/verify` |
+| `verify` | 5 | `POST /me/email-change/verify`, `POST /trust/vc/verify` |
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
 | `disable` | 2 | `POST /me/two-factor/disable` |
-| `lock` | 5 | `DELETE /registers/:key/columns/:field/lock` |
-| `unlock` | 1 | `POST /daily-plans/:date/regions/:regionId/unlock` |
+| `lock` | 7 | `DELETE /registers/:key/columns/:field/lock`, `POST /trust/seal/lock` (trust seal lock, ARC-06 #4051) |
+| `unlock` | 2 | `POST /daily-plans/:date/regions/:regionId/unlock`, `POST /trust/seal/unlock` (trust seal unlock, ARC-06 #4051) |
+| `seal` | 4 | `POST /trust/seal/setup`, `POST /trust/seal/unlock`, `POST /trust/seal/lock`, `POST /trust/seal/rewrap` (trust seal lifecycle, ARC-06 #4051) |
 
 ## Assignment, sharing and misc actions
 
@@ -155,7 +165,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `revert` | 4 | `POST /document-overrides/:override_id/revert` |
 | `rollback` | 25 | `POST /ai/design48/ask29/settings/rollback` |
 | `search` | 13 | `POST /connect/advanced/ediscovery/search`, `GET /engines/search/coverage`, `POST /engines/search/expand` (stored unified-search completion, items 334+335) |
-| `simulate` | 3 | `GET /matrix/simulate` |
+| `simulate` | 4 | `GET /matrix/simulate`, `POST /governance/simulate` (97032 dry-run) |
 | `snooze` | 2 | `POST /me/notification-prefs/snooze` |
 | `suggest` | 4 | `POST /tasks/:id/slots/suggest` |
 | `sweep` | 1 | `POST /connect/advanced/messages/edit-history/sweep` |
@@ -200,3 +210,15 @@ access by token alone) and `revoke` 14 -> 15
 it atomically retires the active opaque token and issues its replacement,
 with no CRUD resource to rename it to. The gate baseline was raised to the
 measured counts in the same change, as the gate prescribes.
+
+## Trust conditional additions (12524, #4051)
+
+Trust conditional slices (items 4, 6, 7, 16, 17, 20, 21; carrier open
+2026-12-17) reuse classified workflow-transition segments on their own
+resource: `rotate` 1 -> 2 (`POST /trust/keys/rotate`, key rotation by
+purpose) and `verify` 4 -> 5 (`POST /trust/vc/verify`, verifiable
+credential verification). The new segment `wipe` 1
+(`POST /trust/secrets/wipe`) is classified here as a workflow transition:
+it wipes a sealed trust secret and deactivates its slice, with no CRUD
+resource to rename it to. The gate baseline was raised to the measured
+counts in the same change, as the gate prescribes.

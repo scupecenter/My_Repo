@@ -102,7 +102,7 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(svc).toContain('"db_basebackup"');
     expect(svc).toContain('log_job_runs_read');
     expect(svc).toContain('backup_activation_json()');
-    const provisionMigration = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '999952_backup_screen_provisioning', 'migration.sql'), 'utf8');
+    const provisionMigration = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '202701021605_backup_screen_provisioning', 'migration.sql'), 'utf8');
     expect(provisionMigration).toContain('CREATE OR REPLACE FUNCTION public.backup_last_success()');
     expect(provisionMigration).toContain(`'pitr'::text AS source`);
     expect(provisionMigration).toContain(`s.value -> 'last_run' ->> 'ok' = 'true'`);
@@ -115,7 +115,7 @@ describe('backup settings (GET /settings/backup)', () => {
   });
 
   it('the drill scratch-database permission comes from the migration/screen and the service probes it read-only', () => {
-    const grant = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '999951_backup_screen_activation', 'migration.sql'), 'utf8');
+    const grant = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '202701021604_backup_screen_activation', 'migration.sql'), 'utf8');
     expect(grant).toContain('backup_drill_grant');
     expect(grant).toContain('CREATEDB');
     expect(activation).toContain('enableRestoreDrill');

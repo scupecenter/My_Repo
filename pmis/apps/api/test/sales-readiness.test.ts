@@ -654,10 +654,10 @@ describe("sales readiness audit fixes (live database)", () => {
       const body = svc.slice(svc.indexOf(`async ${fn}(`));
       expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
     }
-    // Revoke, restore, signed-license import and the entitlements save keep theirs:
-    // seven step-up doors in the service.
-    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(7);
-    for (const fn of ["importSignedLicense", "saveEntitlements"]) {
+    // Revoke, restore, signed-license import, the entitlements save and the
+    // licence-evaluation start (999601) keep theirs: eight step-up doors.
+    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(8);
+    for (const fn of ["importSignedLicense", "saveEntitlements", "startLicenseEvaluation"]) {
       const body = svc.slice(svc.indexOf(`async ${fn}(`));
       expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
     }

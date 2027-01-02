@@ -109,7 +109,7 @@ export function supportLinkVerdict(raw: string): { ok: boolean; error: string | 
   const mapped = /^::ffff:(.+)$/.exec(host)?.[1] ?? "";
   const mappedHex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
   const mappedV4 = mappedHex
-    ? [parseInt(mappedHex[1]!, 16) >> 8, parseInt(mappedHex[1]!, 16) & 255, parseInt(mappedHex[2]!, 16) >> 8, parseInt(mappedHex[2]!, 16) & 255].join(".")
+    ? [Number.parseInt(mappedHex[1]!, 16) >> 8, Number.parseInt(mappedHex[1]!, 16) & 255, Number.parseInt(mappedHex[2]!, 16) >> 8, Number.parseInt(mappedHex[2]!, 16) & 255].join(".")
     : mapped;
   if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host === "::1" || host === "::"
     || privateV4 || /^f[cd][0-9a-f]{2}:/.test(host) || host.startsWith("fe80:")

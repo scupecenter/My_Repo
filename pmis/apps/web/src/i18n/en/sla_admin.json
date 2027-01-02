@@ -1,0 +1,31 @@
+{
+  "sla_admin": {
+    "inline_reason": "Reason for the changes made in the table (3+ characters)",
+    "inline_hint": "Click a number or choice to edit it. Each change saves to the draft; nothing is live until Publish.",
+    "inline_need_reason": "Write the reason first (3+ characters).",
+    "inline_saved": "Saved to the draft: {{task}}",
+    "title": "SLA rules",
+    "filter_task": "Task code",
+    "all": "All",
+    "keep": "Keep",
+    "select": "Select",
+    "col_task": "Task",
+    "col_min": "Min (working days)",
+    "col_max": "Max (working days)",
+    "col_unit": "Unit",
+    "col_start": "Start event",
+    "col_calendar": "Calendar",
+    "col_warning": "Warning %",
+    "col_owner": "Breach owner",
+    "col_escalation": "Escalation",
+    "col_pause": "Pause on client wait",
+    "col_open": "Open tasks",
+    "bulk_title": "Bulk edit ({{n}} selected)",
+    "reason": "Reason (min 3 characters)",
+    "apply": "Apply to selected",
+    "bulk_done": "Saved {{n}} task rules on the draft.",
+    "bulk_failed": "Saved {{n}} of {{total}} before an error:",
+    "no_draft": "Open a draft in Settings > Workflow first. SLA rules are saved on a draft.",
+    "none": "No SLA rules match the filters."
+  }
+}

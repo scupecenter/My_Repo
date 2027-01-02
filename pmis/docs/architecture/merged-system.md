@@ -91,9 +91,9 @@ flowchart TB
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
 | Connect Mobile Library | Push | src/push.ts |
 | Connect Mobile Library | Marketplace Client | src/marketplace.ts - app file from own App Marketplace |
-| API | Identity & Access | auth, sso, users, roles, permissions, matrix, security, security-completion, delegations, approvals (auth 26, security 17, sso 5 files) |
-| API | PMO Layer | pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, steering-committee (3), portfolios, portfolio-insight, board-pack |
-| API | PMIS Execution | sites, site-master, workflow (17), registers (29), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15) |
+| API | Identity & Access | auth, sso, users, roles, permissions, matrix, security, security-completion, delegations, approvals, trust (auth 26, security 17, sso 5 files) |
+| API | PMO Layer | pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-tail, pmo-predictive, rollout-plan, sales-readiness, steering-committee, governance, methodology, methodology-linkage (3), portfolios, portfolio-insight, board-pack |
+| API | PMIS Execution | sites, site-master, workflow (17), registers (29), assets, contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15) |
 | API | Engines | engines (10) + engines-hub (3) + excel (4: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine (2) + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern |
 | API | Settings Engine | settings (245 files); settings controllers confined inside settings/ (0 outside) |
 | API | Central Notifications | notifications (16): notification-center.service is the 1 writer; channel-registry; escalation; dedupe |
@@ -102,7 +102,7 @@ flowchart TB
 | API | Documents & Media | document-lifecycle, documents (30), library, media, file-limits |
 | API | Integrations | integrations (31) + erp-sync (4): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels |
 | API | Jobs & Automation | jobs (12): in-process timers, hourly policy tick; no Redis/BullMQ on main |
-| API | DB Access | db (10): DbService ratchet baseline 305 files (measured 305 on 2026-12-25 after sites/what-if.service.ts moved to DbDoorService, baseline never raised), $queryRaw ratchet baseline 245 files, DbCallService gateway in 5 files |
+| API | DB Access | db (10): DbService ratchet baseline 304 files (measured 304 on 2026-12-31 after ai-qal22 and ai-governance52 surface services moved to DbDoorService, baseline never raised), $queryRaw ratchet baseline 243 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (5), push (2), connect-advanced (2), connect-ask (3) |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
 | Database | - | PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1143 migrations + 1143 numbered db/sql mirrors |

@@ -29,7 +29,7 @@ const TIMEOUT_MS = 15_000;
 
 const MAX_RESPONSE_BYTES = 1_000_000;
 
-/** Exact hosts the operator allowlisted for a legitimate private/on-prem target (ASK_MODEL_HOST_ALLOWLIST via APP_CONFIG). */
+/** Exact hosts allowlisted in Settings (security.ask_model_host_allowlist, SET-18) for a legitimate private/on-prem target. */
 function hostAllowlisted(host: string): boolean {
   return askModelHostAllowlisted(host);
 }

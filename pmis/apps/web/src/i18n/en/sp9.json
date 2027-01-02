@@ -1,0 +1,12 @@
+{
+  "sp9": {
+    "title": "Download links and retention",
+    "note": "Signed download links live for the minutes below (one-time use optional). Auto-delete removes only unreferenced, quarantined or stale unscanned objects older than the retention period; referenced files and legal holds are never deleted by age.",
+    "ttl": "Link lifetime (minutes)",
+    "one_time": "One-time links",
+    "auto_delete": "Auto-delete old unreferenced objects",
+    "retention": "Retention (days, 0 = keep forever)",
+    "batch": "Purge batch size",
+    "save": "Save"
+  }
+}

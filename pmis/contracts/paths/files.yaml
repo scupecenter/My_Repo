@@ -1,0 +1,117 @@
+# arc20-order: 82
+  /files:
+    get:
+      tags: [documents]
+      operationId: listRecordFiles
+      summary: The live files of one record from every file source (0.15.923)
+      description: |
+        0.15.923 (FR-4). The live (not withdrawn, not rejected, current) stored files owned by the record `kind`/`id`, read from the active file sources of that kind: name, type, size, SHA-256, upload time and scan state (`clean`, `pending_rescan`, `infected`, `legacy`). The storage key is never returned and no download path changes. The owner record must be readable (404 otherwise); files whose source module the caller lacks for the owner's region are counted in `hidden`, never described. 422 for an unknown kind or a bad id.
+      parameters:
+      - {name: kind, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The files.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordFileList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 673
+  /files/{file_id}/download:
+    get:
+      tags: [tasks]
+      operationId: downloadFile
+      summary: Download a file (audited before streaming)
+      description: |
+        Needs `download_documents` on the Documents screen in the file's region (404 outside the caller's regions). The audit row is written first, then the object is streamed through the API (no public bucket, no presigned URL).
+        `Content-Disposition: attachment` with the computed name `SITE_TASK_DOC_APPROVEDDATE.ext` (before approval `DRAFT` and the upload date replace the approved date; a superseded version adds `_v<n>`).
+        `Content-Type` is the type sniffed from the content when it was stored, with `X-Content-Type-Options: nosniff`. The id may also be the blank form of a document type.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The file, named `SITE_TASK_DOC_APPROVEDDATE.ext` (ADR 0008 §3).
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 679
+  /files/{file_id}/move:
+    parameters:
+    - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [documents]
+      operationId: moveDocumentFile
+      summary: Move a misplaced file (all its versions) to another slot of the same site (0097)
+      description: Needs `sites.edit` for the site's region. Refused for approved files and slots, for another site, and for a format the target document does not accept. Both slots are recomputed. Audited with before and after.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_slot_id, reason]
+              additionalProperties: false
+              properties:
+                target_slot_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  file_id: { type: string, format: uuid }
+                  source_slot_id: { type: string, format: uuid }
+                  target_slot_id: { type: string, format: uuid }
+                  versions_moved: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2704
+  /files/{file_id}/download-link:
+    post:
+      tags: [documents]
+      operationId: createDownloadLink
+      summary: Mint a short signed download link for one file
+      description: '0.15.12243. Creation needs the same download right and region visibility as the download itself; the link never widens access. The token binds the file id, an expiry from the storage.protection setting and a recorded nonce under HMAC; the storage key never appears in it.'
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: The signed link and its expiry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DownloadLinkCreated' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2705
+  /files/download:
+    get:
+      tags: [documents]
+      operationId: downloadByLink
+      summary: Redeem a signed download link
+      description: '0.15.12243. Public: the signed token (HMAC, expiry and the recorded nonce, one-time when the setting says so) is the authority, no session. Unknown, expired, tampered and already-used one-time links all answer the same 404. The file is served as an attachment with nosniff, no-store, sandbox CSP and no-referrer headers.'
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The file bytes.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }

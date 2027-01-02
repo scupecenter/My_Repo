@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '8860_backup_drive_values', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '8860_backup_drive_values.sql'), 'utf8');
-const retire = readFileSync(join(root, 'db', 'sql', '999952_backup_screen_provisioning.sql'), 'utf8');
+const retire = readFileSync(join(root, 'db', 'sql', '202701021605_backup_screen_provisioning.sql'), 'utf8');
 
 describe('backup copy to Drive, migration 8860 retired by 999952', () => {
   it('keeps the historical migration and its db/sql mirror identical', () => {

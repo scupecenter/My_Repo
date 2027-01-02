@@ -6,7 +6,7 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
 ## What already existed
 
 - **m209**: the mapping existed only as a document — open #3321 (docs only, 2 files,
-  `pmis/docs/reference/committee-policy-mapping.md` on branch `muse/lane-g-containment-reports`).
+  `pmis/docs/reference/committee-policy-mapping.md` on the containment-reports branch).
   Since then the steering committee entity, its quorum/vote and its decision file were built in
   #4050 (migration 12340, `/steering-committee`) as the sole decision place. This PR builds
   only the LIVE policy report as a read model over the carriers and a referral link to that

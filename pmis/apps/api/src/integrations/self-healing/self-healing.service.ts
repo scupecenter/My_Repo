@@ -367,9 +367,9 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
 
   /** Per-connector health snapshot from live state (circuit + test + DLQ). */
   private async snapshotHealth(threshold: number): Promise<void> {
-    const rows = await this.doorSvc.clientRows<{
-      key: string; enabled: boolean; last_test_status: string | null;
-    }>(Prisma.sql`SELECT key, enabled, last_test_status FROM intfw_connections`).catch(() => []);
+    const rows = await this.jobDoor<{ items: { key: string; enabled: boolean; last_test_status: string | null }[] }>(
+      'connector_self_healing',
+      Prisma.sql`SELECT intfw_connections_job_json(false, 500) AS j`).then((j) => j.items);
     const dead = await this.doorSvc.clientRows<{ n: number }>(
       Prisma.sql`SELECT count(*)::int AS n FROM outbound_deliveries WHERE status = 'dead'`)
       .then((r) => Number(r[0]?.n ?? 0)).catch(() => 0);

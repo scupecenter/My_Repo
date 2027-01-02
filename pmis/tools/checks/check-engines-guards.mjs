@@ -13,7 +13,7 @@
  *  2. Scheduler: no new setInterval outside the Unified Job Scheduler
  *     wheel and the measured legacy files (34 calls / 27 files).
  *     New loops register on unifiedScheduler with a job-gate code.
- *  3. Contracts single source: the 15 shared modules live once in
+ *  3. Contracts single source: the 16 shared modules live once in
  *     packages/contracts; api copies are generated at install/build time
  *     and gitignored (sync-contracts-shared.mjs). A missing canonical
  *     module, a drifted generated copy, or a generated copy that stops
@@ -64,6 +64,7 @@ export const BASELINES = {
     ['pmis/apps/api/src/automation-suite/automation-suite.types.ts', 'pmis/packages/contracts/src/shared/automation-suite.types.ts'],
     ['pmis/apps/api/src/common/system-identifier.ts', 'pmis/packages/contracts/src/shared/system-identifier.ts'],
     ['pmis/apps/api/src/contract-lifecycle/contract-lifecycle.types.ts', 'pmis/packages/contracts/src/shared/contract-lifecycle.types.ts'],
+    ['pmis/apps/api/src/document-lifecycle/document-engine.shared.ts', 'pmis/packages/contracts/src/shared/document-engine.shared.ts'],
     ['pmis/apps/api/src/engines/graph.ts', 'pmis/packages/contracts/src/shared/graph.ts'],
     ['pmis/apps/api/src/exports/report-calendar.types.ts', 'pmis/packages/contracts/src/shared/report-calendar.types.ts'],
     ['pmis/apps/api/src/meetings/meetings.types.ts', 'pmis/packages/contracts/src/shared/meetings.types.ts'],
@@ -78,6 +79,10 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
+  settingsTables: 11, // union of carrier #4544 with main dc865b99: main measured 11, carrier adds no *settings* table (audit_anchor_state is sealed state, INT-13); exact union count, shrink-only from here
+  distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
+  controllerRoutes: 3260, // RUN-02 union with main 78452ba9: +1 door GET /settings/system-health/ci-gates; exact union count, shrink-only from here
+  // was 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
   settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #4545 migrations 999642-999648 and #3345 marketplace migrations add no settings table, so the union with main a50341c8334f stays 9
   distinctTriggers: 425, // 423 measured live triggers on the #4529 union with main 89b71f260e8c + 1 pre-guard #3898 backup_connector_objects_outbox_emit + 1 cache_invalidate_ from #4545 migration 999642 (its settings/roles/users NOTIFY triggers), recorded on the #3898 union with main 1ede6b116179; shrink-only from the union count
   controllerRoutes: 3130, // 3091 measured on main a50341c8334f (3067 + 24 #3345 Marketplace/Updater doors) + 27 pre-guard #3898 backup/storage settings routes + 12 #4545 architecture-ops doors (incl. ARC-21 GET/PUT /settings/release-signing), recorded on the #3898 union with main 1ede6b116179; shrink-only from the union count

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -7,9 +8,12 @@ import { parseIfMatch } from '../common/etag';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
 import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
 import { splitSettingsBody as split } from './settings-system.service';
+import { redactError, redactSecrets } from './redaction';
+import { readCurrentKek, runSecurityPreflight, type PreflightReport } from './security-preflight';
 
 
 /** One reminder source of the expiry radar setting (migration 4731): a switch and its lead times. */
@@ -70,8 +74,67 @@ function parseSource(name: string, v: unknown, toggles: string[], current: Recor
  * the cross-field rules, the versions, the step-up and the audit rows. The service only shapes the call and keeps the step-up method of the session.
  */
 @Injectable()
-export class SettingsScreensService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
+export class SettingsScreensService implements OnModuleInit {
+  private readonly logger = new Logger(SettingsScreensService.name);
+  constructor(private readonly db: DbService, private readonly dbDoor: DbDoorService, private readonly stepUp: StepUpService, private readonly access: AccessService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+
+  /** SET-05 (decision 806): security preflight at startup. Metadata only,
+   * strictly redacted; a failure is logged loudly, never with material. */
+  async onModuleInit(): Promise<void> {
+    try {
+      const report = await this.runPreflight();
+      const line = `security preflight ${report.ok ? 'PASS' : 'FAIL'}: ${report.checks.map((c) => `${c.name}=${c.status}`).join(' ')}`;
+      if (report.ok) this.logger.log(line); else this.logger.warn(line);
+    } catch (e) {
+      this.logger.warn(`security preflight could not run: ${redactError(e)}`);
+    }
+  }
+
+  private async kekConfig(): Promise<{ provider: string; path: string; name: string }> {
+    const rows = await this.dbDoor.queryRows<{ j: unknown }[]>(
+      Prisma.sql`SELECT value AS j FROM settings WHERE key = 'trust.kek_provider'`).catch(() => []);
+    const v = (rows[0]?.j ?? {}) as Record<string, unknown>;
+    return {
+      provider: typeof v.provider === 'string' ? v.provider : 'local-file',
+      path: typeof v.path === 'string' && v.path ? v.path : '/etc/pmis/trust-kek.json',
+      name: typeof v.name === 'string' && v.name ? v.name : 'trust-kek',
+    };
+  }
+
+  private async runPreflight(): Promise<PreflightReport> {
+    const cfg = await this.kekConfig();
+    const kekPath = cfg.provider === 'local-file' ? cfg.path
+      : cfg.provider === 'docker-secret' ? `/run/secrets/${cfg.name}`
+      : cfg.provider === 'systemd-credential' && this.config.credentialsDirectory
+        ? `${this.config.credentialsDirectory}/${cfg.name}` : null;
+    return runSecurityPreflight({
+      kekPath,
+      loadKek: () => (kekPath ? readCurrentKek(kekPath) : null),
+      externalKek: cfg.provider === 'vault-transit',
+      trustBundle: async () => {
+        let envelopes = 0; let unreadable = 0;
+        for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys']) {
+          const rows = await this.dbDoor.queryRows<{ j: string | null }[]>(
+            Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => null);
+          if (!rows) continue;
+          const enc = rows[0]?.j;
+          if (!enc) continue;
+          envelopes += 1;
+          if (!/^(v2:|v3:)/.test(enc)) unreadable += 1;
+        }
+        return { envelopes, unreadable };
+      },
+    });
+  }
+
+  /** GET /settings/security/preflight (SET-05 manager request): view
+   * permission only, metadata report, audited without any material. */
+  async securityPreflight(): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    const report = await this.runPreflight();
+    await this.dbDoor.queryRows(Prisma.sql`SELECT log_audit_write('security_preflight'::text, 'settings'::text, 'kek'::text, NULL, ${JSON.stringify(redactSecrets(report))}::jsonb, 'SET-05 preflight'::text) AS j`).catch(() => []);
+    return redactSecrets(report);
+  }
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
@@ -99,6 +162,31 @@ export class SettingsScreensService {
   async dlp(): Promise<unknown> {
     await this.access.requireSecuritySettingsView();
     return this.one(Prisma.sql`SELECT dlp_settings_json() AS j`);
+  }
+
+  /** GET /settings/credential-rotation-health (SET-05: admin.settings in the
+   * database door; id/time/action/key only, never a value, audit rows are
+   * append-only and are not rewritten). */
+  async credentialRotationHealth(): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    // SET-05: metadata only (name/status/kek_version/last rotation),
+    // strictly redacted before it leaves the API.
+    return redactSecrets(await this.one(Prisma.sql`SELECT settings_credential_rotation_status() AS j`));
+  }
+
+  /** POST /settings/credential-rotation/record (SET-05: after rotating the
+   * credential in its own door, record it so the health list closes; the
+   * database door requires admin.settings and never touches audit rows). */
+  async recordCredentialRotation(auth: AuthContext, raw: unknown): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    await this.stepUp.require(auth);
+    const body = (raw ?? {}) as { key?: unknown; note?: unknown; kek_version?: unknown };
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!key) throw problems.validation([{ path: '/key', code: 'required', message: 'key is required' }]);
+    const note = typeof body.note === 'string' ? body.note : '';
+    const kekVersion = typeof body.kek_version === 'number' && Number.isInteger(body.kek_version) && body.kek_version >= 1
+      ? body.kek_version : null;
+    return redactSecrets(await this.one(Prisma.sql`SELECT settings_credential_rotation_record(${key}::text, ${note}::text, ${kekVersion}::int) AS j`));
   }
 
   /** POST /settings/dlp/versions (step-up) */

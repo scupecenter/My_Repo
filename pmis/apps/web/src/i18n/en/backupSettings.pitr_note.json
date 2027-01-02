@@ -1,0 +1,3 @@
+{
+  "backupSettings.pitr_note": "Repositories: an absolute path on another disk, sftp:user@host:/path in another building, or s3:https://host/bucket. Saving prepares the server from these values; the daily full backup runs at the hour above, the weekly copy on Sunday and the monthly copy on day 1. Cipher keys are created once on the server and never shown."
+}

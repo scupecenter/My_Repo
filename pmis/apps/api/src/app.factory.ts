@@ -170,3 +170,4 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.use(methodNotAllowedMiddleware(app.getHttpAdapter().getInstance(), `/${API_PREFIX}`));
   return app;
 }
+
