@@ -175,6 +175,10 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   plc_governance: 'hourly PLC governance tick owns its escalations',
   pmo_control_tower: 'hourly PMO control tower scan tick owns its runs',
   asset_decommission: 'runs inside the daily pass, seeded OFF until assets.decommission is enabled',
+  om_sla: '5-minute SLA sweep tick owns its at-risk/breached stamps (12840)',
+  om_pm_generate: 'daily PM generation tick owns its catch-up (12840)',
+  om_permits_expiry: 'daily lease/permit expiry tick (12840)',
+  om_telemetry: 'hourly telemetry degradation tick (12840)',
   material_replenishment: 'daily shortage-to-PR tick owns its drafts, setting-gated',
 };
 

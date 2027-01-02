@@ -139,6 +139,8 @@
     "incidents": "Incidents & Security",
     "mail": "Mail",
     "knowledge_base": "Knowledge Base",
-    "integration": "Integration"
+    "integration": "Integration",
+    "om_operations": "O&M Operations",
+    "om_warehouse": "O&M Warehouse"
   }
 }

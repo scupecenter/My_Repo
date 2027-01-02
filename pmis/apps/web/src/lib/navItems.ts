@@ -64,6 +64,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'benefit_reviews', to: '/registers/benefit_reviews', icon: 'handover', group: 'registers' },
   { key: 'warehouse', to: '/warehouse', icon: 'warehouse', group: 'registers' },
   { key: 'assets', to: '/assets', icon: 'asset', group: 'registers' }, // 999611: asset register
+  { key: 'om_operations', to: '/om/operations', icon: 'handover', group: 'registers' },
+  { key: 'om_warehouse', to: '/warehouse/om', icon: 'warehouse', group: 'registers' },
   { key: 'quality', to: '/registers/quality', icon: 'quality', group: 'registers' },
   { key: 'issues', to: '/registers/issues', icon: 'issue', group: 'registers' },
   { key: 'risks', to: '/registers/risks', icon: 'late', group: 'registers' },

@@ -94,6 +94,10 @@ import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
 import { QrLabelsController } from './settings/qr-labels.controller'; // 999685 QR labels (item 178)
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
+import { OmReadinessController } from './om/om-readiness.controller'; // 999728 readiness/SLA
+import { OmReadinessService } from './om/om-readiness.service'; // 999728
+import { OmOperationsController as OmWarehouseOperationsController } from './warehouse/om-operations.controller'; // 999729 O&M warehouse (folded from #4477)
+import { OmOperationsService as OmWarehouseOperationsService } from './warehouse/om-operations.service'; // 999729
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
@@ -211,6 +215,12 @@ import { SchedulesService } from './schedules/schedules.service';
 import { TxInterceptor } from './auth/tx.interceptor';
 import { PmSchedulesController } from './registers/pm-schedules.controller';
 import { PmSchedulesService } from './registers/pm-schedules.service';
+import { OmOperationsController } from './om/om-operations.controller';
+import { OmOperationsService } from './om/om-operations.service';
+import { OmOssEnergyService } from './om/om-oss-energy.service'; // 999751 OSS/energy
+import { OmConnectorIngestController } from './om/om-connector-ingest.controller'; // 999760 packages 29/44/56
+import { OmConnectorIngestService } from './om/om-connector-ingest.service'; // 999760
+import { OmPermitsService } from './om/om-permits.service'; // 999752 permits/PTW/windows
 import { DashboardController } from './dashboard/dashboard.controller';
 import { DashboardService } from './dashboard/dashboard.service';
 import { DashboardAlertsStripService } from './dashboard/dashboard-alerts-strip.service';
@@ -597,13 +607,15 @@ export function appModuleFor(config: AppConfig) {
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
       QrLabelsController, // 999685 QR labels (own line)
+      OmReadinessController, // 999728 readiness/SLA (own line)
+      OmWarehouseOperationsController, // 999729 O&M warehouse (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, ConnectAskController, ConnectAdvancedController, MeetingsController, Design48Ask29Controller,
       KnowledgeBaseController, AnnouncementsController, MeAnnouncementsController, PendingDecisionsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, WhatIfController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, NotificationsController, NotificationPersonalController, ...ATTENDANCE_AREA_CONTROLLERS, FollowController, StatusUpdatesController, InsightsController, ...PMO_FOUNDATION_CONTROLLERS, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
-DashboardController, SiteHealthController, DashboardSharesController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, SupportAccessController, ...SUPPORT_UPDATER_CONTROLLERS, UiPublicController, UiAssetsController, DelayPeriodsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, CommitteePolicyController, ProjectLinksController, AlertRulesController, AutomationFlowsController, AutomationReliabilityController, RegisterRecordAutomationsController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, ApiTokensController, AiWriteController, Design48PlcExternal9Controller,
+DashboardController, SiteHealthController, DashboardSharesController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, OmOperationsController, OmConnectorIngestController, DashboardOpsController, SupportAccessController, ...SUPPORT_UPDATER_CONTROLLERS, UiPublicController, UiAssetsController, DelayPeriodsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, CommitteePolicyController, ProjectLinksController, AlertRulesController, AutomationFlowsController, AutomationReliabilityController, RegisterRecordAutomationsController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, ApiTokensController, AiWriteController, Design48PlcExternal9Controller,
 CapacityController,
 StartChecklistController,
       ...APPROVAL_ENGINE_CONTROLLERS, ...GOVERNANCE_CONTROLLERS, ...METHODOLOGY_CONTROLLERS, WeeklyDraftController, 
@@ -742,6 +754,10 @@ GuestAccessController,
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
+      OmReadinessService, // 999728 readiness/SLA (own line)
+      OmWarehouseOperationsService, // 999729 O&M warehouse (own line)
+      OmOssEnergyService, OmConnectorIngestService, // 999751/999760 OSS (own line)
+      OmPermitsService, // 999752 permits/PTW/windows (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,
@@ -754,7 +770,7 @@ GuestAccessController,
 KnowledgeBaseService,       DepartmentsService, PendingDecisionsService, MessagesService, ConnectAskService, ConnectAdvancedService, MeetingsService, ConnectMobileService, MobilePushService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService, Design48Ask29Service,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, WhatIfService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationCenterService, NotificationPersonalService, PmoDashboardsService, ...ATTENDANCE_AREA_PROVIDERS, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, ...PMO_FOUNDATION_PROVIDERS, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService, PmoWbsService, Wbs21Service,
-TrainingModeService, DashboardService, SiteHealthService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, PortfolioInsightService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, ...CLIENT_SETUP_PROVIDERS, LoginPageService, SettingsScreensService, CommitteePolicyService, ProjectLinksService, AlertRulesService, AutomationFlowsService, AutomationReliabilityService, EnginesCatalogueService, P4cService, FleetService, ClientErrorsService, LogsService, SecurityLogService, JobRunsService, DurableJobsService, MailService, SecurityCompletionService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, ...SUPPORT_UPDATER_PROVIDERS, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService, AiWriteService, Design48PlcExternal9Service,
+TrainingModeService, DashboardService, SiteHealthService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, PortfolioInsightService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, OmOperationsService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, ...CLIENT_SETUP_PROVIDERS, LoginPageService, SettingsScreensService, CommitteePolicyService, ProjectLinksService, AlertRulesService, AutomationFlowsService, AutomationReliabilityService, EnginesCatalogueService, P4cService, FleetService, ClientErrorsService, LogsService, SecurityLogService, JobRunsService, DurableJobsService, MailService, SecurityCompletionService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, ...SUPPORT_UPDATER_PROVIDERS, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService, AiWriteService, Design48PlcExternal9Service,
 CapacityService,
 OpsLimitsService, 
 StartChecklistService,

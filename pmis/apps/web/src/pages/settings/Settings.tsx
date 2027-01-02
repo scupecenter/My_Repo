@@ -230,7 +230,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
+import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, OmSettings, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -856,6 +856,18 @@ export function SettingsRoutes() {
           <Route path="tokens" element={<ApiTokens />} />
           <Route path="integrations" element={<ExternalIntegrations />} />
           <Route path="emailin" element={<EmailInSettingsPage />} />
+        </Route>
+        <Route path="om" element={<TabFrame tab="om" />}>
+          <Route index element={<Navigate to="master" replace />} />
+          <Route path="master" element={<OmSettings section="master" />} />
+          <Route path="operations-sla" element={<OmSettings section="operations-sla" />} />
+          <Route path="handover-dlp" element={<OmSettings section="handover-dlp" />} />
+          <Route path="permits-ptw" element={<OmSettings section="permits-ptw" />} />
+          <Route path="windows" element={<OmSettings section="windows" />} />
+          <Route path="connectors" element={<OmSettings section="connectors" />} />
+          <Route path="telemetry-energy" element={<OmSettings section="telemetry-energy" />} />
+          <Route path="metrics-tco" element={<OmSettings section="metrics-tco" />} />
+          <Route path="workspace" element={<OmSettings section="workspace" />} />
         </Route>
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
       </Route>

@@ -765,6 +765,7 @@ describe('integration framework doors (9991, database)', () => {
     expect(templates.body.items).toHaveLength(23);
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
+    expect(templates.body.items).toHaveLength(24); // + kms_hsm template (package 39)
     expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {

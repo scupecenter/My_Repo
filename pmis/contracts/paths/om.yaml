@@ -1,0 +1,901 @@
+# arc20-order: 2681
+  /om/operations/connector/test:
+    post:
+      tags: [registers]
+      operationId: omConnectorTest
+      summary: Test Connection for OSS/NMS, SNMP/Syslog or Kafka/MQTT (fingerprint-bound)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses:
+        '200': { description: Test result with config fingerprint , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2682
+  /om/operations/connector/ingest:
+    post:
+      tags: [registers]
+      operationId: omConnectorIngest
+      summary: TMF642/JSON/CSV alarm ingestion (machine HMAC, storm dedupe, rate limit)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Ingested and rejected rows , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2683
+  /om/operations/connector/collector:
+    post:
+      tags: [registers]
+      operationId: omConnectorCollector
+      summary: SNMP trap or Syslog line into om_noc_events
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Ingested alarm , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2684
+  /om/operations/connector/unmapped:
+    get:
+      tags: [registers]
+      operationId: omConnectorUnmapped
+      summary: Unmapped alarm queue
+      responses:
+        '200': { description: Unmapped alarms , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2685
+  /om/operations/connector/unmapped/resolve:
+    post:
+      tags: [registers]
+      operationId: omConnectorResolveUnmapped
+      summary: Map an unmapped alarm to a site/asset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Resolution result , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2686
+  /om/operations/connector/bridge-payload:
+    post:
+      tags: [registers]
+      operationId: omConnectorBridgePayload
+      summary: Kafka/MQTT bridge payload (OFF by default)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Bridge payload , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2687
+  /om/operations/connector/config:
+    get:
+      tags: [registers]
+      operationId: omConnectorConfig
+      summary: Connector configs, secret presence only (never values), tested state
+      responses:
+        '200': { description: Configs with fingerprints , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [registers]
+      operationId: omConnectorSaveConfig
+      summary: Save/enable a connector; secrets write-only and sealed; enabling probes the exact config and stores its tested fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Saved configs , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2688
+  /om/operations/connector/wipe:
+    post:
+      tags: [registers]
+      operationId: omConnectorWipe
+      summary: Full delete of one connector config and its sealed secrets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses:
+        '200': { description: Wiped , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2689
+  /om/operations/connector/telemetry:
+    post:
+      tags: [registers]
+      operationId: omConnectorTelemetry
+      summary: Telemetry readings (catalog metrics, field mapping, machine HMAC) into om_telemetry_readings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Ingested and rejected readings , content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2690
+  /om/operations/tickets/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmTicket
+      summary: Delete one O&M ticket with its pauses and dispatches (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2691
+  /om/operations/pm-plans/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmPmPlan
+      summary: Delete one PM plan with its dues (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2692
+  /om/operations/noc-events/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmNocEvent
+      summary: Delete one NOC event, unlinking tickets (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2693
+  /om/operations/oncall-shifts/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmOncallShift
+      summary: Delete one on-call shift (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2694
+  /om/operations/runbooks/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmRunbook
+      summary: Delete one runbook (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2695
+  /om/operations/skills/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmSkill
+      summary: Delete one technician skill (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2696
+  /om/operations/telemetry-readings/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmTelemetryReading
+      summary: Delete one telemetry reading (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2697
+  /om/operations/permits/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmPermit
+      summary: Delete one lease/permit obligation (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2698
+  /om/operations/ptw/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmPtw
+      summary: Delete one PTW/LOTO record (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2699
+  /om/operations/windows/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmWindow
+      summary: Delete one maintenance window (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2700
+  /om/readiness/assessments/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmReadinessAssessment
+      summary: Delete one readiness assessment with its hypercare windows (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2701
+  /om/readiness/hypercare/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmHypercare
+      summary: Delete one hypercare window (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2702
+  /om/sla/measurements/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmSlaMeasurement
+      summary: Delete one SLA measurement (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2704
+  /om/operations/board:
+    get:
+      tags: [registers]
+      operationId: getOmOperationsBoard
+      summary: O&M operations board inside the caller's custody scope (0.15.999724)
+      description: 0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_board
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2705
+  /om/operations/assets:
+    get:
+      tags: [registers]
+      operationId: getOmOperationsAssets
+      summary: Fault asset picker for one site (REL-10, 12937)
+      description: Assets of the site for the fault form; an empty list when the site has none or the door is absent.
+      x-db-path: om_assets_for_site_json
+      parameters:
+        - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2706
+  /om/operations/faults:
+    post:
+      tags: [registers]
+      operationId: createOmFault
+      summary: Fault CM EM corrective work order + ticket with SLA clock (0.15.999724)
+      x-db-path: om_ops_ticket_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFaultInput'}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2707
+  /om/operations/tickets/{id}/transition:
+    post:
+      tags: [registers]
+      operationId: transitionOmTicket
+      summary: Respond/dispatch/pause/resume/resolve/close/cancel/reopen (0.15.999724)
+      x-db-path: om_ops_ticket_transition
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmTransitionInput'}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2708
+  /om/operations/sla/sweep:
+    post:
+      tags: [registers]
+      operationId: sweepOmSla
+      summary: Stamp BREACHED once, emit through the one Outbox (0.15.999724)
+      x-db-path: om_ops_sla_sweep
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2709
+  /om/operations/pm/generate-due:
+    post:
+      tags: [registers]
+      operationId: generateOmPmDueAll
+      summary: Generate every due preventive-maintenance work order (0.15.999724)
+      description: Runs the PM due generation door once for the caller; Settings om.operations off by default (409 while off), AI can_execute=false.
+      x-db-path: om_ops_pm_generate_due
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2710
+  /om/operations/pm-plans:
+    post:
+      tags: [registers]
+      operationId: saveOmPmPlan
+      summary: PM plan / job template with first due (0.15.999724)
+      x-db-path: om_ops_pm_plan_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmPmPlanInput'}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2711
+  /om/operations/pm-plans/{id}/generate:
+    post:
+      tags: [registers]
+      operationId: generateOmPmDue
+      summary: First/next PM due becomes a Preventive work order + ticket (0.15.999724)
+      x-db-path: om_ops_pm_generate
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2712
+  /om/operations/noc-events:
+    post:
+      tags: [registers]
+      operationId: ingestOmNocEvent
+      summary: NOC/alarm evidence ingest, idempotent by source_ref (0.15.999724)
+      x-db-path: om_ops_noc_ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmNocEventInput'}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2713
+  /om/operations/oncall-shifts:
+    post:
+      tags: [registers]
+      operationId: saveOmOncallShift
+      summary: On-call roster shift (0.15.999724)
+      x-db-path: om_ops_oncall_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmOncallInput'}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2714
+  /om/operations/oncall-shifts/{id}/ack:
+    post:
+      tags: [registers]
+      operationId: ackOmOncallShift
+      summary: Rostered user acknowledges their shift (0.15.999724)
+      x-db-path: om_ops_oncall_ack
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2715
+  /om/operations/runbooks:
+    post:
+      tags: [registers]
+      operationId: saveOmRunbook
+      summary: Runbook version with steps/skills/safety (0.15.999724)
+      x-db-path: om_ops_runbook_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRunbookInput'}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2716
+  /om/operations/skills:
+    post:
+      tags: [registers]
+      operationId: saveOmSkill
+      summary: Technician skill/safety certificate evidence (0.15.999724)
+      x-db-path: om_ops_skill_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmSkillInput'}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2717
+  /om/operations/oss-alarms:
+    post:
+      tags: [registers]
+      operationId: ingestOmOssAlarm
+      summary: OSS/NMS alarm ingest, storm-deduped into om_noc_events (0.15.999751)
+      x-db-path: om_oss_alarm_ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2718
+  /om/operations/telemetry-readings:
+    post:
+      tags: [registers]
+      operationId: ingestOmTelemetryReading
+      summary: Telemetry/manual/invoice reading into the one readings table (0.15.999751)
+      x-db-path: om_telemetry_reading_ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2719
+  /om/operations/telemetry-degradation/sweep:
+    post:
+      tags: [registers]
+      operationId: sweepOmTelemetryDegradation
+      summary: Predictive telemetry degradation proposals, HITL only (0.15.999751)
+      x-db-path: om_telemetry_degradation_sweep
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2720
+  /om/operations/decommission-refresh:
+    post:
+      tags: [registers]
+      operationId: proposeOmDecommissionRefresh
+      summary: Decommission/Refresh proposal to Portfolio/Steering, HITL only (0.15.999751)
+      x-db-path: om_decommission_refresh_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2721
+  /om/operations/energy-summary:
+    get:
+      tags: [registers]
+      operationId: getOmEnergySummary
+      summary: Fuel/energy/specific consumption summary (0.15.999751)
+      x-db-path: om_energy_summary
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2722
+  /om/operations/permits-board:
+    get:
+      tags: [registers]
+      operationId: getOmPermitsBoard
+      summary: Lease/permit obligations, PTW and windows board (0.15.999752)
+      x-db-path: om_permits_board
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2723
+  /om/operations/permits:
+    post:
+      tags: [registers]
+      operationId: saveOmPermitObligation
+      summary: Save lease/permit obligation (0.15.999752)
+      x-db-path: om_permits_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2724
+  /om/operations/permits/expiry-sweep:
+    post:
+      tags: [registers]
+      operationId: sweepOmPermitExpiry
+      summary: 90/60/30 expiry alerts through the one Outbox (0.15.999752)
+      x-db-path: om_permits_expiry_sweep
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2725
+  /om/operations/ptw:
+    post:
+      tags: [registers]
+      operationId: saveOmPtw
+      summary: Create or transition PTW/LOTO (0.15.999752)
+      x-db-path: om_ptw_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2726
+  /om/operations/windows:
+    post:
+      tags: [registers]
+      operationId: saveOmWindow
+      summary: Maintenance window / change freeze (0.15.999752)
+      x-db-path: om_windows_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2727
+  /om/readiness/assessments:
+    post:
+      tags: [registers]
+      operationId: recordOmReadinessAssessment
+      summary: Record a readiness assessment and open Hypercare on Go (0.15.999728)
+      description: 0.15.999728. Operational Readiness Go/Conditional Go/No-Go gate, Hypercare window and SLA clock P1-P4; Settings om.readiness governs, internal users only (external guests refused), FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_readiness_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2728
+  /om/readiness/hypercare/exit:
+    post:
+      tags: [registers]
+      operationId: exitOmHypercare
+      summary: Exit or extend a Hypercare window against exit criteria (0.15.999728)
+      x-db-path: om_hypercare_exit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2729
+  /om/sla/measurements:
+    post:
+      tags: [registers]
+      operationId: recordOmSlaMeasurement
+      summary: Record an SLA clock measurement P1-P4 (0.15.999728)
+      x-db-path: om_sla_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2730
+  /om/readiness/indicators:
+    get:
+      tags: [registers]
+      operationId: getOmReadinessIndicators
+      summary: Readiness and SLA indicators (0.15.999728)
+      description: 0.15.999728. Operational Readiness indicators by region and period; Settings om.readiness governs, internal users only, FORCE RLS doors, AI can_execute=false. Every ratio is NULL when N=0.
+      x-db-path: om_readiness_json
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

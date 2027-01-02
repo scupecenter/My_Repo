@@ -139,6 +139,8 @@
     "incidents": "الحوادث والأمن",
     "mail": "البريد",
     "knowledge_base": "قاعدة المعرفة",
-    "integration": "التكامل"
+    "integration": "التكامل",
+    "om_operations": "تشغيل التشغيل والصيانة",
+    "om_warehouse": "مستودع التشغيل والصيانة"
   }
 }

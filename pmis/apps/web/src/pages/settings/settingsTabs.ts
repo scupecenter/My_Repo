@@ -35,6 +35,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }, { key: 'cycle', adminOnly: true }, { key: 'methodology-agile', adminOnly: true }] },
     // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
   { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
+  // REL-11: O&M settings, nine sections over the om.* registry keys.
+  { key: 'om', sections: [{ key: 'master', adminOnly: true }, { key: 'operations-sla', adminOnly: true }, { key: 'handover-dlp', adminOnly: true }, { key: 'permits-ptw', adminOnly: true }, { key: 'windows', adminOnly: true }, { key: 'connectors', adminOnly: true }, { key: 'telemetry-energy', adminOnly: true }, { key: 'metrics-tco', adminOnly: true }, { key: 'workspace', adminOnly: true }] },
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
 ];

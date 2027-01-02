@@ -387,7 +387,17 @@
     "section_integration_identities": "Identities",
     "section_integration_ownership": "Ownership",
     "section_integration_mapping": "Mapping",
-    "section_screens_marketplace": "App Marketplace"
+    "section_screens_marketplace": "App Marketplace",
+    "tab_om": "O&M",
+    "section_om_master": "Master",
+    "section_om_operations-sla": "Operations and SLA",
+    "section_om_handover-dlp": "Handover and DLP",
+    "section_om_permits-ptw": "Permits and PTW",
+    "section_om_windows": "Windows",
+    "section_om_connectors": "Connectors",
+    "section_om_telemetry-energy": "Telemetry and energy",
+    "section_om_metrics-tco": "Metrics and TCO",
+    "section_om_workspace": "Workspace"
   },
   "settings.section_pmo_cycle": "PMO cycle",
   "settings.section_pmo_methodology-agile": "Methodology and Agile",

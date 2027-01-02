@@ -50,7 +50,7 @@ export const BASELINE = {
   disable: 2,
   discard: 1,
   dismiss: 1,
-  dispatch: 3,
+  dispatch: 4,
   dissolve: 1,
   download: 19,
   enable: 1,

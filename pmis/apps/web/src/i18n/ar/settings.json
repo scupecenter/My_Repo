@@ -387,7 +387,17 @@
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
     "section_integration_mapping": "التعيين",
-    "section_screens_marketplace": "سوق الإضافات"
+    "section_screens_marketplace": "سوق الإضافات",
+    "tab_om": "التشغيل والصيانة",
+    "section_om_master": "الرئيس",
+    "section_om_operations-sla": "التشغيل واتفاقية الخدمة",
+    "section_om_handover-dlp": "التسليم وفترة العيوب",
+    "section_om_permits-ptw": "التصاريح وتصريح العمل",
+    "section_om_windows": "النوافذ",
+    "section_om_connectors": "الموصلات",
+    "section_om_telemetry-energy": "القياس والطاقة",
+    "section_om_metrics-tco": "المؤشرات والتكلفة الكلية",
+    "section_om_workspace": "مساحة العمل"
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_pmo_methodology-agile": "المنهجية والأجايل",

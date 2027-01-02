@@ -1006,3 +1006,212 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2703
+  /warehouse/om/boms/{id}:
+    delete:
+      tags: [registers]
+      operationId: deleteOmBom
+      summary: Delete one BOM with its lines (audited door)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2731
+  /warehouse/om/dispatch-board:
+    get:
+      tags: [registers]
+      operationId: getOmDispatchBoard
+      summary: O&M PM/CM/EM dispatch board with SLA verdicts (0.15.999729)
+      description: Work orders declaring an O&M kind, with dispatch state and response/restore SLA breach flags. Needs the corrective work orders view.
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2732
+  /warehouse/om/work-orders/{id}/dispatch:
+    post:
+      tags: [registers]
+      operationId: dispatchOmWorkOrder
+      summary: Dispatch an O&M work order to a team (0.15.999729)
+      description: Assigns the dispatch team through the register update door (rights, audit and O&M gates apply).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2733
+  /warehouse/om/spare-parts:
+    get:
+      tags: [registers]
+      operationId: listOmSpareParts
+      summary: Spare parts inside Warehouse with min/max/reorder verdicts (0.15.999729)
+      description: Flagged warehouse items with stock, contract/site/serial/lot tags in use and the reorder verdict.
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2734
+  /warehouse/om/spare-parts/{item_id}:
+    put:
+      tags: [registers]
+      operationId: setOmSparePart
+      summary: Flag a warehouse item as a spare part and set min/max/reorder (0.15.999729)
+      description: Audited warehouse-items edit; min must not exceed max.
+      parameters:
+        - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [registers]
+      operationId: deleteOmSparePart
+      summary: Remove the spare-part policy from one warehouse item; the item stays (audited door)
+      parameters:
+        - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}, additionalProperties: false}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2735
+  /warehouse/om/work-orders/{entity_id}/materials/issue:
+    post:
+      tags: [registers]
+      operationId: issueOmWorkOrderMaterials
+      summary: Issue spare parts to a work order (0.15.999729)
+      description: Creates a warehouse delivery note for the work order site, lines tagged contract/site/qty/serial/lot/disposition; stock posts on Warehouse approval.
+      parameters:
+        - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2736
+  /warehouse/om/work-orders/{entity_id}/materials/return:
+    post:
+      tags: [registers]
+      operationId: returnOmWorkOrderMaterials
+      summary: Return spare parts from a work order (0.15.999729)
+      description: Creates a warehouse return note; a return above what the work order still holds is refused.
+      parameters:
+        - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2737
+  /warehouse/om/material-reconciliation:
+    get:
+      tags: [registers]
+      operationId: getOmMaterialReconciliation
+      summary: Material reconciliation per spare part (0.15.999729)
+      description: Contractual, received, issued, returned, installed, consumed, damaged, surplus and remaining, derived from posted movements. Read only.
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2738
+  /warehouse/om/boms:
+    get:
+      tags: [registers]
+      operationId: listOmBoms
+      summary: BOMs inside Warehouse with requirement cover (0.15.999729)
+      description: BOM headers and lines with the exploded requirement for the units query and stock cover.
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [registers]
+      operationId: saveOmBom
+      summary: Create or replace a BOM (0.15.999729)
+      description: Audited warehouse-items edit, version checked; one line per item, qty_per above zero, scrap 0 to 100.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2739
+  /warehouse/om/reorder-candidates:
+    get:
+      tags: [registers]
+      operationId: listOmReorderCandidates
+      summary: Spare parts needing reorder (0.15.999729)
+      description: Spare parts at or below min/reorder level with the suggested quantity (capped by max).
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

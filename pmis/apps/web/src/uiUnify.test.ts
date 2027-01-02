@@ -68,11 +68,14 @@ describe('UI/UX unification 140-149', () => {
     const all = d.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
     expect([...all].sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
     // Coding 2: the registers heading holds only its 4 category sub-headings, 48 registers folded, none on top.
+    // Coding 2: the registers heading holds only its 4 category sub-headings, 47 registers folded, none on top.
     const regs = d.headings.find((h) => h.id === 'registers')!.children;
     expect(regs.every((c) => typeof c !== 'string')).toBe(true);
     const folded = regs.flatMap((c) => (typeof c === 'string' ? [c] : c.children));
     expect(folded).toHaveLength(48);
     expect(new Set(folded).size).toBe(48);
+    expect(folded).toHaveLength(47);
+    expect(new Set(folded).size).toBe(47);
   });
 
   it('146: Arabic and English catalogues carry the same keys', () => {

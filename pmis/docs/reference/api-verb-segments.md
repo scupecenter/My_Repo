@@ -61,6 +61,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
 | `promote` | 1 | `POST /launch-scenarios/:code/promote` (workflow-transition action on this carrier resource, classified 2026-12-28) |
 | `reconcile` | 1 | `GET /assets/reconcile` (jobs/operations action on this carrier resource, classified 2026-12-28) |
+| `dispatch` | 4 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job), `POST /warehouse/om/work-orders/:id/dispatch` (O&M work-order dispatch, #4463) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
