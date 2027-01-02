@@ -28,6 +28,7 @@ import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat }
  * which kinds, which registers, which codes are left out, whether withdrawn items can be listed, the page size and the thumbnail sizes.
  * Nothing is deleted: a withdrawn or rejected item is hidden by default and listed only when the setting allows it.
  */
+const snagSourceBody = z.object({ snag_photos_from: z.enum(['row', 'slots']), reason: z.string().trim().min(3).max(1000) }).strict();
 const putBody = z.object({
   enabled: z.boolean(), snag_photos: z.boolean(), include_site_documents: z.boolean(), image_only: z.boolean(), show_withdrawn: z.boolean(),
   document_kinds: z.array(z.string()).max(5), register_keys: z.array(z.string()).max(60), exclude_doc_codes: z.array(z.string()).max(100),
@@ -84,6 +85,18 @@ export class MediaService {
 
   getSettings(): Promise<MediaSettingsDto> {
     return this.state(Prisma.sql`SELECT media_gallery_state() AS r`);
+  }
+
+  /** GET /media/settings/snag-source (U-22, 4481): the read switch of the snag photo files in the gallery, row of 0046 or document slots. */
+  async snagSourceRead(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'admin.settings');
+    return (await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT u22_media_gallery_read_json() AS r`))[0]!.r;
+  }
+
+  /** PUT /media/settings/snag-source (U-22, 4481): settings admin, a reason, If-Match; audited in the database. */
+  async saveSnagSource(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(snagSourceBody, raw);
+    return (await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT admin_set_u22_media_gallery_read(${b.snag_photos_from}::text, ${b.reason}::text, ${parseIfMatch(ifMatch)}::int) AS r`))[0]!.r;
   }
 
   async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<MediaSettingsDto> {
@@ -154,10 +167,13 @@ export class MediaService {
     const noSnagFilter = docCode !== undefined || registerKey !== undefined;
     if (cfg.snag_photos && source !== 'documents' && !noSnagFilter && (only === undefined || only.kind === 'snag_photo')) {
       const quality = await this.access.regions('quality', 'view');
+      // U-22 (4481): when the u22.media_gallery switch is 'slots' the file facts come from the slot file (the file id IS the photo id)
+      const fromSlots = ((await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT u22_media_gallery_snag_from() AS s`))[0]?.s ?? 'row') === 'slots';
+      const files = fromSlots ? Prisma.sql`mf.` : Prisma.sql`p.`;
       const c: Prisma.Sql[] = [Prisma.sql`true`];
       if (regions !== null) c.push(Prisma.sql`sg.region_id = ANY(${regions}::int[])`);
       if (quality !== null) c.push(Prisma.sql`sg.region_id = ANY(${quality}::int[])`);
-      if (cfg.image_only) c.push(Prisma.sql`p.mime_type LIKE 'image/%'`);
+      if (cfg.image_only) c.push(Prisma.sql`${files}mime_type LIKE 'image/%'`);
       c.push(status === 'withdrawn' ? Prisma.sql`(p.withdrawn_at IS NOT NULL OR p.rejected_at IS NOT NULL)`
         : status === 'pending_evidence' ? Prisma.sql`(p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.evidence_status = 'pending_evidence')`
         : Prisma.sql`(p.withdrawn_at IS NULL AND p.rejected_at IS NULL)`);
@@ -172,10 +188,11 @@ export class MediaService {
       if (only) c.push(Prisma.sql`p.id = ANY(${only.ids ?? [only.id ?? '']}::uuid[])`);
       out.push(Prisma.sql`
         SELECT 'snag_photo'::text AS kind, p.id::text AS id, p.uploaded_at, sg.site_id::text AS site_id, sg.region_id, si.site_code AS site_code, si.name AS site_name,
-          st.code AS type_code, st.name_en AS type_name_en, st.name_ar AS type_name_ar, 'photo'::text AS doc_kind, p.mime_type, NULL::text AS name, p.size_bytes, p.uploaded_by::text AS uploaded_by,
+          st.code AS type_code, st.name_en AS type_name_en, st.name_ar AS type_name_ar, 'photo'::text AS doc_kind, ${files}mime_type, NULL::text AS name, ${files}size_bytes, p.uploaded_by::text AS uploaded_by,
           CASE WHEN p.withdrawn_at IS NOT NULL THEN 'withdrawn' WHEN p.rejected_at IS NOT NULL THEN 'rejected' WHEN p.evidence_status = 'pending_evidence' THEN 'pending_evidence' ELSE 'current' END AS state,
-          NULL::int AS version, sg.status::text AS status, NULL::text AS register_key, NULL::text AS record_id, sg.task_id::text AS task_id, sg.id::text AS snag_id, p.shot_type, p.storage_key ${GEO_COLS}
+          NULL::int AS version, sg.status::text AS status, NULL::text AS register_key, NULL::text AS record_id, sg.task_id::text AS task_id, sg.id::text AS snag_id, p.shot_type, ${files}storage_key ${GEO_COLS}
         FROM snag_photos p JOIN snags sg ON sg.id = p.snag_id JOIN sites si ON si.id = sg.site_id JOIN snag_types st ON st.id = sg.snag_type_id LEFT JOIN media_geo g ON g.snag_photo_id = p.id
+          ${fromSlots ? Prisma.sql`JOIN document_files mf ON mf.id = p.id` : Prisma.empty}
         WHERE ${Prisma.join(c, ' AND ')}`);
     }
     return out;

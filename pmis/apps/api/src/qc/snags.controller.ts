@@ -49,6 +49,27 @@ export class SnagsController {
     return this.tag(res, await this.snags.saveSeverities(auth, ifMatch, body));
   }
 
+  // Q229 / Q232 / Q195 (contract 0.12.4): the documents and QC settings
+  @Get('settings/documents-qc')
+  async settings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.snags.settings(auth));
+  }
+
+  @Put('settings/documents-qc')
+  async saveSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.snags.saveSettings(auth, ifMatch, body));
+
+  // U-22 (4480): the read switch of the snag photo files (row of 0046 or document slots)
+  @Get('settings/snag-photos-storage')
+  async storageRead(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.snags.storageRead(auth);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+
+  @Put('settings/snag-photos-storage')
+  async saveStorageRead(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.snags.saveStorageRead(auth, ifMatch, body);
+
   @Get('sites/:id/snags')
   list(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.snags.listSite(auth, id, q);

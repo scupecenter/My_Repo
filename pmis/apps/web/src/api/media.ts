@@ -28,6 +28,17 @@ export type MediaGeoSettings = S['MediaGeoSettings'];
 type MediaGeoSettingsInput = S['MediaGeoSettingsInput'];
 type MediaGeoStatus = S['MediaGeoStatus'];
 export type MediaSite = { id: string; code?: string | null; name?: string | null; region_id?: number | null; latitude?: number | null; longitude?: number | null };
+export type MediaSnagSource = S['MediaSnagSource'];
+export type MediaSnagSourceInput = S['MediaSnagSourceInput'];
+/** U-22 step 5 (migration 4481, contract 0.15.4481): where the gallery reads the snag photo file facts from. */
+export const useMediaSnagSource = () => useQuery({ queryKey: ['media-snag-source'], queryFn: () => api.get<MediaSnagSource>('/media/settings/snag-source') });
+export const useSetMediaSnagSource = () => {
+  const qc = useQueryClient();
+  return useMutation<MediaSnagSource, ApiError, { version: number } & MediaSnagSourceInput>({
+    mutationFn: ({ version, ...body }) => api.put('/media/settings/snag-source', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['media-snag-source'] }); void qc.invalidateQueries({ queryKey: ['media-items'] }); },
+  });
+};
 export const useMediaGeoSettings = () => useQuery({ queryKey: ['media-geo-settings'], queryFn: () => api.get<MediaGeoSettings>('/media/geo/settings') });
 export const useSetMediaGeoSettings = () => {
   const qc = useQueryClient();
