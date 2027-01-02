@@ -18,12 +18,6 @@ import { FieldErr } from './Calendar';
  */
 export function DashNumberFormatSettings() {
   return (
-    <DashSwitchSettings
-      prefix="dnf"
-      section="dash_number_format"
-      seed={DASH_NUMBER_FORMAT_SEED}
-      fields={[{ key: 'grouping', testidSuffix: 'grouping' }, { key: 'arabic_digits', testidSuffix: 'arabic-digits' }]}
-    />
     <section className="card space-y-3 p-4" data-testid="page-dnf">
       <div><h2 className="font-bold">{t('dnf.title')}</h2><p className="text-sm text-mute">{t('dnf.note')}</p></div>
       <SwitchRow label={t('dnf.grouping')} checked={v.grouping} disabled={!can} testid="dnf-grouping" def={DASH_NUMBER_FORMAT_SEED.grouping} onChange={(on) => setF({ ...v, grouping: on })} />

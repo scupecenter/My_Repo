@@ -18,12 +18,6 @@ import { FieldErr } from './Calendar';
  */
 export function DashEmptyStateSettings() {
   return (
-    <DashSwitchSettings
-      prefix="des"
-      section="dash_empty_state"
-      seed={DASH_EMPTY_STATE_SEED}
-      fields={[{ key: 'na_label', testidSuffix: 'na-label' }, { key: 'empty_actions', testidSuffix: 'empty-actions' }]}
-    />
     <section className="card space-y-3 p-4" data-testid="page-des">
       <div><h2 className="font-bold">{t('des.title')}</h2><p className="text-sm text-mute">{t('des.note')}</p></div>
       <SwitchRow label={t('des.na_label')} checked={v.na_label} disabled={!can} testid="des-na-label" def={DASH_EMPTY_STATE_SEED.na_label} onChange={(on) => setF({ ...v, na_label: on })} />

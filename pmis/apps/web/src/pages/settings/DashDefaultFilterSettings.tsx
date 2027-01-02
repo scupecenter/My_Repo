@@ -18,12 +18,6 @@ import { FieldErr } from './Calendar';
  */
 export function DashDefaultFilterSettings() {
   return (
-    <DashSwitchSettings
-      prefix="ddf"
-      section="dash_default_filter"
-      seed={DASH_DEFAULT_FILTER_SEED}
-      fields={[{ key: 'enabled', testidSuffix: 'enabled' }, { key: 'banner', testidSuffix: 'banner' }]}
-    />
     <section className="card space-y-3 p-4" data-testid="page-ddf">
       <div><h2 className="font-bold">{t('ddf.title')}</h2><p className="text-sm text-mute">{t('ddf.note')}</p></div>
       <SwitchRow label={t('ddf.enabled')} checked={v.enabled} disabled={!can} testid="ddf-enabled" def={DASH_DEFAULT_FILTER_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />

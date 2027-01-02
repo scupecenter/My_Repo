@@ -228,14 +228,10 @@ import { SettingsSaveBar, SettingsUnsavedBanner } from './SettingsSaveBar';
 import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
-import { Star } from 'lucide-react';
 
 export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
 import { SettingsUnsavedBanner } from './SettingsSaveBar';
-import { createRecorder } from '@/lib/controlChanges';
-import { useDirtyKey } from '@/lib/unsavedGuard';
-import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
 import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
