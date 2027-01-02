@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import { siteIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { MyLabels } from './MyLabels';
 import { Site } from './Site';
 
@@ -12,6 +12,21 @@ import { Site } from './Site';
 const code = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
 describe('personal labels', () => {
+  it('ticking and unticking a label says so with an Undo that reverses it', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    const id = siteIdOf(0);
+    await api.post('/labels', { body: { name: 'Later', colour: 'blue' } });
+    renderApp(<Routes><Route path="/sites/:siteId" element={<Site />} /></Routes>, { route: `/sites/${id}` });
+    await u.click(await screen.findByTestId('labels-open'));
+    await u.click(await screen.findByTestId('label-tick-Later'));
+    await waitFor(() => expect(screen.getByTestId('label-tick-Later')).toBeChecked());
+    await u.click(await screen.findByTestId('toast-action'));
+    await waitFor(() => expect(screen.getByTestId('label-tick-Later')).not.toBeChecked());
+    const links = await api.get<{ items: { ref_id: string; label_ids: string[] }[] }>('/labels/links', { query: { kind: 'site' } });
+    expect(links.items.find((x) => x.ref_id === id)?.label_ids ?? []).toEqual([]);
+  });
+
   it('make one on a site, see it on the site and in My labels; hide it; names are unique; another person sees none of it', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -39,7 +54,7 @@ describe('personal labels', () => {
     renderApp(<MyLabels />, { route: '/my-labels' });
     expect(await screen.findByTestId('labels-group-Alpha')).toBeInTheDocument();
     expect(screen.getByTestId('labels-group-Beta')).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('labels-filter'), a.id);
+    await pickSelect(u, screen.getByTestId('labels-filter'), a.id);
     await waitFor(() => expect(screen.queryByTestId('labels-group-Beta')).toBeNull());
     await api.post(`/labels/${a.id}/archive`);
   });

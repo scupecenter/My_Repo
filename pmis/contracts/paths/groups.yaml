@@ -1,0 +1,191 @@
+# arc20-order: 595
+  /groups:
+    get:
+      tags: [groups]
+      operationId: listGroups
+      summary: Groups with member counts and matrix usage
+      description: Groups with member counts and matrix usage
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Groups.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/Group' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [groups]
+      operationId: createGroup
+      summary: Create a group
+      description: |
+        0.15.60. `groups.create` for all regions; `member_ids` also need `groups.edit` for all regions and go through `idm_group_add_member` (the same ceilings
+        as adding members): the caller is never a member of a group they create (403 `self_beneficiary`), a pending or unknown member is 422 with
+        `errors[].path` `/member_ids/<index>`. The create is atomic. A name equal to another group's name ignoring case is 409 `duplicate` (Q622). A group made
+        here is never the System Admins group. Audited (`group_created`, and `group_member_added` per member).
+      x-step-up: true
+      x-db-path: idm_group_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, reason]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                description: { type: string, maxLength: 500 }
+                member_ids: { type: array, items: { type: string, format: uuid }, maxItems: 500 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 596
+  /groups/{group_id}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [groups]
+      operationId: getGroup
+      summary: One group with members
+      description: One group with members
+      responses:
+        '200':
+          description: Group.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [groups]
+      operationId: updateGroup
+      summary: Rename, describe or deactivate a group
+      description: Deactivating the System Admins group is refused with 409 `last_admin`. Served since item 251 through the existing idm_group_save door.
+      x-step-up: true
+      x-db-path: idm_group_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              minProperties: 2
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                description: { type: [string, 'null'], maxLength: 500 }
+                is_active: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 597
+  /groups/{group_id}/members:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [groups]
+      operationId: addGroupMembers
+      summary: Add members
+      description: Only a System Admin acting without delegation may change the System Admins group. Pending users are refused. When the group is the target of an active delegation (0.2.5), the caller cannot add themselves (403 `self_beneficiary`) unless they are a System Admin acting without delegation, so group membership cannot be used to grant oneself delegated rights.
+      x-step-up: true
+      x-db-path: idm_group_add_member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids, reason]
+              properties:
+                user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Per-user result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 598
+  /groups/{group_id}/members/{user_id}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - $ref: '#/components/parameters/UserId'
+    delete:
+      tags: [groups]
+      operationId: removeGroupMember
+      summary: Remove a member
+      description: Refused with 409 `last_admin` when it would leave the System Admins group without an active member. Claimed tasks of the member under this group return to the group.
+      x-step-up: true
+      x-db-path: idm_group_remove_member
+      parameters:
+        - name: reason
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: 'Removed.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    patch:
+      tags: [groups]
+      operationId: setGroupMemberEnd
+      summary: Set or clear the end date of a membership
+      description: The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+      x-step-up: true
+      x-db-path: idm_group_set_member_end
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ends_on, reason]
+              properties:
+                ends_on: { type: [string, 'null'], format: date }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: 'Saved.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ------------------------------------------------------------------ delegations
