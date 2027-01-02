@@ -187,10 +187,39 @@ const npHandlers = [
     return HttpResponse.json(escState);
   }),
 ];
+/** FT-17 (contract 0.15.4252): the mock calendar sync of the signed-in person. No provider is called; Google is "set up", Outlook answers not configured, like a server without that client. */
+const CAL_CONNS: { id: string; provider: 'google' | 'outlook'; calendar_id: string; display_name: string; enabled: boolean; last_sync_at: string | null; last_error: string | null; created_at: string }[] = [];
+const calList = () => ({ items: CAL_CONNS });
+const calSyncHandlers = [
+  http.get(`${B}/me/calendar-sync`, () => { const g = guard(); if (g) return g; return HttpResponse.json(calList()); }),
+  http.post(`${B}/me/calendar-sync/auth/:provider`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const p = String(params.provider);
+    if (p !== 'google' && p !== 'outlook') return problem(422, 'validation_failed', 'google or outlook.');
+    if (p === 'outlook') return problem(409, 'calendar_not_configured', 'Calendar sync for outlook is not configured on this server.');
+    if (!CAL_CONNS.some((c) => c.provider === p)) CAL_CONNS.push({ id: `5c000000-0000-4000-8000-00000000000${CAL_CONNS.length + 1}`, provider: p, calendar_id: 'primary', display_name: 'primary', enabled: true, last_sync_at: null, last_error: null, created_at: new Date().toISOString() });
+    return HttpResponse.json({ url: 'about:blank', provider: p });
+  }),
+  http.post(`${B}/me/calendar-sync/:id/sync`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const c = CAL_CONNS.find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'The connection does not exist.');
+    c.last_sync_at = new Date().toISOString();
+    return HttpResponse.json({ pushed: 0, pulled: 0, conflicts: 0, error: null });
+  }),
+  http.delete(`${B}/me/calendar-sync/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = CAL_CONNS.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'The connection does not exist.');
+    CAL_CONNS.splice(i, 1);
+    return HttpResponse.json(calList());
+  }),
+];
 /** D4: the mock feed of the signed-in person (one link at a time, like the real one). */
 const FEED: { token: string | null; at: string; n: number } = { token: null, at: '', n: 0 };
 export const profileHandlers = [
   ...npHandlers,
+  ...calSyncHandlers,
   http.get(`${B}/me/sessions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MY_SESSIONS }); }),
   http.post(`${B}/me/sessions/revoke-others`, () => { const g = guard(); if (g) return g; const n = MY_SESSIONS.filter((s) => !s.is_current).length; MY_SESSIONS = MY_SESSIONS.filter((s) => s.is_current); return HttpResponse.json({ revoked_count: n }); }),
   http.post(`${B}/me/sessions/:id/revoke`, ({ params }) => { const g = guard(); if (g) return g; MY_SESSIONS = MY_SESSIONS.filter((s) => s.session_id !== params.id || s.is_current); return HttpResponse.json({ revoked_count: 1 }); }),

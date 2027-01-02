@@ -156,6 +156,7 @@ REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules,
 
 REVOKE ALL ON calendar_connections, calendar_task_links FROM sham_app, pmis_app;  -- 4252: calendar OAuth tokens/links only through calendar_* definer functions
 REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
+REVOKE ALL ON calendar_oauth_states FROM sham_app, pmis_app;  -- 9162: calendar OAuth states (hashes) only through calendar_oauth_state_start / calendar_oauth_state_take (owner pmis_definer)
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named

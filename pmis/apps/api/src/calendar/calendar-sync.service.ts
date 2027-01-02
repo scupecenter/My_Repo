@@ -1,7 +1,11 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import type { Request, Response } from 'express';
+import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
+import { parseCookie } from '../auth/session.service';
 import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
@@ -13,10 +17,24 @@ import { WorkflowService } from '../workflow/workflow.service';
 import {
   GoogleCalendarClient, OutlookCalendarClient, planPull, planPush, signState, verifyState,
   type ProviderClient, type SyncLink, type SyncTask,
+  GoogleCalendarClient, OAUTH_SECRET_RE, OAUTH_STATE_MINUTES, OutlookCalendarClient, newOAuthSecrets, planPull, planPush, sha256Hex,
+  type ExternalEvent, type ProviderClient, type SyncLink, type SyncTask,
 } from './calendar-providers';
 
 const EVERY_MS = 60 * 60 * 1000;
 type Provider = 'google' | 'outlook';
+/** The binding cookie of a connect flow. Lax, not Strict: the provider sends the browser back to the callback from another site. */
+export const CAL_STATE_COOKIE = 'sham_calstate';
+const CAL_STATE_COOKIE_PATH = '/api/v1/me/calendar-sync';
+const PROVIDERS = ['google', 'outlook'] as const;
+type Provider = (typeof PROVIDERS)[number];
+
+const saveSchema = z.object({
+  provider: z.enum(PROVIDERS),
+  calendar_id: z.string().trim().min(1).max(200),
+  display_name: z.string().trim().max(200).optional(),
+  enabled: z.boolean().optional(),
+}).strict();
 
 interface ConnectionTokens {
   id: string; user_id: string; provider: Provider; calendar_id: string;
@@ -77,27 +95,57 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     return r[0]!.j;
   }
 
-  /** POST /me/calendar-sync/auth/:provider: the provider authorization URL the browser is sent to. */
-  async startAuth(auth: AuthContext, provider: string): Promise<{ url: string; provider: Provider }> {
+  /** The binding value the browser sent back, when it has the right shape. */
+  bindingFrom(req: Request): string | undefined {
+    const v = parseCookie(req.headers.cookie, CAL_STATE_COOKIE);
+    return v && OAUTH_SECRET_RE.test(v) ? v : undefined;
+  }
+
+  private cookieOpts(): { httpOnly: boolean; secure: boolean; sameSite: 'lax'; path: string } {
+    return { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'lax', path: CAL_STATE_COOKIE_PATH };
+  }
+
+  clearBinding(res: Response): void {
+    res.clearCookie(CAL_STATE_COOKIE, this.cookieOpts());
+  }
+
+  /**
+   * POST /me/calendar-sync/auth/:provider: the provider authorization URL the browser is sent to. The state is random and stored hashed
+   * (single use, 10 minutes); a second random value goes into an HttpOnly cookie of this browser and must come back with the callback.
+   */
+  async startAuth(auth: AuthContext, provider: string, res: Response): Promise<{ url: string; provider: Provider }> {
+    void auth;
     if (provider !== 'google' && provider !== 'outlook') throw problems.validation([{ path: '/provider', code: 'invalid', message: 'google or outlook.' }]);
     this.oauthCfg(provider);
-    const state = signState(this.config.contextKey, auth.user.id, provider, randomBytes(12).toString('hex'));
+    const s = newOAuthSecrets();
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_oauth_state_start(${s.stateHash}::text, ${s.bindingHash}::text, ${provider}::text)`);
+    res.cookie(CAL_STATE_COOKIE, s.binding, { ...this.cookieOpts(), maxAge: OAUTH_STATE_MINUTES * 60 * 1000 });
     const client = this.client(provider, provider === 'google' ? 'primary' : 'default');
     const url = provider === 'google'
-      ? (client as GoogleCalendarClient).authUrl(state)
-      : (client as OutlookCalendarClient).authUrl(state);
+      ? (client as GoogleCalendarClient).authUrl(s.state)
+      : (client as OutlookCalendarClient).authUrl(s.state);
     return { url, provider };
   }
 
   /**
-   * GET /me/calendar-sync/callback (public: the provider redirects here; the HMAC state carries the user). Exchanges the code for tokens
-   * and stores the connection (enabled). The tokens are stored encrypted and never leave the server.
+   * GET /me/calendar-sync/callback (public: the provider redirects here). The state is taken once from the database (unknown, used, expired and
+   * wrong-browser all answer 401 alike) and it names the person; the code is exchanged only after that. The tokens are stored encrypted and
+   * never leave the server.
    */
-  async callback(code: string | undefined, state: string | undefined): Promise<{ provider: Provider; calendar_id: string; enabled: boolean }> {
-    if (!code || !state) throw problems.validation([{ path: '/code', code: 'required', message: 'The provider did not return a code.' }]);
-    const verified = verifyState(this.config.contextKey, state);
-    if (!verified) throw new ProblemException(401, 'unauthorized', { detail: 'The OAuth state is not valid.' });
-    const { userId, provider } = verified;
+  async callback(code: unknown, state: unknown, binding: string | undefined): Promise<{ provider: Provider; calendar_id: string; enabled: boolean }> {
+    if (typeof code !== 'string' || code === '' || typeof state !== 'string' || state === '') throw problems.validation([{ path: '/code', code: 'required', message: 'The provider did not return a code.' }]);
+    const invalid = new ProblemException(401, 'unauthorized', { detail: 'The OAuth state is not valid.' });
+    if (!OAUTH_SECRET_RE.test(state)) throw invalid;
+    const stateHash = sha256Hex(state);
+    const bindingHash = binding ? sha256Hex(binding) : null;
+    const taken = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('calendar_sync'));
+      const r = await tx.$queryRaw<{ j: { user_id: string; provider: Provider } | null }[]>(Prisma.sql`SELECT calendar_oauth_state_take(${stateHash}::text, ${bindingHash}::text) AS j`);
+      return r[0]?.j ?? null;
+    }, { maxWait: 10_000, timeout: 30_000 });
+    if (!taken) throw invalid;
+    const userId = taken.user_id;
+    const provider = taken.provider;
     const calendarId = provider === 'google' ? 'primary' : 'default';
     const tokens = await this.client(provider, calendarId).exchangeCode(code);
     const expiresAt = new Date(Date.now() + tokens.expiresIn * 1000).toISOString();
@@ -213,6 +261,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   private async mark(id: string, syncToken: string | null, error: string | null): Promise<void> {
     await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   private async loadTasks(userId: string): Promise<SyncTask[]> {
@@ -289,7 +338,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       for (const l of push.delete) {
         try {
           await client.deleteEvent(access, l.external_event_id);
-          await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_link_delete(${conn.id}::uuid, ${l.task_id}::uuid)`);
+          await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_link_delete(${conn.id}::uuid, ${l.task_id}::uuid)`);
           out.pushed++;
         } catch (e) {
           errors.push(`push delete ${l.task_id}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
