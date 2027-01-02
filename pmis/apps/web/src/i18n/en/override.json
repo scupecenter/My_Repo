@@ -1,0 +1,10 @@
+{
+  "override": {
+    "badge": "Admin override",
+    "historical_title": "Accepted without its mandatory documents under the historical load. The flag clears by itself when the documents are uploaded.",
+    "historical_note": "This task was accepted without its mandatory documents ({{docs}}) under the historical load (cutoff date {{cutoff}}). The flag clears when the documents are uploaded.",
+    "bypass_title": "Approved while the workflow locks of its site were off, before {{why}}. Treated as an admin override in the KPIs.",
+    "direct_title": "Approved directly by the historical load of the Master, with no L2 step (admin override). Treated as an override in the SLA figures; counted in progress.",
+    "admin_title": "Set by a System Admin (reversible). Left out of the SLA KPIs while overrides are excluded."
+  }
+}

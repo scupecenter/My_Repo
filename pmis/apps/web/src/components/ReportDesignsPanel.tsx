@@ -7,7 +7,7 @@ import { Tip } from './Tip';
 export type DesignOptions = NonNullable<ReportDesign['options']>;
 
 /**
- * Saved designs of a report (R3): the display, period, grouping, calculated columns and colour rules under a name, private or shared with everyone read only. A design
+ * Saved designs of a report: the display, period, grouping and join under a name, private or shared with everyone read only. A design
  * holds options, never figures: opening one fills the page in and the run reads under the reader's own access. Only the owner updates or removes a design.
  */
 export function ReportDesignsPanel({ reportKey, current, onOpen }: { reportKey: string; current: () => DesignOptions; onOpen: (o: DesignOptions) => void }) {

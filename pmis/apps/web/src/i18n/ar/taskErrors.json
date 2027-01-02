@@ -1,0 +1,15 @@
+{
+  "taskErrors": {
+    "open_snags": "لا يمكن اعتماد المهمة وما زالت هناك ملاحظات (Snags) مفتوحة. أغلقها أولًا.",
+    "mandatory_fields_missing": "عبّئ الحقول الإلزامية أولًا.",
+    "mandatory_fields_missing_list": "عبّئ الحقول الإلزامية أولًا: {{list}}.",
+    "mandatory_slots_missing": "ارفع المستندات الإلزامية أولًا.",
+    "mandatory_slots_missing_list": "ارفع المستندات الإلزامية أولًا: {{list}}.",
+    "note_required": "اكتب ملاحظة تشرح سبب الرفض.",
+    "already_claimed": "استلم مستلم آخر هذا المستوى بالفعل.",
+    "already_claimed_by": "{{name}} استلم هذا المستوى بالفعل.",
+    "not_eligible_holder": "أنت لا تملك هذا المستوى من المهمة، فلا يمكنك التصرف فيها.",
+    "invalid_transition": "هذا لا يناسب حالة المهمة أو مستواها الحالي. أعد التحميل وتحقق.",
+    "duplicate": "ذُكرت المهمة مرتين."
+  }
+}

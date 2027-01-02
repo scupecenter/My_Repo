@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf } from '../src/common/totp';
 import { Api, adminApi, delegate, loggedIn, makeAdmin, makeUser, NEW_PASSWORD, startApp, superDb, TestUser } from './helpers';
 
 // The self-service "My profile" page (contract 0.9.2, migration 0044, ADR 0014 amendment 2).

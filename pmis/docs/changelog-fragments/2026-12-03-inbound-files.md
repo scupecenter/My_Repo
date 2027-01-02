@@ -1,0 +1,1 @@
+- Inbound integrations: the sending system can send the accepted request's files in a second signed request, and they are held and do not enter the document library; then the System Admin attaches them to a document slot in the register through the usual upload with their own permissions (or excludes them). Undecided files are deleted after 30 days.
