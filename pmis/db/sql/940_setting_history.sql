@@ -1,4 +1,4 @@
--- 0940: History of every setting with a restore through the normal save (SL-4). Mirror: apps/api/prisma/migrations/0940_setting_history/migration.sql (kept byte-identical).
+-- 0940: History of every setting with a restore through the normal save (SL-4). Mirror: apps/api/prisma/migrations/202701021252_setting_history/migration.sql (kept byte-identical).
 --
 -- Additive. No new table: the history is the audit rows the saves of the settings already write (entity_type 'setting'). Reading needs the Settings screen (admin.settings view),
 -- the same right as the screens. A restore is not written here: the screen sends the old value through the setting's own save (reason, step-up, If-Match, its own audit row), so

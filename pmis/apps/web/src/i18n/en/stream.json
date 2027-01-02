@@ -1,0 +1,9 @@
+{
+  "stream": {
+    "DESIGN_ACQ": "Design & Acquisition",
+    "CW": "Civil Works",
+    "TE": "Installation (TE)",
+    "CLOSURE": "Handover & Closure",
+    "DISMANTLE": "Dismantle"
+  }
+}

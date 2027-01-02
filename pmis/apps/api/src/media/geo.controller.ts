@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { GeoService, GeoSettings, GeoStatus } from './geo.service';
+import { GeoService, GeoSettings, GeoStatus } from '../documents/geo.service';
 
 /** Contract `media` (0.15.539, migration 0477): the geotag settings of the Media gallery and the scan of older images. */
 @Controller('media/geo')

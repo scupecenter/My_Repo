@@ -1,0 +1,208 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type ApiError } from "./client";
+import type { components } from "./schema";
+
+type S = components["schemas"];
+
+/** PMO bundle J-5 (migrations 9960-9965): the sales-readiness surface (installer, license, setup wizard, backup/restore, audit export, support/SLA). */
+type SalesReadinessStatus = S["SalesReadinessStatus"];
+type SalesReadinessInstallerRun = S["SalesReadinessInstallerRun"];
+type SalesReadinessLicense = S["SalesReadinessLicense"];
+type SalesReadinessSetup = S["SalesReadinessSetup"];
+type SalesReadinessBackups = S["SalesReadinessBackups"];
+type SalesReadinessBackup = S["SalesReadinessBackup"];
+type SalesReadinessRestore = S["SalesReadinessRestore"];
+type SalesReadinessAuditExports = S["SalesReadinessAuditExports"];
+export type SalesReadinessAuditExportResult = S["SalesReadinessAuditExportResult"];
+type SalesReadinessSla = S["SalesReadinessSla"];
+type SalesReadinessSlaPolicy = S["SalesReadinessSlaPolicy"];
+type SalesReadinessCase = S["SalesReadinessCase"];
+type SalesReadinessRecordRunInput = S["SalesReadinessRecordRunInput"];
+type SalesReadinessActivateLicenseInput = S["SalesReadinessActivateLicenseInput"];
+type SalesReadinessSetupStepInput = S["SalesReadinessSetupStepInput"];
+type SalesReadinessRecordBackupInput = S["SalesReadinessRecordBackupInput"];
+type SalesReadinessRecordDrillInput = S["SalesReadinessRecordDrillInput"];
+type SalesReadinessAuditExportInput = S["SalesReadinessAuditExportInput"];
+type SalesReadinessSaveSlaInput = S["SalesReadinessSaveSlaInput"];
+type SalesReadinessOpenCaseInput = S["SalesReadinessOpenCaseInput"];
+type SalesReadinessSetCaseStatusInput = S["SalesReadinessSetCaseStatusInput"];
+type SalesReadinessReasonInput = S["SalesReadinessReasonInput"];
+
+const KEY = "salesReadiness";
+
+/** Reload every sales-readiness query through the query client (pages never fetch directly). */
+export function useSalesReadinessReload() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: [KEY] });
+}
+
+export const useSalesReadinessStatus = () =>
+  useQuery({ queryKey: [KEY, "status"], queryFn: () => api.get<SalesReadinessStatus>("/sales-readiness/status") });
+
+export const useSalesInstallerRuns = () =>
+  useQuery({ queryKey: [KEY, "runs"], queryFn: () => api.get<SalesReadinessInstallerRun[]>("/sales-readiness/installation/runs") });
+
+export const useSalesBackups = () =>
+  useQuery({ queryKey: [KEY, "backups"], queryFn: () => api.get<SalesReadinessBackups>("/sales-readiness/backups") });
+
+export const useSalesAuditExports = () =>
+  useQuery({ queryKey: [KEY, "audit"], queryFn: () => api.get<SalesReadinessAuditExports>("/sales-readiness/audit/exports") });
+
+export const useSalesSla = () =>
+  useQuery({ queryKey: [KEY, "sla"], queryFn: () => api.get<SalesReadinessSla>("/sales-readiness/support/sla") });
+
+export const useSalesCases = () =>
+  useQuery({ queryKey: [KEY, "cases"], queryFn: () => api.get<SalesReadinessCase[]>("/sales-readiness/support/cases") });
+
+function useSalesMutation<T, V>(fn: (v: V) => Promise<T>, keys: string[][] = []) {
+  const qc = useQueryClient();
+  return useMutation<T, ApiError, V>({
+    mutationFn: fn,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: [KEY] });
+      for (const k of keys) void qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+export function useRecordSalesRun() {
+  return useSalesMutation<SalesReadinessInstallerRun, SalesReadinessRecordRunInput>((body) =>
+    api.post("/sales-readiness/installation/runs", { body }),
+  );
+}
+
+export function useActivateSalesLicense() {
+  return useSalesMutation<SalesReadinessLicense, SalesReadinessActivateLicenseInput>((body) =>
+    api.post("/sales-readiness/license/activate", { body }),
+  );
+}
+
+export function useRevokeSalesLicense() {
+  return useSalesMutation<SalesReadinessLicense, SalesReadinessReasonInput>((body) =>
+    api.post("/sales-readiness/license/revoke", { body }),
+  );
+}
+
+export function useRecordSalesSetupStep() {
+  return useSalesMutation<SalesReadinessSetup, SalesReadinessSetupStepInput>((body) =>
+    api.post("/sales-readiness/setup/step", { body }),
+  );
+}
+
+export function useCompleteSalesSetup() {
+  return useSalesMutation<SalesReadinessSetup, SalesReadinessReasonInput>((body) =>
+    api.post("/sales-readiness/setup/complete", { body }),
+  );
+}
+
+export function useRecordSalesBackup() {
+  return useSalesMutation<SalesReadinessBackup, SalesReadinessRecordBackupInput>((body) =>
+    api.post("/sales-readiness/backups/record", { body }),
+  );
+}
+
+export function useRecordSalesBackupDrill(backupId: string) {
+  return useSalesMutation<SalesReadinessRestore, SalesReadinessRecordDrillInput>((body) =>
+    api.post(`/sales-readiness/backups/${backupId}/drill`, { body }),
+  );
+}
+
+export function useRequestSalesBackupRestore(backupId: string) {
+  return useSalesMutation<SalesReadinessRestore, SalesReadinessReasonInput>((body) =>
+    api.post(`/sales-readiness/backups/${backupId}/restore-request`, { body }),
+  );
+}
+
+export function useExportSalesAudit() {
+  return useSalesMutation<SalesReadinessAuditExportResult, SalesReadinessAuditExportInput>((body) =>
+    api.post("/sales-readiness/audit/export", { body }),
+  );
+}
+
+export function useVerifySalesAuditExport(exportId: string) {
+  return useSalesMutation<{ matches: boolean }, SalesReadinessReasonInput>((body) =>
+    api.post(`/sales-readiness/audit/exports/${exportId}/verify`, { body }),
+  );
+}
+
+export function useSealSalesAudit() {
+  return useSalesMutation<unknown, SalesReadinessReasonInput>((body) =>
+    api.post("/sales-readiness/audit/seal", { body }),
+  );
+}
+
+export function useSaveSalesSla(plan: string) {
+  return useSalesMutation<SalesReadinessSlaPolicy, SalesReadinessSaveSlaInput>((body) =>
+    api.put(`/sales-readiness/support/sla/${plan}`, { body }),
+  );
+}
+
+export function useOpenSalesCase() {
+  return useSalesMutation<SalesReadinessCase, SalesReadinessOpenCaseInput>((body) =>
+    api.post("/sales-readiness/support/cases", { body }),
+  );
+}
+
+export function useSetSalesCaseStatus(caseId: string) {
+  return useSalesMutation<SalesReadinessCase, SalesReadinessSetCaseStatusInput>((body) =>
+    api.patch(`/sales-readiness/support/cases/${caseId}`, { body }),
+  );
+}
+
+/** License entitlements, vendor support and offline packages (migration 9966, settings sales.entitlements, off by default).
+ * Types come from the OpenAPI components (schema.d.ts), not hand copies. */
+type SalesEntitlementsSettingsState = S["SalesEntitlementsSettingsState"];
+type SalesEntitlementsSettingsInput = S["SalesEntitlementsSettingsInput"];
+type SalesEntitlementsState = S["SalesEntitlementsState"];
+type SalesEntitlementsSaveInput = S["SalesEntitlementsSaveInput"];
+type SalesEntitlementsSaveResult = S["SalesEntitlementsSaveResult"];
+export const useSalesEntitlementsSettings = () =>
+  useQuery({ queryKey: [KEY, "entitlements-settings"],
+    queryFn: () => api.get<SalesEntitlementsSettingsState>("/sales-readiness/entitlements/settings") });
+export const useSalesEntitlements = (enabled: boolean) =>
+  useQuery({ queryKey: [KEY, "entitlements"], enabled,
+    queryFn: () => api.get<SalesEntitlementsState>("/sales-readiness/entitlements") });
+export function useSaveSalesEntitlementsSettings() {
+  return useSalesMutation<SalesEntitlementsSettingsState, SalesEntitlementsSettingsInput>((body) =>
+    api.put("/sales-readiness/entitlements/settings", { body }));
+}
+export function useSaveSalesEntitlements(kind: string) {
+  return useSalesMutation<SalesEntitlementsSaveResult, SalesEntitlementsSaveInput>((body) =>
+    api.post(`/sales-readiness/entitlements/${kind}`, { body }));
+}
+
+/** Signed-update trust (migration 9967, settings sales.update_trust): signed updates required and
+ * downgrades refused by default; only the trusted key fingerprint is entered or shown. */
+type SalesUpdateTrustSettingsState = S["SalesUpdateTrustSettingsState"];
+type SalesUpdateTrustSettingsInput = S["SalesUpdateTrustSettingsInput"];
+export const useSalesUpdateTrustSettings = () =>
+  useQuery({ queryKey: [KEY, "update-trust-settings"],
+    queryFn: () => api.get<SalesUpdateTrustSettingsState>("/sales-readiness/update-trust/settings") });
+export function useSaveSalesUpdateTrustSettings() {
+  return useSalesMutation<SalesUpdateTrustSettingsState, SalesUpdateTrustSettingsInput>((body) =>
+    api.put("/sales-readiness/update-trust/settings", { body }));
+}
+
+/** Signed-license protection + protection screen (migration 9968, settings sales.protection):
+ * vendor-signed license gates (seats/modules/expiry plus grace, new use only, no kill-key),
+ * version, update-key fingerprint, integrity status and the rejection/tamper log. */
+export type SalesProtectionSettings = S["SalesProtectionSettings"];
+type SalesProtectionSettingsState = S["SalesProtectionSettingsState"];
+type SalesProtectionSettingsInput = S["SalesProtectionSettingsInput"];
+type SalesProtectionStatus = S["SalesProtectionStatus"];
+export type SalesImportSignedLicenseInput = S["SalesImportSignedLicenseInput"];
+type SalesImportSignedLicenseResult = S["SalesImportSignedLicenseResult"];
+export const useSalesProtection = () =>
+  useQuery({ queryKey: [KEY, "protection"],
+    queryFn: () => api.get<SalesProtectionStatus>("/sales-readiness/protection") });
+export const useSalesProtectionSettings = () =>
+  useQuery({ queryKey: [KEY, "protection-settings"],
+    queryFn: () => api.get<SalesProtectionSettingsState>("/sales-readiness/protection/settings") });
+export function useSaveSalesProtectionSettings() {
+  return useSalesMutation<SalesProtectionSettingsState, SalesProtectionSettingsInput>((body) =>
+    api.put("/sales-readiness/protection/settings", { body }));
+}
+export function useImportSignedLicense() {
+  return useSalesMutation<SalesImportSignedLicenseResult, SalesImportSignedLicenseInput>((body) =>
+    api.post("/sales-readiness/license/import-signed", { body }));
+}

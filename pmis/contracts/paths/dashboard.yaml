@@ -1,0 +1,688 @@
+# arc20-order: 1807
+  /dashboard/warehouse-stock:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardWarehouseStock
+      summary: Warehouse stock per item group, received, issued, returned, on hand (0.15.593)
+      description: |
+        0.15.593. Per item group: `received` (posted receipts, packing lists and opening balances), `issued` (posted delivery notes) and `returned` (posted return notes) with a posting date
+        (Africa/Tripoli) in the period, and `on_hand`, `reserved`, `available` today, the same figures as `GET /warehouse/stock` (the period never changes them). Issues and returns of sites are
+        limited to the caller's `warehouse` regions; receipts and the central stock are shown to every reader of the module. There is one central stock, so `by_region` splits only issued and returned.
+        `mixed_units` is true when a group holds items of more than one unit: its quantities are then sums of numbers in different units. Needs `dashboard.view` and `warehouse.view` (403 `module_forbidden`).
+        422 `invalid_range` when `from` is after `to`.
+      x-db-path: wh_stock_summary
+      parameters:
+      - {name: from, in: query, description: 'First day of the period (Africa/Tripoli date). Default 29 days before `to`.', schema: {type: string, format: date}}
+      - {name: to, in: query, description: 'Last day of the period. Default today.', schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardWarehouseStock'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1808
+  /dashboard/custom-widgets/{code}:
+    get:
+      tags: [dashboard]
+      operationId: getCustomWidget
+      summary: The value of one custom metric widget (0.15.594)
+      description: |
+        0.15.594. Needs `dashboard.view`. The value is read from the register with the filter of the register list, limited to the caller's regions on the register's module and to the latest version of each record.
+        `share` is the matching records over all records the caller sees, in percent; `avg_days` is the average of date_to minus date_from over matching records with both dates. `available` is false (with a `reason`)
+        when the register is switched off, the caller has no access to it or a date field is hidden; the value is then null. 404 for an unknown code.
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, pattern: '^custom_[0-9]{1,6}$'}}
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomWidgetValue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1809
+  /dashboard/flow:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardFlow
+      summary: Dated Flow metrics (0.15.1379)
+      description: 'Weekly sites reaching On-Air (MS6), task completions, stage cycle time from first actual start to milestone completion, and MS4 to MS6 lead time. Durations are working days. Missing and reversed pairs are excluded and counted. Same dashboard region, tab and filter path. Recorded facts, not snapshot aggregates. No stored history.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Metrics and active configuration.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1811
+  /dashboard/progress-curve:
+    get:
+      tags: [dashboard]
+      operationId: getProgressCurve
+      summary: The progress curve computed from task data (0.15.1190)
+      description: |
+        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: weeks, in: query, schema: {type: integer, minimum: 2, maximum: 26}}
+      responses:
+        '200':
+          description: The points.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgressCurve'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1812
+  /dashboard/issues-trend:
+    get:
+      tags: [dashboard]
+      operationId: getIssuesTrend
+      summary: Issues opened against closed per week (0.15.869)
+      description: |
+        0.15.869. One row per ISO week (Monday to Sunday), oldest first; the last row is the current week up to today (Africa/Tripoli date). `opened` counts current issue records with a
+        `raised_date` in the week, `closed` those with a `resolution_date` in the week, `open_end` the issues open at the end of the week. Only issues of not cancelled sites inside the caller's
+        issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
+      x-db-path: issues_weekly_trend
+      parameters:
+      - {name: weeks, in: query, schema: {type: integer, minimum: 4, maximum: 52, default: 12}}
+      responses:
+        '200':
+          description: The weeks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssuesTrend'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1813
+  /dashboard/on-air-board:
+    get:
+      tags: [dashboard]
+      operationId: getOnAirBoard
+      summary: The On-Air board of the regions (0.15.896)
+      description: |
+        0.15.896, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
+      x-db-path: task_instances
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OnAirBoard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1814
+  /dashboard/ops:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardOps
+      summary: The follow-up sections of the dashboard (0.15.106)
+      description: |
+        The sections that follow the operations beyond F13 (owner approval 2026-11-26, dashboard proposals). Read only; not audited (a read, like `GET /dashboard`).
+        **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden otherwise") and the tab rule of 0.15.80 applies as in `GET /dashboard/extras`.
+        The caller's `dashboard.view` regions limit every section. A part whose module the caller may not see answers `available: false` with null figures.
+        **Section `procurement`** (item 1, migration 0190): the orders need `procurement.view`, the materials `warehouse.view`.
+        An **open order** is a Procurement record whose order status is not one of the closing statuses of the contractor rules (the same rule as
+        `GET /reports/contractor-performance`, so the two screens never disagree). `pr_wait` ages the open orders that have a PR date and no PO/WO yet
+        from the PR date; `po_wait` ages the open orders that have a PO/WO from the PO/WO date; both in calendar days, bucketed 0-7, 8-14, 15-30, over 30.
+        The **materials** position reads `warehouse_site_qty` over the active, not cancelled sites of the caller's regions (the unified `filter` narrows
+        them as in `GET /dashboard/extras`): `receive_pct` is dispatched against required (capped at 100%, null when nothing is required),
+        `sites_short` counts the sites with at least one shortage line (required over dispatched), `top_shortages` lists the ten biggest missing
+        lines with the contractor of the site, and `by_contractor` groups the shortage per contractor. The contractor of a line is the party of the
+        site's newest open order; a site with no open order is unattributed (empty name, null party). No price is returned: no price is stored on a
+        Procurement record (the financial summary is a separate, restricted card).
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - name: ref_date
+        in: query
+        required: false
+        description: '0.15.1800 (DB-P10b step 3): the day the sections `invoices_due`, `warehouse_pending`, `stale_open`, `changes_meetings` and `finance` are rebuilt for, `YYYY-MM-DD` (422 `validation_failed` otherwise). A day that is today or later changes nothing. Each register record takes its latest approved version approved on or before that day and ages are counted against the day. No snapshot table. Limits: a record hard-deleted or moved to another region after the day is not rebuilt; plan and budget values are not versioned; the split of pending warehouse movements by state is not rebuilt (total and ages only); a change request rejected or applied after the day still counts only while it is requested or approved today.'
+        schema: {type: string, format: date}
+      responses:
+        '200':
+          description: The sections.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardOps'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1815
+  /dashboard/share-links:
+    get:
+      tags: [dashboard]
+      operationId: listDashboardShareLinks
+      summary: '0.15.402 (0561). My dashboard share links (a System Admin sees all).'
+      description: '0.15.402 (0561). My dashboard share links (a System Admin sees all).'
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DashboardShareLink' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [dashboard]
+      operationId: createDashboardShareLink
+      summary: '0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.'
+      description: '0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [params, reason]
+              properties:
+                label: { type: string, maxLength: 120 }
+                params: { type: object, description: 'Only the GET /dashboard query parameters.' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
+                reason: { type: string }
+                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
+                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
+                target_id: { type: string, description: '999686 report key or report-pack id.' }
+                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
+                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
+                sensitive: { type: boolean }
+                max_views: { type: integer, minimum: 1 }
+                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
+                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
+                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
+      responses:
+        '200':
+          description: The created link and its path.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  token: { type: string }
+                  label: { type: string }
+                  params: { type: object }
+                  expires_at: { type: string, format: date-time }
+                  path: { type: string, description: 'The web path of the shared view: /dashboard/shared/<token>.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1816
+  /dashboard/share-links/{id}/revoke:
+    post:
+      tags: [dashboard]
+      operationId: revokeDashboardShareLink
+      summary: '0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.'
+      description: '0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '200': { description: Revoked. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'Already revoked (conflict).' }
+# arc20-order: 1817
+  /dashboard/shared/{token}:
+    get:
+      tags: [dashboard]
+      operationId: resolveDashboardShare
+      summary: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
+      description: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The envelope.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardShareResolve' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired or was revoked.' }
+# arc20-order: 1818
+  /dashboard/share-links/settings:
+    get:
+      tags: [dashboard]
+      operationId: getShareLinkSettings
+      summary: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
+      description: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [dashboard]
+      operationId: saveShareLinkSettings
+      summary: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
+      description: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareLinkSettingsInput' }
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1819
+  /dashboard/share-links/kill-switch:
+    post:
+      tags: [dashboard]
+      operationId: shareLinkKillSwitch
+      summary: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
+      description: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on, reason]
+              properties:
+                on: { type: boolean }
+                reason: { type: string }
+      responses:
+        '200':
+          description: The settings after the toggle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1821
+  /dashboard:
+    get:
+      tags: [dashboard]
+      operationId: getDashboard
+      summary: The main dashboard, limited to the caller's regions and modules (0.7.2)
+      description: |
+        0.15.45: `filter` (a `FilterTree`, screen `dashboard` = the `sites` fields) narrows the sites like `region_id`, `cluster_code`, `scenario`, `stream` and `view` do and keeps `ref_date`; the view is then not project wide.
+        One call for the whole dashboard page (owner request 2026-11-02; `docs/spec/dashboard-kpis.md`). It supersedes the five `/dashboard/*` reads below, which are not built.
+        Needs `dashboard.view`; a caller without it is 403 `module_forbidden`. **Every figure is computed from the sites in the caller's `dashboard.view` regions** (B3, VI-04): a Tripoli user never sees a Benghazi count, and the project-wide ("central") Project Status items (1.3, 1.5, 3.2 to 3.9, 6.1, 6.6, 7.7, 8.1) are left out and reported in `meta.central_items_hidden` whenever the figures are not for the whole project. The `issues` section needs `issues.view` as well and is null without it. Cancelled sites are left out of every figure; their number is `headline.sites_cancelled`.
+        **Reference date (Q34).** `ref_date` defaults to today and may be any earlier date. `basis.source` says how the figures were made: `live` (today), `snapshot` (a weekly snapshot dated exactly `ref_date` exists: headline, pipeline, streams and Project Status come from it; SLA, issues, delay attribution and health are computed as of the date) or `as_of_computed` (no snapshot: everything is computed from dated facts, an actual date counts when it is on or before the date; blocked gates are not available, `gates.available` is false). A date in the future is 422 `validation_failed` with `/ref_date` `in_future`.
+        **Counting (Q36).** Issues are counted for the owner bars and the totals, sites for `sites_with_open_issue`; the issue age is in working days from the raised date. **Health index** (rules.md section 9, version 1) is a draft under owner review (`health.draft`); the bands are the setting `dashboard.health_bands` (green from 85, amber from 70, red below, Q35). **Health index** factors D and I are approved (0.11.0, Q121): `health.draft` is false. **Delay attribution** (rules.md section 8) uses the attribution periods of the tasks and leaves out Change Control suspension days (0.11.0, Q122). **Central items** (0.11.0, Q118) count by their weight wherever a manual value is in force on the reference date. Working days use the default work calendar (Friday and Saturday weekend, holidays table).
+        **Streams** are the stream codes of the workflow plus `DISMANTLE` (Q41). The `stream` filter keeps the sites the stream applies to (for `DISMANTLE` the sites with a Dismantle part) and limits the pipeline and the SLA to its stages.
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - name: ref_date
+        in: query
+        schema: {type: string, format: date}
+        description: Reference date, today or earlier. Default today (Africa/Tripoli).
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+        description: One region. A region outside the caller's regions gives an empty view, not the other region.
+      - name: cluster_code
+        in: query
+        schema: {type: string, minLength: 1, maxLength: 40}
+      - name: scenario
+        in: query
+        schema: {$ref: '#/components/schemas/DeliveryScenario'}
+      - name: stream
+        in: query
+        schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
+        description: A stream code from `filters.streams`. An unknown one is 422 `unknown_stream`.
+      - name: view
+        in: query
+        schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
+        description: 'A view code from `filters.views` (CW, TE, OM; 0.11.0, Q126). Keeps the sites that have a task of the view that applies, the milestones of the view (its whole stages, or for a view of single tasks such as O&M the stages of those tasks) and the tasks of the view in the SLA and the delay attribution. Combines with `stream`. An unknown one is 422 `unknown_view`.'
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - name: exclude_overrides
+        in: query
+        schema: {type: boolean}
+        description: Leave out tasks closed by an admin override. Default is the setting `dashboard.exclude_overrides` (true). The number left out is `meta.override_flagged_count`.
+      responses:
+        '200':
+          description: The dashboard.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dashboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1822
+  /dashboard/site-map:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSiteMap
+      summary: The sites of the dashboard map (OV-12, SC-10; 0.14.5)
+      description: |
+        0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
+        One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
+        from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
+        **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
+        are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
+        `cancelled` (the map hides them unless the status filter asks for them). No custom field, no landlord or contact data is returned. Not audited (a read, like `GET /dashboard`).
+        **Current stream and milestone.** Read from the site's own workflow version: the current milestone is the first milestone (stage) in workflow order that is neither
+        reached (its milestone task approved, or every counting task approved when the stage has no milestone task) nor N/A; the current stream is that stage's stream.
+        Both are null when every milestone is reached or N/A. `on_air_reached` is true when the On-Air milestone (stable code MS6) is reached.
+        **Late.** `late_task_count` counts the site's open tasks past their due date (today, Africa/Tripoli); `behind_baseline` is true when a milestone that is not reached
+        has an approved baseline date before today; `late` is either of them.
+        **Coordinates.** `has_coordinates` is true when latitude is between 18 and 34.5 and longitude between 8 and 26 (as OV-12); `counts.without_coordinates` counts the
+        other active, not cancelled sites (`GET /sites?coordinates=missing` lists them).
+        The list is not paged: 1000 sites answer in well under 2 s (owner-answers-2026-11-04.md). The filters of the map (status, region, sub-region, site owner, scenario, stream, milestone,
+        cluster, late only, search) are applied in the browser.
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      responses:
+        '200':
+          description: The sites of the map.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1823
+  /dashboard/activity-calendar:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardActivityCalendar
+      summary: Deliveries, approvals and issues per day of the last 12 months (0.15.803)
+      description: |
+        Dashboard item 9. One row per day that has activity. `deliveries` counts posted warehouse receipts (`wh_movements`, kind receipt, status posted, by posted day),
+        `approvals` counts tasks approved (`task_instances`, state approved, by `approved_date`) and `issues` counts issues raised (`issues.raised_date`). Every count is a count of
+        real records. Needs `dashboard.view` (403 `module_forbidden` otherwise). The approvals are limited to the caller's `dashboard.view` regions; the issues also need `issues.view`
+        and the deliveries `warehouse.view` in the region (a series the caller may not see has `visible` false and is not counted). Not audited (a read).
+      responses:
+        '200':
+          description: The activity per day.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActivityCalendar'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1824
+  /dashboard/sparklines:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSparklines
+      summary: The last 12 weekly points of progress, whole project and per region (0.15.804)
+      description: |
+        Dashboard item 10. The last 12 snapshot days of the overall actual progress (`progress_snapshots.actual_pct`): `project` is the whole-project series (null for a caller
+        limited to some regions, as for the Project Status snapshots) and `regions` has one series per region the caller may see (the `dashboard.view` regions). A day with no
+        snapshot has no point; with two snapshots at the same day the newest counts. Needs `dashboard.view` (403 `module_forbidden` otherwise). Not audited (a read).
+      responses:
+        '200':
+          description: The sparkline series.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sparklines'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1825
+  /dashboard/alerts-strip:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardAlertsStrip
+      summary: The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)
+      description: |
+        FINAL-D3. Derived and read only. `expiries` follows the setting `expiry.radar`; `failed_jobs` and `link_health` are for a System Admin (null otherwise).
+        Needs a signed-in user; the register rows are limited to the caller's regions. Not audited (a read).
+      responses:
+        '200':
+          description: The strip.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertsStrip'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1826
+  /dashboard/extras:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardExtras
+      summary: The F13 sections of the dashboard in one read (0.15.18)
+      description: |
+        0.15.45: `filter` (a `FilterTree`, screen `dashboard`) narrows the site-based sections like `cluster_code` and `scenario` (not the risk matrix, the decisions or the register-based counters).
+        The sections added to the dashboard with the three tabs (F13 of the features build plan; owner decisions 2026-11-15): the 5x5 risk matrix with the top open risks, the data
+        quality panel, the swap and relocation breakdown by delivery scenario, and the decisions card. Read only. The filters `region_id` (risks and sites), `cluster_code` and `scenario` (sites only) narrow the figures as in `GET /dashboard`;
+        `stream` is accepted and ignored. The figures are current (no reference date).
+        **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise). The risk matrix needs `risks.view`, the other sections need `sites.view`; a section the caller
+        may not see answers `available: false` with null figures. Risks are those of the caller's regions and the global risks; sites are those of the caller's regions (the row-level
+        filter applies as for `GET /sites`). Not audited (a read, like `GET /dashboard`).
+        **Bands (default of the owner, 2026-11-15, a setting for the administrator).** A risk score is probability times impact, each from 1 to 5. Low 1 to 4, medium 5 to 9, high 10 to 16,
+        critical 20 to 25. Only open and in-progress risks are counted. Closed and N/A risks are left out.
+        **Decisions.** `act_now` is an open risk in band high or critical; `watch` is any other open risk. The tags change no status, owner or date.
+        **Data quality.** The gaps of each site as `site_data_gaps` reports them (a task without its actual date, a missing delivery scenario). Cancelled sites are left out.
+        **Counters (0.15.24).** `counters` holds the SLA breaches and at-risk tasks of the open tasks (task states open, entry, in review, in approval and rejected), by stage, using the SLA status of each task (red past the maximum, amber past the warning share); the data quality KPI (sites with a gap of the sites checked); and every KPI of the dashboard catalogue with its value, its saved thresholds and its colour. A KPI with no value (no base, or no monthly target) is listed in `pending_kpis` and has a null value; since 0.15.29 all seven former gaps have a source, and `site360_menus` counts the sites per Site Master view. The same B3 scope applies (sites of the caller's regions; `available: false` without `sites.view`).
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: cluster_code
+        in: query
+        schema: {type: string, minLength: 1, maxLength: 40}
+      - name: scenario
+        in: query
+        schema: {$ref: '#/components/schemas/DeliveryScenario'}
+      - name: stream
+        in: query
+        schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
+        description: Accepted as in `GET /dashboard`; the sections do not depend on it.
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      responses:
+        '200':
+          description: The sections.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardExtras'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1827
+  /dashboard/export:
+    get:
+      tags: [dashboard]
+      operationId: exportDashboard
+      summary: Export exactly the current dashboard view as an Excel workbook (0.11.0) or a CSV file
+      description: |
+        Same query as `GET /dashboard`, plus `format` (0.11.0, Q127): `xlsx` (default) writes an Excel workbook (since 0.12.7, Q187: sheets `Project Overview` with the rows of the view, `CW` and `TE` with the rows of the same filters for those views, `Late tasks`, `Delay attribution`, `Project Status items`, `Regions`, and `About` with the filters, reference date, basis, definitions and versions; landscape, one page wide; text cells are text, never formulas), `csv` the CSV of 0.7.2 (a text that starts like a formula gets a leading quote). The file holds the rows `section,item,metric,value` of the headline figures, the milestones, the Final Closure KPI, the streams, the SLA, the issues, the health index (marked draft), the delay attribution (marked draft) and the regions of the view the caller sees. It is UTF-8 with a byte-order mark so Excel opens Arabic text. Needs `dashboard.export` as well as `dashboard.view` (403 `action_forbidden` otherwise). Scoped by the caller's regions exactly as the dashboard is. Every export writes an audit row (`export`, entity `dashboard`). The Master-format Excel export of `/exports/master` has no dashboard part.
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {$ref: '#/components/schemas/RegionId'}}
+      - {name: cluster_code, in: query, schema: {type: string, minLength: 1, maxLength: 40}}
+      - {name: scenario, in: query, schema: {$ref: '#/components/schemas/DeliveryScenario'}}
+      - {name: stream, in: query, schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}}
+      - {name: view, in: query, schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}, description: 'A view code (0.11.0).'}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      - {name: format, in: query, schema: {type: string, enum: [xlsx, csv], default: xlsx}, description: '0.11.0 (Q127). Another value is 422.'}
+      responses:
+        '200':
+          description: The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`).
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1828
+  /dashboard/pipeline-variant:
+    put:
+      tags: [dashboard]
+      operationId: setDashboardPipelineVariant
+      summary: Choose the pipeline style of the dashboard (0.12.7, Q116)
+      description: 'A = progress rings (the default), B = flat segmented track. A System Admin or a holder of `dashboard` administer for all regions; anyone else is 403 `action_forbidden`. Audited (`settings.updated`, entity `dashboard.pipeline_variant`, before and after). The value is `meta.pipeline_variant` of `GET /dashboard`.'
+      x-db-path: dash_set_pipeline_variant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [variant, reason]
+              properties:
+                variant: {$ref: '#/components/schemas/PipelineVariant'}
+                reason: {$ref: '#/components/schemas/Reason'}
+      responses:
+        '200':
+          description: The style in force.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [variant]
+                properties:
+                  variant: {$ref: '#/components/schemas/PipelineVariant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [dashboard]
+      operationId: getDashboardPipelineVariant
+      summary: The pipeline style of the dashboard (0.12.7, Q116)
+      description: 'The same value `GET /dashboard` carries in `meta.pipeline_variant`: A = progress rings (the default), B = flat segmented track. Read by the restore of `dashboard.pipeline_variant` (0.15.940): the PUT takes the variant, this GET returns it on its own.'
+      x-db-path: dash_pipeline_variant
+      responses:
+        '200':
+          description: The style in force.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [variant]
+                properties:
+                  variant: {$ref: '#/components/schemas/PipelineVariant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2279
+  /dashboard/ehs-ptw:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardEhsPtw
+      summary: EHS / Permit to Work live card, active permits, stop-work, expiring certificates and PPE inspection due (0.15.4136)
+      description: |
+        0.15.4136 (ISDP-06). Read only, live figures, no hand-written numbers: the latest version of each
+        `permit_to_work`, `ehs_certificates` and `ppe_issues` record (a voided latest version counts for nothing),
+        counted inside the caller's scope only: `dashboard.view` regions intersected with each register's view
+        regions, passed to `ehs_ptw_dashboard`. Needs `dashboard.view` (403 `module_forbidden`); a register the
+        caller cannot view answers null figures for its part, never counts from outside the scope. `available` is
+        false when the caller can view none of the three registers. The card code `ehs_ptw` joins the dashboard
+        settings catalogue, so the card is shown, hidden and ordered per tab like every other card.
+      x-db-path: ehs_ptw_dashboard
+      responses:
+        '200':
+          description: The live EHS / Permit to Work figures in the caller's scope.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardEhsPtw'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2280
+  /dashboard/ehs-ptw/ai-draft/{record_id}:
+    get:
+      tags: [dashboard]
+      operationId: getEhsPtwAiDraft
+      summary: AI/Ask draft summary of one Permit to Work, read only, never an approval (0.15.4136)
+      description: |
+        0.15.4136 (ISDP-06). The read-only draft source for AI/Ask: a summary of one Permit to Work (number, work
+        type, hazard level, status, validity and the safety checks) for a person to review. It writes nothing and
+        never approves; `draft` is always true and the note says so. Needs `permit_to_work.view` (403
+        `module_forbidden`); a permit outside the caller's `permit_to_work` regions, a voided permit or an unknown
+        id answers 404 `not_found`, like every row outside the caller's regions.
+      x-db-path: ehs_ptw_ai_draft
+      parameters:
+      - {name: record_id, in: path, required: true, description: 'The Permit to Work record id.', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The draft summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EhsPtwAiDraft'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  # Contract completion (2026-12-18): operations present in the API code but missing from this
+  # contract, added from the controllers (method, path, parameters, body presence). The shapes
+  # are the generic door shapes; refine a schema here when its surface is next changed.
+# arc20-order: 2462
+  /dashboard/site-health:
+    get:
+      tags: [dashboard]
+      operationId: listSiteHealth
+      summary: Site health, one colour per site, worst first (0.15.9999)
+      description: |
+        0.15.9999. Needs `dashboard.view`; only sites of the caller's dashboard regions. `health` is the shared site health of the
+        thresholds store (Settings > RAG thresholds): the worst colour of the enabled `site_tasks_late_pct`, `site_open_snags`,
+        `site_docs_missing_pct` and `site_sla_breach_pct` contexts over the site's open current-stage tasks and open snags, the same
+        health the sites board chip and the dashboard region rollup show. Null while every context is off or nothing colours the
+        site, and for completed sites. Worst first (red, amber, green, no colour), then site code. `counts` counts the sites the
+        search and region filters keep, before the `health` filter; `total` counts after it.
+      parameters:
+      - {name: region_id, in: query, description: 'Only this region.', schema: {type: integer, minimum: 1}}
+      - {name: health, in: query, description: 'Only sites of this colour.', schema: {$ref: '#/components/schemas/SiteHealthBand'}}
+      - {name: q, in: query, description: 'Search in the site code and name.', schema: {type: string, maxLength: 100}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2463
+  /dashboard/site-health/{site_id}:
+    get:
+      tags: [dashboard]
+      operationId: getSiteHealth
+      summary: The factors behind one site's health score (0.15.0884)
+      description: '0.15.0884. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller''s dashboard regions.'
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

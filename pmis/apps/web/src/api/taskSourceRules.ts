@@ -5,7 +5,7 @@ import { api, type ApiError } from './client';
 export type TaskSourceRule = {
   register_key: string; task_code: string; date_field: string; data_eq: Record<string, string>; data_in: Record<string, string[]>; sort_order: number; is_active: boolean;
 };
-export type TaskSourceField = { code: string; label_en: string; label_ar?: string | null; field_type: string; options?: string[] | null };
+type TaskSourceField = { code: string; label_en: string; label_ar?: string | null; field_type: string; options?: string[] | null };
 export type TaskSourceRules = {
   rows: TaskSourceRule[];
   registers: { register_key: string; name_en: string; name_ar?: string | null; fields: TaskSourceField[] }[];
