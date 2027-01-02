@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PasskeyPolicy } from './PasskeyPolicy';
 
 /**
  * Settings, Security, Passkeys (migration 0294, contract 0.15.194). Off by default. When on, an account that already has two-step verification may add a passkey and
@@ -42,6 +43,7 @@ export function Passkeys() {
       <UnsavedGuard scope="settings" dirty={dirty && valid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, enabled: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button className="btn btn-accent" data-testid="passkeys-save" disabled={!dirty || !valid || !cur.can_edit} onClick={() => setOpen(true)}>{t('passkeys.save')}</button>
       {cur.updated_at && <p className="text-xs text-mute" data-testid="passkeys-updated">{t('passkeys.updated', { name: (cur.updated_by as { display_name?: string } | null)?.display_name ?? '', when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') })}</p>}
+      <PasskeyPolicy />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="passkeys-dialog" title={t('passkeys.title')} busy={set.isPending} error={set.isError ? errText(set.error as never, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, enabled: v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

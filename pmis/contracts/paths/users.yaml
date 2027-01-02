@@ -861,7 +861,7 @@
       tags: [users]
       operationId: revokeUserPasskeys
       summary: Revoke every passkey of one account (System Admin, reason, step-up) (0.15.194)
-      description: The recovery for a lost device. The authenticator code keeps working. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
+      description: The recovery for a lost device. The authenticator code keeps working. Every live session of the account ends and no unused step-up grant survives. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
       x-step-up: true
       x-db-path: admin_passkey_revoke
       parameters:

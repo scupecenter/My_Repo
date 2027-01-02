@@ -23,7 +23,7 @@ export async function registrationOptions(rp: RpConfig, user: { id: string; name
     rpName: rp.rpName, rpID: rp.rpId, userName: user.name, userDisplayName: user.displayName,
     userID: new TextEncoder().encode(user.id), attestationType: 'none', supportedAlgorithmIDs: ALGS,
     excludeCredentials: excludeIds.map((id) => ({ id })),
-    authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+    authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
   });
 }
 
@@ -41,7 +41,22 @@ export async function finishRegistration(rp: RpConfig, response: unknown, expect
 }
 
 export async function authenticationOptions(rp: RpConfig, allow: string[]) {
-  return generateAuthenticationOptions({ rpID: rp.rpId, userVerification: 'required', allowCredentials: allow.map((id) => ({ id })) });
+  // Empty allow list = discoverable credential: the authenticator picks the resident passkey and
+  // returns its user handle; user verification stays mandatory either way (trust item 22).
+  return generateAuthenticationOptions({
+    rpID: rp.rpId, userVerification: 'required',
+    ...(allow.length ? { allowCredentials: allow.map((id) => ({ id })) } : {}),
+  });
+}
+
+/** The user handle a discoverable assertion carries (the account id encoded at registration), or null. */
+export function userHandleOf(response: Record<string, unknown>): string | null {
+  try {
+    const r = response.response as Record<string, unknown>;
+    if (typeof r.userHandle !== 'string' || !r.userHandle) return null;
+    const id = Buffer.from(r.userHandle, 'base64url').toString('utf8');
+    return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+  } catch { return null; }
 }
 
 /** Returns the new sign counter, or null when it does not verify. A counter that did not move forward (when either side is non-zero) is a clone signal and fails. */

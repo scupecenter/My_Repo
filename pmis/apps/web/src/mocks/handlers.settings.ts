@@ -3090,6 +3090,47 @@ export const settingsHandlers = [
     const j = passkeyView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.get(`${B}/settings/passkeys/policy`, () => { const g = needAdmin(); if (g) return g; const j = passkeyPolicyView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/passkeys/policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ discoverable_enabled?: unknown; stepup_signing_seconds?: unknown; notify_on_revoke?: unknown; notify_on_clone?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['discoverable_enabled', 'stepup_signing_seconds', 'notify_on_revoke', 'notify_on_clone', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.discoverable_enabled !== 'boolean') errs.push({ path: '/discoverable_enabled', code: 'required' });
+    if (typeof b.stepup_signing_seconds !== 'number' || !Number.isInteger(b.stepup_signing_seconds) || b.stepup_signing_seconds < 30 || b.stepup_signing_seconds > 900) errs.push({ path: '/stepup_signing_seconds', code: 'invalid' });
+    if (typeof b.notify_on_revoke !== 'boolean') errs.push({ path: '/notify_on_revoke', code: 'required' });
+    if (typeof b.notify_on_clone !== 'boolean') errs.push({ path: '/notify_on_clone', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, passkeyPolicy.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (b.discoverable_enabled === passkeyPolicy.discoverable_enabled && b.stepup_signing_seconds === passkeyPolicy.stepup_signing_seconds
+      && b.notify_on_revoke === passkeyPolicy.notify_on_revoke && b.notify_on_clone === passkeyPolicy.notify_on_clone) return problem(409, 'invalid_transition', 'This is already the passkey policy in force.');
+    const v = viewer()!;
+    const by = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    const before = { discoverable_enabled: passkeyPolicy.discoverable_enabled, require_user_verification: true, stepup_signing_seconds: passkeyPolicy.stepup_signing_seconds, high_assurance_purposes: ['signing'], notify_on_revoke: passkeyPolicy.notify_on_revoke, notify_on_clone: passkeyPolicy.notify_on_clone };
+    Object.assign(passkeyPolicy, { discoverable_enabled: b.discoverable_enabled, stepup_signing_seconds: b.stepup_signing_seconds, notify_on_revoke: b.notify_on_revoke, notify_on_clone: b.notify_on_clone,
+      is_set: true, version: passkeyPolicy.version + 1, updated_at: new Date().toISOString(), updated_by: by,
+      audit_trail: [{ at: new Date().toISOString(), actor: by, before, after: { ...before, discoverable_enabled: b.discoverable_enabled, stepup_signing_seconds: b.stepup_signing_seconds, notify_on_revoke: b.notify_on_revoke, notify_on_clone: b.notify_on_clone }, reason: (b.reason as string).trim() }, ...passkeyPolicy.audit_trail].slice(0, 20) });
+    const j = passkeyPolicyView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.delete(`${B}/settings/passkeys/policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const reason = new URL(request.url).searchParams.get('reason') ?? '';
+    if (reason.trim().length < 3 || reason.length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, passkeyPolicy.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (passkeyPolicy.version === 0) return problem(409, 'invalid_transition', 'The passkey policy setting is already deleted; the safe defaults apply.');
+    const v = viewer()!;
+    const by = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    const before = { discoverable_enabled: passkeyPolicy.discoverable_enabled, require_user_verification: true, stepup_signing_seconds: passkeyPolicy.stepup_signing_seconds, high_assurance_purposes: ['signing'], notify_on_revoke: passkeyPolicy.notify_on_revoke, notify_on_clone: passkeyPolicy.notify_on_clone };
+    Object.assign(passkeyPolicy, { ...passkeyPolicyDefaults, is_set: false, version: 0, updated_at: null, updated_by: null,
+      audit_trail: [{ at: new Date().toISOString(), actor: by, before, after: null, reason: reason.trim() }, ...passkeyPolicy.audit_trail].slice(0, 20) });
+    const j = passkeyPolicyView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/me/passkeys`, () => {
     const g = guard(); if (g) return g;
     const k = db().session!.account;

@@ -440,6 +440,8 @@ historical exceptions so the gate can run on any tree.
 | 99979 | connector_activation_framework | points 11-16 (2026-12-22): unified activation templates, Smoke Test Gate, connector health, webhook subscription register/renewal, expiry alerts, Teams scope proof + Graph subscriptions, Zoom deauthorization, Google Meet OAuth connect + import/sync, Connect admin policies; sorts after 99994 so intfw_connections, ext settings, zoom/meet tables and integration_resilience_alert exist |
 | 99995 | state_kind_column | #3923 (renumbered from 10021 on rebase: 1382 already added list_values.kind with a seven-kind CHECK; this late migration widens it to the closed eight incl. lock) |
 | 99996 | state_kind_colours | #3923 (renumbered from 10022 on rebase; sorts after the 9639 settings registry so the state_kinds.colours declaration lands in the same carrier) |
+| 12522 | passkey_discoverable_stepup | #3765 |
+| 9561 | passkey_last_step | #3765 (below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
 | 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |
