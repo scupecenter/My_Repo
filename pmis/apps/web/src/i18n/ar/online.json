@@ -1,0 +1,23 @@
+{
+  "online": {
+    "subtitle": "الجلسات النشطة. تتحدث كل {{seconds}} ثانية ولا تُحسب نشاطًا.",
+    "online": "متصل",
+    "idle": "خامل",
+    "you": "أنت",
+    "col_user": "الشخص",
+    "col_status": "الحالة",
+    "col_last": "آخر نشاط",
+    "col_screen": "الشاشة",
+    "col_since": "وقت الدخول",
+    "col_client": "العميل",
+    "client_web": "الويب",
+    "client_mobile": "الجوال",
+    "client_break_glass": "حساب الطوارئ",
+    "end_session": "إنهاء الجلسة",
+    "end_all": "إنهاء كل الجلسات",
+    "revoked_one": "تم إنهاء {{count}} جلسة.",
+    "revoked_other": "تم إنهاء {{count}} جلسة.",
+    "revoke_note": "يُسجَّل خروج الشخص عند طلبه التالي. السبب والتحقق الإضافي مطلوبان.",
+    "empty": "لا أحد مسجَّل الدخول."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "forgot": {
+    "title": "Reset your password",
+    "subtitle": "Enter your 4-digit employee ID, company email or registered phone. If the account can use this, we send a link to its registered email.",
+    "button": "Send reset link",
+    "sent_title": "Check your email",
+    "sent_body": "If an account matches and can reset its password this way, a link was sent to its registered email. It works once and expires in 30 minutes. If nothing arrives, ask a System Admin.",
+    "back": "Back to sign in",
+    "admin_note": "System Admin and company sign-in accounts cannot use this. Ask a System Admin."
+  }
+}

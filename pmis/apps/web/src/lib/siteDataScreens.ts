@@ -5,7 +5,7 @@
  * without the toolbar or the count. Screens without site data (audit, system and security logs, Users & Roles, Settings tables) are out of scope.
  */
 type ScreenState = 'done' | 'not_applicable';
-export interface SiteDataScreen {
+interface SiteDataScreen {
   id: string;
   /** the route, as a user opens it */
   route: string;
@@ -53,7 +53,8 @@ export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?:
   { key: 'rf_design', name: 'RF & Design', site: true },
   { key: 'acquisition', name: 'Acquisition', site: true },
   { key: 'dismantle', name: 'Dismantle', site: true },
-  { key: 'car_dispatcher', name: 'Car Dispatcher', site: false, why: 'vehicles and bookings have no site' },
+  { key: 'field_assignments', name: 'Field Assignments', site: true },
+  { key: 'car_dispatcher', name: 'Car Dispatcher', site: true },
   { key: 'financial_advances', name: 'Financial Advances', site: true },
 ];
 

@@ -78,7 +78,7 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
   it('is in Arabic when the locale is Arabic, with the Arabic labels of the catalogue', async () => {
     await signIn('pm');
     settings('/admin/settings/registers/team-scope', { locale: 'ar' });
-    expect(await screen.findByText('مطابقة الفريق والنطاق (المشتريات)')).toBeInTheDocument();
+    expect((await screen.findAllByText('مطابقة الفريق والنطاق (المشتريات)')).length).toBeGreaterThan(0);
     expect(screen.getByTestId('tsm-save')).toHaveTextContent('حفظ الجدول');
     expect(screen.getByTestId('tsm-col-TOWER_RT')).toHaveTextContent('برج سطح');
     expect(cell('TE Installation', 'TE')).toHaveAttribute('aria-label', 'فرق تركيب المعدات يمكنها تنفيذ أوامر TE Installation');

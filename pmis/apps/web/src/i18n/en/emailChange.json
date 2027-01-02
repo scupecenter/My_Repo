@@ -1,0 +1,22 @@
+{
+  "emailChange": {
+    "tab": "Email changes",
+    "old": "Current email",
+    "new": "Requested email",
+    "requested": "Asked",
+    "approve": "Approve",
+    "reject": "Reject",
+    "empty": "No email change is waiting.",
+    "approve_title": "Approve the email change of {{name}}",
+    "reject_title": "Reject the email change of {{name}}",
+    "dialog_body": "From {{old}} to {{new}}.",
+    "approve_note": "The sign-in email changes at once. Check the new address with the person first.",
+    "done_approve": "Email changed.",
+    "done_reject": "Request rejected.",
+    "verified": "Address confirmed",
+    "verified_yes": "Yes (code)",
+    "verified_no": "Not yet",
+    "unverified_note": "The person has not entered the code sent to the new address. Approve only after you confirmed the address another way, and record how.",
+    "identity_check": "Identity check made (required)"
+  }
+}

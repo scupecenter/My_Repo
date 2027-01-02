@@ -1,0 +1,61 @@
+# arc20-order: 561
+  /invitations/{token}:
+    get:
+      tags: [invitations]
+      operationId: getInvitationByToken
+      summary: What the accept page shows for an invitation link (public, no session)
+      description: |
+        Answers only the name, email, employee ID and phone the inviter entered, the expiry and the password rules; never the role, group or manager chosen.
+        An unknown, used, revoked, expired or malformed token all answer the same 404 `invitation_invalid` with the same text, so the answer never tells which
+        links existed. Rate limited per client address like sign-in (429 `rate_limited`, failures only).
+      security: []
+      x-db-path: inv_peek
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+      responses:
+        '200':
+          description: A valid invitation.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitationPreview' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+# arc20-order: 562
+  /invitations/{token}/accept:
+    post:
+      tags: [invitations]
+      operationId: acceptInvitation
+      summary: Choose a password and create the account (public, no session)
+      description: |
+        The password follows the password policy (422 `weak_password` with `errors[]`; the policy is checked only for a valid link). The account, its
+        sign-in, the assignments, department, manager, groups and the two-factor row are created in one step; a role, department, manager or group that is no
+        longer valid is skipped (never more rights than were chosen) and the audit row lists what was skipped. No session is created: the person signs in
+        afterwards, and when `two_factor_enrolment_pending` is true an admin hands them the enrolment code first.
+        The same uniform 404 `invitation_invalid` as `GET /invitations/{token}` for any link that does not work, including a second use of the same link;
+        409 `duplicate` when the email, employee ID or phone was taken meanwhile (the invitation is then closed). Rate limited like sign-in.
+      security: []
+      x-db-path: inv_accept
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: { type: string, format: password, minLength: 1, maxLength: 128 }
+      responses:
+        '201':
+          description: Account created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitationAccepted' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }

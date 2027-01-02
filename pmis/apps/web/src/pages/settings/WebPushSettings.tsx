@@ -1,6 +1,7 @@
 import { useState } from 'react';
+
 import { useTranslation } from 'react-i18next';
-import { useAdminWebPush } from '@/api/push';
+import { useAdminWebPush, useDeletePushSubscription, useGenerateVapid, usePushSubscriptions, useTestPush } from '@/api/push';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -18,6 +19,10 @@ export function WebPushSettings() {
   const stored = useTransportSetting('vapid');
   const saveStored = useSaveTransportSetting('vapid');
   const toast = useToast();
+  const generate = useGenerateVapid(); const testPush = useTestPush();
+  const subs = usePushSubscriptions(); const removeSub = useDeletePushSubscription();
+  const [senderName, setSenderName] = useState('');
+  const [testResult, setTestResult] = useState<string | null>(null);
   const [publicKey, setPublicKey] = useState('');
   const [privateKey, setPrivateKey] = useState('');
   const [subject, setSubject] = useState('');
@@ -94,6 +99,42 @@ export function WebPushSettings() {
             <p className="text-xs text-mute">{t('wps.activation')}</p>
           </div>
         )}
+      </fieldset>
+      <fieldset className="card max-w-xl space-y-2 p-4" data-testid="wps-generate">
+        <p className="text-xs text-mute">{t('wps.generate_note')}</p>
+        <label className="block text-sm">{t('wps.sender_name')}
+          <input className="input mt-1 w-full" data-testid="wps-sender-name" value={senderName} maxLength={200}
+            onChange={(e) => setSenderName(e.target.value)} /></label>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-accent" data-testid="wps-generate-btn"
+            disabled={!/^mailto:[^\s@]+@[^\s@]+$/.test(subject.trim()) || reason.trim().length < 3 || generate.isPending}
+            onClick={() => generate.mutate(
+              { subject: subject.trim(), sender_name: senderName.trim() || undefined,
+                reason: reason.trim(), version: stored.data?.version },
+              { onSuccess: (r) => { setPublicKey(r.public_key); setEnabled(true); toast(t('wps.saved')); },
+                onError: (err) => toast(errText(err, t)) })}>{t('wps.generate')}</button>
+          <button className="btn" data-testid="wps-test-btn" disabled={testPush.isPending}
+            onClick={() => testPush.mutate(undefined,
+              { onSuccess: (r) => setTestResult(t('wps.test_result', r)),
+                onError: (err) => toast(errText(err, t)) })}>{t('wps.test_send')}</button>
+        </div>
+        {testResult && <p className="text-sm" data-testid="wps-test-result">{testResult}</p>}
+      </fieldset>
+      <fieldset className="card max-w-xl space-y-2 p-4" data-testid="wps-subscriptions">
+        <legend className="px-1 text-sm font-semibold">{t('wps.subscriptions_title')}</legend>
+        <p className="text-xs text-mute">{t('wps.subscriptions_note')}</p>
+        <ul className="space-y-1 text-sm">
+          {(subs.data?.items ?? []).map((sub) => (
+            <li key={sub.id} className="flex flex-wrap items-center gap-2" data-testid={`wps-sub-${sub.id}`}>
+              <span className="min-w-0 flex-1 truncate">{sub.user_name} · <span dir="ltr">{sub.endpoint_host}</span>
+                {sub.failed_count > 0 ? ` · ${t('wps.sub_failed', { count: sub.failed_count })}` : ''}</span>
+              <button className="btn-ghost text-sm text-danger" data-testid={`wps-sub-remove-${sub.id}`}
+                disabled={reason.trim().length < 3 || removeSub.isPending}
+                onClick={() => removeSub.mutate({ id: sub.id, reason: reason.trim() },
+                  { onError: (err) => toast(errText(err, t)) })}>{t('wps.sub_remove')}</button>
+            </li>
+          ))}
+        </ul>
       </fieldset>
     </div>
   );

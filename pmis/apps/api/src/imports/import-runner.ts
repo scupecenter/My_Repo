@@ -6,7 +6,7 @@ import { problems, ProblemException } from '../common/problem';
 import type { Tx } from '../db/tx';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { importMaxRows, type UploadedFile } from './upload.interceptor';
-import { verifyTemplateIdentity } from './excel-identity';
+import { verifyTemplateIdentityRouted } from './excel-identity';
 import { excelAuditContext, excelSecuritySettings } from './excel-security';
 import { ExcelWorkerError, extractWorkbookInWorker, type ExtractedWorkbook, type WorkbookExtractOptions } from './excel-worker';
 import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-gate';
@@ -154,7 +154,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
     if (k) kv.set(k, text(row.getCell(2)));
   });
   // Item 4: the signed identity is verified before the template id is trusted or any row is read.
-  const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+  const identity = await verifyTemplateIdentityRouted(kv, wb.worksheets.map((w) => w.name));
   if (identity.status === 'invalid' || identity.status === 'missing') {
     return reject('identity_signature_invalid', identity.detail, { identity_status: identity.status, identity_key_id: identity.key_id ?? null });
   }
@@ -187,7 +187,13 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (!data) return reject('checksum_mismatch', 'The Data sheet is missing.');
   const columns = cur[0].columns;
   const head = data.getRow(1);
-  if (columns.some((c, i) => text(head.getCell(i + 1)) !== c.header)) {
+  // ARCH46-26: the issued structure is exact — a renamed/moved header and an added column
+  // beyond the issued ones both refuse the file before any row is read or written.
+  let extraHeader = false;
+  for (let i = columns.length + 1; i <= Math.max(head.cellCount, columns.length + 1); i++) {
+    if (text(head.getCell(i)) !== '') extraHeader = true;
+  }
+  if (extraHeader || columns.some((c, i) => text(head.getCell(i + 1)) !== c.header)) {
     return reject('checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.');
   }
   const width = profile.width ? profile.width(columns) : columns.length;

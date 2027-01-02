@@ -50,7 +50,7 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - Web: a "Channels" card in Settings > Alerts > Outbound, destination form with the new kinds, deliveries list with status and last error.
 
 ## Not in this work
-- A phone number or messenger id per person, and per-person opt-in. That adds personal contact data and who-may-see logic and goes back to the owner as its own decision. Destinations are organisation level (a number or group the owner chooses).
+- A new phone number or messenger id field per person. The channels send to organisation-level destinations (a number or group the owner chooses). The one per-person path is "Send to the recipient" below (migration 4039), which reads the phone already on the user profile and adds no field.
 - Delivery receipts from the provider (they need an inbound endpoint).
 - Two-way messaging, media, interactive buttons, WhatsApp template-approval management (the owner's provider account holds that).
 - Live provider tests; a provider choice stays a Settings value.

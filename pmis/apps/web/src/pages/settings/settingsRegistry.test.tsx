@@ -24,6 +24,11 @@ describe('Settings registry screen', () => {
     expect(await screen.findByTestId('settings-registry')).toBeInTheDocument();
     expect(screen.getByTestId('settings-registry-row-require_mfa')).toBeInTheDocument();
     expect(screen.getByTestId('settings-registry-completeness')).toBeInTheDocument();
+    expect(await screen.findByTestId('settings-engine-doors')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-engine-keys')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-engine-matrix')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-engine-where-used')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-engine-constants')).toBeInTheDocument();
 
     await u.type(screen.getByTestId('settings-registry-search'), 'cooldown');
     expect(screen.getByTestId('settings-registry-row-notify_admins.cooldown_minutes')).toBeInTheDocument();

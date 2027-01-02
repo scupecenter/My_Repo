@@ -99,6 +99,39 @@ export class ConnectAdvancedService {
     await this.stepUp.require(auth);
     return this.door(Prisma.sql`SELECT admin_set_connect_advanced(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
   }
+  /** Connect admin policies (99979): file size, retention, link previews, push. */
+  policiesState(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_policies_state() AS r`);
+  }
+  async setPolicies(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(500),
+      value: z.object({
+        max_file_mb: z.number().int().min(1).max(100).optional(),
+        retention_days: z.number().int().min(0).max(3650).optional(),
+        link_previews: z.boolean().optional(),
+        push_notifications: z.boolean().optional(),
+        push_quiet_start: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+        push_quiet_end: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+      }).strict(),
+    }).strict(), raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    // One settings engine door (decision 520 guardrail 2): connect.policies
+    // is declared in settings_registry (99979) and never gets a per-key
+    // write door. The strict schema above validates every knob range; the
+    // engine checks the registry declaration, the admin.settings edit
+    // right, the reason and the If-Match version, and writes the one audit
+    // row. The patch is merged over the policies in force so a partial
+    // save never drops a knob; the answer is read back in force.
+    const cur = await this.policiesState();
+    const { version: _version, updated_at: _updatedAt, can_edit: _canEdit, ...current } = cur;
+    const clean = { ...current, ...b.value };
+    await this.door(Prisma.sql`SELECT admin_save_setting(
+      'connect.policies'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+      ${JSON.stringify(clean)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+    return this.policiesState();
+  }
   report(messageId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(reportBody, raw);
     return this.door(Prisma.sql`SELECT msg_report(${this.id(messageId)}::uuid, ${b.category}::text, ${b.details ?? ''}::text) AS r`);

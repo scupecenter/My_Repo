@@ -19,6 +19,9 @@ export function zodErrors(e: ZodError): FieldError[] {
   });
 }
 
+/** One email shape check for SSO hints and id-token claims (not a deliverability check). */
+export const isEmailLike = (s: string): boolean => { const at = s.indexOf('@'); const dot = s.lastIndexOf('.'); return at > 0 && at === s.lastIndexOf('@') && dot > at + 1 && dot < s.length - 1 && !/\s/.test(s); };
+
 /** Parses with a zod schema; a failure is 422 validation_failed with field-level errors[]. */
 export function parse<T extends ZodTypeAny>(schema: T, value: unknown): z.infer<T> {
   const r = schema.safeParse(value);
@@ -46,3 +49,10 @@ export const roleAssignmentShape = {
   is_primary: z.boolean().optional(),
   deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
 };
+
+/** A real calendar date in YYYY-MM-DD form (2026-02-31 is a 422 here, never a database error). */
+export const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD.').refine((v) => {
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d;
+}, 'Use a real calendar date (YYYY-MM-DD).');

@@ -1,0 +1,15 @@
+{
+  "tempPw": {
+    "mode": "Temporary password",
+    "generate": "Generate a temporary password (recommended)",
+    "type": "Type one myself",
+    "field": "Temporary password",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copy_failed": "Copy failed. Select the password and copy it by hand.",
+    "done": "I have copied it",
+    "warning": "This password is shown only once. It will not be shown again and cannot be recovered. Give it to the user by a separate channel; they must change it at the first sign-in.",
+    "body": "Temporary password.",
+    "body_for": "Temporary password for {{name}}."
+  }
+}

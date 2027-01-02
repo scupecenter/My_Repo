@@ -16,6 +16,8 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
+import { isBlockedAddress } from '../integrations/pinned-https';
+import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
 import { isBlockedAddress } from '../integrations/outbound.service';
 import { mailHostAllowlisted } from './host-allowlist';
 
@@ -58,6 +60,8 @@ const UA = 'pmis-mailbox/1.0';
 const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
+/** Exact hosts the operator allowlisted for legitimate on-prem mail servers (MAIL_HOST_ALLOWLIST via APP_CONFIG). */
+function mailHostAllowlisted(host: string): boolean { return mailHostAllowlistedShared(host); }
 // Exact hosts a System Admin allowlisted for legitimate on-prem mail servers live in
 // Settings > Mail (mail.host_allowlist) plus MAIL_HOST_ALLOWLIST in the environment;
 // mailbox/host-allowlist.ts is the one cache this guard consults (TEST2-35).

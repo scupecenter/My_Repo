@@ -1,0 +1,193 @@
+# arc20-order: 1678
+  /import-intake:
+    get:
+      tags: [templates]
+      operationId: getImportIntake
+      summary: The review queue of the data intake (DI-3)
+      description: '0.15.1629. `templates` edit for all regions (403 `action_forbidden` otherwise). Rows of one status (default pending), pre-selected first, then by score; `counts` is the number of rows per status.'
+      x-db-path: intake_queue
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [pending, accepted, rejected, conflict], default: pending}}
+      - {name: kind, in: query, schema: {type: string, enum: [site, contractor, user]}}
+      - {name: batch, in: query, schema: {type: string, maxLength: 80}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeQueue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1679
+  /import-intake/stage:
+    post:
+      tags: [templates]
+      operationId: stageImportIntake
+      summary: Put written names in the review queue (links nothing)
+      description: '0.15.1629. Up to 500 names of one kind. A name that already means a record (its code or an active alias) is not staged; a name already waiting is not staged twice.'
+      x-db-path: intake_stage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntakeStageInput'}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeStageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1680
+  /import-intake/decide:
+    post:
+      tags: [templates]
+      operationId: decideImportIntake
+      summary: Accept or reject staged names (a reason is required)
+      description: '0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).'
+      x-db-path: intake_decide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntakeDecideInput'}
+      responses:
+        '200':
+          description: What happened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeDecideResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /import-intake/email-in:
+    post:
+      tags: [templates]
+      operationId: receiveEmailInbox
+      summary: Receive one forwarded mail with a spreadsheet attachment (mail gateway, token) (C5-7)
+      description: |
+        The public door the dedicated intake mailbox uses (migration 10520). No session: the gateway authenticates with the shared
+        token of the `mail.email_in` setting and the sender must be on the `imports.email_inbox` allowlist. The attachment (multipart
+        `file`, plain .xlsx only) is guarded and read with the free-layout reader, its tables are scored against the `imports.inbox`
+        rules, classified tables are staged in the review queue (never auto-accepted) and a table that matched no rule but holds one
+        column of names is kept as a paste preview. A repeat `message_id` answers the existing log row (`dedup: true`). A rejected or
+        quarantined attachment is quarantined with an automatic reply that explains the reason. Rate limited per address.
+      x-db-path: email_inbox_gate
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [token, from, to, file]
+              properties:
+                token: { type: string }
+                message_id: { type: string }
+                from: { type: string }
+                to: { type: string }
+                subject: { type: string }
+                sheet: { type: string, description: 'The sheet the paste preview shows first (a multi-sheet attachment).' }
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The log row and what happened to the mail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxReceiveResult'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+# arc20-order: 2683
+  /import-intake/email/log:
+    get:
+      tags: [templates]
+      operationId: getEmailInboxLog
+      summary: The email inbox log (sender, file, result) (C5-7)
+      description: '0.15.10520. `templates` edit for all regions (403 `action_forbidden` otherwise). One row per mail the gateway delivered; `counts` is the number of rows per result.'
+      x-db-path: email_inbox_log_json
+      parameters:
+      - {name: result, in: query, schema: {type: string, enum: [staged, preview, quarantined, rejected]}}
+      - {name: sender, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /import-intake/email/previews/{id}:
+    get:
+      tags: [templates]
+      operationId: getEmailInboxPreview
+      summary: The paste preview of one mail (C5-7)
+      description: '`templates` edit for all regions. The names of one sheet that matched no rule, waiting for the editable preview (M5-8); nothing is staged from them by reading.'
+      x-db-path: email_inbox_preview_one
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /import-intake/email/previews/{id}/sheet:
+    post:
+      tags: [templates]
+      operationId: setEmailInboxPreviewSheet
+      summary: Choose the sheet the paste preview shows (C5-7)
+      description: '`templates` edit for all regions. The names were extracted for every sheet at receive time, so choosing a sheet re-reads nothing; the choice is audited `email_inbox_sheet`.'
+      x-db-path: email_inbox_preview_sheet
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxPreviewSheetInput'}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /import-intake/email/previews/{id}/stage:
+    post:
+      tags: [templates]
+      operationId: stageEmailInboxPreview
+      summary: Stage the preview names of one mail in the review queue (C5-7)
+      description: '`templates` edit for all regions. Stages the selected sheet''s preview names of one kind through `intake_stage` (the queue decides; nothing is linked).'
+      x-db-path: intake_stage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxStageInput'}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeStageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

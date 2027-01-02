@@ -10,7 +10,7 @@ import ar from '@/i18n/ar.json';
 import { resetP9Mocks } from '@/mocks/handlers.p9';
 import { REAL_API_AUTH_USERS } from '@/mocks/realApi';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { ActivityReport } from './ActivityReport';
 import { weakens } from '../settings/AlertSettings';
 import { IntegrityRuns } from './IntegrityRuns';
@@ -134,7 +134,7 @@ describe('Alert settings (Settings > Security > Alerts)', () => {
     await u.clear(nets);
     await u.type(nets, '10.20.0.0/16');
     expect(screen.getByTestId('rules-weaker')).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('rules-sev-failed_sign_ins'), 'high');
+    await pickSelect(u, screen.getByTestId('rules-sev-failed_sign_ins'), 'high');
     await u.click(screen.getByTestId('rules-save'));
     const dlg = await screen.findByTestId('rules-dialog');
     await u.type(within(dlg).getByTestId('rules-dialog-reason'), 'office NAT');
