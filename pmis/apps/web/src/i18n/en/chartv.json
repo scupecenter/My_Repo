@@ -1,0 +1,14 @@
+{
+  "chartv": {
+    "title": "Chart",
+    "axis": "Axis",
+    "measure": "Measure",
+    "count": "Number of rows",
+    "sum_of": "Sum of {{field}}",
+    "kind": "Drawing",
+    "bar": "Bars",
+    "pie": "Ring",
+    "empty": "No rows in this view.",
+    "label": "Chart of {{measure}} by {{axis}}"
+  }
+}

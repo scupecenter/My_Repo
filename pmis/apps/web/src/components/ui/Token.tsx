@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-/** Adapted Primer foundation: a removable token chip (Primer Token) for chosen values such as
+/** Adapted Carbon foundation: a removable token chip (Carbon Token) for chosen values such as
  *  filter selections. Removing only calls the caller; the value set and the collective filter
  *  itself are unchanged. `removeLabel` names the remove button for screen readers. */
 interface TokenProps {

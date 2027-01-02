@@ -5,6 +5,7 @@ import { useRegisterRecords } from '@/api/registers';
 import type { RegisterRecord } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { PmoBusinessCasePanel } from './PmoBusinessCasePanel';
+import { useCreateBenefitReview } from '@/api/pmoTail';
 
 type BenefitPortfolioGroup = {
   portfolioCode: string;
@@ -56,6 +57,7 @@ export function groupBenefitsByPortfolio(
 export function PmoBenefits() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
+  const createReview = useCreateBenefitReview(); const [benefitId, setBenefitId] = useState('');
   const q = useRegisterRecords('benefits_realization',
     { q: '', region_id: '', state: '', record_type: '' });
   const records = useMemo(
@@ -67,6 +69,12 @@ export function PmoBenefits() {
 
   return (
     <section className="card space-y-4 p-4" data-testid="pmo-benefits-page">
+      {/* PMO-20: record a benefit review from the benefits page. */}
+      <div className="flex flex-wrap gap-2" data-testid="benefit-review-create">
+        <input className="input" value={benefitId} onChange={(e) => setBenefitId(e.target.value)} placeholder={t('pmoTail.benefit_reviews')} />
+        <button type="button" className="btn btn-accent" disabled={!benefitId.trim()}
+          onClick={() => createReview.mutate({ benefit_id: benefitId, reviewed_on: today, reason: 'Benefit review' })}>{t('pmoTail.add')}</button>
+      </div>
       <div>
         <h1 className="font-bold">{t('pmoBenefits.title')}</h1>
         <p className="text-sm text-mute">{t('pmoBenefits.note')}</p>

@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { snapshotWeekdayPutSchema } from "./snapshot-weekday.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -19,13 +19,13 @@ interface WeekdayJson {
  */
 @Injectable()
 export class SnapshotWeekdayService extends VersionedSettingService<WeekdayJson, typeof snapshotWeekdayPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: snapshotWeekdayPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: WeekdayJson }[]>`SELECT snapshot_weekday_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: WeekdayJson }[]>(Prisma.sql`
-        SELECT admin_save_snapshot_weekday(${b.weekday}::int, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<WeekdayJson>(Prisma.sql`SELECT snapshot_weekday_json() AS j`),
+      save: async (db, b, version) => await db.json<WeekdayJson>(Prisma.sql`
+        SELECT admin_save_snapshot_weekday(${b.weekday}::int, ${b.reason}::text, ${version}::int) AS j`),
       pick: j => ({ weekday: j.weekday }),
     });
   }

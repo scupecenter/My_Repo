@@ -14,7 +14,7 @@ export interface ModuleDef {
   actions: string[];
 }
 
-const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
+const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'comment', 'recommend', 'export', 'import', 'download_documents', 'view_audit'];
 const READ_ONLY = ['view', 'export'];
 const CONFIG = ['view', 'create', 'edit', 'delete'];
 
@@ -22,7 +22,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }, { key: 'sites.gis', name_en: 'GIS network layer' }], actions: OPERATIONAL },
   // W5 (0.15.70): Library > Forms. `create` on library.forms is "Documents: generate" (a filled document for a site of the region), besides the L1 holder of the task.
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }, { key: 'library.wiki', name_en: 'Wiki' }, { key: 'library.docs', name_en: 'Collaborative docs' }], actions: ['view', 'create'] },
-  { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
+  { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'comment', 'recommend', 'view_audit'] },
   { key: 'my_work', name_en: 'My Work', actions: ['view'] },
   // 0.15.9416 (M4): attendance.read lets a person read the daily report and the payroll figures of the regions of the grant (approved by the owner 2026-12-02). Deciding and adjusting stay admin.settings.
   { key: 'attendance', name_en: 'Attendance', actions: ['view'] },
@@ -33,7 +33,7 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'certify'] }, // C1-14 (10321): reports.certify — grant/revoke report certification
+  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data', 'certify', 'share', 'design'] }, // 11720 six report permissions; C1-14 reports.certify, C1-5 (10280) reports.design
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
@@ -43,6 +43,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'hlc', name_en: 'HLC fiber', actions: OPERATIONAL },
   { key: 'permits_hse', name_en: 'Permits and HSE', actions: OPERATIONAL },
   { key: 'warehouse', name_en: 'Warehouse', actions: OPERATIONAL },
+  { key: 'assets', name_en: 'Assets', actions: OPERATIONAL }, // 999611: asset register, PM and disposal
   { key: 'quality', name_en: 'Quality', actions: OPERATIONAL },
   { key: 'issues', name_en: 'Issue Log', actions: OPERATIONAL },
   { key: 'risks', name_en: 'Risk Register', actions: OPERATIONAL },
@@ -58,6 +59,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'invoices', name_en: 'Invoices', actions: OPERATIONAL },
   { key: 'deliverables', name_en: 'Deliverables', actions: OPERATIONAL },
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
+  // 999685 (item 178): QR labels over sites, warehouse lots/serials, tools, vehicles, as-built and deliverables; the entity module right still decides each label.
+  { key: 'qr', name_en: 'QR labels', screens: [{ key: 'qr.labels', name_en: 'QR labels' }], actions: ['view', 'create', 'edit', 'export', 'view_audit'] },
   { key: 'sms_connectors', name_en: 'SMS Connectors', actions: OPERATIONAL },
   { key: 'calendar_connectors', name_en: 'Calendar Connectors', actions: OPERATIONAL },
   { key: 'permit_to_work', name_en: 'Permit to Work', actions: OPERATIONAL },
@@ -70,6 +73,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'hse_indicators', name_en: 'HSE Indicators', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
   { key: 'corrective_work_orders', name_en: 'Field Work Orders', actions: OPERATIONAL },
+  { key: 'field_assignments', name_en: 'Field Assignments', actions: OPERATIONAL }, // 999641: separated from Procurement
+  { key: 'staff_competencies', name_en: 'Staff Competencies', actions: OPERATIONAL }, // 999651: seeded register, no longer a ghost
   // PMO-11 (9628): Benefits Realization Management (BRM).
   { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },
   { key: 'benefit_reviews', name_en: 'Benefit Realization Reviews', actions: OPERATIONAL },
@@ -113,6 +118,14 @@ export const MODULES: ModuleDef[] = [
       { key: 'admin.security_log', name_en: 'Sign-in and security log' },
       { key: 'admin.online', name_en: 'Online now' },
       { key: 'admin.announcements', name_en: 'Announcements results' },
+      { key: 'admin.secrets', name_en: 'Sealed secrets registry' },
+      { key: 'admin.secret_smtp', name_en: 'Secret: SMTP / email API key' },
+      { key: 'admin.secret_vapid', name_en: 'Secret: web-push VAPID key' },
+      { key: 'admin.secret_mail_bounce', name_en: 'Secret: mail bounce webhook' },
+      { key: 'admin.secret_ai_write', name_en: 'Secret: AI write tokens' },
+      { key: 'admin.secret_mobile_push', name_en: 'Secret: mobile push keys' },
+      { key: 'admin.secret_mobile_build', name_en: 'Secret: mobile build token and signing' },
+      { key: 'admin.secret_integrations', name_en: 'Secret: integration connections' },
     ],
     actions: ['view', 'create', 'edit', 'delete', 'administer', 'manage_users', 'view_security_log'],
   },
@@ -175,6 +188,10 @@ const RIGHT_GRANTS: Record<string, Grant[]> = {
   // the two view rights are the exact audiences the 9781 checks need. Each is one view grant, so a holder
   // reads only its own screen through the existing view doors and writes nothing.
   'integrations.view': [['admin.integrations', 'view']],
+  // 12702 (03 + AUTO-01): delegable operation of the unified suppression list and the
+  // connector self-healing board without full settings admin. Edit on the integrations
+  // screen is exactly what the 12702 doors check beside admin.settings.
+  'integrations.edit': [['admin.integrations', 'view'], ['admin.integrations', 'edit']],
   'settings.view': [['admin.settings', 'view']],
   'documents.edit': edit('document_types'),
   'templates.edit': edit('templates'),

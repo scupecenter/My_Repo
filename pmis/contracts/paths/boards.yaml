@@ -1,0 +1,81 @@
+# arc20-order: 548
+  /boards/sites:
+    get:
+      tags: [sites]
+      operationId: getSitesBoard
+      summary: Sites board by milestone (read only)
+      description: |
+        0.15.32 (F5). Needs `sites.view`; the caller's regions (B3) and row security apply. One column per milestone (the stable stage code of the workflow versions in use,
+        ordered by sequence, named by the newest version) and a last column `closed`. A site sits in the first milestone of its own workflow version that is neither done nor
+        N/A (the current stage of `GET /sites`); a site without tasks yet sits in the first milestone; it is `closed` when its overall status is completed or every stage with
+        work is done. Cancelled sites are left out unless `include_cancelled=true` or `overall_status=cancelled`. Ageing (`ageing_wd`) is the number of working days (weekend and
+        holidays of the default calendar) from `entered_on` to today; `entered_on` is the latest milestone date of the milestones before the column (the actual date, else the
+        approval of F1, else the approved date), else the day the site was created (open question Q570). Swimlanes: `none`, `region`, or `contractor` (the external party of
+        the site's tasks in its column, open ones first, else of its latest task with one; Q571). Cards are the oldest in the column first, `card_limit` per cell; `count` is
+        always the full count. A column whose count is above its WIP limit (`GET /settings/kanban-wip`) has `over_wip` true: a warning only, nothing is refused (Q572).
+        The filters are those of `GET /sites` (the F3 tree included). There is no write on the board: a site moves only through its tasks.
+      parameters:
+        - $ref: '#/components/parameters/FilterTree'
+        - { name: swimlane, in: query, schema: { type: string, enum: [none, region, contractor], default: none } }
+        - { name: card_limit, in: query, description: 'Cards per cell (column and lane).', schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: include_cancelled, in: query, schema: { type: boolean, default: false } }
+        - { name: q, in: query, description: 'Site code, owner ID or name.', schema: { type: string } }
+        - { name: site_codes, in: query, description: 'A pasted list of Site IDs (as on `GET /sites`).', schema: { type: string, maxLength: 8000 } }
+        - name: region_id
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
+        - { name: scenario, in: query, schema: { $ref: '#/components/schemas/DeliveryScenario' } }
+        - { name: overall_status, in: query, schema: { $ref: '#/components/schemas/OverallStatus' } }
+        - { name: cluster_code, in: query, schema: { type: string } }
+        - { name: delivery_batch, in: query, schema: { type: string } }
+        - { name: workflow_version, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: workflow_locks, in: query, schema: { type: string, enum: [locked, open] } }
+        - { name: data_gaps, in: query, schema: { type: string, enum: [with, without] } }
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SitesBoard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 549
+  /boards/tasks:
+    get:
+      tags: [sites]
+      operationId: getTasksBoard
+      summary: Tasks board by approval state (read only)
+      description: |
+        0.15.32 (F5). Needs `sites.view`; the caller's regions (B3) and row security apply. Four columns: `entry` (open or at L1 Data Entry), `review` (at L2: in review or in
+        approval), `rejected` (sent back to L1 by a rejection and not yet resubmitted) and `approved`. Locked, N/A, skipped and suspended tasks are not on the board. Cards are
+        `TaskSummary` items with the F2 timing; the ball held longest first, the latest approvals first in `approved`; `card_limit` per column, `count` is the full count.
+        The board only reads. In the web app a card dropped on a column only **opens** the task's existing action (submit, review, approve, or reject with its mandatory note)
+        when `GET /tasks/{task_id}` lists it in `allowed_actions`; otherwise the drop is refused with a message. The action itself is the existing endpoint, which checks
+        everything again. `mine=true` keeps the tasks the caller acted on, holds the ball of, or may act on now. The F3 tree is the one of the screen `tasks-board` (the
+        whitelist of `site-tasks`).
+      parameters:
+        - $ref: '#/components/parameters/FilterTree'
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - { name: stage_code, in: query, schema: { type: string } }
+        - { name: q, in: query, description: 'Site code or name, task code or name.', schema: { type: string } }
+        - { name: mine, in: query, schema: { type: boolean, default: false } }
+        - name: region_id
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
+        - { name: card_limit, in: query, description: 'Cards per column.', schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TasksBoard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ------------------------------------------------------------------ users

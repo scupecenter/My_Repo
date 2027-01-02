@@ -1,0 +1,144 @@
+# arc20-order: 1280
+  /qr-labels:
+    get:
+      tags: [qr-labels]
+      operationId: getQrLabels
+      summary: The QR labels switch and display choices (any signed-in user)
+      description: The QR labels switch and display choices (any signed-in user)
+      responses:
+        '200':
+          description: The setting view.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 1282
+  /qr-labels/ensure:
+    post:
+      tags: [qr-labels]
+      operationId: ensureQrLabel
+      summary: Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+      description: Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelEnsureInput'}
+      responses:
+        '200':
+          description: The label, with its scan path for the authorised printer.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1283
+  /qr-labels/print-batch:
+    post:
+      tags: [qr-labels]
+      operationId: printQrLabels
+      summary: Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+      description: Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelPrintInput'}
+      responses:
+        '200':
+          description: The labels to print; any item the caller may not print refuses the batch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelPrintResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1284
+  /qr-labels/resolve:
+    post:
+      tags: [qr-labels]
+      operationId: resolveQrLabel
+      summary: Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+      description: Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelResolveInput'}
+      responses:
+        '200':
+          description: The record to open, without the token.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelResolveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1285
+  /qr-labels/{id}/rotate:
+    post:
+      tags: [qr-labels]
+      operationId: rotateQrLabel
+      summary: Rotate the token immediately (the old code opens nothing from that moment)
+      description: Rotate the token immediately (the old code opens nothing from that moment)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelReasonInput'}
+      responses:
+        '200':
+          description: The label with its new scan path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1286
+  /qr-labels/{id}/revoke:
+    post:
+      tags: [qr-labels]
+      operationId: revokeQrLabel
+      summary: Revoke the label immediately
+      description: Revoke the label immediately
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelReasonInput'}
+      responses:
+        '200':
+          description: The revoked label, without a scan path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1287
+  /qr-labels/{id}/scans:
+    get:
+      tags: [qr-labels]
+      operationId: listQrLabelScans
+      summary: The scan history of one label (entity edit right)
+      description: The scan history of one label (entity edit right)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The latest scan attempts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelScans'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

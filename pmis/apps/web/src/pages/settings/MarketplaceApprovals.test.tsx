@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
 import { api, ApiError } from '@/api/client';
 import { resetMarketplaceApprovalsMock } from '@/mocks/handlers.settings';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /**
@@ -60,7 +60,7 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     page();
     await u.click(await screen.findByTestId('mpa-new'));
     await u.type(await screen.findByTestId('mpa-card-key'), 'switch:outbound');
-    await u.selectOptions(screen.getByTestId('mpa-action'), 'suspend');
+    await pickSelect(u, screen.getByTestId('mpa-action'), 'suspend');
     await u.click(screen.getByTestId('mpa-new-dialog-submit'));
     const mine = (await screen.findAllByText(/Suspend · switch:outbound/))[0]!.closest('li')!;
     const id = mine.getAttribute('data-testid')!.replace('mpa-req-', '');
@@ -83,7 +83,7 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await u.type(await screen.findByTestId('mpa-r-card'), 'ui:avatars');
     await u.type(screen.getByTestId('mpa-r-version'), '1.1.0');
     await u.type(screen.getByTestId('mpa-r-fp'), 'sha256:eeee5555ffff6666');
-    await u.selectOptions(screen.getByTestId('mpa-r-scan'), 'scan_pass');
+    await pickSelect(u, screen.getByTestId('mpa-r-scan'), 'scan_pass');
     await u.type(screen.getByTestId('mpa-r-result'), 'gitleaks and semgrep clean');
     await u.type(screen.getByTestId('mpa-release-dialog-reason'), 'Scanned in CI');
     await u.click(screen.getByTestId('mpa-release-dialog-submit'));
@@ -110,7 +110,7 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await u.type(screen.getByTestId('mpa-r-version'), '1.0.0');
     await u.type(screen.getByTestId('mpa-r-url'), 'https://downloads.example.invalid/connect-mobile-1.0.0.apk');
     await u.type(screen.getByTestId('mpa-r-fp'), 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef');
-    await u.selectOptions(screen.getByTestId('mpa-r-scan'), 'scan_pass');
+    await pickSelect(u, screen.getByTestId('mpa-r-scan'), 'scan_pass');
     await u.type(screen.getByTestId('mpa-r-result'), 'gitleaks and semgrep clean');
     await u.type(screen.getByTestId('mpa-r-log'), 'Android app (APK).');
     await u.type(screen.getByTestId('mpa-r-log-ar'), 'تطبيق أندرويد (APK).');

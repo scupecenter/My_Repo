@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { tabActivitiesPutSchema } from "./dashboard-tab-activities.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -19,13 +19,13 @@ interface TabActivitiesJson {
  */
 @Injectable()
 export class DashboardTabActivitiesService extends VersionedSettingService<TabActivitiesJson, typeof tabActivitiesPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: tabActivitiesPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: TabActivitiesJson }[]>`SELECT dash_tab_activities_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: TabActivitiesJson }[]>(Prisma.sql`
-        SELECT admin_save_dash_tab_activities(${JSON.stringify(b.cw)}::jsonb, ${JSON.stringify(b.te)}::jsonb, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<TabActivitiesJson>(Prisma.sql`SELECT dash_tab_activities_json() AS j`),
+      save: async (db, b, version) => await db.json<TabActivitiesJson>(Prisma.sql`
+        SELECT admin_save_dash_tab_activities(${JSON.stringify(b.cw)}::jsonb, ${JSON.stringify(b.te)}::jsonb, ${b.reason}::text, ${version}::int) AS j`),
       pick: j => ({ cw: j.cw, te: j.te }),
     });
   }

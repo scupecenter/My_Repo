@@ -37,7 +37,7 @@ export function rowText(row: HTMLElement): string {
 }
 
 /** The row keys beyond J and K (N-071): what each key drives on the row that has the focus. Only controls the row already carries are used. */
-export type RowKey = 'enter' | 'x' | 'e' | 'n' | 'space';
+type RowKey = 'enter' | 'x' | 'e' | 'n' | 'space';
 export function rowKeyOf(e: { key: string }): RowKey | null {
   if (e.key === 'Enter') return 'enter';
   if (e.key === ' ') return 'space';

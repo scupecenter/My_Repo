@@ -15,6 +15,7 @@ interface GovernanceSettings {
   };
   reprioritization: { require_human_approval: boolean; min_score_delta: number };
   business_case: { leakage_warn_pct: number; pir_due_days: number };
+  authority_matrix?: { enabled: boolean; rows: Array<Record<string, unknown>> };
 }
 interface GovernanceSettingsState { settings: GovernanceSettings; version: number; updated_at: string | null }
 

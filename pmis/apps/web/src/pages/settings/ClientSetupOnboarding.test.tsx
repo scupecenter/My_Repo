@@ -4,19 +4,19 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SETTINGS_TABS, SettingsRoutes } from './Settings';
 
 /** Settings, Client Setup (contract 0.15.10870): the first tab, the migration / import preview and the commercial checklist. */
 const page = (route: string) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route });
 
 describe('Settings, Client Setup labels', () => {
-  it('is the first tab, with all five sections, and is labelled in English and Arabic', () => {
+  it('is the first tab, with all six sections, and is labelled in English and Arabic', () => {
     expect(SETTINGS_TABS[0].key).toBe('client-setup');
-    expect(SETTINGS_TABS[0].sections.map((s) => s.key)).toEqual(['branding', 'trial', 'import', 'checklist', 'footer']);
+    expect(SETTINGS_TABS[0].sections.map((s) => s.key)).toEqual(['branding', 'trial', 'import', 'checklist', 'day0', 'footer']);
     expect(en.settings['tab_client-setup']).toBe('Client Setup');
     expect(ar.settings['tab_client-setup']).toBe('إعداد العميل');
-    for (const key of ['index_client-setup', 'section_client-setup_branding', 'section_client-setup_trial', 'section_client-setup_import', 'section_client-setup_checklist'] as const) {
+    for (const key of ['index_client-setup', 'section_client-setup_branding', 'section_client-setup_trial', 'section_client-setup_import', 'section_client-setup_checklist', 'section_client-setup_day0'] as const) {
       expect(en.settings[key]).toBeTruthy();
       expect(ar.settings[key]).toBeTruthy();
     }
@@ -33,7 +33,7 @@ describe('Settings, Client Setup, commercial checklist', () => {
     expect(await screen.findByTestId('client-setup-checklist-step-installation')).toHaveTextContent('Installation');
     expect(screen.getByTestId('client-setup-checklist-step-go_live')).toHaveTextContent('Go-live');
     expect(screen.getByTestId('client-setup-checklist-progress')).toHaveTextContent('of 9 steps done');
-    await u.selectOptions(screen.getByTestId('client-setup-checklist-status-training'), 'done');
+    await pickSelect(u, screen.getByTestId('client-setup-checklist-status-training'), 'done');
     await u.click(screen.getByTestId('client-setup-checklist-save-training'));
     await u.type(await screen.findByTestId('client-setup-checklist-step-dialog-training-reason'), 'Training delivered');
     await u.click(screen.getByTestId('client-setup-checklist-step-dialog-training-submit'));

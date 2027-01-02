@@ -391,7 +391,7 @@ function fill(s,p){return s.replace(/\{(\w+)\}/g,function(_,k){return p&&p[k]!=n
 var f0=function(x){return Number(x).toLocaleString('en-US',{maximumFractionDigits:0});};
 var f1=function(x){return Number(x).toLocaleString('en-US',{maximumFractionDigits:1,minimumFractionDigits:1});};
 var f2=function(x){return Number(x).toLocaleString('en-US',{maximumFractionDigits:2});};
-var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
 var label=function(id){var r=IN.filter(function(x){return x[0]===id;})[0];return r?L(r[2]):id;};
 var isBool=function(r){return r[5]==='b';};
 
@@ -418,9 +418,9 @@ function buildInputs(){
   var h='<div class="group"><h3>'+esc(L(GROUPS[g]))+'</h3>';
   IN.filter(function(r){return r[1]===g;}).forEach(function(r){
    var id=r[0],v=state[id];
-   h+='<div class="field"><label for="in-'+id+'">'+esc(L(r[2]))+'</label><div class="inl">'+
-    (isBool(r)?'<input type="checkbox" id="in-'+id+'" data-id="'+id+'"'+(Number(v)?' checked':'')+'>':
-     '<input type="number" id="in-'+id+'" data-id="'+id+'" inputmode="decimal" step="any" min="0" value="'+esc(v)+'">')+
+   h+='<div class="field"><label for="in-'+esc(id)+'">'+esc(L(r[2]))+'</label><div class="inl">'+
+    (isBool(r)?'<input type="checkbox" id="in-'+esc(id)+'" data-id="'+esc(id)+'"'+(Number(v)?' checked':'')+'>':
+     '<input type="number" id="in-'+esc(id)+'" data-id="'+esc(id)+'" inputmode="decimal" step="any" min="0" value="'+esc(v)+'">')+
     '<span class="unit">'+esc(L(r[3]))+'</span></div><div class="hint">'+esc(L(r[4]))+'</div></div>';
   });
   return h+'</div>';
@@ -438,7 +438,7 @@ function buildStatic(){
  $('langBtn').textContent=lang==='ar'?'English':'العربية';
  $('themeBtn').textContent=lang==='ar'?'☾ / ☀ المظهر':'☾ / ☀ Theme';
  $('presets').innerHTML=[['small','Small: 150 / 40 / 20'],['full','Full: 1000 / 250 / 100'],['growth','Growth: 2000 / 400 / 200']].map(function(p){
-  return '<button class="btn" type="button" data-preset="'+p[0]+'">'+esc(tx(p[0]))+'<small dir="ltr">'+esc(p[1].split(': ')[1])+' ('+(lang==='ar'?'مواقع / مستخدمون / متزامنون':'sites / users / concurrent')+')</small></button>';
+  return '<button class="btn" type="button" data-preset="'+esc(p[0])+'">'+esc(tx(p[0]))+'<small dir="ltr">'+esc(p[1].split(': ')[1])+' ('+(lang==='ar'?'مواقع / مستخدمون / متزامنون':'sites / users / concurrent')+')</small></button>';
  }).join('');
  buildInputs();
 }
@@ -458,8 +458,8 @@ var R=null;
 function warnText(w){var p=Object.assign({},w.p);['h','a','b','wal'].forEach(function(k){if(p[k]!=null)p[k]=f2(p[k]);});if(p.f)p.f=label(p.f);return fill(L(WM[w.code]),p);}
 function buildHdr(){
  $('hdrBody').innerHTML=HF.map(function(f){var k=f[0];
-  return k==='notes'?'<div class="wide"><label for="h-'+k+'">'+esc(L(f[1]))+'</label><textarea id="h-'+k+'" data-h="'+k+'" rows="2">'+esc(HDR[k])+'</textarea></div>':
-   '<div><label for="h-'+k+'">'+esc(L(f[1]))+'</label><input id="h-'+k+'" data-h="'+k+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(HDR[k])+'"></div>';}).join('');
+  return k==='notes'?'<div class="wide"><label for="h-'+esc(k)+'">'+esc(L(f[1]))+'</label><textarea id="h-'+esc(k)+'" data-h="'+esc(k)+'" rows="2">'+esc(HDR[k])+'</textarea></div>':
+   '<div><label for="h-'+esc(k)+'">'+esc(L(f[1]))+'</label><input id="h-'+esc(k)+'" data-h="'+esc(k)+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(HDR[k])+'"></div>';}).join('');
 }
 function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||localStorage.getItem(OLD_SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){}}
 function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));localStorage.removeItem(OLD_SKEY);}catch(e){}}
@@ -478,11 +478,11 @@ function cmpHtml(){
 function render(){
  R=computeSizing(state);writeHash();
  var T=R.totals,rok=R.restoreH<=R.inputs.rto;
- function kpi(l,v,s,cls){return '<div class="card kpi '+(cls||'')+'"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>';}
+ function kpi(l,v,s,cls){return '<div class="card kpi '+esc(cls||'')+'"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>';}
  var kp=
   kpi(tx('kRps'),f1(R.rps),esc(tx('kRpsS')))+
   kpi(tx('kProd'),f0(T.prod.vcpu)+' vCPU · '+f0(T.prod.ram)+' GB RAM','<span dir="ltr">'+f0(T.prod.disk)+' GB '+(lang==='ar'?'قرص':'disk')+'</span>')+
-  kpi(tx('kStore'),f1(R.storageHorizonGB)+' GB','<bdi>DB '+f1(R.db.totalGB)+' GB</bdi> + '+(lang==='ar'?'ملفات ':'files ')+'<bdi>'+f1(R.filesGB)+' GB</bdi> ('+(lang==='ar'?'السنة ':'year ')+R.inputs.H+(lang==='ar'?'، ':', ')+f0(R.SH)+' '+(lang==='ar'?'موقع':'sites')+')')+
+  kpi(tx('kStore'),f1(R.storageHorizonGB)+' GB','<bdi>DB '+f1(R.db.totalGB)+' GB</bdi> + '+(lang==='ar'?'ملفات ':'files ')+'<bdi>'+f1(R.filesGB)+' GB</bdi> ('+(lang==='ar'?'السنة ':'year ')+esc(R.inputs.H)+(lang==='ar'?'، ':', ')+f0(R.SH)+' '+(lang==='ar'?'موقع':'sites')+')')+
   kpi(tx('kBackup'),f1(R.backupLocalGB)+' GB',(lang==='ar'?'خارج الموقع: ':'off-site: ')+'<bdi>'+f1(R.backupOffsiteGB)+' GB</bdi> · '+(lang==='ar'?'قرص NAS: ':'NAS disk: ')+'<bdi>'+f0(R.backupServerDiskGB)+' GB</bdi>')+
   kpi(tx('kRestore'),'<bdi>'+f2(R.restoreH)+' h / '+f2(R.inputs.rto)+' h</bdi>',esc(tx(rok?'ok':'over'))+' · '+esc(tx('up'))+': <bdi>'+f1(R.uploadMbps)+' Mbps</bdi>',rok?'ok':'bad');
  $('kpis').innerHTML=kp;
@@ -499,20 +499,20 @@ function render(){
  var comp=hd+b;$('compTbl').innerHTML=comp;
 
  var grow='<thead><tr><th>'+esc(tx('yr'))+'</th><th class="n">'+esc(tx('sites'))+'</th><th class="n">'+esc(tx('gDb'))+'</th><th class="n">'+esc(tx('gFiles'))+'</th><th class="n">'+esc(tx('gAudit'))+'</th><th class="n">'+esc(tx('gBackup'))+'</th></tr></thead><tbody>'+
-  R.yearly.map(function(y){return '<tr><td>'+y.year+'</td><td class="n">'+f0(y.sites)+'</td><td class="n">'+f1(y.dbGB)+'</td><td class="n">'+f1(y.filesGB)+'</td><td class="n">'+f1(y.auditGB)+'</td><td class="n">'+f1(y.backupGB)+'</td></tr>';}).join('')+'</tbody>';
+  R.yearly.map(function(y){return '<tr><td>'+esc(y.year)+'</td><td class="n">'+f0(y.sites)+'</td><td class="n">'+f1(y.dbGB)+'</td><td class="n">'+f1(y.filesGB)+'</td><td class="n">'+f1(y.auditGB)+'</td><td class="n">'+f1(y.backupGB)+'</td></tr>';}).join('')+'</tbody>';
  $('growTbl').innerHTML=grow;
 
- var wl=R.warnings.map(function(w){return '<li class="'+w.sev+'" data-code="'+w.code+'">'+esc(warnText(w))+'</li>';}).join('');
+ var wl=R.warnings.map(function(w){return '<li class="'+esc(w.sev)+'" data-code="'+esc(w.code)+'">'+esc(warnText(w))+'</li>';}).join('');
  $('warnings').innerHTML=wl;
 
- $('slist').innerHTML=scen.length?scen.map(function(x,i){return '<li><b>'+esc(x.name)+'</b><button class="btn" type="button" data-sload="'+i+'">'+esc(tx('ld'))+'</button><button class="btn" type="button" data-sdel="'+i+'">'+esc(tx('del'))+'</button></li>';}).join(''):'<li><span class="unit">'+esc(tx('scenNone'))+'</span></li>';
+ $('slist').innerHTML=scen.length?scen.map(function(x,i){return '<li><b>'+esc(x.name)+'</b><button class="btn" type="button" data-sload="'+esc(i)+'">'+esc(tx('ld'))+'</button><button class="btn" type="button" data-sdel="'+esc(i)+'">'+esc(tx('del'))+'</button></li>';}).join(''):'<li><span class="unit">'+esc(tx('scenNone'))+'</span></li>';
  var cmp=scen.length?cmpHtml():'';
  $('cmpWrap').style.display=scen.length?'':'none';$('cmpTbl').innerHTML=cmp;
 
  var hf=HF.map(function(f){return '<div><span>'+esc(L(f[1]))+'</span><b>'+esc(HDR[f[0]]||'—')+'</b></div>';}).join('');
  var pi=IN.map(function(r){return '<div><span>'+esc(L(r[2]))+'</span><b dir="ltr">'+(isBool(r)?(Number(state[r[0]])?(lang==='ar'?'نعم':'yes'):(lang==='ar'?'لا':'no')):f2(state[r[0]]))+' '+esc(L(r[3]))+'</b></div>';}).join('');
  $('report').innerHTML=
-  '<div class="rsec"><h1>'+esc(tx('title'))+'</h1><p class="sub">'+esc(tx('ver'))+' '+VER+' · '+VDATE+'</p><div class="hf">'+hf+'</div><div class="assump">'+tx('assump')+'</div></div>'+
+  '<div class="rsec"><h1>'+esc(tx('title'))+'</h1><p class="sub">'+esc(tx('ver'))+' '+esc(VER)+' · '+esc(VDATE)+'</p><div class="hf">'+hf+'</div><div class="assump">'+tx('assump')+'</div></div>'+
   '<div class="rsec"><h2>'+esc(tx('rExec'))+'</h2><div class="cards">'+kp+'</div><div class="advice card">'+adv+'</div></div>'+
   '<div class="rsec"><h2>'+esc(tx('hComp'))+'</h2><div class="tw"><table>'+comp+'</table></div></div>'+
   '<div class="rsec"><h2>'+esc(tx('hGrow'))+'</h2><div class="tw"><table>'+grow+'</table></div>'+(scen.length?'<h2>'+esc(tx('rCmp'))+'</h2><div class="tw"><table>'+cmp+'</table></div>':'')+'</div>'+

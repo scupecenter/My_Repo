@@ -9,7 +9,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { UserStateService } from '../auth/user-state.service';
 import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
-import { contentVersion } from '../common/etag';
+import { checkIfMatch, contentVersion } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -24,6 +24,14 @@ const createSchema = z.object({
 }).strict();
 const endSchema = z.object({ ends_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), reason: reasonSchema }).strict();
 const addSchema = z.object({ user_ids: z.array(z.guid()).min(1).max(500), reason: reasonSchema }).strict();
+/** Item 251: PATCH /groups/{id} (contract updateGroup). At least one of name, description, is_active, plus a reason. */
+const updateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  description: z.string().max(500).nullable().optional(),
+  is_active: z.boolean().optional(),
+  reason: reasonSchema,
+}).strict().refine((b) => b.name !== undefined || b.description !== undefined || b.is_active !== undefined,
+  { message: 'Send at least one of name, description or is_active.' });
 
 interface GroupRow {
   id: string;
@@ -153,6 +161,34 @@ export class GroupsService {
     this.states.invalidate(...members);
     await this.syslog.write('info', 'group_created', { group: id, members: members.length }, auth.user.id);
     const d = await this.detail(id);
+    if (!d) throw new ProblemException(500, 'internal_error', {});
+    return d;
+  }
+
+  /**
+   * Item 251: PATCH /groups/{id} — rename, describe or deactivate through the existing
+   * idm_group_save door (the contract named a non-existent idm_group_update). Step-up and
+   * If-Match on the content version; deactivating the System Admins group is refused with
+   * 409 last_admin before anything is written.
+   */
+  async update(auth: AuthContext, groupId: string, ifMatch: string | undefined, raw: unknown): Promise<GroupDetailDto> {
+    const body = parse(updateSchema, raw);
+    await this.access.requireAdmin('groups', 'edit');
+    await this.stepUp.require(auth);
+    const current = await this.detail(groupId);
+    if (!current) throw problems.notFound();
+    checkIfMatch(ifMatch, current.version);
+    if (current.is_system_admins && body.is_active === false) {
+      throw new ProblemException(409, 'last_admin', { detail: 'The System Admins group cannot be deactivated: at least one active System Admin must remain.' });
+    }
+    await this.db.tx.$executeRaw`
+      SELECT idm_group_save(${groupId}::uuid, ${body.name ?? current.name}::text,
+        ${body.description !== undefined ? body.description : current.description}::text,
+        ${body.is_active ?? current.is_active}::boolean, ${body.reason}::text)`;
+    await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+    this.states.invalidate(...current.members.map((m) => m.user.id));
+    await this.syslog.write('info', 'group_updated', { group: groupId, is_active: body.is_active ?? current.is_active }, auth.user.id);
+    const d = await this.detail(groupId);
     if (!d) throw new ProblemException(500, 'internal_error', {});
     return d;
   }

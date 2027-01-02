@@ -1,0 +1,88 @@
+# arc20-order: 1897
+  /approval-engine:
+    get:
+      tags: [approvals]
+      summary: Approval engine state (switch, escalate_workdays, areas, stages, separation of duties, version; settings view)
+      description: Returns the approval engine switch, escalation working days, registered areas and stages, separation-of-duties policy and current version for the settings screen.
+      operationId: getApprovalEngine
+      responses:
+        '200':
+          description: Engine state; ETag carries the quoted integer version
+          headers:
+            ETag: {description: Quoted integer version, schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalEngineState'}
+        '401': {description: Not signed in}
+        '403': {description: No settings view}
+    put:
+      tags: [approvals]
+      summary: Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
+      description: Updates the approval engine switch, escalation working days, stages and separation-of-duties policy; requires an all-regions settings admin, a reason, step-up and a matching If-Match version.
+      operationId: putApprovalEngine
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, stages, reason]
+              properties:
+                enabled: {type: boolean}
+                escalate_workdays: {type: integer, minimum: 1, maximum: 365, description: 'Working days a decision may wait before the holder is notified once per day; kept when omitted.'}
+                stages: {type: array, maxItems: 200, items: {type: object, additionalProperties: true, description: 'Stage {area, register_key (null = every register), seq, name_en, name_ar, rule, is_active}.'}}
+                separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Updated state, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalEngineState'}}}}
+        '403': {description: Not an all-regions settings admin}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+# arc20-order: 1898
+  /approval-engine/decisions:
+    get:
+      tags: [approvals]
+      summary: One decision record, newest first (approvals view, region-filtered)
+      description: Lists approval decision records newest first, optionally filtered by area, register, subject and time, within the caller region scope.
+      operationId: getApprovalDecisions
+      parameters:
+        - {name: area, in: query, schema: {type: string}}
+        - {name: register_key, in: query, schema: {type: string}}
+        - {name: subject_id, in: query, schema: {type: string}}
+        - {name: before, in: query, schema: {type: string, format: date-time}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: Decision rows, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No approvals view}
+# arc20-order: 1899
+  /approval-engine/inbox:
+    get:
+      tags: [approvals]
+      summary: One approvals inbox (workflow tasks and quorum subjects waiting on the caller)
+      description: Returns the single approvals inbox of workflow tasks and quorum subjects currently waiting on the signed-in caller.
+      operationId: getApprovalInbox
+      responses:
+        '200': {description: Inbox items, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No approvals view}
+# arc20-order: 1900
+  /approval-engine/escalation-tick:
+    post:
+      tags: [approvals]
+      summary: Run the approval escalation tick now (settings admin, step-up)
+      description: Runs one approval escalation tick immediately, notifying holders of decisions waiting beyond the configured working days; requires a settings admin and step-up.
+      operationId: postApprovalEscalationTick
+      responses:
+        '200':
+          description: Notices written
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notified]
+                properties:
+                  notified: {type: integer}
+        '403': {description: Not a settings admin}

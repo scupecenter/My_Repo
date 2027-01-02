@@ -1,0 +1,15 @@
+{
+  "portal": {
+    "welcome": "Welcome, {{name}}",
+    "intro": "A read-only view of the data shared with you on the Workspace.",
+    "until": "Your access ends on {{date}}.",
+    "readonly": "Read only: nothing here can be changed, exported or downloaded.",
+    "regions": "Regions shared with you",
+    "modules": "Modules shared with you",
+    "sites": "Sites ({{count}})",
+    "registers": "Registers ({{count}})",
+    "records": "{{count}} records",
+    "empty_sites": "No sites are shared with you yet.",
+    "empty_registers": "No registers are shared with you yet."
+  }
+}

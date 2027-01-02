@@ -136,7 +136,7 @@ describe('W5: generate a filled document (Library > Forms)', () => {
     expect(p.body.warnings).toContain('fields.owner');
     const g1 = await flow.e.api.call('post', `/library/forms/${TPL}/generate`, { site_id: flow.site.id, remarks: 'first copy' });
     expect(g1.status).toBe(201);
-    const year = new Date().getFullYear();
+    const year = '\\d{4}'; // numbering year is the database clock year; at a year boundary it may differ from the runner clock
     expect(g1.body).toMatchObject({ status: 'generated', site_code: flow.site.code, task_code: 'A2', doc_code: 'A2', template_version: 1 });
     expect(g1.body.number).toMatch(new RegExp(`^SSR-${year}-\\d{4}$`));
     const g2 = await flow.e.api.call('post', `/library/forms/${TPL}/generate`, { site_id: flow.site.id });
