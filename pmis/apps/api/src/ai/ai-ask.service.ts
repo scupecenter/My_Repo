@@ -136,38 +136,6 @@ export class AiAskService {
   ) {}
 
   /** Union with main: the Ask module lookup behind availability / connect-thread delegation. */
-  private async askModule(): Promise<{
-    answerQuestion(
-      auth: AuthContext,
-      input: {
-        question: string;
-        records?: { kind: string; id: string }[];
-        context?: Record<string, unknown> | null;
-        history?: { role: "question" | "answer"; text: string }[];
-      },
-      knownFeatures?: Record<string, unknown>,
-      countedAlready?: boolean,
-      opts?: {
-        door?: "ask" | "ai-ask" | "connect-ask";
-        preReadRecords?: { kind: string; id: string; display: string; fields: { code: string; value: string | number | boolean | null }[] }[];
-        promptExtras?: string[];
-    ): Promise<{
-      id: string; text: string; engine: string; portfolio_id: string | null; can_execute: false;
-      sources: { entity: string; id: string; display: string; href: string }[];
-      records_read: { kind: string; id: string; display: string; fields: { code: string; value: string | number | boolean | null }[] }[];
-    }>;
-    answerConnectThread(auth: AuthContext, body: { thread_id: string; question: string; project_id?: string; portfolio_id?: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
-  } | null> {
-    if (!this.moduleRef) return null;
-    try {
-      const spec = "../ask/ask.service";
-      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
-      if (!mod?.AskService) return null;
-      const found = this.moduleRef.get(mod.AskService as never, { strict: false }) as { answerQuestion?: unknown; answerConnectThread?: unknown } | undefined;
-      return found?.answerQuestion ? (found as never) : null;
-    } catch {
-      return null;
-    }
   private async askModule(): Promise<AskDoor | null> {
     const door = await loadAskDoor(this.moduleRef, async () => {
       const spec = '../ask/ask.service';
