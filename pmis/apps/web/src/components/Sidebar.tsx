@@ -271,9 +271,6 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
         ) : (
           <>
             {byKey('dashboard') && <div className="mb-2 border-b border-line pb-2" data-testid="nav-first">{row(byKey('dashboard')!, { testid: 'nav-dashboard' })}</div>}
-            {!compact && favItems.length > 0 && (
-              <div className="carbon-nav-section" data-testid="nav-favourites">
-                <div className="carbon-nav-section-title">{t('nav.favourites')}</div>
             {!compact && (favItems.length > 0 || favSettings.length > 0) && (
               <div className="mb-3" data-testid="nav-favourites">
                 <div className="px-2 py-1 text-xs font-semibold text-mute">{t('nav.favourites')}</div>

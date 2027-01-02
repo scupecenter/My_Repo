@@ -309,31 +309,14 @@ function Layout() {
   const productName = useProductNameText();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
-  const prefs = useSettingsSidebar();
-  const save = useSaveSettingsSidebar();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const me = useMe(true);
   const { pathname } = useLocation();
-  const { tabs: changedTabs } = useChangedSections();
-  const sysPrefs = useSettingsPrefs();
-  const tabs = visibleSettingsTabs(mode, secVisible);
-  // C2-9: the sidebar state follows the user across devices; the mobile nav starts as a drawer (default).
-  const sidebar = sanitizeSettingsSidebar(prefs.data?.settings_sidebar);
-  const mobileCollapsed = sidebar.mobile_collapsed !== false;
-  const homeOn = sidebar.home === 'last_section';
-  const savePrefs = (next: SettingsSidebarPrefs) => {
-    if (!prefs.data || save.isPending) return;
-    save.mutate({ version: prefs.data.version, settings_sidebar: next });
-  };
-  const tabLinks = (<>
-    <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-    {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
-  </>);
+  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  const [epoch, setEpoch] = useState(0);
+  const [, setTick] = useState(0);
   const body = useRef<HTMLDivElement>(null);
   const rec = useRef<ReturnType<typeof createRecorder> | null>(null);
   const dirtyKey = useDirtyKey();
-  const [epoch, setEpoch] = useState(0);
-  const [, setTick] = useState(0);
   useEffect(() => {
     const el = body.current;
     if (!el) return undefined;
@@ -347,18 +330,17 @@ function Layout() {
   const onHome = /^\/admin\/settings\/?$/.test(pathname);
   const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
   // "/" jumps to the search, unless the person is typing somewhere.
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.getAttribute('role') === 'combobox')) return;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       const box = document.getElementById('settings-search-input');
       if (box) { e.preventDefault(); box.focus(); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
-      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
@@ -376,8 +358,10 @@ function Layout() {
             <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={sysPrefs.showChangedDots ? changedTabs : new Set<string>()} />
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
               {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
+            </button>
             <button type="button" className="btn ms-1 px-2 py-1 text-xs" data-testid="settings-home-toggle" disabled={!prefs.data || save.isPending} aria-pressed={homeOn} onClick={() => savePrefs({ ...sidebar, home: homeOn ? 'default' : 'last_section' })}>
               {t('settingsSidebar.home_last_section')}
+            </button>
           </div>
           <MobileNavDrawer open={mobileOpen && mobileCollapsed} onClose={() => setMobileOpen(false)} title={t('nav.admin.settings')}>{tabLinks}</MobileNavDrawer>
         </aside>
@@ -387,13 +371,21 @@ function Layout() {
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
         </div>
       </div>
+      <div className="mt-3 flex flex-col gap-4 md:flex-row">
         <aside className="w-full shrink-0 space-y-3 md:w-56" data-testid="settings-aside">
+          {!onHome && <SettingsSearch />}
           <SettingsSidebar tabs={tabs} countOf={countOf} />
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
             {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
           </button>
           <ChangePreviewSwitch />
+        </aside>
         <div className="min-w-0 flex-1 space-y-3" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+          {!onSecurity && <SettingsUnsavedBanner />}
+          <Fragment key={epoch}><Outlet /></Fragment>
+          {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
+        </div>
+      </div>
     </div>
   );
 }
@@ -415,6 +407,7 @@ function StarSection({ id }: { id: string }) {
       <button type="button" className="btn px-2 py-1 text-xs" aria-pressed={pinned} data-testid="settings-navpin" disabled={!navPins.ready || (!pinned && navPins.full)}
         onClick={() => navPins.setPins(pinned ? navPins.pins.filter((k) => k !== pinKey) : [...navPins.pins, pinKey])}>
         <PanelLeft size={12} aria-hidden className={`me-1 inline ${pinned ? 'text-accentText' : ''}`} />{t(pinned ? 'settings.unpin_nav' : 'settings.pin_nav')}
+      </button>
     </div>
   );
 }
@@ -470,17 +463,6 @@ function TabFrame({ tab }: { tab: string }) {
   if (deepKey && sectionDef?.adminOnly && me.data && !me.data.is_system_admin) return <SettingNoAccess />;
   return (
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
-    <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`} data-settings-section={section ? `${tab}/${section}` : tab} data-setting-key={sectionSettingKey(tab, section || null)}>
-      <nav className="mb-3 flex gap-1 overflow-x-auto border-b border-line" aria-label={t(`settings.tab_${tab}`)} data-testid={`settings-tabs-${tab}`}>
-        {sections.map((s) => {
-          const sid = `${tab}/${s.key}`;
-          return (
-            <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">
-              {t(`settings.section_${tab}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}{sysPrefs.showChangedDots && changedSections.has(sid) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}
-            </NavLink>
-          );
-        })}
-        {section && <span className="ms-auto"><CopySettingLinkButton group={tab} section={section} /></span>}
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`}>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
