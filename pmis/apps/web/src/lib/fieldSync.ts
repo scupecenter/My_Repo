@@ -110,6 +110,7 @@ export const apiSender: Sender = async (a) => {
       if (a.shotType) f.append('shot_type', a.shotType);
       if (a.lat != null && a.lon != null) { f.append('device_lat', String(a.lat)); f.append('device_lon', String(a.lon)); }
       if (a.inAppCamera) f.append('in_app_camera', 'true');
+      if (a.stamp) f.append('stamp', JSON.stringify(a.stamp));
       await api.post(`/snags/${a.snagId}/photos`, { body: f, idempotencyKey: a.id });
       return { kind: 'ok' };
     }

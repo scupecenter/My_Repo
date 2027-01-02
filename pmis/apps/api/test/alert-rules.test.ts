@@ -397,6 +397,33 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
   });
 });
 
+describe('warranty_dlp preset: result_failed with auto_snag on a rejected claim', () => {
+  it('the documented payload passes the params check, is off until saved, and raises one snag per rejected claim', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const st = (await db.query(`SELECT code, stream FROM snag_types WHERE is_active ORDER BY code LIMIT 1`)).rows[0] as { code: string; stream: string | null };
+    const sev = (await db.query(`SELECT code FROM snag_severities WHERE is_active ORDER BY code LIMIT 1`)).rows[0].code as string;
+    const scope = st.stream ?? 'CW';
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const ins = async (data: Record<string, string>) => (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'warranty_dlp', NULL, $1, $2, false, true, 'entry', 1, 2, 0, $3, $4::jsonb) RETURNING id`, [site.id, REGION, adminId, JSON.stringify(data)])).rows[0].id as string;
+    await ins({ warranty_kind: 'Defects', start_basis: 'PAC', start_date: '2031-01-01', months: '12', claim_status: 'Rejected' });
+    await ins({ warranty_kind: 'Defects', start_basis: 'PAC', start_date: '2031-01-01', months: '12', claim_status: 'Raised' });
+    const count = async (): Promise<number> => (await db.query(`SELECT count(*)::int AS n FROM snags WHERE site_id = $1`, [site.id])).rows[0].n as number;
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    expect(await count()).toBe(0);                                          // nothing is seeded: no rule, no snag
+    // the payload documented in docs/ops/warranty-dlp.md
+    const preset = { kind: 'result_failed', params: { register_key: 'warranty_dlp', field_code: 'claim_status', fail_values: ['Rejected'], snag_field: 'snag_record_id', auto_snag: { snag_type: st.code, severity: sev, scope } } };
+    await save(rule(`${PREFIX}-wdlp`, preset), 'add the warranty claim rule');
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    expect(await count()).toBe(1);                                          // only the rejected claim
+    await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
+    expect(await count()).toBe(1);                                          // once per record
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('sla_breach alert rules (0672)', () => {
   it('checks its params and fires once per party and week for late snags, with no amount in the text', async () => {
     await db.query('BEGIN');

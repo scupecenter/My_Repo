@@ -1,6 +1,6 @@
 import { hasRiskMatrix } from '@/components/RegisterRiskMatrix';
 import { Lock, PanelRightOpen, CalendarRange } from 'lucide-react';
-import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { Fragment, useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
@@ -14,7 +14,7 @@ import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
 import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
-import { buildTimeline, posPct } from '@/lib/timeline';
+import { buildTimeline, groupTimelineByPerson, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { StateChip, StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
@@ -440,6 +440,8 @@ const TL_DEFAULT = 4;
  * (the same records the list shows, up to ALL_CAP), one marker per chosen date field, a bar from the first to the last chosen date and a line for
  * today. Read only: a date changes through its record. The fields are chosen in the URL (`tl`, the date-field codes) as checkboxes, up to eight;
  * the picker stays inside the component (content like the filters, per V1), and `tl` rides the saved views like the other layout keys.
+ * R2-7: where the register has a person field, "Group by" (`tlp`, the field code) puts the rows under each person with the number of records open today
+ * and the peak overlap, so the load of a person reads at a glance. It uses the records the list already shows (the caller's rights and filters apply).
  */
 export function RegisterTimeline({ def, records, onOpen, partial }: {
   def: RegisterDefinition; records: RegisterRecord[]; onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
@@ -456,6 +458,21 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
   const model = useMemo(() => buildTimeline(
     records.map((r) => ({ id: r.id, code: r.site_code ?? r.id.slice(0, 8), values: r.data as Record<string, string | null> })),
     chosen, today), [records, chosen, today]);
+  const people = def.fields.filter((f) => f.type === 'user');
+  const personCode = people.some((f) => f.code === sp.get('tlp')) ? (sp.get('tlp') as string) : '';
+  const groups = useMemo(() => {
+    if (!model || !personCode) return null;
+    const byId = new Map(records.map((r) => [r.id, r]));
+    return groupTimelineByPerson(model.rows, (id) => {
+      const r = byId.get(id);
+      const v = r?.data[personCode];
+      const obj = v && typeof v === 'object' ? (v as { id?: unknown; display_name?: unknown }) : null;
+      const uid = typeof v === 'string' ? v : obj?.id ? String(obj.id) : '';
+      if (!uid) return null;
+      return { key: uid, name: obj?.display_name ? String(obj.display_name) : (r?.refs?.users?.[uid]?.display_name ?? uid) };
+    }, today);
+  }, [model, personCode, records, today]);
+  const setPerson = (code: string) => setSp((p) => { const n = new URLSearchParams(p); if (code) n.set('tlp', code); else n.delete('tlp'); return n; }, { replace: true });
   const name = (code: string) => { const f = dates.find((x) => x.code === code); return f ? fieldLabel(f, i18n.language) : code; };
   const toggle = (code: string) => setSp((p) => {
     const n = new URLSearchParams(p);
@@ -486,6 +503,15 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
         })}
         {!dates.length && <span className="text-sm text-mute">{t('timeline.no_columns')}</span>}
       </fieldset>
+      {people.length > 0 && (
+        <label className="mb-3 flex items-center gap-2 text-xs">
+          {t('timeline.group_by')}
+          <select className="input w-auto py-1" value={personCode} onChange={(e) => setPerson(e.target.value)} data-testid="register-timeline-person">
+            <option value="">{t('timeline.group_none')}</option>
+            {people.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
+          </select>
+        </label>
+      )}
       {!model ? <EmptyState testid="register-timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (
         <div dir="ltr" className="overflow-x-auto">
           <div className="min-w-[640px]">
@@ -496,17 +522,29 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
             <span aria-hidden data-testid="register-timeline-today" title={t('timeline.today')} className="pointer-events-none absolute inset-y-0 z-10 w-px bg-late"
               style={{ left: `calc(12.5rem + (100% - 13rem) * ${posPct(model, Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000)) / 100})` }} />
             <ul data-testid="register-timeline-rows">
-              {model.rows.map((r) => (
-                <li key={r.id} className="flex items-center border-b border-line/60 py-1" data-testid={`register-timeline-row-${r.id}`}>
-                  <button type="button" onClick={() => onOpen(r.id)} className="w-48 shrink-0 truncate pe-2 text-start text-sm text-ink hover:underline" data-testid={`register-timeline-open-${r.id}`}><b className="mono">{r.code}</b></button>
-                  <div className="relative mx-2 h-5 flex-1">
-                    <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />
-                    {r.points.map((p) => (
-                      <span key={p.key} role="img" aria-label={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`} title={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`}
-                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: tones[chosen.indexOf(p.key) % tones.length] }} />
-                    ))}
-                  </div>
-                </li>
+              {(groups ?? [{ key: '__all', name: null as string | null, rows: model.rows, active: 0, peak: 0 }]).map((g) => (
+                <Fragment key={g.key}>
+                  {groups && (
+                    <li className="flex flex-wrap items-center gap-2 border-b border-line px-1 py-1 text-sm" data-testid={`register-timeline-person-${g.key || 'none'}`}>
+                      <b>{g.name ?? t('timeline.no_person')}</b>
+                      <span className="chip">{t('timeline.person_records', { count: g.rows.length })}</span>
+                      <span className="chip" data-testid={`register-timeline-person-active-${g.key || 'none'}`}>{t('timeline.person_active', { count: g.active })}</span>
+                      <span className="chip">{t('timeline.person_peak', { count: g.peak })}</span>
+                    </li>
+                  )}
+                  {g.rows.map((r) => (
+                    <li key={r.id} className="flex items-center border-b border-line/60 py-1" data-testid={`register-timeline-row-${r.id}`}>
+                      <button type="button" onClick={() => onOpen(r.id)} className="w-48 shrink-0 truncate pe-2 text-start text-sm text-ink hover:underline" data-testid={`register-timeline-open-${r.id}`}><b className="mono">{r.code}</b></button>
+                      <div className="relative mx-2 h-5 flex-1">
+                        <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />
+                        {r.points.map((p) => (
+                          <span key={p.key} role="img" aria-label={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`} title={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`}
+                            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: tones[chosen.indexOf(p.key) % tones.length] }} />
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </Fragment>
               ))}
             </ul>
             </div>
