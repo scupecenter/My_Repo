@@ -4,28 +4,6 @@
  */
 
 export interface paths {
-    "/import-batches/{batch_id}/undo-run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Import batch. */
-                batch_id: components["parameters"]["BatchId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Undo a batch through the existing flows (0.15.4947, DI-14 step 2)
-         * @description 0.15.4947. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here. Own door `undo-run` since FR-9 (0.15.1098) holds `/undo`.
-         */
-        post: operations["undoImportBatchRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
     "/me/notification-prefs": {
         parameters: {
             query?: never;
@@ -4801,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -12407,8 +12385,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What undoing a batch would do, row by row (0.15.926, DI-14 step 1)
-         * @description 0.15.926. Read only, changes nothing. Same module right and visibility as `GET /import-batches/{batch_id}` (404 otherwise). Per row: `none` (never entered the flow, or rejected or voided already), `discard_staged` (staged only), `withdraw` (in review, through the existing flow), `restore` (approved update: a reviewed change restores the values from before), `retire` (approved create: a reviewed change retires the record), `skip_changed` (changed after the import, or no before values kept: left as it is and listed). `can_undo` is true when at least one row has an action and the batch is not `undone` or `discarded`. At most 500 rows (`truncated`).
+         * What undoing a batch would do, row by row (0.15.4946, DI-14 step 1)
+         * @description 0.15.4946. Read only, changes nothing. Same module right and visibility as `GET /import-batches/{batch_id}` (404 otherwise). Per row: `none` (never entered the flow, or rejected or voided already), `discard_staged` (staged only), `withdraw` (in review, through the existing flow), `restore` (approved update: a reviewed change restores the values from before), `retire` (approved create: a reviewed change retires the record), `skip_changed` (changed after the import, or no before values kept: left as it is and listed). `can_undo` is true when at least one row has an action and the batch is not `undone` or `discarded`. At most 500 rows (`truncated`).
          */
         get: operations["getImportBatchUndoPlan"];
         put?: never;
@@ -12652,6 +12630,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-header-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The column names a register import also accepts (DI-15) */
+        get: operations["listImportHeaderAliases"];
+        /**
+         * Create or change one written column name (reason, audited)
+         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+         */
+        put: operations["saveImportHeaderAlias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake": {
         parameters: {
             query?: never;
@@ -12726,27 +12725,6 @@ export interface paths {
          * @description System Admin or a delegate of `edit` on `templates` for all regions. A role alias with a target is `mapped`; without one it is `ambiguous` or `unmapped` and stays an import exception. A mapping never grants a right.
          */
         put: operations["saveImportAlias"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/import-header-aliases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The column names a register import also accepts (DI-15) */
-        get: operations["listImportHeaderAliases"];
-        /**
-         * Create or change one written column name (reason, audited)
-         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
-         */
-        put: operations["saveImportHeaderAlias"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16641,6 +16619,29 @@ export interface paths {
          * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
          */
         post: operations["revokeApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-batches/{batch_id}/undo-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a batch through the existing flows (0.15.4947, DI-14 step 2)
+         * @description 0.15.4947. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here. Own door `undo-run` since FR-9 (0.15.1098) holds `/undo`.
+         */
+        post: operations["undoImportBatchRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28843,6 +28844,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -53320,7 +53336,10 @@ export interface operations {
     undoImportBatch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path: {
                 /** @description Import batch. */
                 batch_id: components["parameters"]["BatchId"];
@@ -53336,21 +53355,11 @@ export interface operations {
             /** @description Undone through the existing record doors; `outcome` lists what was voided, corrected and held. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        batch_id: string;
-                        discarded: boolean;
-                        voided: number;
-                        restore_submitted: number;
-                        left: {
-                            row_no: number;
-                            sheet: string;
-                            reason: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ImportBatch"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -53359,6 +53368,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listMasterImportRuns: {
@@ -53710,6 +53720,60 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listImportHeaderAliases: {
+        parameters: {
+            query?: {
+                register?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Written column names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportHeaderAlias"][];
+                        can_edit: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveImportHeaderAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
+            /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHeaderAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -53839,60 +53903,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAlias"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listImportHeaderAliases: {
-        parameters: {
-            query?: {
-                register?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Written column names. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ImportHeaderAlias"][];
-                        can_edit: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveImportHeaderAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportHeaderAliasInput"];
-            };
-        };
-        responses: {
-            /** @description The written column name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportHeaderAlias"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -60969,6 +60979,50 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    undoImportBatchRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description What was done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        discarded: boolean;
+                        voided: number;
+                        restore_submitted: number;
+                        left: {
+                            row_no: number;
+                            sheet: string;
+                            reason: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };

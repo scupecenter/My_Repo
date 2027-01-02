@@ -1,9 +1,9 @@
--- 1853_import_undo_switch (work item DI-14, step 2 follow-up): the batch undo gets a switch in Settings > Screens > Interface.
+-- 202701021635_import_undo_switch (work item DI-14, step 2 follow-up): the batch undo gets a switch in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
 --   import_undo {enabled} - show the Undo action on the import batch screen (default true; off hides the action, the door itself is unchanged).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
--- Mirror: db/sql/1853_import_undo_switch.sql (kept byte-identical).
+-- Mirror: db/sql/202701021635_import_undo_switch.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -49,9 +49,9 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
 END $$;
 
