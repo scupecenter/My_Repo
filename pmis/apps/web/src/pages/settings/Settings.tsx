@@ -45,6 +45,7 @@ import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { Marketplace } from './Marketplace';
+import { ReportContactsSettings } from './ReportContactsSettings';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { EmailChannelSettings } from './EmailChannelSettings';
@@ -704,6 +705,7 @@ export function SettingsRoutes() {
           <Route path="policy" element={<><RowWhereUsed row="notifications-policy" /><Notifications /><NotifyAdminsCooldownCard /></>} />
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-suite" element={<AutomationSuite />} />

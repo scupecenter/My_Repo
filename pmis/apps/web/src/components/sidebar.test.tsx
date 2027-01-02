@@ -246,6 +246,8 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-sites');
     expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('PMO');
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('Site 360°');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('Registers & Logs');
+    expect(screen.getByTestId('nav-sites')).toHaveTextContent('All sites');
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(screen.getByTestId('nav-sites'));
     const sub = screen.getByTestId('nav-site-master-menus');
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
@@ -264,6 +266,9 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(entry).toHaveTextContent(/^Site 360°$/);
     // Projects is a top-level group with no page of its own (no link to /menu/site_register); its Site 360° entry carries the seven Site Hub sub-menus
     expect(screen.getByTestId('nav-group-name-site_register')).toHaveTextContent('Projects');
+    expect(entry).toHaveTextContent(/^All sites$/);
+    // Site Master is a top-level group with no page of its own (no link to /menu/site_register); its first child is All sites, then the six sub-menus
+    expect(screen.getByTestId('nav-group-name-site_register')).toHaveTextContent('Site Master');
     expect(screen.queryByTestId('nav-group-open-site_register')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-group-site_register')).toContainElement(entry);
     expect(screen.getByTestId('nav-group-toggle-site_register')).toHaveAttribute('aria-expanded', 'true'); // expanded by default
@@ -400,6 +405,9 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
     expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات التشغيلية (PMO)');
+    expect(screen.getByTestId('nav-dismantle')).toHaveTextContent('الفك');
+    expect(screen.getByTestId('nav-sites')).toHaveTextContent('كل المواقع');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات والقيود');
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('عملي');

@@ -205,6 +205,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
     const visible = keysOf(h).filter((k) => byKey(k));
     if (!visible.length) return null;
     // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the seven sub-menus.
+    // "Site Master" is a top-level group with no page of its own: its first child is "All sites" (the register), then the six sub-menus.
     // A heading with one screen and nothing else is still drawn as that single row (Dashboard has its own first row above and is not in any heading).
     const siteGroup = NO_PAGE_GROUPS.includes(h.id); // 144: category sub-headings are labels too, no page of their own
     const solo = !sub && h.children.length === 1 && h.id === 'home';
