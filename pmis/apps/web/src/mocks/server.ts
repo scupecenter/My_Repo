@@ -33,6 +33,7 @@ import { presenceHandlers } from './handlers.presence';
 import { labelsHandlers } from './handlers.labels';
 import { recordTemplateHandlers } from './handlers.recordTemplates';
 import { viewsHandlers } from './handlers.views';
+import { reportsHandlers } from './handlers.reports';
 import { boardHandlers } from './handlers.boards';
 import { masterImportHandlers } from './handlers.masterImport';
 import { dataResetHandlers } from './handlers.dataReset';
