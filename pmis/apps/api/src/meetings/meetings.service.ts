@@ -34,7 +34,7 @@ const meetingBody = z.object({
   location: z.string().trim().max(200).nullable().optional(),
 }).strict();
 const createSchema = meetingBody.extend({
-  participants: z.array(z.object({ user_id: z.guid(), role: z.enum(['required', 'optional']).optional() }).strict()).min(1).max(200),
+  participants: z.array(z.object({ user_id: z.guid(), role: z.enum(['required', 'optional']).optional() }).strict()).min(1),
 }).strict();
 const respondSchema = z.object({ rsvp: z.enum(['yes', 'no', 'maybe']) }).strict();
 const minutesSchema = z.object({ minutes: z.string().max(20000) }).strict();

@@ -11,7 +11,7 @@ const putBody = z.object({
   enabled: z.boolean(),
   row_cap: z.number().int().min(100).max(5000),
   daily_calls: z.number().int().min(0).max(100000),
-  owner_ids: z.array(uuidSchema).max(20),
+  owner_ids: z.array(uuidSchema),
   reason: z.string().trim().min(3).max(900),
 }).strict();
 

@@ -46,7 +46,7 @@ const patchSchema = z.object(patchShape).strict();
 type Patch = z.infer<typeof patchSchema>;
 
 const bulkAssignSchema = z.object({
-  user_ids: z.array(z.guid()).min(1).max(500),
+  user_ids: z.array(z.guid()).min(1),
   role_ids: z.array(z.guid()).min(1).max(50),
   defaults: z.object({ ...patchShape, permission_level: z.enum(LEVELS) }).strict(),
   reason,
@@ -68,7 +68,7 @@ const bulkEndSchema = z.object({
 }).strict();
 const copySchema = z.object({
   from_user_id: z.guid(),
-  to_user_ids: z.array(z.guid()).min(1).max(200),
+  to_user_ids: z.array(z.guid()).min(1),
   mode: z.enum(['add', 'replace']),
   reason,
   dry_run: z.boolean().default(true),

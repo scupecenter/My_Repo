@@ -28,7 +28,7 @@ export const OPS_LIMIT_DEFAULTS = {
   'master_import.max_rows': 5000,
   'register_import.max_rows': 5000,
   'prefill.max_rows': 5000,
-  'prefill.max_sites': 5000,
+  'prefill.max_sites': 0, // 0 = no limit on sites in a prefilled template (owner rule: no user/site caps)
   'export.max_rows': 100_000,
   'idempotency.max_entries': 5000,
   'idempotency.retention_hours': 24,

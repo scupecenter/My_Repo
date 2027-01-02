@@ -4,7 +4,7 @@
     "toggle_list": "List",
     "toggle_grid": "Grid",
     "paste": "Site IDs (paste many, separated by commas or new lines)",
-    "paste_hint": "Up to 500 Site IDs. Leave empty for all sites you can see.",
+    "paste_hint": "Site IDs, any number. Leave empty for all sites you can see.",
     "status": "Cell status",
     "from": "Uploaded from",
     "to": "Uploaded to",

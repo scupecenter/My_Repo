@@ -45,7 +45,7 @@ const committeeBody = z.object({
   portfolio_id: uuid.nullable().optional(),
   project_id: uuid.nullable().optional(),
   parent_committee_id: uuid.nullable().optional(),
-  enabled: z.boolean().default(true), members: z.array(member).min(1).max(200),
+  enabled: z.boolean().default(true), members: z.array(member).min(1),
 }).strict();
 const channelList = z.array(z.enum(["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "webhook", "chat"])).max(8);
 const configShape = z.object({

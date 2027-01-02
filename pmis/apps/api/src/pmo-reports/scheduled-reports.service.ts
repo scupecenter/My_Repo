@@ -22,7 +22,7 @@ const itemSchema = z.object({
     regions: z.array(z.number().int().min(1).max(99)).max(1).optional(),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    recipients: z.array(z.string().uuid()).max(20).optional(),
+    recipients: z.array(z.string().uuid()).optional(),
   }).strict().default({}),
   enabled: z.boolean().optional(),
   unattended: z.boolean().optional(),

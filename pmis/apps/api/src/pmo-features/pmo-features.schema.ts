@@ -531,7 +531,7 @@ export const plcChangeAssessSchema = z
           id: z.string().trim().min(1).max(200),
           owner_id: z.string().trim().min(1).max(100),
         }).strict()).min(1).max(500),
-        stakeholder_user_ids: z.array(z.string().trim().min(1).max(100)).max(500),
+        stakeholder_user_ids: z.array(z.string().trim().min(1).max(100)),
         assignments: z.array(z.object(roleAssignmentShape).strict()).max(200),
         schedule_shift_days: z.number().min(-3650).max(3650),
         cost_shift_pct: z.number().min(-1000).max(1000),

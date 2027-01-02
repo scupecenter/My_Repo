@@ -12,7 +12,7 @@ const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({ reason, enabled: z.boolean(), cadence: z.enum(["weekly", "monthly"]),
   day_of_month: z.number().int().min(1).max(28), hour_utc: z.number().int().min(0).max(23),
   format: z.enum(["markdown", "html"]), sections: z.array(z.string().trim().min(1).max(60)).max(20),
-  recipients: z.array(z.string().trim().min(1).max(200)).max(100) }).strict();
+  recipients: z.array(z.string().trim().min(1).max(200)) }).strict();
 const packBody = z.object({ reason, code: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),
   title_ar: z.string().trim().max(200).nullable().optional(), period: z.string().trim().min(1).max(40),
   sections: z.array(z.object({ key: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),

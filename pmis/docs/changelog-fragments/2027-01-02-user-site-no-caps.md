@@ -1,0 +1,5 @@
+## 2027-01-02: No cap on the number of users or sites (migration 202701021237, contract 0.15.202701021237)
+**Changed**
+- The system is not limited by a number of users or sites: presence reads, the warehouse need-lines batch, mentions, group members, saved-view audience, BI owners, report and digest recipients, pilot users and every site/user selection in the API and web mocks take any number (the old per-operation caps of 20/50/100/128/200/500/1000/5000 are removed from the API schemas and from the final SQL doors, patched in place).
+- `pmo_exports.bulk_max_sites` is 0 = no limit with a no-limit default (was default 50, capped at 200) and `ops.limits` `prefill.max_sites` is 0 = no limit with a no-limit default (was default 5000, catalogue 100 to 50000); both stay adjustable in Settings with Arabic and English labels, and a stored old default becomes 0 while an admin-chosen positive value stays.
+- Page sizes, rate limits, sign-in lockout, file byte sizes, top-N rankings and the signed licence `seat_limit` (empty = no limit, an optional commercial licence feature) stay. No new route, table, permission key or role.

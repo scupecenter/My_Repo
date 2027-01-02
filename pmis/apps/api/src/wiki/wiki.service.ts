@@ -37,7 +37,7 @@ const saveSchema = z.object({
   slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).nullable().optional(),
   body: z.array(blockSchema).max(200),
   owner_id: uuidSchema.nullable().optional(),
-  site_ids: z.array(uuidSchema).max(200).default([]),
+  site_ids: z.array(uuidSchema).default([]),
 }).strict();
 
 const verifySchema = z.object({ reverify_days: z.number().int().min(30).max(365).optional() }).strict();

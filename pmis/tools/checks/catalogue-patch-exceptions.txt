@@ -33,3 +33,11 @@
 # migration would fork them. Remove when those branches read catalogue
 # rows.
 202612311245_wave0_phase2_link12_asset_disposal
+# 202701021237_user_site_no_caps: the user/site caps live inside the final
+# bodies of existing doors (presence_of, wh_site_need_lines_batch and the
+# other named doors); each cap is removed in place from the live definition
+# with one strict anchor each (fail-closed on drift), because copying those
+# bodies into a new migration would fork them and no cat_* catalogue row
+# holds a door's validation cap. Remove when the doors read their limits
+# from catalogue rows.
+202701021237_user_site_no_caps

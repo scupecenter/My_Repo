@@ -8113,7 +8113,7 @@
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
                 daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
-                owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                owner_ids: {type: array, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
         '200':
@@ -18138,7 +18138,7 @@
       operationId: getPmoExportSettings
       summary: The PMO export formats and rules (0.15.9630)
       description: |
-        0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (50, 1 to 200), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
+        0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (0 = no limit, the default; a positive value caps one bulk export), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
       responses:
         '200':
           description: The setting.

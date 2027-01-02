@@ -129,10 +129,10 @@ SELECT count(*) FROM wh_site_need_lines_batch(ARRAY['{{SITE_BEN}}'::uuid]);
 -- @end
 
 -- @case P7-15
--- @title The batch need-lines door refuses more than 1000 sites in one call
+-- @title The batch need-lines door takes any number of sites in one call (no site cap, 202701021237)
 -- @category p7-warehouse
 -- @actor ALICE
 -- @region 1
--- @expect error 22023 at most 1000 sites
+-- @expect output 0
 SELECT count(*) FROM wh_site_need_lines_batch(ARRAY(SELECT gen_random_uuid() FROM generate_series(1, 1001)));
 -- @end

@@ -19,11 +19,11 @@ const reasonSchema = z.string().trim().min(3).max(1000);
 const createSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().max(500).optional(),
-  member_ids: z.array(z.guid()).max(500).optional(),
+  member_ids: z.array(z.guid()).optional(),
   reason: reasonSchema,
 }).strict();
 const endSchema = z.object({ ends_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), reason: reasonSchema }).strict();
-const addSchema = z.object({ user_ids: z.array(z.guid()).min(1).max(500), reason: reasonSchema }).strict();
+const addSchema = z.object({ user_ids: z.array(z.guid()).min(1), reason: reasonSchema }).strict();
 /** Item 251: PATCH /groups/{id} (contract updateGroup). At least one of name, description, is_active, plus a reason. */
 const updateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),

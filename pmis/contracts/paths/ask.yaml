@@ -85,7 +85,7 @@
                 op: { type: string, enum: [save, list, open, share, revoke, bookmark, export, import] }
                 chat_id: { type: string, format: uuid }
                 bookmarked: { type: boolean }
-                grantee_user_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                grantee_user_ids: { type: array, items: { type: string, format: uuid } }
                 grantee_group_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
                 resume_from: { type: integer, minimum: 0, maximum: 10 }
                 confirm_write: { type: boolean }

@@ -67,7 +67,7 @@ const drillBody = previewBody.extend({
 const scheduleBody = z.object({ cron: z.string().trim().min(1).max(120),
   timezone: z.string().trim().min(1).max(60).default('Africa/Tripoli'),
   format: z.enum(['pdf','xlsx','csv']).default('pdf'), enabled: z.boolean().default(true),
-  recipients: z.array(z.string().uuid()).max(50).default([]) }).strict();
+  recipients: z.array(z.string().uuid()).default([]) }).strict();
 const proposeBody = z.object({ register_key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
   record_id: z.string().uuid(), field: z.string().trim().min(1).max(80), after: z.unknown(),
   reason: z.string().trim().min(3).max(1000) }).strict();

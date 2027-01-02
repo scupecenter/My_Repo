@@ -55,7 +55,7 @@ const patchItemBody = z.object({
 }).strict().refine((b) => b.name !== undefined || b.parent_item_id !== undefined, 'A new name or a target folder is required.');
 const deleteBody = z.object({ reason }).strict();
 const inviteBody = z.object({
-  recipients: z.array(z.string().trim().email().max(320)).min(1).max(50),
+  recipients: z.array(z.string().trim().email().max(320)).min(1),
   roles: z.array(z.enum(['read', 'write'])).min(1).max(2).default(['read']),
   require_sign_in: z.boolean().default(true),
   send_invitation: z.boolean().default(true),

@@ -18,7 +18,7 @@ export const attendanceFieldLinkSchema = z
     team_record_id: z.string().uuid().optional(),
     ehs_attachment_id: z.string().uuid().optional(),
     team_count: z.number().int().min(1).max(500).optional(),
-    team_member_user_ids: z.array(z.string().uuid()).max(500).optional(),
+    team_member_user_ids: z.array(z.string().uuid()).optional(),
     client_action_id: clientActionId.optional(),
     source: z.enum(['online', 'offline', 'mobile']).optional(),
   })
