@@ -1,0 +1,19 @@
+# arc20-order: 2683
+  /assigned-comments:
+    get:
+      tags: [tasks]
+      operationId: listAssignedComments
+      summary: My assigned comments, or the ones I assigned (0.15.4286, FT-38)
+      x-db-path: assigned_comments_list
+      parameters:
+        - { name: scope, in: query, required: false, schema: { type: string, enum: [mine, by_me], default: mine } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, done, all], default: open } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The items, soonest due date first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignedCommentList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

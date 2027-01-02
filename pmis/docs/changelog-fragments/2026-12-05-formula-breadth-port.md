@@ -1,0 +1,1 @@
+- Formulas: text and date functions were added to the formula engine (upper, trim, left, right, substr, today, year, month and day) and {link} link parts for reading a field from the linked record (by the user regions), and the cycle check traces links across records (up to 5 levels). The calculated-column result remains a number. No new table.

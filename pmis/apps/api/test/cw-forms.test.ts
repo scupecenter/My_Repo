@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { docFlow, type DocFlow } from './doc-helpers';
 import { startApp, superDbDocs } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * The CW warehouse forms through the Library (spec docs/plans/spec-cw-warehouse-forms.md, migration 0712, contract 0.15.712): the CW sections of the
@@ -35,8 +36,7 @@ beforeAll(async () => {
   flow = await docFlow(app, db, 'A2', { region: R });
   // the contractor of the site: the party of its latest CW procurement row (design/forms/bindings.md)
   const party = (await db.query(`INSERT INTO external_parties (name, type) VALUES ($1, 'cw_contractor') RETURNING id`, [`Contractor ${TAG}`])).rows[0];
-  await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, party_id, po_wo_no, po_wo_date) VALUES ($1, $2, 'CW', $3, $4, '2026-02-01')`,
-    [flow.site.id, R, party.id, `PO-${TAG}`]);
+  await regRow(db, 'procurement', flow.site.id, R, { scope: 'CW', party_id: party.id, po_wo_no: `PO-${TAG}`, po_wo_date: '2026-02-01' });
 });
 afterAll(async () => {
   await db.end();
@@ -122,7 +122,7 @@ describe('CW forms: DN and RN print their warehouse movement', () => {
     expect(p.body.html).toContain(`Outdoor cabinet ${TAG} cw_dn`);
     const g = await flow.e.api.call('post', `/library/forms/${DN}/generate`, { site_id: flow.site.id });
     expect(g.status, JSON.stringify(g.body)).toBe(201);
-    const year = new Date().getFullYear();
+    const year = '\\d{4}'; // numbering year is the database clock year; at a year boundary it may differ from the runner clock
     expect(g.body.number).toMatch(new RegExp(`^DN-CW-WM-${year}-\\d{4}$`));
     const after = await auditAfter(g.body.id);
     expect(after).toMatchObject({ form_kind: 'dn', movement_id: mv, dlp_override: false });
@@ -139,7 +139,7 @@ describe('CW forms: DN and RN print their warehouse movement', () => {
     expect(p.body.html).toContain(flow.e.user.name ?? '');
     const g = await flow.e.api.call('post', `/library/forms/${RN}/generate`, { site_id: flow.site.id });
     expect(g.status).toBe(201);
-    expect(g.body.number).toMatch(new RegExp(`^RN-CW-WM-${new Date().getFullYear()}-\\d{4}$`));
+    expect(g.body.number).toMatch(new RegExp(`^RN-CW-WM-\\d{4}-\\d{4}$`));
   });
 });
 
@@ -163,7 +163,7 @@ describe('CW forms: the PAC and the FAC guards', () => {
     await db.query(`UPDATE snags SET status = 'closed', closed_at = now(), closed_by = $2 WHERE id = $1`, [snag.id, admin.user.id]);
     const g = await flow.e.api.call('post', `/library/forms/${PAC}/generate`, { site_id: flow.site.id });
     expect(g.status, JSON.stringify(g.body)).toBe(201);
-    expect(g.body.number).toMatch(new RegExp(`^PAC-CW-WM-${new Date().getFullYear()}-\\d{4}$`));
+    expect(g.body.number).toMatch(new RegExp(`^PAC-CW-WM-\\d{4}-\\d{4}$`));
     const data = (await db.query('SELECT data FROM library_generated_docs WHERE id = $1', [g.body.id])).rows[0].data;
     expect(data.pac.dlp_duration).toBe('3 months');
     expect(data.pac.dlp_start <= data.pac.dlp_expiry).toBe(true);

@@ -1,0 +1,802 @@
+# arc20-order: 646
+  /tasks/{task_id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [tasks]
+      operationId: getTask
+      summary: Task detail (drawer)
+      description: Task detail (drawer)
+      responses:
+        '200':
+          description: Task.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [tasks]
+      operationId: updateTaskEntry
+      summary: Save entry data (dates, values, custom fields) at level 1
+      description: Allowed in states `open` and `entry` to an eligible entry holder. Read-only and hidden fields are refused with `field_read_only`. Since 0.15.51 a value of a dependent list (a list with a parent list) whose parent differs from the parent value held by the site is refused with 422 `list_parent_mismatch` and nothing is saved; an empty parent value accepts any child, and a cleared value is never refused.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskEntryPatch' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 647
+  /tasks/{task_id}/start:
+    post:
+      tags: [tasks]
+      operationId: startTask
+      summary: Move a Pending task to Ongoing with a start date
+      description: Move a Pending task to Ongoing with a start date
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actual_start: { type: string, format: date, description: 'Default today (TE MOS date for D6).' }
+                via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 648
+  /tasks/{task_id}/submit:
+    post:
+      tags: [tasks]
+      operationId: submitTask
+      summary: Submit for review (level 1 done)
+      description: |
+        Refused with 422 `mandatory_slots_missing` or `mandatory_fields_missing` (listing them). Freezes `levels_required`.
+        CW PAC (B13) and CW FAC (B15) are refused with 422 `open_snags` (with `count` and `scope: CW`) while any open CW snag exists on the site; TE PAC (D16) and TE FAC (D18) likewise for open TE snags (owner decision 2026-10-29). The same check applies to review and approve.
+        Self-skip may carry the task further (`skipped_levels` in the result). If the chain reaches final approval, step-up is required.
+      x-step-up: conditional (only when self-skip reaches final approval, or levels_required = 1)
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 2000 }
+                via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 649
+  /tasks/{task_id}/review:
+    post:
+      tags: [tasks]
+      operationId: reviewTask
+      summary: Pass a review level (levels 2..N-1)
+      description: Pass a review level (levels 2..N-1). Separation of duties — the latest submitter reviewing their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
+      x-step-up: conditional (only when self-skip reaches final approval)
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 2000 }
+                via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 650
+  /tasks/{task_id}/approve:
+    post:
+      tags: [tasks]
+      operationId: approveTask
+      summary: Final approval (level N)
+      description: Refused with 422 `open_snags` (with `count` and `scope`) for CW PAC (B13) and CW FAC (B15) while an open CW snag exists on the site, and for TE PAC (D16) and TE FAC (D18) while an open TE snag exists; snags of the other stream do not block. Under `all_members` the result shows the votes still missing. Separation of duties — the latest submitter approving their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 2000 }
+                via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 651
+  /tasks/{task_id}/reject:
+    post:
+      tags: [tasks]
+      operationId: rejectTask
+      summary: Return the task one level back, with a note
+      description: Allowed at level >= 2. `note` is mandatory (422 `note_required`). Target level follows ADR 0004 §6.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 652
+  /tasks/{task_id}/claim:
+    post:
+      tags: [tasks]
+      operationId: claimTask
+      summary: Claim a group-assigned level (any one member)
+      description: Claim a group-assigned level (any one member)
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 653
+  /tasks/{task_id}/release:
+    post:
+      tags: [tasks]
+      operationId: releaseTask
+      summary: Release my claim back to the group
+      description: Release my claim back to the group
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 654
+  /tasks/{task_id}/history:
+    get:
+      tags: [tasks]
+      operationId: getTaskHistory
+      summary: Workflow steps (timeline), including auto-skips and overrides
+      description: Workflow steps (timeline), including auto-skips and overrides
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Steps, oldest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/WorkflowStep' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 660
+  /tasks/{task_id}/comments:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [tasks]
+      operationId: listTaskComments
+      summary: Comment thread
+      description: Comment thread
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Comments, oldest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/Comment' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [tasks]
+      operationId: addTaskComment
+      summary: Add a comment (with optional mentions)
+      description: 0.4.10 (X3). Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body. Only a person who can read the task is stored as mentioned and notified; anyone else is dropped silently, so the answer never shows whether a person can see the task.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                parent_id: { type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).' }
+                cell_key: { type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the task this comment is about.' }
+                assignee_id: { type: string, format: uuid, description: '0.15.4286 (FT-38). Assign the new comment to this person; a refusal writes no comment.' }
+                assignment_due_on: { type: string, format: date, description: '0.15.4286. The due date of the assignment.' }
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 661
+  /tasks/{task_id}/slots:
+    get:
+      tags: [tasks]
+      operationId: listTaskSlots
+      summary: The task's document slots
+      description: Same items as `TaskDetail.slots`, without loading the whole task (for example the per-task template upload and the slot pickers).
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Slots.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DocumentSlot' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [tasks]
+      operationId: addTaskSlot
+      summary: Add a slot to the task (one more candidate, or a conditional document that applies)
+      description: |
+        For a document type placed on the task: a document that is `conditional` and whose rule Workspace cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+        (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doc_code]
+              additionalProperties: false
+              properties:
+                doc_code: { type: string }
+                candidate_label: { type: [string, 'null'], maxLength: 100 }
+      responses:
+        '201':
+          description: The new slot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentSlot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 662
+  /tasks/{task_id}/slots/{slot_id}/files:
+    post:
+      tags: [tasks]
+      operationId: uploadSlotFile
+      summary: Upload a file into a document slot (new version if the slot has files)
+      description: |
+        Streams through the API (ADR 0008). Checks, in order: the caller holds Data Entry (L1) of the task (or is a System Admin when nobody holds it) and the task is pending or ongoing;
+        size against the slot's document-type version (413 `file_too_large`); the content type by magic bytes, never by the name or the client's content type, against the allowed formats
+        (422 `file_rejected` with `reason` = `format_not_allowed`, `executable`, `archive`, `macro`, `script`, `html`, `empty`, `unknown_type`); the number of files (422 `file_rejected`, `reason` = `too_many_files`); a file the virus scan refuses (422 `file_rejected`, `reason` = `malware`); the scanner unreachable under fail_closed (503 `malware_scan_unavailable`).
+        Files are kept under a random key; the name the user typed is metadata only. A photo's EXIF capture date is read (`capture_date`); a photo without one is accepted with `unknown_capture_date`.
+        The slot becomes `uploaded` once it has `min_files` current files. With `replaces_file_group_id` the new file is the next version of that file and the old one stays downloadable.
+        **Q462 (0.14.3):** a task flagged `historical_no_documents` (accepted without documents under the historical-load waiver) also takes a file for a slot that is still `missing` while it is submitted or approved. When the last mandatory slot is filled the flag clears by itself (audited `task_historical_no_documents_cleared`); nothing else changes.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - name: slot_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+                replaces_file_group_id: { type: string, format: uuid, description: 'Set to upload a new version of an existing file.' }
+                stamp: { type: string, description: 'MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload).' }
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentFile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 663
+  /tasks/{task_id}/slots/{slot_id}/files/{file_id}:
+    delete:
+      tags: [tasks]
+      operationId: withdrawSlotFile
+      summary: Withdraw a file from a slot before the task is submitted
+      description: The file is not deleted, it leaves the current set (`is_current` false, `superseded_by` null) and stays on record and in the audit log. Allowed to Data Entry (L1) while the task is pending or ongoing. The slot goes back to `missing` when it falls below `min_files`.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - name: slot_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: file_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The slot after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentSlot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 670
+  /tasks/{task_id}/slots/suggest:
+    post:
+      tags: [tasks]
+      operationId: suggestSlotTypes
+      summary: Suggest the document slot of each file from its name (multi-file upload)
+      description: The suggestion is confirmed by the user in a dropdown; nothing is stored. Matches the document code and the words of the document name against the file name, best first.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_names]
+              properties:
+                file_names: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 255 } }
+      responses:
+        '200':
+          description: One entry per file name, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [file_name, suggestions]
+                      properties:
+                        file_name: { type: string }
+                        suggestions:
+                          type: array
+                          description: Best first; empty when nothing matches.
+                          items:
+                            type: object
+                            required: [slot_id, doc_code, score]
+                            properties:
+                              slot_id: { type: string, format: uuid }
+                              doc_code: { type: string }
+                              score: { type: number, minimum: 0, maximum: 1 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 671
+  /tasks/{task_id}/overrides:
+    post:
+      tags: [tasks]
+      operationId: createOverride
+      summary: Admin override on a task (reason and step-up)
+      description: Admin override on a task (reason and step-up)
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OverrideRequest' }
+      responses:
+        '201':
+          description: Applied.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Override' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 837
+  /tasks/reassign:
+    post:
+      tags: [reassignment]
+      operationId: reassignTasks
+      summary: Decide for one task, one site, or all open tasks of a person (B12b)
+      description: Needs the `reassign` grant for the module and region, or admin. Keeps all entered data, documents and comments. It does not reset or pause the SLA (its start date and version stay) or stage progress. The Matrix is not changed.
+        If the caller takes over a level and also holds the next one, the skip rule and the self-approval rule apply (a final approval then needs step-up on the transition itself). `dry_run` previews. One request is one audit group (`bulk_action_id`). 0.15.54 a `to_user_id` that is inactive, absent today or the person the tasks are on is refused with 422 `not_eligible_holder`; with `scope` = `task` the refusal of the one task is the answer (422 `not_eligible_holder`, 409 `invalid_transition`).
+      x-db-path: ops_reassign_tasks
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReassignRequest'}
+      responses:
+        '200':
+          description: Per-task result. Failures use `not_eligible_holder` or `note_required`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 838
+  /tasks/{task_id}/act-on-behalf:
+    post:
+      tags: [reassignment]
+      operationId: actOnBehalf
+      summary: Act on the task's current level on behalf of its assignee (B12b choice 3)
+      description: |
+        For a Team Lead (the `reassign` grant for the module and region) or a System Admin. Performs `action` at the current level instead of its holder.
+        `reason` is mandatory. `level` must equal the task's current level, else 409 `invalid_transition`. 0.15.54 a level on nobody (no single holder) answers 409 `invalid_transition`; the caller must lead the holder (every region of the holder is the caller's, else 403). Nothing is reset: SLA start and version, stage progress, entered data and documents stay (B12b).
+        The normal rules apply unchanged: a level the caller also holds next is skipped and logged (`skipped_levels`), and if the caller ends up holding every level the result is a self-approval (B5, flagged in KPIs and the Audit Log, step-up needed). `reject` needs `note` (422 `note_required`).
+        Audit and `WorkflowStep` record the step as "lead on behalf of the assignee": `acted_by` = caller, `on_behalf_of` = the person who held the level, `on_behalf_kind` = `assignee`.
+      x-step-up: when `action` = `approve`, or when the skip chain reaches final approval
+      x-db-path: ops_act_on_behalf
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActOnBehalfRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1770
+  /tasks/{task_id}/time-in-state:
+    parameters:
+    - {$ref: '#/components/parameters/TaskId'}
+    get:
+      tags: [insights]
+      operationId: getTaskTimeInState
+      summary: How long the task sat at each level (0.4.10, X4)
+      description: Rebuilt from the task's audit rows. A visit is a run in the same level; it ends at the next state change. Time before the first audited change is not counted. Readable by anyone who can read the task.
+      responses:
+        '200':
+          description: Durations.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskTimeInState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1791
+  /tasks/{task_id}/blocked-by:
+    parameters:
+    - {$ref: '#/components/parameters/TaskId'}
+    get:
+      tags: [insights]
+      operationId: getTaskBlockedBy
+      summary: What the task waits for (0.4.10, X6)
+      description: The predecessors not yet approved (with the predecessor task), the closed gate with its conditions (permits, stop work, suspension) and the open snags. The same facts as `TaskSummary.lock_reasons`, in one place.
+      responses:
+        '200':
+          description: The chain.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BlockedBy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1839
+  /tasks/{task_id}/checklist:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [tasks]
+      operationId: listTaskChecklist
+      summary: The checklist of a task (0.15.887, N-067)
+      description: Needs `sites.view` in the task's region (otherwise 404). `can_edit` says whether the caller holds `sites.edit` in that region and may add, tick or remove items.
+      responses:
+        '200':
+          description: The items in order, with the count done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [tasks]
+      operationId: addTaskChecklistItem
+      summary: Add an item to the checklist of a task (0.15.887, N-067)
+      description: Needs `sites.edit` in the task's region (403 `action_forbidden`). At most 50 items per task (422 `validation_failed`). Not audited, like a reaction on a comment.
+      x-db-path: task_checklist_add
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '201':
+          description: The new item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1840
+  /tasks/{task_id}/checklist/{item_id}:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setTaskChecklistItem
+      summary: Tick or untick an item (0.15.887, N-067)
+      description: Needs `sites.edit` in the task's region. Records who ticked and when; unticking clears both. Idempotent.
+      x-db-path: task_checklist_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: {type: boolean}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: removeTaskChecklistItem
+      summary: Remove an item from the checklist (0.15.887, N-067)
+      description: Needs `sites.edit` in the task's region. The later items move up one place.
+      x-db-path: task_checklist_remove
+      responses:
+        '204': {description: The item is removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1841
+  /tasks/{task_id}/delay-periods:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [dashboard]
+      operationId: listTaskDelayPeriods
+      summary: The delay attribution periods of a task (0.11.0, Q122)
+      description: Needs `sites.view` in the task's region (otherwise 404). Voided periods are listed too. `can_edit` says whether the caller may record or void one.
+      responses:
+        '200':
+          description: The periods.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DelayPeriodList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [dashboard]
+      operationId: addTaskDelayPeriod
+      summary: Propose a delay attribution period on a task (0.11.0, Q122; a proposal since 0.12.7, Q182)
+      description: |
+        Since 0.12.7 this proposes a period (status `proposed`) with no effect until it is approved (`.../decision`). By L1 of the task (an entry holder), L2 (a holder of its approve level, or of the review level of an older 3-level task), a System Admin, or a holder of `dashboard.delay` edit in the task's region; anyone else is 403 `action_forbidden`. The external party may stay empty in a proposal (Q184). From and To are inclusive; a period that overlaps an active proposal or approved period of the task is 422 `/from_date` `period_overlap`; To before From is 422 `/to_date` `before_from`. Once approved, delay attribution gives every working day the period covers (after the task's due date, outside a Change Control suspension) to its party. Audited (`delay_period.proposed`).
+      x-db-path: delay_period_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from_date, to_date, party, reason]
+              properties:
+                from_date: {type: string, format: date}
+                to_date: {type: string, format: date}
+                party: {$ref: '#/components/schemas/DelayParty'}
+                external_party_id: {type: [string, 'null'], format: uuid, description: 'Optional in a proposal; required to approve a contractor or external period (Q184).'}
+                reason: {$ref: '#/components/schemas/Reason'}
+                evidence: {type: [string, 'null'], maxLength: 2000, description: '0.12.7 (Q182): what supports the proposal (a reference, a document, a note).'}
+      responses:
+        '201':
+          description: The proposed period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DelayPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1842
+  /tasks/{task_id}/delay-periods/{period_id}/decision:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: period_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [dashboard]
+      operationId: decideTaskDelayPeriod
+      summary: Approve or reject a proposed delay period (0.12.7, Q182, Q184)
+      description: |
+        By L2 of the task, a System Admin or a holder of `dashboard.delay` edit in the region (403 `action_forbidden` otherwise), never by the person who proposed it, an admin included (403 `self_beneficiary`). A rejection needs `note` (422 `/note` `required`). Approving a `contractor` or `external` period needs its external party: the proposal's, or `external_party_id` here when the proposal has none (422 `/external_party_id` `external_party_required`; another party than the proposal's is 422 `already_named`). An approval that overlaps an approved period is 422 `period_overlap`. A period that is not waiting for a decision is 409 `invalid_transition`. Audited (`delay_period.approved` / `delay_period.rejected`, before and after).
+      x-db-path: delay_period_decide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: {type: string, enum: [approve, reject]}
+                note: {type: [string, 'null'], maxLength: 1000}
+                external_party_id: {type: [string, 'null'], format: uuid}
+      responses:
+        '200':
+          description: The decided period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DelayPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1843
+  /tasks/{task_id}/delay-periods/{period_id}/void:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: period_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [dashboard]
+      operationId: voidTaskDelayPeriod
+      summary: Void a delay attribution period, with a reason (0.11.0, Q122)
+      description: The deciders (see `.../decision`); the proposer may also withdraw an open proposal (0.12.7). The period stays in the history and stops counting. A period voided already, or a rejected one, is 409 `invalid_transition`. Audited (`delay_period.voided`).
+      x-db-path: delay_period_void
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {$ref: '#/components/schemas/Reason'}
+      responses:
+        '200':
+          description: The voided period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DelayPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

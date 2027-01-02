@@ -1,0 +1,2742 @@
+# arc20-order: 1200
+  /registers/meetings/records/{record_id}/carry-state:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getMeetingCarryState
+      summary: What carrying open actions would do for this meeting (0.15.6021)
+      description: |
+        0.15.6021. The previous meeting of the same title and region, how many of its open actions are still to carry and how many are carried, and where the actions of this meeting were carried to. `can_carry` is true only when the switch is on, the meeting is in entry, the caller may edit it and there is something to carry.
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1201
+  /registers/meetings/records/{record_id}/carry-actions:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: carryMeetingActions
+      summary: Copy the open actions of the previous meeting into this one (0.15.6021)
+      description: |
+        0.15.6021. Works only while the switch is on (409 `invalid_transition` otherwise) and the meeting is in entry. Saves through the register's own edit, so a normal edit's rights, region, lock and field rules apply (403, 409, 422 as for an edit). A row already carried is not copied again. 403 `action_forbidden` while the database EXECUTE of `meeting_carry_actions` is not given.
+      x-db-path: meeting_carry_actions
+      responses:
+        '200':
+          description: Carried.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1216
+  /registers/hlc/records/{record_id}/purchase-requests:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    put:
+      tags: [registers]
+      operationId: setHlcPurchaseRequests
+      summary: Name the HLC purchase requests an HLC record covers (Q150)
+      description: |
+        0.12.11. The L1 holder of the HLC record, while it is in entry, names the Procurement records of scope HLC (of the same site) that the execution covers.
+        The list replaces the previous one; an empty list means every submitted fiber request of the site is required. An approved version keeps its list
+        (history); a new version starts with the same list. C3 closes when every required request has an approved version with an HLC approval date.
+        Field errors: `not_hlc_pr`, `too_many`.
+      x-db-path: hlc_set_pr_links
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [procurement_entity_ids]
+              properties:
+                procurement_entity_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record (scope HLC).' }
+      responses:
+        '200':
+          description: The record, with its `purchase_requests`.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1217
+  /registers/hlc/legacy-migration:
+    post:
+      tags: [registers]
+      operationId: migrateLegacyHlcRequests
+      summary: Move the legacy fiber requests into Procurement drafts (Q139, one-time)
+      description: |
+        0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
+        reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
+        only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
+        instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
+      x-db-path: hlc_legacy_to_drafts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [dry_run]
+              properties:
+                dry_run: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 2000, description: 'Required for a run.' }
+      responses:
+        '200':
+          description: The preview or the result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HlcLegacyMigration'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1218
+  /registers/dismantle/rn-options:
+    get:
+      tags: [registers]
+      operationId: listDismantleRnOptions
+      summary: The received Warehouse RNs that can close a Dismantle part (0.15.110)
+      description: |
+        0.15.110. Current, not voided, Received Warehouse RNs of the part (`record_type` cw gives cw_rn, te gives te_rn) on the site, in the regions where the caller holds the Warehouse view right (the responsibility matrix). Needs the Dismantle module.
+      parameters:
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: record_type, in: query, required: true, schema: {type: string, enum: [cw, te]}}
+      responses:
+        '200':
+          description: The RNs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DismantleRnOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1219
+  /registers/dismantle/order-options:
+    get:
+      tags: [registers]
+      operationId: listDismantleOrderOptions
+      summary: The approved, active Procurement orders a Dismantle part may take its contractor from (Q114)
+      description: |
+        0.12.11. The approved Procurement versions in force of the site with scope `CW Dismantle` (part `cw`) or `TE Dismantle` (part `te`), not cancelled.
+        Needs the Dismantle module in the site's region.
+      parameters:
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: record_type, in: query, required: true, schema: {type: string, enum: [cw, te]}}
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DismantleOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1220
+  /registers/warehouse/order-options:
+    get:
+      tags: [registers]
+      operationId: listWarehouseOrderOptions
+      summary: The approved, active Procurement orders a warehouse receipt may name (0.15.90)
+      description: |
+        0.15.91. The approved Procurement versions in force, not cancelled, that the caller can see; of the site `site_id` when it is given (a PL / OPEN receipt may have no site).
+        Needs the Warehouse module; only the orders in regions where the caller also holds the Procurement view right (the responsibility matrix) are listed, and the same right is checked when a receipt is saved.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1248
+  /registers/car_dispatcher/order-options:
+    get:
+      tags: [registers]
+      operationId: listCarDispatcherOrderOptions
+      summary: The approved, active Procurement orders a warehouse receipt may name (0.15.90)
+      description: |
+        0.15.92. The approved Procurement versions in force, not cancelled, that the caller can see; of the site `site_id` when it is given (a PL / OPEN receipt may have no site).
+        Needs the Car dispatcher module; only the orders in regions where the caller also holds the Procurement view right (the responsibility matrix) are listed, and the same right is checked when a receipt is saved.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1249
+  /registers/financial_advances/order-options:
+    get:
+      tags: [registers]
+      operationId: listFinancialAdvanceOrderOptions
+      summary: The approved, active Procurement orders a warehouse receipt may name (0.15.90)
+      description: |
+        0.15.92. The approved Procurement versions in force, not cancelled, that the caller can see; of the site `site_id` when it is given (a PL / OPEN receipt may have no site).
+        Needs the Financial advances module; only the orders in regions where the caller also holds the Procurement view right (the responsibility matrix) are listed, and the same right is checked when a receipt is saved.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1253
+  /registers/issues/order-options:
+    get:
+      tags: [registers]
+      operationId: listIssueOrderOptions
+      summary: The approved, active Procurement orders a Issue log record may name (0.15.95)
+      description: |
+        0.15.95. The approved Procurement versions in force, not cancelled, that the caller can see; of the site `site_id` when it is given. Needs the Issue log module; only the orders in regions where the caller also holds the Procurement view right (the responsibility matrix) are listed, and the same right is checked when the record is saved.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1254
+  /registers/change_control/order-options:
+    get:
+      tags: [registers]
+      operationId: listChangeControlOrderOptions
+      summary: The approved, active Procurement orders a Change Control record may name (0.15.225)
+      description: |
+        0.15.225. The approved Procurement versions in force, not cancelled, that the caller can see; of the site `site_id` when it is given. Needs the Change Control module; only the orders in regions where the caller also holds the Procurement view right (the responsibility matrix) are listed, and the same right is checked when the record is saved.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1255
+  /registers/site-linked/{site_id}:
+    get:
+      tags: [registers]
+      operationId: getSiteLinkedRecords
+      summary: The records of a site per register, with the records they point to (0.15.511)
+      description: |
+        0.15.511 (D60, phase 3). For every enabled register: the count of the current records of the site the caller can see (register view and region rule), the latest ten with the records they point to through the declared links, and `linked` (false = no link is declared for the register yet). Read only.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The registers with records at the site.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, name_en, count, linked, items]
+                      properties:
+                        register_key: {type: string}
+                        name_en: {type: string}
+                        name_ar: {type: [string, 'null']}
+                        count: {type: integer}
+                        linked: {type: boolean}
+                        items: { type: array, items: { type: object, additionalProperties: true } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1256
+  /registers/site-relations/{site_id}:
+    get:
+      tags: [registers]
+      operationId: getSiteRelations
+      summary: The relations map of a site, from the declared links (0.15.859)
+      description: |
+        0.15.859 (L8, migration 0859). `nodes`: the enabled site registers with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The nodes and the edges.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, edges]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, name_en, count, linked]
+                      properties:
+                        register_key: {type: string}
+                        name_en: {type: string}
+                        name_ar: {type: [string, 'null']}
+                        count: {type: integer}
+                        linked: {type: boolean}
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      required: [from, field, to, rows, resolved, broken]
+                      properties:
+                        from: {type: string}
+                        field: {type: string}
+                        to: {type: string}
+                        rows: {type: integer}
+                        resolved: {type: integer}
+                        broken: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1257
+  /registers/links/health:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkHealth
+      summary: Health of the declared links, with example records to fix (0.15.8019)
+      description: |
+        0.15.8019 (L3, migration 8019). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+      responses:
+        '200':
+          description: One item per active link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, field_code, target_register, rows, with_value, orphan_rows, empty_rows, orphans, empties]
+                      properties:
+                        register_key: {type: string}
+                        field_code: {type: string}
+                        target_register: {type: string}
+                        rows: {type: integer}
+                        with_value: {type: integer}
+                        orphan_rows: {type: integer}
+                        empty_rows: {type: integer}
+                        orphans: {type: array, items: {type: object, additionalProperties: true}}
+                        empties: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1258
+  /registers/links/orphans:
+    get:
+      tags: [registers]
+      operationId: listRegisterLinkOrphans
+      summary: Orphan counts of the declared links (0.15.512)
+      description: |
+        0.15.512 (D60 follow-up). For each active link of `register_links`: how many current rows hold an id (`rows_with_value`) and how many of those are not a current record of the target register (`orphan_rows`). Read only. System Admin only (the database refuses anyone else with 403). The Settings links editor shows it as a badge beside each link, so an admin sees whether the check (`enforce`) can be switched on.
+      responses:
+        '200':
+          description: One item per active link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, field_code, target_register, rows_with_value, orphan_rows]
+                      properties:
+                        register_key: {type: string}
+                        field_code: {type: string}
+                        target_register: {type: string}
+                        rows_with_value: {type: integer}
+                        orphan_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1259
+  /registers/{key}/links:
+    get:
+      tags: [registers]
+      operationId: listRegisterLinks
+      summary: The declared links of a register (0.15.332)
+      description: |
+        0.15.332 (D60). One row per link field of the register in the declaration table `register_links`: the field, the target register, the target record type when given, whether the target must be of the same site, and whether the database checks the id in entry (`enforce`). Needs the register view.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, target_register, same_site, enforce]
+                      properties:
+                        field: {type: string}
+                        target_register: {type: string}
+                        target_source: {type: [string, 'null'], description: 'Migration 1088: set when the target is a list that is not a register (cluster, company_contact, document_slot); target_register is then the view register or empty.'}
+                        target_record_type: {type: [string, 'null']}
+                        same_site: {type: boolean}
+                        enforce: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1260
+  /registers/{key}/link-derive/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkDerive
+      summary: The values to copy from the picked record into empty fields (0.15.8020)
+      description: |
+        0.15.8020 (L1, migration 8020). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The values to copy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fills]
+                properties:
+                  fills:
+                    type: array
+                    items:
+                      type: object
+                      required: [to_field, value]
+                      properties:
+                        to_field: {type: string}
+                        value: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1261
+  /registers/{key}/link-suggest/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkSuggest
+      summary: The closest records to propose for an empty link field (0.15.1625)
+      description: |
+        0.15.1625 (L2, migration 1625). Up to 3 records of the target register of a declared link, chosen among the records the picker offers (same register view, region rule, declared state, type and same-site rule), ranked: exact text of `hint`, contains `hint`, same site as `site_id`, then the most recent. Each item has `reason` (`exact`, `contains`, `same_site`, `recent`). Read only; needs the view of both registers.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: hint, in: query, required: false, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: The suggestions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity_id, label, reason]
+                      properties:
+                        entity_id: {type: string}
+                        label: {type: string}
+                        site_id: {type: string}
+                        reason: {type: string, enum: [exact, contains, same_site, recent]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1262
+  /registers/{key}/save-warnings:
+    get:
+      tags: [registers]
+      operationId: getRegisterSaveWarnings
+      summary: The conflicts a draft record would meet later (0.15.1626)
+      description: |
+        0.15.1626 (L7, migration 1626). Read only warnings for a draft of Procurement or Dismantle: `team_scope`, `no_contract`, `permit_expired`. Other registers return an empty list. A warning never blocks a save. Needs the view of the register.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: data, in: query, required: false, description: "The draft data as a JSON object, up to 4000 characters.", schema: {type: string, maxLength: 4000}}
+      responses:
+        '200':
+          description: The warnings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [warnings]
+                properties:
+                  warnings:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, message]
+                      properties:
+                        kind: {type: string, enum: [team_scope, no_contract, permit_expired]}
+                        message: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1263
+  /registers/{key}/link-options/{field}:
+    get:
+      tags: [registers]
+      operationId: listRegisterLinkOptions
+      summary: The records a declared link field may name (0.15.332)
+      description: |
+        0.15.332 (D60). The current records of the target register in the state the link requires (approved by default), of the site `site_id` when the link is same-site and the site is given, filtered by `q` on the label, in the regions the caller may read. Needs the view of the register and of the target. Each item has `entity_id`, `record_id`, `label`, and `site_id` / `record_type` when set.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, additionalProperties: true } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1264
+  /registers/financial_advances/advance-options:
+    get:
+      tags: [registers]
+      operationId: listAdvanceOptions
+      summary: The advances an expense or settlement may name (0.15.330)
+      description: |
+        0.15.330. The approved advances in the state disbursed or settlement in progress, of the site `site_id` when it is given, in the regions the caller may read. Needs the Financial Advances view right.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, additionalProperties: true } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1265
+  /registers/invoices/order-options:
+    get:
+      tags: [registers]
+      operationId: listInvoiceOrderOptions
+      summary: The approved, active Procurement orders an invoice may name (0.15.330)
+      description: |
+        0.15.330. Same list as the other order pickers; needs the Invoices module view; only the orders in regions where the caller also holds the Procurement view right.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1266
+  /registers/invoices/supplier-options:
+    get:
+      tags: [registers]
+      operationId: listInvoiceSupplierOptions
+      summary: The companies an invoice may name as its supplier (0.15.330)
+      description: |
+        0.15.330. The active companies of the Contractors list (`id`, `name`, `type`). Needs the Invoices module view; no Procurement right is required, and nothing else about the companies is returned.
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, additionalProperties: true } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1267
+  /registers/quality/order-options:
+    get:
+      tags: [registers]
+      operationId: listQualityOrderOptions
+      summary: The approved, active Procurement orders a Quality record may name (0.15.95)
+      description: |
+        0.15.95. The approved Procurement versions in force, not cancelled, that the caller can see; of the site `site_id` when it is given. Needs the Quality module; only the orders in regions where the caller also holds the Procurement view right (the responsibility matrix) are listed, and the same right is checked when the record is saved.
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1268
+  /registers/issues/risk-options:
+    get:
+      tags: [registers]
+      operationId: listIssueRiskOptions
+      summary: The risks an Issue may name as realised (0.15.112)
+      description: |
+        0.15.112. Current, not voided Risks records that the caller may see (the Risks view right of the responsibility matrix, by region). Needs the Issue log module.
+      responses:
+        '200':
+          description: The risks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/IssueRiskOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1269
+  /registers/risks/{entity_id}/issues:
+    get:
+      tags: [registers]
+      operationId: listRiskRealisedIssues
+      summary: The issues that realise a risk (0.15.112)
+      description: |
+        0.15.112. The current, not voided Issue log records whose `risk_entity_id` is this risk, with status and dates. Needs the Risks and Issue log modules; only issues in regions where the caller holds the Issues view right are listed.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The issues.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RiskRealisedIssue' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1270
+  /registers/risks/{entity_id}/create-issues:
+    post:
+      tags: [registers]
+      operationId: createRiskIssues
+      summary: Create issue on a Materialized risk (5139)
+      description: |
+        5139. Needs the Risks and Issue log modules and the Issues create right. The risk must have Status = Materialized (`risk_not_materialized`) and name at least one affected site (`no_affected_site`; the picker `affected_site_list`, else the site codes of `affected_site_ids`). One Issue draft (state entry) is created per site that has no issue for this risk yet; the issue names the risk (`risk_entity_id`). Sites that already have one are returned in `existing` and nothing is created for them, so a second call is safe.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: The issues created and the sites that already had one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, existing]
+                properties:
+                  created:
+                    type: array
+                    items: { type: object, required: [entity_id, record_id, site_id, site_code], properties: { entity_id: {type: string, format: uuid}, record_id: {type: string, format: uuid}, site_id: {type: string, format: uuid}, site_code: {type: string} } }
+                  existing:
+                    type: array
+                    items: { type: object, required: [site_id, site_code], properties: { entity_id: {type: [string, 'null'], format: uuid}, site_id: {type: string, format: uuid}, site_code: {type: string} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1271
+  /registers/procurement/{entity_id}/receipts:
+    get:
+      tags: [registers]
+      operationId: listProcurementOrderReceipts
+      summary: The warehouse receipts against a Procurement order (0.15.91)
+      description: |
+        0.15.91 (0.15.111: every document type except an adjustment). The current, not voided warehouse documents whose `procurement_order_id` is this order, with the number of lines and the total quantity. Needs the Procurement module
+        (view) and the Warehouse module; the receipts the caller cannot see are not listed.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The receipts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ProcurementOrderReceipt' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1272
+  /registers/{register_key}/{entity_id}/related:
+    get:
+      tags: [registers]
+      operationId: listRelatedRecords
+      summary: The records linked to a register record, in both directions (0.15.224)
+      description: |
+        0.15.224. Read only. The current, not voided records this record names (`direction` `to`) and the records that name it (`direction` `from`), grouped by register and link field.
+        Needs the view right of `register_key`; each group is listed only when the caller also holds the view right of the other register in the record's region. A record
+        the caller cannot see, or an id with no current record, answers an empty list.
+      parameters:
+      - {name: register_key, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, description: '0.15.1000. Page size of each group, 1 to 100, default 10.', schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      - {name: offset, in: query, description: '0.15.1000. With `group`: the first item of the page (0 to 100000).', schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
+      - {name: group, in: query, description: '0.15.1000. `direction:register_key:field` of one group: only that group is returned, from `offset`.', schema: {type: string, pattern: '^(to|from):[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$'}}
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                properties:
+                  groups: { type: array, items: { $ref: '#/components/schemas/RelatedRecordGroup' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1278
+  /registers/car_dispatcher/records/{record_id}/extend:
+    post:
+      tags: [registers]
+      operationId: extendCarBooking
+      summary: Extend a reserved booking with a child booking (Q501)
+      description: |
+        0.15.0. Creates a draft `booking` (state `entry`) that continues the booking after its end, up to `to_date`, for the same vehicle, assignment and engineer, with
+        `parent_booking_id` set; it goes through L1 / L2 like any booking and its approval writes its own reservation (409 `vehicle_already_reserved` when the vehicle
+        is taken). The parent keeps its history. Only a `reserved` or `on_trip` approved booking can be extended (409 `invalid_transition`). Needs `create` on
+        `car_dispatcher` and L1 of its Matrix row (403 otherwise).
+        Since 0.15.406: `If-Match` is the version of the booking (advance) being extended (topped up): 428 `precondition_required` without it, 412 `precondition_failed` when it changed since it was read. It also needs a recent step-up (401 `step_up_required`), like the other financial and destructive actions.
+      x-step-up: true
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to_date]
+              properties:
+                to_date: {type: string, format: date}
+      responses:
+        '201':
+          description: The child booking.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1279
+  /registers/financial_advances/records/{record_id}/top-up:
+    post:
+      tags: [registers]
+      operationId: topUpAdvance
+      summary: Top up or extend a disbursed advance with a child advance (Q501)
+      description: |
+        0.15.0. Creates a draft `advance` (state `entry`, `advance_state` `requested`) linked to the original by `parent_advance_id`, with the same custodian, scope
+        and kind. `requested_amount` is the extra money (LYD); `period_to` extends the period (at least one of the two). Only a `disbursed` or
+        `settlement_in_progress` advance can be topped up (409 `invalid_transition`). The original keeps its history; the child has its own L1 / L2 and disbursement.
+        Needs `create` on `financial_advances` in the region and L1 of its Matrix row (403 otherwise). Amounts are hidden from users outside Finance (Q512).
+        Since 0.15.406: `If-Match` is the version of the booking (advance) being extended (topped up): 428 `precondition_required` without it, 412 `precondition_failed` when it changed since it was read. It also needs a recent step-up (401 `step_up_required`), like the other financial and destructive actions.
+      x-step-up: true
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                requested_amount: {type: number, minimum: 0}
+                period_to: {type: string, format: date}
+      responses:
+        '201':
+          description: The child advance.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1293
+  /registers/procurement/records/{record_id}/readiness:
+    get:
+      tags: [registers]
+      operationId: getAssignmentReadiness
+      summary: The readiness of a Procurement assignment (Ready to mobilize)
+      description: |
+        0.15.0. `ready_to_mobilize` when the record is approved AND (vehicle not required with its reason, or every booking is `reserved`, `on_trip` or `returned`) AND
+        (advance not required with its reason, or every individual advance is at least `disbursed`). Approval without disbursement does not count. `ready_date` is when
+        the last condition became true (only while ready). `readiness` is null for a record without field work. Needs the Procurement module in the record's region.
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The readiness.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentReadiness'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1294
+  /registers/field_assignments/records/{record_id}/readiness:
+    get:
+      tags: [registers]
+      operationId: getFieldAssignmentReadiness
+      summary: The readiness of a field assignment (Ready to mobilize)
+      description: |
+        0.15.999641. Field assignments are their own register (999641), separated from Procurement; this is the same readiness
+        as the legacy Procurement route, read from the field_assignments record. `ready_to_mobilize` when the record is approved AND
+        (vehicle not required with its reason, or every booking is `reserved`, `on_trip` or `returned`) AND (advance not required
+        with its reason, or every individual advance is at least `disbursed`). Needs the Field Assignments module in the record's region.
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The readiness.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentReadiness'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1549
+  /registers:
+    get:
+      tags: [registers]
+      operationId: listRegisters
+      summary: Register catalogue (13 registers and Dismantle) with fields the caller may see
+      description: The Responsibility Matrix has one row per entry here (`GET /matrix` kind `register` or `dismantle`).
+      responses:
+        '200':
+          description: Registers the caller may use.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/RegisterDefinition'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 1550
+  /registers/perspectives:
+    get:
+      tags: [registers]
+      operationId: listRegisterPerspectives
+      summary: One register, two perspectives; every register classified once
+      description: 'Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The response also classifies every active register exactly once from its single definition (pmo-central, project-site or global-master, with bilingual names) and names the shared dashboard/report scope; classification is descriptive only and creates no collective ownership, second register or second source, and a register is named only when its module may be viewed. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on a classified register door or a dashboard/report door is refused 403, an unknown perspective value on those doors is refused 422, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of. Dashboard and Report summarise that same scope: PMO reads the authorized projects, PMIS the one project.'
+      responses:
+        '200':
+          description: The domains the caller may view, with both perspectives each, the classification of every viewable register, and the shared dashboard/report scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, classification, dashboard_report_scope]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        domain: {type: string}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        register_key: {type: [string, 'null']}
+                        source: {type: string, enum: [register, bespoke]}
+                        module_key: {type: string}
+                        record_types: {type: array, items: {type: string}}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+                  classification:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, module_key, name_en, name_ar, class, class_name_en, class_name_ar, perspectives, project_filtered]
+                      properties:
+                        register_key: {type: string}
+                        module_key: {type: string}
+                        name_en: {type: [string, 'null']}
+                        name_ar: {type: [string, 'null']}
+                        class: {type: string, enum: [pmo-central, project-site, global-master]}
+                        class_name_en: {type: string}
+                        class_name_ar: {type: string}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            required: [perspective, scope, writes, route]
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+                        project_filtered: {type: boolean}
+                  dashboard_report_scope:
+                    type: array
+                    items:
+                      type: object
+                      required: [surface, perspective, scope, name_en, name_ar, writes, project_id]
+                      properties:
+                        surface: {type: array, items: {type: string, enum: [dashboard, reports]}}
+                        perspective: {type: string, enum: [pmo, pmis]}
+                        scope: {type: string, enum: [authorized-projects, one-project]}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        writes: {type: boolean}
+                        project_id: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 1551
+  /registers/{register_key}/fields:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+    get:
+      tags: [registers]
+      operationId: getRegisterColumns
+      summary: The columns, sections and name of a register, for the admin (also inactive columns, with usage)
+      description: The columns, sections and name of a register, for the admin (also inactive columns, with usage)
+      x-db-path: reg_fields_admin_json (calc_require_admin fields)
+      responses:
+        '200':
+          description: The screen.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterColumnsScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [registers]
+      operationId: createRegisterColumn
+      summary: Add a column to a register
+      description: |
+        The type is one of `RegisterColumnType`. A `list` or `multi_list` column names a catalogue (`list_catalogue`) or creates one with its values (`new_list`) in the same call.
+        A `document` column creates a Document Library document type placed on the register (mandatory only when `required`). A `computed` column needs `formula`.
+      x-db-path: admin_reg_field_save (create)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterColumnCreate' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { description: The version of the column., schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterColumnResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1552
+  /registers/{register_key}/fields/{code}:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+      - { name: code, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [registers]
+      operationId: updateRegisterColumn
+      summary: Edit a column (rename, required, section, order, visibility, deactivate, reactivate, change of type)
+      description: |
+        A protected column (`is_system`) accepts only `label_en`, `label_ar`, `section`, `sort_order`, `in_list`, `in_filter`, `in_template`, `in_export`; any other key is 409 `system_field`.
+        A change of `field_type` or `list_catalogue` converts the stored values: 409 `conversion_blocked` when some value fails (the answer lists them), 409 `conversion_unconfirmed`
+        when every value converts (send `confirm_conversion` true). Turning `required` on never blocks: the answer counts the records without a value (`records_missing_value`).
+        A type change, a change of list and a deactivation or reactivation need a step-up.
+      x-step-up: conditional
+      x-db-path: admin_reg_field_save
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterColumnPatch' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { description: The new version of the column., schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterColumnResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [registers]
+      operationId: deleteRegisterColumn
+      summary: Delete a column (hard when no record ever held a value, otherwise deactivate)
+      description: Delete a column (hard when no record ever held a value, otherwise deactivate)
+      x-step-up: true
+      x-db-path: admin_reg_field_delete
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Deleted or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mode, code, records_with_value]
+                properties:
+                  mode: { type: string, enum: [deleted, deactivated] }
+                  code: { type: string }
+                  records_with_value: { type: integer }
+                  version: { type: integer }
+                  detail: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1553
+  /registers/{register_key}/fields/{code}/impact:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [registers]
+      operationId: getRegisterColumnImpact
+      summary: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
+      description: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
+      x-db-path: admin_reg_field_impact
+      parameters:
+        - { name: field_type, in: query, required: false, schema: { $ref: '#/components/schemas/RegisterColumnType' } }
+        - { name: list_catalogue, in: query, required: false, schema: { type: string } }
+        - { name: required, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200':
+          description: The impact.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterColumnImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1554
+  /registers/{register_key}/fields/{code}/default:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldDefault
+      summary: Set or clear the default value of a register column
+      description: |
+        0.15.154. System Admin or a delegate of `fields.edit` (403 otherwise). The default is prefilled on a NEW record by the register form and shown as prefilled; the server never applies it by itself. Only simple columns (text, long text, email, phone, link, number, currency, percentage, date, yes/no, list, multi-list); 422 `not_supported` for the others, 422 `unknown_value` for a value that is not an active value of the list, and the same value rules as a record. `value` null clears it. If-Match (the column version) is optional. Audited (`register_field_default`).
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value, reason]
+              properties:
+                value: { description: 'A string, number, boolean or list of strings; null clears.' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  default_value: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 1555
+  /registers/{register_key}/fields/{code}/prefill-from-last:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldPrefill
+      summary: Switch the prefill-from-latest-record flag of a register column
+      description: |
+        0.15.731 (B3). System Admin or a delegate of `fields.edit` (403 otherwise). On a NEW record the register form fills a flagged column from the latest record of the chosen site and shows it as prefilled; the server never applies it by itself (a template import, an API call or a record saved without the column stay as sent). `enabled` false switches the flag off. If-Match (the column version) is optional. Audited (`register_field_prefill`). Setting the flag never changes a record.
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version, prefill_from_last]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  prefill_from_last: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1556
+  /registers/{register_key}/fields/{code}/warn-duplicates:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldWarnDuplicates
+      summary: Switch the duplicate-number warning of a register text column
+      description: |
+        0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version, warn_duplicates]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  warn_duplicates: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1557
+  /registers/{register_key}/fields-order:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+    put:
+      tags: [registers]
+      operationId: reorderRegisterColumns
+      summary: Set the order of columns (the list is the new order)
+      description: Set the order of columns (the list is the new order)
+      x-db-path: admin_reg_fields_order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codes, reason]
+              properties:
+                codes: { type: array, items: { type: string }, minItems: 1 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Ordered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ordered]
+                properties:
+                  ordered: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1584
+  /registers/{register_key}/sections:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+    post:
+      tags: [registers]
+      operationId: createRegisterSection
+      summary: Add a section to a register form
+      description: Add a section to a register form
+      x-db-path: admin_reg_section_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name_en, reason]
+              properties:
+                name_en: { type: string, minLength: 1, maxLength: 200 }
+                name_ar: { type: [string, 'null'] }
+                sort_order: { type: integer, minimum: 0, maximum: 100000 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1585
+  /registers/{register_key}/sections/{section_id}:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+      - { name: section_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [registers]
+      operationId: updateRegisterSection
+      summary: Rename or reorder a section (its columns follow a rename)
+      description: Rename or reorder a section (its columns follow a rename)
+      x-db-path: admin_reg_section_save
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                name_en: { type: string, minLength: 1, maxLength: 200 }
+                name_ar: { type: [string, 'null'] }
+                sort_order: { type: integer, minimum: 0, maximum: 100000 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [registers]
+      operationId: deleteRegisterSection
+      summary: Delete a section (only when it holds no column; 409 `section_not_empty`)
+      description: Delete a section (only when it holds no column; 409 `section_not_empty`)
+      x-db-path: admin_reg_section_delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 1586
+  /registers/{register_key}:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+    patch:
+      tags: [registers]
+      operationId: renameRegister
+      summary: Rename a register (English and Arabic)
+      description: Rename a register (English and Arabic)
+      x-db-path: admin_reg_definition_rename
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                name_en: { type: string, minLength: 1, maxLength: 200 }
+                name_ar: { type: [string, 'null'] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Renamed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, name_en, version]
+                properties:
+                  register_key: { type: string }
+                  name_en: { type: string }
+                  name_ar: { type: [string, 'null'] }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1587
+  /registers/contractor-companies:
+    get:
+      tags: [registers]
+      operationId: listContractorCompanies
+      summary: Companies a Procurement, GECOL or HLC record can name as its Contractor
+      description: |
+        0.15.88. Read only. Active companies with an active contract (not ended), each with the scopes of its active contracts (`scopes` null = the contract names no scope, so every scope). The pick is stored in the record column `external_party_id` (create and patch already accept it); the server checks that the company has an active contract covering the scope at submit (`no_active_contract`, `party_inactive`). Needs `view` on Procurement, GECOL or HLC.
+      responses:
+        '200':
+          description: The companies.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorCompanyList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1588
+  /registers/{register_key}/duplicate-check:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: checkRegisterDuplicateNumber
+      summary: Does another record already hold this PR / PO number (warn only)
+      description: '0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.'
+      parameters:
+      - {name: field, in: query, required: true, schema: {type: string, enum: [pr_no, po_wo_no]}}
+      - {name: value, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: entity_id, in: query, description: 'The record being edited, left out of the count.', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The count of other records holding the number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [field, count, sites]
+                properties:
+                  field: {type: string}
+                  count: {type: integer}
+                  sites: {type: array, maxItems: 5, items: {type: string}, description: 'Site IDs of up to five of those records.'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1589
+  /registers/{register_key}/records:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: listRegisterRecords
+      summary: Records of a register
+      description: 'Same visibility as sites: outside the caller''s regions answers 404 for a row, and an empty list for a list.'
+      parameters:
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - name: entity_id
+        in: query
+        description: All versions of one logical record.
+        schema: {type: string, format: uuid}
+      - name: all_versions
+        in: query
+        description: Default false = the latest version of each logical record.
+        schema: {type: boolean}
+      - $ref: '#/components/parameters/SiteSearch'
+      - $ref: '#/components/parameters/RegisterPerspective'
+      - $ref: '#/components/parameters/RegisterProject'
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: 'Records. 0.15.68: `counts.total` = the latest version of every record of the register the caller may see, `counts.filtered` = those matching the filters and the search.'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/RegisterRecord'}
+                    counts: {$ref: '#/components/schemas/ListCounts'}
+                    search: {$ref: '#/components/schemas/PastedSearch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: createRegisterRecord
+      summary: Create a record (state `entry`)
+      description: Create a record (state `entry`)
+      x-db-path: reg_save_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterRecordInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1590
+  /registers/{register_key}/records/totals:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: getRegisterRecordTotals
+      summary: Totals of the numeric columns of a register
+      description: 'G3-2 (0.15.10183): the totals of the numeric columns (count, sum, average, min, max) computed server-side over the permitted, filtered, latest-version records — the same rows the list shows. `columns` (comma-separated, at most 20; left out = every numeric non-derived column, in field order). An unknown, non-numeric or derived column, a duplicated column, or more than 20 columns answers 422 `validation_failed`. A caller without `view` on the register''s module answers 403. `count` counts filled numeric values only; `sum` of no values is 0; average, min and max of no values are null.'
+      parameters:
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - name: entity_id
+        in: query
+        description: All versions of one logical record.
+        schema: {type: string, format: uuid}
+      - name: columns
+        in: query
+        description: 'Comma-separated field codes to total, at most 20. Left out = every numeric non-derived column, in field order.'
+        schema: {type: string}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: 'The filtered row count and one entry per totalled column.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterTotals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1591
+  /registers/{register_key}/records/{record_id}:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getRegisterRecord
+      summary: One record
+      description: One record
+      responses:
+        '200':
+          description: Record.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [registers]
+      operationId: updateRegisterRecord
+      summary: Edit while in `entry`
+      description: Edit while in `entry`
+      x-db-path: reg_save_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterRecordPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1592
+  /registers/{register_key}/records/{record_id}/submit:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: submitRegisterRecord
+      summary: Submit for review (Entry holder)
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator approving their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up. Separation of duties — the record creator reviewing their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
+      x-db-path: reg_transition_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterNoteVia'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1593
+  /registers/{register_key}/records/{record_id}/review:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: reviewRegisterRecord
+      summary: Review (level 2 holder); moves to approval, or finishes at a 2-level register
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+      x-db-path: reg_transition_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterNoteVia'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1594
+  /registers/{register_key}/records/{record_id}/approve:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: approveRegisterRecord
+      summary: Approve (final level)
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+      x-step-up: true
+      x-db-path: reg_transition_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterNoteVia'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1595
+  /registers/{register_key}/records/{record_id}/reject:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: rejectRegisterRecord
+      summary: Reject one level back with a note
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+      x-db-path: reg_transition_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RejectRequest'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1596
+  /registers/{register_key}/records/{record_id}/slots:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: listRegisterRecordSlots
+      summary: The document slots of a register record (Q131)
+      description: |
+        Keyed on the logical record (`entity_id`): every version shows the same slots and files. Built from the Document Library placements whose target is
+        `register` (and, when the placement names one, the record type). A record not tied to a site has none. `task_id` is the task the record is the
+        source of (Q43): its documents stay on the task's slots (`GET /tasks/{task_id}/slots`).
+      responses:
+        '200':
+          description: Slots.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecordSlots'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: addRegisterRecordSlot
+      summary: Add a slot to the record (one more candidate, or a conditional document that applies)
+      description: Data Entry (L1) of the version in entry. 409 `duplicate` when a slot of that type and label exists already.
+      x-db-path: doc_add_record_slot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doc_code]
+              additionalProperties: false
+              properties:
+                doc_code: {type: string}
+                candidate_label: {type: [string, 'null'], maxLength: 100}
+      responses:
+        '201':
+          description: The new slot.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSlot'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1597
+  /registers/{register_key}/records/{record_id}/slots/{slot_id}/files:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    - name: slot_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [registers]
+      operationId: uploadRegisterRecordSlotFile
+      summary: Upload a file into a slot of a register record
+      description: |
+        The same checks as `uploadSlotFile` (size 413 `file_too_large`; content by magic bytes, 422 `file_rejected` with `reason`; number of files), by Data Entry (L1) of
+        the record's version in entry and `edit` on the register's module in its region. An approved record takes no file (409): start a new version, which reopens its slots.
+      x-db-path: doc_attach_file
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, contentMediaType: application/octet-stream}
+                replaces_file_group_id: {type: string, format: uuid}
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentFile'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1598
+  /registers/{register_key}/records/{record_id}/slots/{slot_id}/files/{file_id}:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    - name: slot_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    - name: file_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    delete:
+      tags: [registers]
+      operationId: withdrawRegisterRecordSlotFile
+      summary: Withdraw a file from a slot of a register record before submission
+      description: The file stays on record and in the audit log (`is_current` false). Data Entry (L1) of the version in entry.
+      x-db-path: doc_withdraw_file
+      responses:
+        '200':
+          description: The slot after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSlot'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 1599
+  /registers/{register_key}/records/{record_id}/transfer:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: transferRegisterRecord
+      summary: Move a permit draft to a qualified entry holder (Q221)
+      description: >-
+        0.12.2, Permits & HSE only. A draft (state `entry`) held by somebody who is no longer an entry holder (L1) of the Matrix row of the permit's stream is
+        handed over by that person, or taken over by a qualified L1 holder. The draft is pinned to the only qualified holder (or to the caller when a qualified
+        holder takes it over; with several holders it is left to all of them); the qualified holders and the previous holder get a `permit_transferred`
+        notice (the System Admins a `no_eligible_holder` alert when nobody qualifies). Nothing in the draft changes; a `transfer` step and an audit row are
+        written. 403 `not_eligible_holder` for anyone else, 409 `invalid_transition` when there is nothing to transfer or the record is not a draft.
+      x-db-path: reg_permit_transfer
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: Transferred.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1600
+  /registers/{register_key}/records/{record_id}/void:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: voidRegisterRecord
+      summary: Void a record (never hard-deleted)
+      description: Void a record (never hard-deleted)
+      x-step-up: true
+      x-db-path: reg_void_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Voided.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1601
+  /registers/{register_key}/records/{record_id}/lock:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: lockRegisterRecord
+      summary: Lock a record (read-only except for a System Admin) (0.15.22)
+      description: |
+        0.15.22. The administer grant of the register (or a delegate with it) locks one record. A reason (at least 3 characters) and step-up are required;
+        `If-Match` is the record's version. The lock does not change the version. The lock and the reason are audited with before and after
+        (`register_record_lock`). A locked record refuses edits and voids (403 `register_locked`) for everyone except a System Admin.
+      x-step-up: true
+      x-db-path: reg_record_lock_set
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Locked.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [registers]
+      operationId: unlockRegisterRecord
+      summary: Unlock a record (0.15.22)
+      description: |
+        0.15.22. The administer grant of the register unlocks one record. A reason and step-up are required; `If-Match` is the record's version. Audited as
+        `register_record_unlock` with before and after.
+      x-step-up: true
+      x-db-path: reg_record_lock_set
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Unlocked.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1602
+  /registers/quality/records/{record_id}/reinspect:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: reinspectQualityRecord
+      summary: Re-inspect a failed Quality inspection (0.15.11990)
+      description: |
+        Creates a new Quality record for an approved QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
+        description, severity and team copied; result Pending; `linked_record` = the failed record code; code `<old>-R<n>`; `failure_event_key` names the event.
+        The normal create door applies (rights, region, field rules, L1/L2 route, notifications). 409 while an earlier re-inspection is Pending or after one passed; 422 otherwise.
+      responses:
+        '201': {description: 'The new record, in entry.', headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1603
+  /registers/quality/records/{record_id}/ncr:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: raiseQualityNcr
+      summary: Raise the one non-conformance of a failed inspection (0.15.11990)
+      description: |
+        Creates the Quality `ncr` record of a failed approved QC/ITP inspection when its severity opens an NCR under `ui.features.quality_capa`:
+        code `<code>-NCR`, `linked_record` and `failure_event_key` name the failure event, severity, description, stage, activity, contractor and the SLA due date are carried.
+        Idempotent: a repeat call answers the existing NCR of the same failure event instead of duplicating it. 422 when the record is not a failed approved
+        inspection or its severity does not open an NCR.
+      responses:
+        '201': {description: The non-conformance record (new or the existing one of this failure event)., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1604
+  /registers/quality/records/{record_id}/capa-close:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: closeQualityCapa
+      summary: Verify and close the corrective action of an NCR (0.15.11990)
+      description: |
+        The caller is the reviewer. Closure needs named evidence on the NCR record, a passed approved re-inspection of the failed record, an effectiveness
+        check whose due date has arrived, and a reviewer independent of the action owner and the raiser (settings may relax independence/recheck).
+        Sets `ncr_status` Verified with the closure date. A notification or an Ask answer never closes an NCR. 409 when already closed; 422 naming each missing piece.
+      responses:
+        '200': {description: The closed non-conformance record., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1605
+  /registers/quality/initiation-assessment:
+    post:
+      tags: [registers]
+      operationId: assessInitiationQuality
+      summary: Initiation Quality/Acceptance assessment (INIT-05/PMI-02)
+      description: 'Preview only under the caller quality view scope: measurable criteria, QC checkpoints, NCR/CAPA path, role holders 318-320, acceptance gate, PMO dashboard row and triggers.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1606
+  /registers/quality/ncr-report:
+    get:
+      tags: [registers]
+      operationId: qualityNcrReport
+      summary: NCR open/overdue/repeat report (PMI-02)
+      description: 'Region-scoped report with overdue and recurrence escalation per quality_capa settings.'
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1607
+  /registers/corrective_work_orders/summary:
+    get:
+      tags: [registers]
+      operationId: workOrderSummary
+      summary: Field work order summary (ISDP-02/03)
+      description: 'Region-scoped live figures: open/closed, SLA breached, subcontractor, ESAR, budget/claimed/paid.'
+      responses:
+        '200': {description: Summary figures; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1608
+  /registers/corrective_work_orders/records/{id}/ai-draft:
+    post:
+      tags: [registers]
+      operationId: workOrderAiDraft
+      summary: Field work order AI/Ask draft (ISDP-02/03)
+      description: 'Draft only under the caller own permission and scope, enabled by work_orders.ai_draft_enabled. AI never closes, verifies, accepts (ESAR), approves or pays.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1609
+  /registers/quality/initiation-ai-draft:
+    post:
+      tags: [registers]
+      operationId: draftInitiationQualityAi
+      summary: Governed initiation quality AI draft (INIT-AI)
+      description: 'Draft only under the caller own permission and scope, enabled by quality_capa ai_draft_enabled. AI never closes an NCR, accepts, approves, submits or sends.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1610
+  /registers/quality/initiation-ai-drafts:
+    post:
+      tags: [registers]
+      operationId: createInitiationQualityDraft
+      summary: Save a governed initiation quality AI draft (INIT-AI, 12223)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [registers]
+      operationId: listInitiationQualityDrafts
+      summary: List saved initiation quality AI drafts (12223)
+      description: List saved initiation quality AI drafts (12223)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1611
+  /registers/quality/initiation-ai-drafts/{id}:
+    get:
+      tags: [registers]
+      operationId: getInitiationQualityDraft
+      summary: One saved initiation quality AI draft (12223)
+      description: One saved initiation quality AI draft (12223)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1612
+  /registers/quality/initiation-ai-drafts/{id}/transition:
+    post:
+      tags: [registers]
+      operationId: transitionInitiationQualityDraft
+      summary: Review, approve, reject or undo an initiation quality AI draft (12223)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: 'The draft after the transition, with triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1613
+  /registers/quality/roles:
+    post:
+      tags: [registers]
+      operationId: initiationQualityRoles
+      summary: Project role matrix and authority verdict (318-320)
+      description: 'Senior User benefits/acceptance, Senior Supplier feasibility/resources/quality, independent Assurance and Acceptance, PMO Controlling without override.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1614
+  /registers/{register_key}/records/{record_id}/triage:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: triageRegisterRecord
+      summary: One intake-triage decision on a record (Issue Log, Change Control) (0.15.240)
+      description: |
+        0.15.240. A record of a triage-enabled register enters the queue `pending` on every insert and waits for one decision of the register's
+        Matrix L2 holders of the record's region (a System Admin only when the row has no holder, exactly like an approval; 403
+        `action_forbidden` / `not_eligible_holder` otherwise). `If-Match` is the record's version. The decision (`TriageRequest`):
+        `accept` lets the record proceed to its normal flow, `defer` keeps it in the queue (a note may say why), `reject` and `merge` void
+        the record (409 `invalid_transition` when already decided, or when the record is already approved) and need a note and step-up
+        (401 `step_up_required`); `merge` also names the surviving record `duplicate_of` (422 `validation_failed`, `/duplicate_of`, when it
+        is missing, the record itself, or not another live record of the same register the caller can see), links it in
+        `triage.duplicate_of` and notes the merge on the surviving record's comment thread. A record of a register without triage answers
+        404. Audited as `register_record_triage` with before and after; the creator is notified (`triage_decision`).
+      x-step-up: true
+      x-db-path: reg_triage_act
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TriageRequest'}
+      responses:
+        '200':
+          description: The decided record.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1615
+  /registers/{register_key}/columns/{field_code}/lock:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {name: field_code, in: path, required: true, schema: {type: string}, description: 'The column code (register_fields.code).'}
+    post:
+      tags: [registers]
+      operationId: lockRegisterColumn
+      summary: Lock a column for every record of the register (0.15.22)
+      description: |
+        0.15.22. The administer grant in every region locks one column. Locked columns refuse a changed value for everyone except a System Admin
+        (403 `register_locked`). A reason and step-up are required. Audited as `register_column_lock` with before and after.
+      x-step-up: true
+      x-db-path: reg_column_lock_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Locked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, field_code, locked]
+                properties:
+                  register_key: {$ref: '#/components/schemas/RegisterKey'}
+                  field_code: {type: string}
+                  locked: {type: boolean, const: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [registers]
+      operationId: unlockRegisterColumn
+      summary: Unlock a column (0.15.22)
+      description: |
+        0.15.22. The administer grant in every region unlocks one column. A reason and step-up are required. Audited as `register_column_unlock`.
+      x-step-up: true
+      x-db-path: reg_column_lock_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Unlocked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, field_code, locked]
+                properties:
+                  register_key: {$ref: '#/components/schemas/RegisterKey'}
+                  field_code: {type: string}
+                  locked: {type: boolean, const: false}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1616
+  /registers/quality/records/{record_id}/cancel-snag:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: cancelQualitySnagRecord
+      summary: Cancel an approved Quality snag record that was entered by mistake (System Admin, 0.13.2, Q267)
+      description: |
+        0.13.2 (Q267). A System Admin cancels the approved version in force of a Quality register record of type `snag` that was entered by mistake. A `reason`
+        (at least 3 characters) and step-up are required; `If-Match` is the record's version. The record becomes `voided` (never deleted) and its linked QC snag
+        is cancelled with it (`Snag.state` `cancelled`, `cancel_reason` = the reason); the QC snag then no longer blocks the PAC or FAC of its stream.
+        Audited with before and after (`register_record_cancel_snag`, with the id and status of the QC snag). Not allowed (409 `invalid_transition`):
+        a record that is not the approved version in force, one with a newer version still open (void it first), one whose QC snag is already closed (that
+        history stays), or one that is not a Quality record of type snag. A caller who is not a System Admin (a delegate included) is 403 `action_forbidden`;
+        a record outside the caller's regions is 404. `RegisterRecord.allowed_actions` lists `cancel_snag` for a System Admin when it applies.
+      x-step-up: true
+      x-db-path: qc_cancel_snag_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {$ref: '#/components/schemas/Reason'}
+      responses:
+        '200':
+          description: The cancelled (voided) record.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1617
+  /registers/{register_key}/records/{record_id}/claim:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: claimRegisterRecord
+      summary: Claim a group-held level (any one member)
+      description: The first member who acts claims the level; the others get 409 `already_claimed` (B10, as for tasks).
+      x-db-path: reg_claim_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: Claimed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1618
+  /registers/{register_key}/records/{record_id}/release:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: releaseRegisterRecord
+      summary: Release my claim back to the group
+      description: Release my claim back to the group
+      x-db-path: reg_release_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: Released.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1619
+  /registers/{register_key}/records/{record_id}/history:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getRegisterRecordHistory
+      summary: Steps of one version (timeline), including auto-skips
+      description: Steps of one version (timeline), including auto-skips
+      parameters:
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Steps, oldest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/RegisterRecordStep'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1620
+  /registers/{register_key}/records/{record_id}/versions:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: listRegisterRecordVersions
+      summary: All versions of the logical record, newest first
+      description: All versions of the logical record, newest first
+      responses:
+        '200':
+          description: Versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: createRegisterRecordVersion
+      summary: New version of an approved record (state `entry`)
+      description: |
+        Copies the approved version that is in force (the values filled by the approval are not copied). The approved version stays in
+        force until the new one is approved (R9, RE-03). power and fiber: a new request is a new version of the site's record (Q55).
+        Needs the register row's entry holder; 409 when the record is not approved or an open version exists.
+      x-db-path: reg_new_version
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1719
+  /registers/{register_key}/records/{record_id}/legacy-conversion:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getLegacyConversion
+      summary: Q111. A proposal of the structured values from the old free text of a meeting
+      description: Only `meetings`. Names, e-mails and employee IDs are matched to users, site codes to the sites of the caller's regions, and each line of the old action text becomes a proposed action (status Open, owner and due date to fill). Nothing is saved. A typed minutes reference is never an upload.
+      responses:
+        '200':
+          description: Proposal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LegacyConversionProposal'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: applyLegacyConversion
+      summary: Q111. Apply the reviewed values (once per meeting)
+      description: The record must be in entry and the caller its L1 holder with edit. Attendees and sites are added to the structured ones; an action whose text is already in the list is not added again. The old text stays read-only. 409 `duplicate` when the meeting was converted already. Audited (`meeting_legacy_convert`).
+      x-db-path: reg_meeting_convert
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LegacyConversionInput'}
+      responses:
+        '200':
+          description: The record.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1767
+  /registers/{register_key}/records/{record_id}/follow:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    put:
+      tags: [notifications]
+      operationId: followRegisterRecord
+      summary: Follow a register record (0.4.10, X2)
+      description: Follows the record across its versions. Needs `view` on the register's module for the record's region (403 / 404 as for the site). Idempotent, audited. The followers of a site also hear about the register changes of that site if they can read the register.
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowRegisterRecord
+      summary: Stop following a register record (0.4.10, X2)
+      description: 'Needs only a session (0.7.1), like stopping a site follow. A malformed id is 404.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1769
+  /registers/{register_key}/records/{record_id}/comments:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: listRegisterRecordComments
+      summary: Comment thread of a register record (0.4.10, X3)
+      description: The thread belongs to the record, so all its versions share it. Comments on a global record (no region) are not supported yet.
+      parameters:
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Comments, oldest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items: {type: array, items: {$ref: '#/components/schemas/Comment'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: addRegisterRecordComment
+      summary: Add a comment with mentions (0.4.10, X3)
+      description: Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body. Only a person who can read the record (module, region) is stored as mentioned and notified; anyone else is dropped silently, so the answer never shows whether a person can see the record. Audited.
+      x-db-path: reg_add_comment
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              additionalProperties: false
+              properties:
+                body: {type: string, minLength: 1, maxLength: 4000}
+                mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                parent_id: {type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).'}
+                cell_key: {type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the record this comment is about.'}
+                assignee_id: {type: string, format: uuid, description: '0.15.4286 (FT-38). Assign the new comment to this person; a refusal writes no comment.'}
+                assignment_due_on: {type: string, format: date, description: '0.15.4286. The due date of the assignment.'}
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Comment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1771
+  /registers/{register_key}/records/{record_id}/time-in-state:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [insights]
+      operationId: getRegisterRecordTimeInState
+      summary: How long a register record has sat in its current state (0.15.17, F1)
+      description: Working days (weekend Friday and Saturday, holidays) since the last recorded approved transition into the current state. `since` and `working_days_in_state` are null when no transition into the current state is recorded. Readable by anyone who can view the record (B3).
+      responses:
+        '200':
+          description: Current state and transitions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTimeInState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2468
+  /registers/{key}/records/{id}/projects:
+    get:
+      tags: [registers]
+      operationId: getRecordProjects
+      summary: Projects one register record is linked to (0.15.10602)
+      description: 'Reverse view shown on the register record page. The door is the register module view right; only projects the caller is a member of (or System Admin) are listed.'
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

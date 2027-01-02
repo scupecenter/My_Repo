@@ -1,6 +1,6 @@
 # Assigned comments (FT-38)
 
-Migration 4286 (db/sql 4286_assigned_comments.sql, mirrored in apps/api/prisma/migrations/4286_assigned_comments), contract 0.15.4286. Additive only.
+Migration 4286 (db/sql 202701021246_assigned_comments.sql, mirrored in apps/api/prisma/migrations/202701021246_assigned_comments), contract 0.15.4286. Additive only.
 
 - **Data**: six columns on `comments` (`assignee_id`, `assigned_by`, `assigned_at`, `assignment_due_on`, `assignment_done_at`, `assignment_done_by`) and one partial index. No new table. Setting `comments.assigned` {enabled true, notify_assignee true, require_due_date false}, guarded like `comments.threads`. Functions `assigned_comments_value`, `assigned_comments_state`, `admin_set_assigned_comments`, `assigned_comment_json`, `comment_assign`, `comment_assignment_done`, `assigned_comments_list`.
 - **API**: `assignee_id` and `assignment_due_on` on both POST comment bodies (a refusal writes no comment); `PUT /comments/{id}/assignment` (null assignee unassigns); `POST /comments/{id}/assignment/done` (done or reopen); `GET /assigned-comments?scope=mine|by_me&status=open|done|all`; `GET`/`PUT /settings/comments/assigned`. The Comment object carries `assignment`.

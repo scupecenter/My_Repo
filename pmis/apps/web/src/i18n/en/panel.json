@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "move": "Move the panel",
+    "move_hint": "Drag, or use the arrow keys",
+    "pin": "Pin (dock) the panel",
+    "unpin": "Unpin the panel",
+    "float": "Float the panel",
+    "anchor_end-top": "Panel at the top, end side",
+    "anchor_end-bottom": "Panel at the bottom, end side",
+    "anchor_start-top": "Panel at the top, start side",
+    "anchor_start-bottom": "Panel at the bottom, start side",
+    "tab_all": "All",
+    "tab_unread": "Unread",
+    "tab_priority": "Priority"
+  }
+}
