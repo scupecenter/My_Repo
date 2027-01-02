@@ -884,3 +884,85 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /users/{user_id}/account-recovery:
+    post:
+      tags: [users]
+      operationId: issueUserRecoveryCode
+      summary: Issue a one-time account-recovery code for a user (admin channel, SEC27-04)
+      description: |
+        Needs `edit` on `users` (all regions) and step-up. Not for yourself: another admin issues it, including for a System Admin
+        account. A delegate may issue only for an account with no rights yet, as with `POST /users/{user_id}/password-reset`.
+        The 6-digit code is returned once and never stored in clear (only its keyed hash, bound to the user's email, which is the
+        `identifier` the person confirms with on `POST /auth/local/password-reset/confirm`); it expires after `recovery.code_minutes`
+        and works once. Off when `recovery.admin_enabled` is 0. The owner is told in-app; completion ends every session.
+      x-step-up: true
+      x-db-path: auth_recovery_admin_issue
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The code, shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recovery_code, identifier, expires_at]
+                properties:
+                  recovery_code: { type: string, pattern: '^[0-9]{6}$' }
+                  identifier: { type: string, description: 'The email the person confirms with.' }
+                  expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2682
+  /users/{user_id}/unlock:
+    post:
+      tags: [users]
+      operationId: unlockUserAccount
+      summary: Unlock a temporarily or permanently locked account (SEC27-04)
+      description: |
+        Needs `edit` on `users` (all regions) and step-up. Not for yourself: another admin unlocks. Clears a temporary lock early
+        and a permanent lock (`lockout.permanent_failures`), resets the password and two-factor failure counters, audits the unlock
+        and tells the owner in-app. A temporary lock also opens by itself when `lockout.minutes` pass.
+      x-step-up: true
+      x-db-path: idm_unlock_account
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Unlocked, and what was cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unlocked, was_temporary, was_permanent]
+                properties:
+                  unlocked: { type: boolean, enum: [true] }
+                  was_temporary: { type: boolean }
+                  was_permanent: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

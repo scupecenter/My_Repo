@@ -1,0 +1,1 @@
+- SEC27-04 (migration 12310, contract 0.15.12310): account recovery completed with email, mobile-code and admin-issued channels, adjustable lifetimes, request/attempt limits and progressive delay, permanent lockout and admin unlock, owner/admin notification, optional extra factor and full audit without the code. Spec `docs/spec/account-recovery-lockout.md`.

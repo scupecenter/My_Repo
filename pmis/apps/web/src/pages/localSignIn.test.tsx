@@ -252,6 +252,8 @@ describe('hybrid mode list', () => {
       'GET /auth/sso/oidc/sign-out', 'GET /auth/sso/oidc/rp-logout', 'GET /auth/sso/saml/sign-out', 'GET /auth/sso/saml/sign-in', 'GET /auth/saml/sign-in/:idpId', 'POST /auth/sso/saml/slo', 'GET /auth/sso/saml/metadata',
       'POST /auth/sso/saml/acs', 'POST /auth/sso/ldap/sign-in', 'GET /me', 'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
       'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset',
+      'GET /auth/session', 'POST /auth/logout', 'GET /me', 'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
+      'PATCH /users/:id', 'POST /users/:id/password-reset', 'POST /users/:id/account-recovery', 'POST /users/:id/unlock', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset',
       'POST /users/:id/two-factor/enrol-code', 'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id',
       'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId', 'PATCH /groups/:id/members/:userId', 'GET /departments', 'POST /departments',
       'PATCH /departments/:id', 'PUT /users/:id/org', 'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads',

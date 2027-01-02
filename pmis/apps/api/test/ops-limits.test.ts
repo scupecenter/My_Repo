@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OpsLimitsService } from '../src/ops/ops-limits.service';
-import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/common/ops-limits';
+import { applyLimits, isVolumeLimitKey, limit, loginLimits, OPS_LIMIT_DEFAULTS, rawLimit, resetLimits, UNLIMITED_LIMIT, VOLUME_LIMIT_KEYS } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
@@ -120,6 +120,21 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('account lockout and sign-in windows (migration 4005)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string }[]).map((i) => [i.key, i]));
+    expect(['lockout.failures', 'lockout.minutes', 'lockout.known_ip_days', 'signin.pending_minutes', 'totp.enrol_minutes'].map((k) => byKey[k]?.value)).toEqual([5, 15, 90, 5, 10]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'lockout.failures': 2 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.minutes': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.known_ip_days': 366 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.failures': 3, 'lockout.minutes': 30 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
@@ -158,8 +173,39 @@ describe('password policy, lockout and invitations (9632, card 17)', () => {
     expect(limit('login.lock_attempts')).toBe(3);
     expect(limit('invitations.enabled')).toBe(0);
     expect((await q<{ n: number }>(db, `SELECT ops_limit('login.lock_minutes') AS n`))[0]!.n).toBe(30);
-    await reset();
     resetLimits();
     expect(limit('password.min_length')).toBe(12);
   });
 });
+
+describe('account recovery and permanent lock (migration 12310, SEC27-04)', () => {
+  it('are in the catalogue with safe defaults, range-checked, and cross-checked', async () => {
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string; unit: string }[]).map((i) => [i.key, i]));
+    const keys = ['recovery.email_enabled', 'recovery.sms_enabled', 'recovery.admin_enabled', 'recovery.link_minutes', 'recovery.code_minutes',
+      'recovery.request_ip_limit', 'recovery.request_identifier_limit', 'recovery.request_window_minutes', 'recovery.confirm_ip_limit',
+      'recovery.code_attempts', 'recovery.delay_base_seconds', 'recovery.delay_max_seconds', 'recovery.require_extra_factor',
+      'recovery.notify_admin', 'lockout.permanent_failures', 'lockout.notify_admin'];
+    expect(keys.map((k) => byKey[k]?.value)).toEqual([1, 1, 1, 30, 10, 10, 3, 60, 20, 5, 2, 60, 0, 1, 0, 1]);
+    expect(keys.every((k) => byKey[k]?.group === 'sessions')).toBe(true);
+    expect((await put(admin, { values: { 'recovery.code_minutes': 1 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'recovery.delay_base_seconds': 30, 'recovery.delay_max_seconds': 10 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.permanent_failures': 5 }, reason: REASON }, tag)).status).toBe(422); // must exceed lockout.failures
+    expect((await put(admin, { values: { 'lockout.permanent_failures': 10, 'recovery.sms_enabled': 0 }, reason: REASON }, tag)).status).toBe(200);
+
+describe('volume limits are raisable and removable (item 20)', () => {
+  it('0 removes a volume limit in code; safety limits are untouched', () => {
+    applyLimits({ 'import.max_rows': 0, 'export.max_rows': 0, 'session.idle_hours': 0 },
+      ['import.max_rows', 'export.max_rows', 'session.idle_hours']);
+    try {
+      expect(rawLimit('import.max_rows')).toBe(0);
+      expect(limit('import.max_rows')).toBe(UNLIMITED_LIMIT);
+      expect(limit('export.max_rows')).toBe(UNLIMITED_LIMIT);
+      // 0 is not a removal value outside the volume keys.
+      expect(limit('session.idle_hours')).toBe(0);
+      for (const k of VOLUME_LIMIT_KEYS) expect(isVolumeLimitKey(k)).toBe(true);
+      expect(isVolumeLimitKey('session.idle_hours')).toBe(false);
+      expect(isVolumeLimitKey('rate.search_per_minute')).toBe(false);
+    } finally {
+      resetLimits();
+    }
+    expect(limit('import.max_rows')).toBe(OPS_LIMIT_DEFAULTS['import.max_rows']);

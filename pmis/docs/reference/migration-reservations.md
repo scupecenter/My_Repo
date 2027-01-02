@@ -381,6 +381,7 @@ historical exceptions so the gate can run on any tree.
 | 9799 | rollout_one_plan | #3916 |
 | 9975 | pmo_benefits_rollup_portfolio_scope | #4015 (benefits rollup scoped to its portfolio/goal; acceptance item 9; renumbered from 12239 so it sorts after 9699 in lexicographic order) |
 | 12309 | system_identifier_footer | #4025 |
+| 12310 | account_recovery_lockout | #3682 (SEC27-04) |
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
@@ -630,3 +631,4 @@ historical exceptions so the gate can run on any tree.
 | 202612311240 | wave0_engine_steps | Wave 0 CORE-02: register alert_rules/notif_policy engine steps unconditionally and raise on unregistered engine; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311240_wave0_engine_steps.sql byte-identical |
 | 202612311241 | wave0_dom34_settings | Wave 0 DOM-34: perf settings on unified domain store, settings coverage doors and backend-door registry; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311241_wave0_dom34_settings.sql byte-identical |
 | 202612311242 | wave0_grants_rls | Wave 0 CORE-05/CORE-04: EXECUTE grants for API-called functions and actor read/write RLS policies for directly-read tables; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311242_wave0_grants_rls.sql byte-identical |
+| 99993 | volume_limits_removable | #3682 (ARCH46-20261221-20: volume ops-limits raisable to 1000000000 or removed with 0; wraps ops_limits_catalogue, sorts after 99991, before 9999) |

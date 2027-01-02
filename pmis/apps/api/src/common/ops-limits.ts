@@ -37,6 +37,30 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_base_seconds': 2,
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
+  // 4005: the account lockout and the short sign-in windows (the sign-in functions read them in SQL; listed here so the defaults test covers them)
+  'lockout.failures': 5,
+  'lockout.minutes': 15,
+  'lockout.known_ip_days': 90,
+  'signin.pending_minutes': 5,
+  'totp.enrol_minutes': 10,
+  // 12310 (SEC27-04): account recovery channels, lifetimes, limits, delay, extra factor and permanent lockout.
+  // Every default is the number the code used before (permanent lockout and the extra factor are off until an admin turns them on).
+  'recovery.email_enabled': 1,
+  'recovery.sms_enabled': 1,
+  'recovery.admin_enabled': 1,
+  'recovery.link_minutes': 30,
+  'recovery.code_minutes': 10,
+  'recovery.request_ip_limit': 10,
+  'recovery.request_identifier_limit': 3,
+  'recovery.request_window_minutes': 60,
+  'recovery.confirm_ip_limit': 20,
+  'recovery.code_attempts': 5,
+  'recovery.delay_base_seconds': 2,
+  'recovery.delay_max_seconds': 60,
+  'recovery.require_extra_factor': 0,
+  'recovery.notify_admin': 1,
+  'lockout.permanent_failures': 0,
+  'lockout.notify_admin': 1,
   'media.thumbnails_per_minute': 120,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
@@ -61,6 +85,33 @@ export const OPS_LIMIT_DEFAULTS = {
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
+
+/**
+ * Volume limits (architecture item 20): counts of rows/sites/entries/registers
+ * an admin may raise without a code ceiling or remove entirely by setting 0
+ * (= no limit) in Settings > Security > Limits. Migration 99993 makes the
+ * catalogue min 0 / max 1e9 / removable for exactly these keys; every other
+ * limit (sessions, step-up, sign-in, rates) keeps its safety range.
+ */
+export const VOLUME_LIMIT_KEYS = [
+  'assignments.max_rows',
+  'import.max_rows',
+  'master_import.max_rows',
+  'register_import.max_rows',
+  'prefill.max_rows',
+  'prefill.max_sites',
+  'export.max_rows',
+  'idempotency.max_entries',
+  'registers.custom_max',
+] as const satisfies readonly OpsLimitKey[];
+
+/** What a removed (0) volume limit reads as in code: effectively unbounded,
+ * capped at the PostgreSQL integer maximum so SQL ::int casts never overflow. */
+export const UNLIMITED_LIMIT = 2_147_483_647;
+
+export function isVolumeLimitKey(key: string): boolean {
+  return (VOLUME_LIMIT_KEYS as readonly string[]).includes(key);
+}
 
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
@@ -105,9 +156,18 @@ export function limit(key: OpsLimitKey): number {
   if (floor === undefined) return value;
   if (!Number.isFinite(value) || value <= 0) return floor;
   return key === 'password.min_length' ? Math.max(value, floor) : value;
+/** The stored value exactly as set (0 = removed, for volume keys). */
+export function rawLimit(key: OpsLimitKey): number {
+  return current[key] ?? defaultFor(key);
 }
 
 /** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default). */
+export function limit(key: OpsLimitKey): number {
+  const v = rawLimit(key);
+  return v === 0 && isVolumeLimitKey(key) ? UNLIMITED_LIMIT : v;
+}
+
+/** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default, so the environment override still applies). */
 export function applyLimits(values: Record<string, unknown>, explicit: string[]): void {
   const next: Partial<Record<OpsLimitKey, number>> = {};
   for (const k of explicit) {
@@ -181,8 +241,6 @@ export class HeavyPayloadBudget {
 
   snapshot(): { inFlight: number; reservedBytes: number } {
     return { inFlight: this.inFlight, reservedBytes: this.reservedBytes };
-  }
-}
 
 export const heavyPayloadBudget = new HeavyPayloadBudget(() => ({
   // limit() already applies OPS_LIMIT_FLOORS: neither cap can be stored away.
@@ -190,12 +248,10 @@ export const heavyPayloadBudget = new HeavyPayloadBudget(() => ({
   budgetBytes: limit('upload.heavy_memory_budget_mb') * 1024 * 1024,
 }));
 
-/**
  * ARCH46-24: how many bytes a request must reserve before its body is read, or
  * null when it is not heavy. A declared Content-Length over the threshold
  * reserves itself; an undeclared (chunked) heavy content type reserves the
  * route ceiling the caller passes, so chunking cannot walk around the budget.
- */
 export function heavyReservationBytes(
   contentLength: string | undefined,
   contentType: string | undefined,
@@ -205,8 +261,35 @@ export function heavyReservationBytes(
   const declared = contentLength === undefined ? Number.NaN : Number(contentLength);
   if (Number.isFinite(declared) && declared >= 0) {
     return declared > threshold ? declared : null;
-  }
   const type = (contentType ?? '').toLowerCase();
   const heavyType = type.startsWith('multipart/form-data') || type.startsWith('application/octet-stream');
   return heavyType ? Math.max(undeclaredCeilingBytes, threshold + 1) : null;
-}
+
+/** The account-recovery and permanent-lockout numbers (migration 12310, SEC27-04). Switches are 1 = on, 0 = off. */
+export function recoveryLimits(): {
+  emailEnabled: boolean; smsEnabled: boolean; adminEnabled: boolean;
+  linkMinutes: number; codeMinutes: number;
+  requestPerIp: number; requestPerIdentifier: number; requestWindowMinutes: number; confirmPerIp: number;
+  codeAttempts: number; delayBaseSeconds: number; delayMaxSeconds: number;
+  requireExtraFactor: boolean; notifyAdmin: boolean;
+  permanentFailures: number; lockNotifyAdmin: boolean;
+} {
+  const base = limit('recovery.delay_base_seconds');
+  return {
+    emailEnabled: limit('recovery.email_enabled') === 1,
+    smsEnabled: limit('recovery.sms_enabled') === 1,
+    adminEnabled: limit('recovery.admin_enabled') === 1,
+    linkMinutes: limit('recovery.link_minutes'),
+    codeMinutes: limit('recovery.code_minutes'),
+    requestPerIp: limit('recovery.request_ip_limit'),
+    requestPerIdentifier: limit('recovery.request_identifier_limit'),
+    requestWindowMinutes: limit('recovery.request_window_minutes'),
+    confirmPerIp: limit('recovery.confirm_ip_limit'),
+    codeAttempts: limit('recovery.code_attempts'),
+    delayBaseSeconds: base,
+    delayMaxSeconds: Math.max(limit('recovery.delay_max_seconds'), base),
+    requireExtraFactor: limit('recovery.require_extra_factor') === 1,
+    notifyAdmin: limit('recovery.notify_admin') === 1,
+    permanentFailures: limit('lockout.permanent_failures'),
+    lockNotifyAdmin: limit('lockout.notify_admin') === 1,
+  };

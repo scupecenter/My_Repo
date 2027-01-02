@@ -13,6 +13,8 @@
     "to_login": "Go to sign in",
     "bad_title": "This link cannot be used",
     "bad_body": "It is not valid, was already used or has expired. Ask for a new link.",
-    "new_link": "Ask for a new link"
+    "new_link": "Ask for a new link",
+    "factor": "Authenticator or recovery code (only if asked)",
+    "factor_hint": "Leave empty unless your administrator requires an extra factor for recovery."
   }
 }

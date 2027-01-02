@@ -26,6 +26,8 @@ interface OpsLimitItem {
   max: number;
   value: number;
   is_default: boolean;
+  /** Volume limit (item 20): 0 removes it, max is the raisable ceiling. */
+  removable?: boolean;
 }
 
 export interface OpsLimitsDto {

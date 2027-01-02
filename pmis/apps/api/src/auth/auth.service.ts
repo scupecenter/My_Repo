@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isIP } from 'node:net';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
@@ -13,7 +14,7 @@ import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { limit, loginLimits } from '../common/ops-limits';
+import { limit, loginLimits, recoveryLimits } from '../common/ops-limits';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
 import { SecurityLogService } from './security-log.service';
 import { applyContext, RequestContext, UA_MAX } from '../common/context';
@@ -60,6 +61,7 @@ interface LookupRow {
   locked_until: Date | null;
   status: UserStatus;
   sso_blocked: boolean;
+  lock_permanent: boolean;
 }
 
 /** Login answer when the password was right but a code (or enrolment) is still needed. No session exists yet. */
@@ -188,10 +190,13 @@ export class AuthService {
     const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT l.user_id::text AS user_id, l.password_hash, l.must_change, l.locked_until, l.status::text AS status,
         sso_local_blocked(l.user_id) AS sso_blocked
       FROM auth_local_lookup(${identifier}) l`);
+    const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, must_change, locked_until, status::text AS status, lock_permanent
+      FROM auth_local_lookup(${identifier})`);
     const row = rows[0];
     const locked = !!row?.locked_until && row.locked_until.getTime() > Date.now();
     const statusOk = row?.status === 'active' || row?.status === 'pending_assignment';
-    const eligible = !!row && !locked && statusOk;
+    // The real password is checked even while locked (see the known-address rule below); a dummy verify still covers no-match/status.
+    const eligible = !!row && statusOk;
 
     // Enforce SSO (9633, slice 2): a linked account's local password is never checked at all. The
     // dummy verify pays the same argon2 cost and the answer below is the same 401 as a wrong
@@ -216,9 +221,36 @@ export class AuthService {
     }
     if (!eligible) {
       await failed();
-      await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: locked ? 'locked' : 'status', ip }, row.user_id, requestId);
-      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: locked ? 'locked' : 'status' } });
+      await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'status', ip }, row.user_id, requestId);
+      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'status' } });
       throw problems.invalidCredentials();
+    }
+    // Lockout must not be a denial-of-service lever: anyone who knows an identifier could otherwise keep the account locked
+    // forever with lockout.failures wrong passwords per lockout.minutes. While locked, the correct password is accepted only
+    // from an address this account has signed in from within lockout.known_ip_days (0 turns the rule off); every other locked
+    // attempt gets the same 401 whether the password was right or wrong, counts for the per-address/per-identifier limiters,
+    // and neither extends the lock nor resets the failure count, so guessing gains no oracle and no extra rewarded attempts.
+    if (locked) {
+      // A permanent lock (SEC27-04) opens only by an admin unlock: the known-address rule never bypasses it.
+      const days = row.lock_permanent ? 0 : limit('lockout.known_ip_days');
+      const known = ok && days > 0 && !!ip && isIP(ip) !== 0 && (await this.db.client.$queryRaw<{ known: boolean }[]>(Prisma.sql`
+        SELECT EXISTS (SELECT 1 FROM user_sessions
+          WHERE user_id = ${row.user_id}::uuid AND ip = ${ip}::inet
+            AND created_at > now() - make_interval(days => ${days}::int)) AS known`))[0]?.known === true;
+      if (!known) {
+        // SEC27-04: with a permanent threshold set, a wrong password while locked still counts toward it (the lock itself
+        // is not extended); a right password from an unknown address never counts. Off by default, so nothing changes.
+        if (!ok && recoveryLimits().permanentFailures > 0) {
+          await this.db.client.$transaction(async (tx) => {
+            await applyContext(tx, { ...ctx, userId: row.user_id });
+            await tx.$executeRaw`SELECT auth_local_result(${row.user_id}::uuid, false)`;
+          });
+        }
+        await failed();
+        await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'locked', ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'locked' } });
+        throw problems.invalidCredentials();
+      }
     }
 
     // 0904 (N-108, block part): the explicit sign-in block. Checked only after the password passed, so a wrong-password
@@ -619,7 +651,7 @@ export class AuthService {
       await this.passwords.dummyVerify(password);
       throw new ProblemException(429, 'account_locked', {
         detail: 'Too many wrong passwords. The account is locked for a while.',
-        headers: { 'Retry-After': String(Math.max(1, Math.ceil((row.locked_until.getTime() - Date.now()) / 1000))) },
+        headers: { 'Retry-After': String(Math.min(86400, Math.max(1, Math.ceil((row.locked_until.getTime() - Date.now()) / 1000)))) },
       });
     }
     const ok = await this.passwords.verify(row.password_hash, password);

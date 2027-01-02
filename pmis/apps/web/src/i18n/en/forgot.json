@@ -6,6 +6,14 @@
     "sent_title": "Check your email",
     "sent_body": "If an account matches and can reset its password this way, a link was sent to its registered email. It works once and expires in 30 minutes. If nothing arrives, ask a System Admin.",
     "back": "Back to sign in",
-    "admin_note": "System Admin and company sign-in accounts cannot use this. Ask a System Admin."
+    "admin_note": "System Admin and company sign-in accounts cannot use this. Ask a System Admin.",
+    "channel": "How should we send it?",
+    "channel_email": "Email link",
+    "channel_sms": "Mobile code (SMS)",
+    "button_sms": "Send mobile code",
+    "sent_sms_title": "Check your mobile",
+    "sent_sms_body": "If an account matches and can reset its password this way, a 6-digit code was sent to its registered mobile. It works once and expires soon. Enter it with your new password below.",
+    "code": "6-digit code",
+    "code_hint": "Use the same employee ID, email or phone you entered above."
   }
 }

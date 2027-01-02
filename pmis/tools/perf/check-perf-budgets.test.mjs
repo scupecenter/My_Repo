@@ -7,6 +7,8 @@ import {
   activeExemption,
   effectiveMode,
   evaluateBundle,
+  evaluateLargeData,
+  evaluateSlowQueries,
   evaluateVitals,
   measureBundle,
   median,
@@ -134,4 +136,26 @@ test('perf budgets run from their own workflow: dispatch, main push and nightly 
   assert.ok(perfJob.split('node tools/perf/check-perf-budgets.mjs').length - 1 >= 2);
   const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(ci, /perf_only/);
-});
+
+test('item 20: large-data budgets are blocking at thousands of sites/projects', () => {
+  assert.equal(config.largeData.mode, 'enforce');
+  assert.ok(config.largeData.sites >= 5000 && config.largeData.projects >= 2000);
+  const over = evaluateLargeData(config, {
+    sites: 5000, projects: 2000,
+    report: [{ path: '/dashboard', medianMs: 999_999 }, { path: '/sites?limit=50', medianMs: 10 }],
+  });
+  assert.equal(over.violations.length, 1);
+  assert.equal(over.violations[0].path, '/dashboard');
+  const ok = evaluateLargeData(config, { sites: 5000, projects: 2000, report: [{ path: '/dashboard', medianMs: 10 }] });
+  assert.deepEqual(ok.violations, []);
+  // A bigger seed scales the ceiling instead of failing on volume alone.
+  const scaled = evaluateLargeData(config, { sites: 50_000, projects: 2000, report: [{ path: '/dashboard', medianMs: config.largeData.budgetsMs['/dashboard'] * 5 }] });
+  assert.deepEqual(scaled.violations, []);
+
+test('item 20: slow-query evidence separates N+1 from index candidates', () => {
+  const rows = evaluateSlowQueries(config, [
+    { query: 'select per-row', calls: 5000, meanMs: 2, totalSharePct: 5 },
+    { query: 'select slow scan', calls: 200, meanMs: 80, totalSharePct: 3 },
+    { query: 'select fine', calls: 10, meanMs: 1, totalSharePct: 0.1 },
+  ]);
+  assert.deepEqual(rows.map((r) => r.kind), ['n_plus_one', 'index_candidate']);
