@@ -74,11 +74,11 @@ const narrowOf = (q: URLSearchParams): Narrow | null => {
   if (q.get('to')) n.to = q.get('to')!;
   return Object.keys(n).length ? n : null;
 };
-const EVERYTHING = CATALOGUE.filter((c) => c[1] !== 'identity').map((c) => c[0]).sort();
-const hashOf = (parts: string[]) => [...parts].sort().join(',').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, '0').repeat(8);
+const EVERYTHING = CATALOGUE.filter((c) => c[1] !== 'identity').map((c) => c[0]).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+const hashOf = (parts: string[]) => [...parts].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, '0').repeat(8);
 function scopeOf(requested: string[] | null, narrow: Narrow | null = null): DataResetScope {
   const parts = requested ? closureOf(requested, CATALOGUE.map(([code, , , , deps]) => ({ code, depends_on: deps }))) : EVERYTHING;
-  const req = requested ? [...new Set(requested)].sort() : parts;
+  const req = requested ? [...new Set(requested)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : parts;
   return { version: 1, requested: req, parts, added: parts.filter((p) => !req.includes(p)), everything: EVERYTHING.every((p) => parts.includes(p)),
     identity: parts.filter((p) => IDENT.includes(p)), hash: hashOf(narrow ? [...parts, JSON.stringify(narrow)] : parts), ...(narrow ? { narrow } : {}) };
 }

@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: feat(data-reset): quarantine with restore, put the files back from Settings (DAY1-21, mig 2781)
 - Base branch: `main`
-- Migration: 2804_data_reset_restore_files 
+- Migration: 202701021320_data_reset_restore_files 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 

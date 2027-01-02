@@ -1,4 +1,4 @@
-## نماذج استقبال عامة
+## Public intake forms
 
-**إضافة**
-- رابط مشاركة يملؤه من هم خارج النظام دون حساب، وكل إرسال يصير سجلًا في طابور الفرز لسجل المشاكل أو ضبط التغيير.
+**Added**
+- A shareable link that people outside the system fill in without an account, and every submission becomes a record in the triage queue of the Issues register or Change Control.

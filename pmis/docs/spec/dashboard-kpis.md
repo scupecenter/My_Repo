@@ -1,6 +1,6 @@
 # Dashboard KPIs: the legacy reference and Workspace mapping (P3)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/dashboardKpis.test.tsx`, `apps/web/src/pages/dashboardKpis.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## Sources
 - **Legacy dashboard (LD).** `docs/reference/legacy-dashboard/GSDN_Dashboard.html`, the repo copy with the XSS fixes. Its app script is `src/app.js` embedded verbatim (checked). Line numbers below are `app.js` lines, cited as "LD L123".
@@ -86,7 +86,7 @@ The dashboard finds each column by its three header rows, never by its position 
   - `ids`.
 - **Pipeline node click** (LD L1362): opens the list with chips for Achieved / In work / Waiting for readiness / Behind baseline / (Achieved in period).
 - **Site card** (LD L632–L676):
-  - "where the site is" text, built from the next milestone, its state, the age, the gate hint, the RFI holds (GECOL pending, HLC pending, CW PAC not dated) and the baseline overdue;
+  - "where the site is" text, built from the next milestone, its state, the age, the gate hint, the RFI holds (Grid Power pending, Optical Fiber pending, CW PAC not dated) and the baseline overdue;
   - a 10-milestone timeline of baseline, actual and variance;
   - the issue;
   - the site facts.
@@ -156,9 +156,9 @@ The config is at LD L917–L930.
 ### 4.2 Tab 2, Milestones and checkpoints (LD L1001–L1039)
 - **SC-12, Pipeline:** as SC-07.
 - **SC-13, Detailed checkpoints.** For each step it shows Applicable, Done, Pending (due), Not due and % done. Steps:
-  - CW (12): CW access, CW survey, Report submitted, Report approved, CW DN approved, CW MOS, CW start, CW completion, CW PAC, GECOL power, HLC fiber, Site RFI.
+  - CW (12): CW access, CW survey, Report submitted, Report approved, CW DN approved, CW MOS, CW start, CW completion, CW PAC, Grid Power, Optical Fiber, Site RFI.
   - TE (22): TE access … HOTO.
-  - Pending = this step is not done but its predecessor (or gate) is done, or the BW/BX status reads "Pending". Not due = the predecessor is not done. GECOL and HLC apply only where AC or AD = Yes.
+  - Pending = this step is not done but its predecessor (or gate) is done, or the BW/BX status reads "Pending". Not due = the predecessor is not done. Grid Power and Optical Fiber apply only where AC or AD = Yes.
   - Workspace must differ:
     - D67 sets CW 17 steps, TE 22 and Post-HOTO 3 (DF-16).
     - Done means approved (DF-01).
@@ -240,7 +240,7 @@ The config is at LD L917–L930.
   - past target (Target Date < T);
   - blocking (Blocking = Yes).
   - Workspace: Status and Blocking come from the Quality register rules (D54; RG-QI).
-- **SC-30, SC-31 (CW), GECOL and HLC:** Done vs Pending counts from BW and BX.
+- **SC-30, SC-31 (CW), Grid Power and Optical Fiber:** Done vs Pending counts from BW and BX.
 - **SC-32 (TE), From On-Air to TE PAC.** Over the On-Air sites: SSV done (DS not blank) with % Pass; HWID; EIR; PAT; As-Built (dates ≤ T); TE PAC; TE FAC; TE snags raised (EG) and cleared (EH).
 - **SC-33 (TE), MW link RSL deviation:** a histogram of CZ (values with |x| < 40 only), with bins < −9, −9…−6, −6…−3, −3…−1, ±1, 1…3, 3…6, 6…9, > 9, and the "deviate by more than **3 dB**" count. Workspace must differ: the Master Setting "MW RSL tolerance" = **2 dB** (DF-15).
 - **SC-34 (TE), Cutover:** Success (DF matches success, pass or ok) vs rolled back or failed.
@@ -374,7 +374,7 @@ Not built (they stay in the backlog of sections 3 to 6): OV-07 and OV-10 (foreca
 | Q121 | Health index factors D and I approved: `health.draft` and `meta.health_draft` are false; the draft chip is gone. The delay attribution keeps its draft label (Q183). | `dash_core` |
 | Q122 | **Attribution periods** on a task: from, to (inclusive), party `gecol`, `hlc`, `client`, `contractor`, `external` or `sham` (optionally a named external party), a reason; recorded by the task's reviewer (L2 holder), a System Admin or a holder of `dashboard.delay` edit in the region; voided with a reason, never deleted; periods of one task may not overlap; audited (`delay_period.added`, `delay_period.voided`, with site and region). **Delay attribution, day by day:** the working days after the due date (up to the reference date for an open task, up to the end of the SLA clock for a closed one), minus the days of a Change Control suspension of the site (approval date of the suspension up to the day before the next resumption), go to the party of the period that covers them, otherwise to the 0039 rule (external party, default type, unassigned). A late task without a due date keeps its 0039 figure. New fields: `suspended_working_days`, `period_working_days`, `periods_count`, item `kind` `period` with `period_party`. Panel: the "Delay" tab of the task drawer. | `task_delay_periods`, `delay_period_add`, `delay_period_void`, `dash_sec_delay(date)`; `/tasks/{task_id}/delay-periods` |
 | Q126 | **View filter** CW / TE / O&M from `workflow_views` beside the stream filter: the sites with an applicable task of the view, the milestones of the view (its whole stages; for O&M, which has single tasks only, their stage MS10), the tasks of the view in the SLA and the delay attribution. Combines with the other filters; the figures are then not project-wide. | `dash_build_view`, `dash_core(..., p_view)`, `dash_overview(..., p_view)`; `view` on `GET /dashboard` |
-| Q127 | **Excel export** (default; `format=csv` keeps the CSV) built with exceljs: sheet `Dashboard` (the same rows as the CSV) and sheet `About`; text cells are text (format `@`), never formulas. **Snapshots** every Sunday (setting `dashboard.snapshot_weekday`, 0) and on the last day of each month, recorded once per (date, kind) in `dash_snapshot_runs`; a date is snapshotted once even when it is both; the daily job catches up a due date missed within `dashboard.snapshot_catchup_days` (7). `ProjectStatusSnapshot.kind` / `kinds` and `basis.snapshot_kinds`; the snapshot chips of the dashboard show the kind. | `dash_snapshot_kinds`, `dash_snapshot_due`, `dash_snapshot_scheduled`, `dash_snapshot_weekly` |
+| Q127 | **Excel export** (default; `format=csv` keeps the CSV) built with the internal Excel engine: sheet `Dashboard` (the same rows as the CSV) and sheet `About`; text cells are text (format `@`), never formulas. **Snapshots** every Sunday (setting `dashboard.snapshot_weekday`, 0) and on the last day of each month, recorded once per (date, kind) in `dash_snapshot_runs`; a date is snapshotted once even when it is both; the daily job catches up a due date missed within `dashboard.snapshot_catchup_days` (7). `ProjectStatusSnapshot.kind` / `kinds` and `basis.snapshot_kinds`; the snapshot chips of the dashboard show the kind. | `dash_snapshot_kinds`, `dash_snapshot_due`, `dash_snapshot_scheduled`, `dash_snapshot_weekly` |
 
 Open points: Q175 to Q187 in `open-questions.md`.
 
@@ -398,6 +398,6 @@ Open points: Q175 to Q187 in `open-questions.md`.
 ## 13. Short result cache (D62, performance)
 
 `GET /dashboard` reads `dash_overview` through a 30 second in-process cache keyed by the caller's regions, the filters, the view, the override flag and the site set; the
-figures can be up to 30 seconds old and `meta.as_of` says when they were read. Settings, goals, weights and the other configuration writes clear it at once. See `docs/ops/load-test.md`.
+figures can be up to 30 seconds old and `meta.as_of` says when they were read. An execution write (a task transition or a site write, PMO item 8), settings, goals, weights and the other configuration writes clear it at once, so the next read returns the live figure. See `docs/ops/load-test.md`.
 
 Open points: Q340 to Q393 in `open-questions.md`.

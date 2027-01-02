@@ -8,7 +8,7 @@ import { loadPref, savePref } from './localPref';
 export const DASH_DENSITIES = ['comfortable', 'compact'] as const;
 export type DashDensity = (typeof DASH_DENSITIES)[number];
 
-export type DashPrefs = { density: DashDensity };
+type DashPrefs = { density: DashDensity };
 export const DASH_PREF_DEFAULTS: DashPrefs = { density: 'comfortable' };
 const KEY = 'dash.prefs';
 const listeners = new Set<() => void>();

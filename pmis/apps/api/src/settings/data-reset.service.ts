@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
@@ -10,9 +11,13 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext, type RequestContext } from '../common/context';
+import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { applyContext, type RequestContext } from '../logs/context';
 import { makeQuarantine, quarantineFiles, restoreFiles, thumbKeysFor, type RestoreOutcome } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
 
@@ -39,7 +44,10 @@ const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
 const approveBody = z.object({ reason: z.string().max(2000), scope_hash: z.string().regex(/^[0-9a-f]{64}$/).optional() }).strict();
 const partsQuery = z.string().regex(/^[a-z_]{2,40}(,[a-z_]{2,40}){0,63}$/).optional();
 const runBody = z.object({ confirm_text: confirm }).strict();
-const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_minutes: z.unknown(), backup_max_age_hours: z.unknown(), cooloff_minutes: z.unknown().optional() }).passthrough();
+// The database door owns settings validation (ranges 5-240 / 1-72 / 0-43200,
+// unknown_key, out_of_range); the API only extracts the reason and forwards
+// the rest untouched, or its own zod ranges/codes pre-empt the door's errors.
+const settingsBody = z.object({ reason: z.string().max(2000) }).passthrough();
 
 /** How long the database part of a run may take (one transaction). */
 const RUN_TIMEOUT_MS = 60 * 60 * 1000;
@@ -56,7 +64,6 @@ const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('DataReset');
   /** One file move at a time in this process (a retry never runs beside the first move). */
-  private cooloffTimer: NodeJS.Timeout | null = null;
   private moving: Promise<void> = Promise.resolve();
   /** Background runs of this process (the tests wait for them). */
   readonly running = new Set<Promise<void>>();
@@ -66,6 +73,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly stepUp: StepUpService,
     private readonly maintenance: MaintenanceService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly runs: JobRunsService,
   ) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {
@@ -86,11 +94,24 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /** The notice before the run (P6, contract 0.15.268): the page calls it with the state, a one-minute timer calls it when jobs are on. Never throws into the caller. */
-  async notifyCooloff(): Promise<number> {
+  async notifyCooloff(record = false): Promise<number> {
+    // Report2 A2: the timer pass writes one job_runs row; the request-path call from state() does not.
+    const run = record ? await this.runs.start('data_reset_cooloff') : null;
     try {
-      const rows = await this.db.client.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
-      return rows[0]?.n ?? 0;
+      // data_reset_cooloff_notify is an internal definer door (migration 9998):
+      // it refuses a call with no signed context. The timer and the state read
+      // have no user transaction, so run it in its own signed job context -
+      // calling it on the bare client silently returned 0 and the notice
+      // before the run was never sent (main CI, settings-data-reset).
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('data_reset_cooloff'));
+        return tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
+      });
+      const n = rows[0]?.n ?? 0;
+      if (record) await this.runs.finish(run, 'ok', n, null);
+      return n;
     } catch (e) {
+      if (record) await this.runs.finish(run, 'failed', null, e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed');
       this.log.warn(`cooloff notice failed: ${e instanceof Error ? e.message : 'error'}`);
       return 0;
     }
@@ -98,13 +119,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.cooloffTimer = setInterval(() => { void this.notifyCooloff(); }, 60 * 1000);
-    this.cooloffTimer.unref();
+    unifiedScheduler.register('data_reset_cooloff', 60 * 1000, () => gated(this.db, 'data_reset_cooloff', () => this.notifyCooloff(true)));
   }
 
   onModuleDestroy(): void {
-    if (this.cooloffTimer) clearInterval(this.cooloffTimer);
-    this.cooloffTimer = null;
+    unifiedScheduler.unregister('data_reset_cooloff');
   }
 
   async state(): Promise<Json> {

@@ -1,0 +1,9 @@
+{
+  "follow": {
+    "follow": "Follow",
+    "following": "Following",
+    "started": "You follow this now. Changes reach your inbox.",
+    "stopped": "You no longer follow this.",
+    "hint": "Get a notification when it changes, without holding the task. Following gives no access."
+  }
+}

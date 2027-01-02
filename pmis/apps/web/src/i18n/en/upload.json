@@ -1,0 +1,12 @@
+{
+  "upload": {
+    "title": "Checking the uploaded file",
+    "hint": "Big files are checked part by part. Nothing is sent into the flow until you open the batch and send it.",
+    "stop": "Stop checking",
+    "stopped": "The check of the file was stopped.",
+    "failed": "The file could not be checked.",
+    "failed_parts_one": "{{count}} part was staged before it stopped; it is listed in the batches.",
+    "failed_parts_other": "{{count}} parts were staged before it stopped; they are listed in the batches.",
+    "done": "The file was checked. Open the batch of each part."
+  }
+}
