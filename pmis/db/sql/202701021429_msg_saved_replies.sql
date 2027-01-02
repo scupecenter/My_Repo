@@ -17,8 +17,10 @@ CREATE INDEX message_saved_replies_user ON public.message_saved_replies (user_id
 
 ALTER TABLE public.message_saved_replies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.message_saved_replies FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.message_saved_replies FOR SELECT USING (public.app_is_seeding() OR user_id = public.app_actor());
-CREATE POLICY rls_seed_write ON public.message_saved_replies FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_select ON public.message_saved_replies FOR SELECT TO sham_app, pmis_app
+  USING (public.app_is_seeding() OR user_id = public.app_actor());
+CREATE POLICY rls_seed_write ON public.message_saved_replies FOR ALL TO sham_app, pmis_app
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 CREATE OR REPLACE FUNCTION public.msg_saved_reply_json(r public.message_saved_replies) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$

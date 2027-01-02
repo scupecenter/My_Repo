@@ -320,42 +320,69 @@ export const orgHandlers = [
     return HttpResponse.json(r, { status: 201 });
   }),
   http.get(`${B}/messages/threads/:id/task-proposals`, ({ params }) => {
+    const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
     return HttpResponse.json(O().taskProposals.filter((r) => r.thread_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  }),
   http.post(`${B}/messages/task-proposals/:id/withdraw`, ({ params }) => {
+    const g = guard(); if (g) return g;
     const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
     if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
     if (r.proposed_by !== me) return problem(403, 'action_forbidden', 'Only the proposer withdraws');
     if (r.status !== 'pending') return bad('/status', 'invalid');
     r.status = 'withdrawn'; save();
     return new HttpResponse(null, { status: 204 });
+  }),
   http.post(`${B}/messages/task-proposals/:id/link-task`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
+    if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
+    if (r.status !== 'pending') return bad('/status', 'invalid');
     const b = (await request.json()) as { task_id?: string };
     if (!b.task_id) return bad('/task_id', 'required');
     r.status = 'linked'; r.task_id = b.task_id; r.linked_by = me; r.linked_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get(`${B}/messages/task-proposals-for-task/:task_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
     const me = meId();
     return HttpResponse.json(O().taskProposals.filter((r) => r.task_id === params.task_id && r.status === 'linked' && !!thread(r.thread_id, me)));
+  }),
   // ---- MSG-1 GAP-2 (2894): personal saved replies
   http.get(`${B}/messages/saved-replies`, () => {
+    const g = guard(); if (g) return g;
+    const me = meId();
     return HttpResponse.json(O().savedReplies.filter((r) => r.user_id === me).sort((a, b) => a.title.localeCompare(b.title)));
+  }),
   http.post(`${B}/messages/saved-replies`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
     const b = (await request.json()) as { title?: string; body?: string };
     if (!lenOk(b.title, 80)) return bad('/title', 'required');
     if (!lenOk(b.body, 2000)) return bad('/body', 'required');
     if (O().savedReplies.filter((r) => r.user_id === me).length >= 50) return bad('/title', 'too_many');
     const at = now(), r: MockSavedReply = { id: crypto.randomUUID(), user_id: me, title: b.title.trim(), body: b.body.trim(), created_at: at, updated_at: at };
     O().savedReplies.push(r); save();
+    return HttpResponse.json(r, { status: 201 });
+  }),
   http.put(`${B}/messages/saved-replies/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
     const me = meId(), r = O().savedReplies.find((x) => x.id === params.id && x.user_id === me);
     if (!r) return problem(404, 'not_found', 'Saved reply not found');
+    const b = (await request.json()) as { title?: string; body?: string };
+    if (!lenOk(b.title, 80)) return bad('/title', 'required');
+    if (!lenOk(b.body, 2000)) return bad('/body', 'required');
     r.title = b.title.trim(); r.body = b.body.trim(); r.updated_at = now(); save();
     return HttpResponse.json(r);
+  }),
   http.delete(`${B}/messages/saved-replies/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
     const me = meId(), i = O().savedReplies.findIndex((x) => x.id === params.id && x.user_id === me);
     if (i < 0) return problem(404, 'not_found', 'Saved reply not found');
     O().savedReplies.splice(i, 1); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get(`${B}/messages/threads/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
