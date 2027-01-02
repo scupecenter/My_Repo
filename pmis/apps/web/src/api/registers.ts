@@ -316,8 +316,8 @@ export function useSubmitBatch() {
   });
 }
 /** Contract 0.15.1060 (migration 1060, DI-11): the uploader corrects the cells of one refused row of an upload that was not sent; the row is checked again by the server. */
-export type ImportRowFixInput = components['schemas']['ImportRowFixInput'];
-export type ImportRowFixResult = components['schemas']['ImportRowFixResult'];
+type ImportRowFixInput = components['schemas']['ImportRowFixInput'];
+type ImportRowFixResult = components['schemas']['ImportRowFixResult'];
 export function useFixBatchRow(batchId: string) {
   const qc = useQueryClient();
   return useMutation<ImportRowFixResult, ApiError, { rowId: string; body: ImportRowFixInput }>({
