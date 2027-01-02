@@ -1,7 +1,5 @@
 ## Stopping a security loop needs a step-up (P-L18)
 
-## العربية
-
-### أمان
-- إيقاف حلقات الأمان (security_alerts و integrity_chain و malware_rescan و log_purge) من سجل المهام يتطلب الآن تأكيد الهوية من جديد (step-up) إضافة إلى صلاحية الإدارة (الترحيل 9131). تشغيلها أو تعديل أي مهمة أخرى لا يتطلب ذلك.
-- الواجهة تطلب التأكيد أولاً، وقاعدة البيانات تتحقق مرة ثانية.
+### Security
+- Stopping the security loops (security_alerts, integrity_chain, malware_rescan and log_purge) from the job registry now requires re-confirming identity (step-up) in addition to the admin permission (migration 9131). Running them or editing any other job does not require that.
+- The interface asks for confirmation first, and the database verifies a second time.

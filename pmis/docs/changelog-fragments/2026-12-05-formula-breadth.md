@@ -1,0 +1,1 @@
+Formula breadth (I-6, migration 4219): computed columns can use date, text and test operations (days_between, add_days, date_part, len, concat, lower, comparisons, and/or/not, if) and can read other computed columns of the register. A loop or a chain deeper than 5 is refused.

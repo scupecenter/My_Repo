@@ -1,0 +1,10 @@
+{
+  "code": {
+    "already_assigned": "Already holds this role",
+    "self_beneficiary": "Cannot assign to yourself",
+    "not_found": "Not found",
+    "validation_failed": "Invalid or missing value",
+    "last_admin": "Last active admin",
+    "precondition_failed": "Changed by someone else"
+  }
+}

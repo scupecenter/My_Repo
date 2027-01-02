@@ -1,0 +1,28 @@
+{
+  "view": {
+    "site_list_hint": "The tasks as a table you can edit",
+    "site_timeline_hint": "The tasks as a row per stage, read only",
+    "mywork_list_hint": "Your work in three buckets",
+    "mywork_board_hint": "Your tasks by approval state",
+    "title": "View",
+    "list": "List",
+    "list_hint": "One row per item, the usual table",
+    "wide": "Wide table",
+    "wide_hint": "All columns side by side",
+    "grid": "Grid (editable)",
+    "grid_hint": "Edit cells in the table",
+    "board": "Board",
+    "board_hint": "Cards by milestone or status",
+    "feed": "Feed",
+    "feed_hint": "Latest changes first, one line per record",
+    "map": "Map",
+    "map_hint": "Items on the map",
+    "matrix_hint": "Risks in a probability by impact grid; drag one to re-rate it.",
+    "pivot_hint": "Summarise the rows by two fields, for example sites per region and status.",
+    "chart_hint": "The rows as bars or a ring, by a field you choose",
+    "calendar_hint": "On a month grid, by a date you choose",
+    "gallery": "Gallery",
+    "gallery_hint": "A grid of record cards to skim",
+    "timeline_hint": "On a date axis, by date fields you choose"
+  }
+}

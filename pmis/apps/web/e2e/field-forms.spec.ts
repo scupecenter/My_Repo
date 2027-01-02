@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { login, stepUp } from './helpers';
+import { login, saveSettingsBar, stepUp } from './helpers';
+import { pickSelect } from './select';
 
 // Offline field forms: an admin defines a form kind in Settings, a field user fills it on the Field screen, draws the signature and the form is queued, then sent. EN, AR, and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -12,9 +13,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     const on = page.getByTestId('fps-enabled');
     await on.waitFor();
     if (!(await on.isChecked())) await on.check({ force: true });
-    await page.getByTestId('fps-save').click();
-    await page.getByTestId('fps-dialog-reason').fill('Field forms pilot');
-    await page.getByTestId('fps-dialog-submit').click();
+    await saveSettingsBar(page, 'Field forms pilot');
     await expect(page.getByTestId('toast').first()).toBeVisible();
     // a form kind with a required field and a signature
     await page.evaluate(() => { history.pushState({}, '', '/admin/settings/screens/field-forms'); dispatchEvent(new PopStateEvent('popstate')); });
@@ -41,9 +40,9 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('field-tab-snags').click(); // the site picker lives in the Snags tab of the Field screen
     const site = page.getByTestId('field-site');
     await site.waitFor();
-    await site.selectOption({ index: 1 });
+    await pickSelect(page, site, { index: 1 });
     await page.getByTestId('field-tab-forms').click();
-    await page.getByTestId('field-form-kind').selectOption('handover');
+    await pickSelect(page, page.getByTestId('field-form-kind'), 'handover');
     await page.getByTestId('field-form-queue').click();
     await expect(page.getByTestId('field-form-sig-err')).toBeVisible();
     await page.getByTestId('ff-note').fill('All clear');

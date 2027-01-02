@@ -1,6 +1,6 @@
 # tvMode sidebar test: bootstrap waits for the shell gate
 
-Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## The flake
 `src/components/tvMode.test.tsx` renders the full `App` and asks for `sidebar` (or `tv-exit`) with the default
