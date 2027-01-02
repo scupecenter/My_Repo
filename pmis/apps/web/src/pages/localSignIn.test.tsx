@@ -1262,6 +1262,15 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      // Report Center (stacked carrier: library, run, drill-down 0.15.605, formats 0.15.606, schedules, deliveries, settings)
+      'GET /reports/library', 'POST /reports/:key/run', 'POST /reports/:key/pdf',
+      'POST /reports/:key/xlsx', 'POST /reports/:key/docx', 'POST /reports/:key/png',
+      'POST /reports/:key/send', 'POST /reports/:key/send-contacts', 'POST /reports/:key/send-contacts/preview',
+      'POST /reports/:key/send-contacts/preview-file', 'GET /reports/deliveries', 'GET /reports/deliveries/:id/snapshot',
+      'GET /reports/schedules', 'PUT /reports/schedules', 'DELETE /reports/schedules/:id',
+      'GET /reports/company-contacts/options', 'GET /settings/reports', 'PUT /settings/reports',
+      'GET /settings/reports/company-contacts', 'PUT /settings/reports/company-contacts',
+
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

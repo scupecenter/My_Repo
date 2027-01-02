@@ -5390,7 +5390,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.post(`${B}/staff-registry/import`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
-    const form = await request.formData().catch(() => null);
+    const form = await request.formData().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.settings.ts:', err instanceof Error ? err.name : 'unknown'); return null; });
     const mode = form?.get('mode') === 'apply' ? 'apply' : 'preview';
     const rows = [{ row_no: 2, employee_id: '9098', action: 'new', errors: [] }];
     if (mode === 'apply' && !STAFF.some((x) => x.employee_id === '9098')) {

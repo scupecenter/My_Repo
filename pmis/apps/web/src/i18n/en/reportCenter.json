@@ -130,6 +130,13 @@
     "contacts_no_file": "No file is attached.",
     "contacts_pdf_preview": "The PDF that will be attached",
     "contacts_external_note": "This mail goes outside the system. It leaves only if the Mail policy allows this kind of mail to outside addresses; otherwise it is logged as skipped.",
-    "contacts_sent": "Sent to the contacts."
+    "contacts_sent": "Sent to the contacts.",
+    "open_record": "Open the record behind this row",
+    "xlsx": "Spreadsheet",
+    "xlsx_hint": "Downloads the report as a spreadsheet workbook with a rows sheet and a groups sheet. Follows the download setting.",
+    "docx": "Word",
+    "docx_hint": "Downloads the report as a Word document with the same content as the PDF.",
+    "png": "Picture",
+    "png_hint": "Downloads the report as a PNG picture. Needs the PDF engine to be installed."
   }
 }

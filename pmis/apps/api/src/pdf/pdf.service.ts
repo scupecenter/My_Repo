@@ -105,6 +105,10 @@ function probeBinary(bin: string): boolean {
     return false;
   } finally {
     rmSync(dir, { recursive: true, force: true });
+
+
+function probeBinary(bin: string, noSandbox: string[]): boolean {
+    const r = spawnSync(bin, printArgs(dir, src, out, noSandbox), { timeout: PROBE_TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir }, stdio: 'ignore' });
 export const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -121,6 +125,11 @@ export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"
 
 const PDF_NO_SANDBOX_WARNING =
   'The PDF engine sandbox is switched off in Settings > PMO export: Chromium renders PDFs without its sandbox. Keep this only on a host that runs the API as root; switch it back on everywhere else.';
+/** True only for the explicit opt-in value '1'; unset, '0' and every other value keep the sandbox on. */
+export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_CHROMIUM_NO_SANDBOX === '1';
+
+export const PDF_NO_SANDBOX_WARNING =
+  'PDF_CHROMIUM_NO_SANDBOX=1: Chromium renders PDFs without its sandbox. Keep this only on a host that runs the API as root; remove it everywhere else.';
 
 @Injectable()
 export class PdfService {
@@ -139,6 +148,7 @@ export class PdfService {
     let ok = probed.get(found);
     if (ok === undefined) { ok = probeBinary(found); probed.set(found, ok); }
     return ok ? found : null;
+    if (ok === undefined) { ok = probeBinary(found, this.noSandboxArgs()); probed.set(found, ok); }
   }
 
   available(config: PdfEngineConfig = {}): boolean {
@@ -206,6 +216,13 @@ export class PdfService {
       this.release();
     }
   }
+
+  /** A PNG picture of the same page (the report sheet), made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
+  async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
+    const bin = this.binary();
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
+        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+      const buf = await readFile(out).catch((err: unknown) => { this.logger.warn(`[p1] swallowed error in pdf.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
 
   private readonly logger = new Logger('PdfService');
 

@@ -740,6 +740,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | client_error_alerts | KEEP | The deduplicated client error alerts and their acknowledgements (migration 9113). Operational evidence, never deleted. |
 | api_perf_samples | KEEP | Server-side API performance samples (migration 9612): safe labels only (method, route template, status class, timings, query counts). Operational evidence, purged by its own retention job. |
 | api_perf_alerts | KEEP | Aggregated API performance alerts and their acknowledgements (migration 9612): regression, N+1 and query-budget breaches. Operational evidence, never deleted while open. |
+| report_deliveries | KEEP | The Report Center delivery log (8401): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (8401); part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (8404; forced row security 8407), with the address as it was when sent; part of the same evidence. |
+| mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8405; door policy and forced row security 8407); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 | legal_holds | KEEP | The legal holds of Documents (migration 1370): who placed and who released each hold, when and why. Evidence, never deleted by a reset. While any hold is active a real reset is refused (a dry run is not). Written only by the definer doors `legal_hold_place` and `legal_hold_release`. |
 | inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
