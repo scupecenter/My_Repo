@@ -1,4 +1,5 @@
 import { CalendarRange, Check, Plus, X } from 'lucide-react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAddDelayPeriod, useDecideDelayPeriod, useDelayPeriods, useVoidDelayPeriod, type DelayParty, type DelayPeriod } from '@/api/dashboard';
@@ -6,6 +7,7 @@ import { errText } from './FormDialog';
 import { ErrorState, LoadingSkeleton } from './States';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/ui/Select';
 
 const STATUS_TONE: Record<string, string> = { proposed: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk' };
 const NEEDS_PARTY: DelayParty[] = ['contractor', 'external'];
@@ -25,10 +27,10 @@ function Decide({ taskId, p, parties }: { taskId: string; p: DelayPeriod; partie
     <div className="mt-2 grid gap-2 rounded-md border border-line bg-card2 p-2 sm:grid-cols-2" data-testid={`delayp-decide-${p.id}`}>
       {needsParty && (
         <label className="sm:col-span-2">{t('delayp.external_party')}
-          <select className="input" data-testid="delayp-decide-party" value={ext} onChange={(e) => setExt(e.target.value)}>
+          <Select className="input" data-testid="delayp-decide-party" value={ext} onChange={(e) => setExt(e.target.value)}>
             <option value="" />
             {parties.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
+          </Select>
           <span className="text-xs text-mute">{t('delayp.external_required')}</span>
         </label>
       )}
@@ -75,6 +77,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
 
   return (
     <section aria-labelledby="dr-delayp" data-testid="delay-periods">
+      <UnsavedGuard scope="inline" dirty={!!(form.from_date || form.to_date || form.party || form.reason.trim() || form.evidence.trim())} label={t('delayp.title')} onSave={() => new Promise<boolean>((res) => { if (!ok || !form.party) { res(false); return; } add.mutate({ from_date: form.from_date, to_date: form.to_date, party: form.party, reason: form.reason.trim(), evidence: form.evidence.trim() || null }, { onSuccess: () => { toast(t('delayp.added')); setForm({ from_date: '', to_date: '', party: '', reason: '', evidence: '' }); res(true); }, onError: () => res(false) }); })} />
       <h3 id="dr-delayp" className="mb-1 flex items-center gap-1 font-semibold"><CalendarRange size={14} aria-hidden />{t('delayp.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('delayp.hint')}</p>
       <p className="mb-2 text-sm" data-testid="delayp-due">{d.due_date ? t('delayp.due', { date: d.due_date }) : t('delayp.no_due')}</p>
@@ -113,15 +116,22 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
         </ul>
       )}
       {voidP.isError && <p role="alert" className="mt-1 text-sm text-lateInk">{errText(voidP.error, t)}</p>}
+      {canPropose && d.suggestion && (
+        <div className="mt-3 rounded-md border border-line bg-waitBg p-2 text-sm text-waitInk" data-testid="delayp-suggestion">
+          <p>{t(`delayp.suggest_${d.suggestion.basis}`, { from: d.suggestion.from_date, to: d.suggestion.to_date })}{d.suggestion.party ? ` ${t('delayp.suggest_party', { party: t(`delayp.parties.${d.suggestion.party}`) })}` : ''}</p>
+          <p className="text-xs">{t('delayp.suggest_only')}</p>
+          <button type="button" className="btn mt-1 px-2 py-1 text-xs" data-testid="delayp-suggest-use" onClick={() => setForm((f) => ({ ...f, from_date: d.suggestion!.from_date, to_date: d.suggestion!.to_date, party: d.suggestion!.party ?? f.party }))}>{t('delayp.suggest_use')}</button>
+        </div>
+      )}
       {canPropose ? (
         <form className="mt-3 grid grid-cols-2 gap-2 text-sm" data-testid="delayp-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <label>{t('delayp.from')}<DateInput className="input mono" data-testid="delayp-from" value={form.from_date} onChange={(e) => setForm((f) => ({ ...f, from_date: e.target.value }))} required /></label>
           <label>{t('delayp.to')}<DateInput className="input mono" data-testid="delayp-to" min={form.from_date || undefined} value={form.to_date} onChange={(e) => setForm((f) => ({ ...f, to_date: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.party')}
-            <select className="input" data-testid="delayp-party" value={form.party} onChange={(e) => setForm((f) => ({ ...f, party: e.target.value as DelayParty }))} required>
+            <Select className="input" data-testid="delayp-party" value={form.party} onChange={(e) => setForm((f) => ({ ...f, party: e.target.value as DelayParty }))} required>
               <option value="" />
               {d.parties.map((p) => <option key={p} value={p}>{t(`delayp.parties.${p}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="col-span-2">{t('delayp.reason')}<input className="input" data-testid="delayp-reason" value={form.reason} minLength={3} maxLength={1000} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.evidence')}<input className="input" data-testid="delayp-evidence" value={form.evidence} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, evidence: e.target.value }))} /></label>

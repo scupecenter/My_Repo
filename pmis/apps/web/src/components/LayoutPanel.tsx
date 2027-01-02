@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
-import { DENSITIES } from '@/lib/tablePrefs';
+import { DENSITIES, CARD_SIZES, type CardSize } from '@/lib/tablePrefs';
 import type { TableApi } from './TableKit';
 import { canEditDisplayDefaults } from './TableStandard';
+import { FormatRulesEditor, type FormatCol } from './FormatRulesEditor';
 import { Tip } from './Tip';
 
 export type ViewOption = { id: string; label: string; hint?: string; icon: ReactNode; testid: string };
@@ -19,12 +20,13 @@ export type ViewOption = { id: string; label: string; hint?: string; icon: React
  * with the column prefs per user and per screen (so saved views keep them) and unset options follow the defaults of Settings > Screens > Tables.
  *
  * New view modes and new per-view options plug in without touching the panel: a screen adds a ViewOption and passes the view's controls as
- * `options` when that view is on.
+ * `options` when that view is on. A screen without a table (Dashboard, Capacity) passes `display` instead of `table`: the same Display section
+ * and density radio, stored in the screen's own prefs key.
  *
  * The keyboard model is the one the view menu had: Enter or Space opens, the arrows, Home and End move over the view items, Enter picks, Escape
  * closes and the focus returns to the button. Every view item keeps the test id its layout button had.
  */
-export function LayoutPanel({ testid, views, options, table }: {
+export function LayoutPanel({ testid, views, options, table, display, grouped, cards, ranged, formatCols }: {
   testid: string;
   /** the layouts of the screen (list, wide table, grid, board, timeline, map) */
   views?: { value: string; options: ViewOption[]; onChange: (id: string) => void };
@@ -32,6 +34,21 @@ export function LayoutPanel({ testid, views, options, table }: {
   options?: ReactNode;
   /** the table's prefs api; the Display section shows only when it is passed (the current view is a table) */
   table?: TableApi;
+  /** the Display options of a screen whose view is not a table (Dashboard cards, the Capacity grid): the same Display section, the screen's own storage */
+  display?: {
+    density?: { value: string; options: readonly string[]; onChange: (v: string) => void };
+    /** extra controls or notes under the density (a hint, a where-it-is-saved note) */
+    extra?: ReactNode;
+    onReset?: () => void;
+  };
+  /** the table has group header rows: the Display section then offers the group summary (count and status bar) */
+  grouped?: boolean;
+  /** the screen shows the Site Master grid: the Display section then offers range copy, paste and fill-down */
+  ranged?: boolean;
+  /** Decision V6 (0.15.574): the card size of the board view, in the options section while the board is on */
+  cards?: { value: CardSize; onChange: (v: CardSize) => void };
+  /** the columns a conditional formatting rule can look at; the Formatting section shows only when it is passed */
+  formatCols?: FormatCol[];
 }) {
   const { t } = useTranslation();
   const me = useMe(true).data;
@@ -75,7 +92,7 @@ export function LayoutPanel({ testid, views, options, table }: {
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 w-72 space-y-3 p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
+        <Popover.Content align="end" sideOffset={6} collisionPadding={8} role="dialog" aria-label={t('layout.title')} className="card z-50 max-h-[min(34rem,var(--radix-popover-content-available-height))] w-72 space-y-3 overflow-y-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
           {views && current && (
             <div className="space-y-1" role="radiogroup" aria-label={t('view.title')} data-testid={`${testid}-views`}>
               <div className="text-xs font-semibold text-mute">{t('view.title')}</div>
@@ -90,27 +107,54 @@ export function LayoutPanel({ testid, views, options, table }: {
               ))}
             </div>
           )}
-          {options && (
+          {(options || cards) && (
             <div className="space-y-2 border-t border-line pt-2" data-testid={`${testid}-options`}>
               <div className="text-xs font-semibold text-mute">{t('layout.options')}</div>
               {options}
+              {cards && (
+                <div className="space-y-1" role="radiogroup" aria-label={t('tstd.display_card')}>
+                  <div className="text-xs font-semibold text-mute">{t('tstd.display_card')}</div>
+                  <div className="flex flex-wrap gap-1">
+                    {CARD_SIZES.map((v) => (
+                      <button key={v} type="button" role="radio" aria-checked={cards.value === v} data-testid={`display-card-${v}`} onClick={() => cards.onChange(v)}
+                        className={`btn px-2 py-1 text-xs ${cards.value === v ? 'bg-accentSoft text-accentText' : ''}`}>{t(`tstd.size_${v}`)}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {display && !table && (
+            <div className="space-y-3 border-t border-line pt-2" data-testid={`${testid}-display`}>
+              <div className="text-xs font-semibold text-mute">{t('tstd.display')}</div>
+              {display.density && radio('density', display.density.options, display.density.value, display.density.onChange, (v) => t(`table.${v}`))}
+              {display.extra}
+              {display.onReset && (
+                <div className="flex items-center gap-2 border-t border-line pt-2">
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={display.onReset}>{t('tstd.display_reset')}</button>
+                </div>
+              )}
             </div>
           )}
           {table && (
             <div className="space-y-3 border-t border-line pt-2" data-testid={`${testid}-display`}>
               <div className="text-xs font-semibold text-mute">{t('tstd.display')}</div>
               {radio('size', ['sm', 'md', 'lg'] as const, table.display.size, (v) => table.setDisplay({ size: v }), (v) => t(`tstd.size_${v}`))}
-              {radio('align', ['start', 'center'] as const, table.display.align, (v) => table.setDisplay({ align: v }), (v) => t(`tstd.align_${v}`))}
+              {radio('align', ['start', 'center', 'end'] as const, table.display.align, (v) => table.setDisplay({ align: v }), (v) => t(`tstd.align_${v}`))}
               {radio('density', DENSITIES, table.display.density, (v) => table.setDensity(v), (v) => t(`table.${v}`))}
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-wrap" checked={table.display.wrap} onChange={(e) => table.setDisplay({ wrap: e.target.checked })} />{t('tstd.display_wrap')}</label>
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-pin" checked={!table.prefs.unpinned} onChange={(e) => table.setPinned(e.target.checked)} />{t('tstd.display_pin')}</label>
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-zebra" checked={table.display.zebra} onChange={(e) => table.setDisplay({ zebra: e.target.checked })} />{t('tstd.display_zebra')}</label>
+              {grouped && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-groupbar" checked={table.display.groupbar} onChange={(e) => table.setDisplay({ groupbar: e.target.checked })} />{t('tstd.display_groupbar')}</label>}
+              {ranged && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-rangeedit" checked={table.display.rangeedit} onChange={(e) => table.setDisplay({ rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>}
+              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-colors" checked={table.display.colors} onChange={(e) => table.setDisplay({ colors: e.target.checked })} />{t('tstd.display_colors')}</label>
               <div className="flex items-center gap-2 border-t border-line pt-2">
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={table.resetDisplay}>{t('tstd.display_reset')}</button>
                 {canEditDisplayDefaults(me) && <Link to="/admin/settings/screens/tables" className="ms-auto text-xs text-link" data-testid="display-settings-link">{t('tstd.display_settings')}</Link>}
               </div>
             </div>
           )}
+          {table && formatCols && formatCols.length > 0 && <FormatRulesEditor testid={`${testid}-format`} rules={table.rules ?? []} cols={formatCols} onChange={table.setRules} />}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

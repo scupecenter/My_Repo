@@ -1,4 +1,6 @@
 import { ShieldAlert, Undo2 } from 'lucide-react';
+import { fieldErrorId } from '@/lib/fields';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminEditSite, useRevertOverride, type SiteAdminEditBody } from '@/api/adminEdit';
@@ -8,6 +10,7 @@ import { useRegions } from '@/api/sites';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: "Edit (admin)". A System Admin edits identity, scenario and custom fields of a site at once (reason + step-up),
@@ -25,7 +28,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
   const fields = (site.custom_fields ?? []) as SiteCustomField[];
   const values = (site.custom ?? {}) as Record<string, unknown>;
   const initial = () => ({
-    name: site.name ?? '', name_ar: site.name_ar ?? '', latitude: site.latitude == null ? '' : String(site.latitude), longitude: site.longitude == null ? '' : String(site.longitude),
+    name: site.name ?? '', name_ar: site.name_ar ?? '', address: site.address ?? '', latitude: site.latitude == null ? '' : String(site.latitude), longitude: site.longitude == null ? '' : String(site.longitude),
     region_id: String(site.region_id), cluster_code: site.cluster_code ?? '', scenario: site.delivery_scenario ?? '', reason: '',
     custom: Object.fromEntries(fields.map((f) => [f.code, values[f.code] == null ? '' : String(values[f.code])])) as Record<string, string>,
   });
@@ -40,6 +43,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
     const identity: NonNullable<SiteAdminEditBody['identity']> = {};
     if (form.name.trim() !== cur.name) identity.name = form.name.trim();
     if (form.name_ar.trim() !== cur.name_ar) identity.name_ar = form.name_ar.trim() === '' ? null : form.name_ar.trim();
+    if (form.address.trim() !== cur.address) identity.address = form.address.trim() === '' ? null : form.address.trim();
     if (form.latitude.trim() !== cur.latitude || form.longitude.trim() !== cur.longitude) {
       identity.latitude = num(form.latitude) as number | null; identity.longitude = num(form.longitude) as number | null;
     }
@@ -73,15 +77,16 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
   });
   const errAt = (p: string) => errors.find((e) => e.path === p);
   const regionName = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };
-  const txt = (k: 'name' | 'name_ar' | 'latitude' | 'longitude' | 'cluster_code', label: string, dir?: 'rtl') => (
+  const txt = (k: 'name' | 'name_ar' | 'address' | 'latitude' | 'longitude' | 'cluster_code', label: string, dir?: 'rtl') => (
     <label className="flex flex-col gap-1" key={k}><span className="text-mute">{label}</span>
-      <input className="input" data-testid={`site-admin-${k}`} dir={dir} value={form![k]} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errAt(`/identity/${k}`)} />
-      {errAt(`/identity/${k}`) && <span className="text-xs text-lateInk" role="alert">{t(`siteIdentity.err.${errAt(`/identity/${k}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
+      <input className="input" data-testid={`site-admin-${k}`} dir={dir} value={form![k]} onChange={(e) => set(k, e.target.value)}  aria-invalid={!!errAt(`/identity/${k}`) || undefined} aria-describedby={errAt(`/identity/${k}`) ? fieldErrorId(`/identity/${k}`) : undefined}/>
+      {errAt(`/identity/${k}`) && <span className="text-xs text-lateInk" role="alert" id={fieldErrorId(`/identity/${k}`)}>{t(`siteIdentity.err.${errAt(`/identity/${k}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
     </label>
   );
   const items = site.admin_edits?.items ?? [];
   return (
     <section className="mt-3 rounded-md border border-line p-3 text-sm" aria-label={t('siteAdminEdit.title')} data-testid="site-admin-edit">
+      <UnsavedGuard scope="inline" dirty={!!form && touched} needsReason label={t('siteAdminEdit.title')} onSave={(reason) => new Promise<boolean>((res) => { if (!b || !touched) { res(false); return; } edit.mutate({ ...b, reason }, { onSuccess: () => { setForm(null); res(true); }, onError: () => res(false) }); })} />
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold">{t('siteAdminEdit.title')}</span>
         {site.admin_override_active && <span className="chip bg-waitBg text-waitInk" data-testid="site-admin-badge" title={t('siteAdminEdit.badge_title')}><ShieldAlert size={12} className="me-1" aria-hidden />{t('override.badge')}</span>}
@@ -93,25 +98,26 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
           <div className="grid gap-3 sm:grid-cols-2">
             {txt('name', t('siteIdentity.name'))}
             {txt('name_ar', t('siteIdentity.name_ar'), 'rtl')}
+            {txt('address', t('siteIdentity.address'))}
             {txt('latitude', t('siteIdentity.latitude'))}
             {txt('longitude', t('siteIdentity.longitude'))}
             <label className="flex flex-col gap-1"><span className="text-mute">{t('siteIdentity.region')}</span>
-              <select className="input" data-testid="site-admin-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
+              <Select className="input" data-testid="site-admin-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
                 {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
-              </select></label>
+              </Select></label>
             {txt('cluster_code', t('siteIdentity.cluster'))}
             <label className="flex flex-col gap-1"><span className="text-mute">{t('siteAdminEdit.scenario')}</span>
-              <select className="input" data-testid="site-admin-scenario" value={form.scenario} onChange={(e) => set('scenario', e.target.value)}>
+              <Select className="input" data-testid="site-admin-scenario" value={form.scenario} onChange={(e) => set('scenario', e.target.value)} aria-invalid={!!errAt('/scenario') || undefined} aria-describedby={errAt('/scenario') ? fieldErrorId('/scenario') : undefined}>
                 {SCENARIOS.map(([k]) => <option key={k} value={k}>{t(`scenario.${k}`)}</option>)}
-              </select>
-              {errAt('/scenario') && <span className="text-xs text-lateInk" role="alert">{t('siteIdentity.err.invalid')}</span>}</label>
+              </Select>
+              {errAt('/scenario') && <span className="text-xs text-lateInk" role="alert" id={fieldErrorId('/scenario')}>{t('siteIdentity.err.invalid')}</span>}</label>
             {fields.map((f) => (
               <label className="flex flex-col gap-1" key={f.code}><span className="text-mute">{(i18n.language === 'ar' && f.label_ar) || f.label_en}</span>
                 {f.type === 'bool'
-                  ? <select className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}>
-                    <option value="">{t('adminOverride.none')}</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></select>
-                  : <input className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })} />}
-                {errAt(`/custom/${f.code}`) && <span className="text-xs text-lateInk" role="alert">{t(`siteIdentity.err.${errAt(`/custom/${f.code}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
+                  ? <Select className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}>
+                    <option value="">{t('adminOverride.none')}</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></Select>
+                  : <input className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}  aria-invalid={!!errAt(`/custom/${f.code}`) || undefined} aria-describedby={errAt(`/custom/${f.code}`) ? fieldErrorId(`/custom/${f.code}`) : undefined}/>}
+                {errAt(`/custom/${f.code}`) && <span className="text-xs text-lateInk" role="alert" id={fieldErrorId(`/custom/${f.code}`)}>{t(`siteIdentity.err.${errAt(`/custom/${f.code}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
               </label>
             ))}
           </div>

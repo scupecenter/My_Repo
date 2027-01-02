@@ -1,0 +1,57 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCompanyOnboardingItems, useSaveCompanyOnboardingItems, type CompanyOnboardingItem } from '@/api/companies';
+import { QueryFallback } from '@/components/States';
+import { fieldErrors } from '@/lib/fields';
+import { Switch } from '@/components/ui';
+import { CompanyListSave, CompanyNewRow } from './CompanyCodeList';
+
+/**
+ * Settings > Registers > Contractors > Onboarding (Companies K4): the checklist items a company goes through (documents received, safety induction, insurance, reference
+ * check): label EN/AR and the company types each applies to (empty until set, so nothing shows before the owner picks). An item is hidden, never deleted.
+ */
+export function CompanyOnboardingItems() {
+  const { t } = useTranslation();
+  const q = useCompanyOnboardingItems(), save = useSaveCompanyOnboardingItems();
+  const [rows, setRows] = useState<CompanyOnboardingItem[] | null>(null);
+  const [n, setN] = useState({ code: '', label_en: '', label_ar: '' });
+  if (!q.data) return <section className="card p-4" data-testid="page-company-onb-items"><QueryFallback queries={[q]} testid="coi-loading" /></section>;
+  const list = rows ?? q.data.items;
+  const can = q.data.can_edit;
+  const errs = fieldErrors(save.error);
+  const set = (code: string, p: Partial<CompanyOnboardingItem>) => setRows(list.map((x) => (x.code === code ? { ...x, ...p } : x)));
+  const body = (reason: string) => ({ version: q.data.version, body: { reason, items: list } });
+  const addable = /^[a-z][a-z0-9_]{1,40}$/.test(n.code) && n.label_en.trim() !== '' && !list.some((x) => x.code === n.code);
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-company-onb-items">
+      <h2 className="font-bold">{t('companyOnb.items_title')}</h2>
+      <p className="text-sm text-mute">{t('companyOnb.items_note')}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <caption className="sr-only">{t('companyOnb.items_title')}</caption>
+          <thead><tr><th className="text-start">{t('companyDocs.label_en')}</th><th className="text-start">{t('companyDocs.label_ar')}</th><th className="text-start">{t('companyOnb.applies_to')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
+          <tbody>
+            {list.map((x) => (
+              <tr key={x.code} data-testid={`coi-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
+                <td><input className="input" disabled={!can} data-testid={`coi-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
+                <td><input className="input" dir="rtl" disabled={!can} data-testid={`coi-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
+                <td>
+                  <div className="flex flex-wrap gap-2">
+                    {q.data.party_types.map((pt) => (
+                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
+                        onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
+                    ))}
+                  </div>
+                </td>
+                <td><Switch aria-label={t('companyDocs.shown')} disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <CompanyNewRow prefix="coi" can={can} n={n} setN={setN} addable={addable}
+        onAdd={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, required_for: [], is_active: true }]); setN({ code: '', label_en: '', label_ar: '' }); }} />
+      <CompanyListSave prefix="coi" titleKey="companyOnb.items_title" can={can} dirty={!!rows} errs={errs} version={q.data.version} save={save} body={body} onSaved={() => setRows(null)} />
+    </section>
+  );
+}

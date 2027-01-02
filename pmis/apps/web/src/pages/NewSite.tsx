@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import { DraftRegion } from '@/components/DraftRegion';
+import { useWorkflowVersions } from '@/api/workflowEditor';
 import { useCreateSiteDraft, useDecideSiteDraft, useDiscardSiteDraft, useRegions, useSiteDrafts, useSubmitSiteDraft, useUpdateSiteDraft } from '@/api/sites';
 import type { SiteDraft, SiteDraftInput } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { RequiredMark } from '@/components/RequiredMark';
+import { Select } from '@/components/ui/Select';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -46,6 +50,14 @@ export function NewSite() {
   const drafts = useSiteDrafts({});
   const create = useCreateSiteDraft(), update = useUpdateSiteDraft(), submit = useSubmitSiteDraft(), discard = useDiscardSiteDraft(), decide = useDecideSiteDraft();
   const [f, setF] = useState<Form>(EMPTY);
+  // D49: the live workflow version's lock mode preselects the Workflow Locks column of a NEW site (Strict stays the default; the person can change it on the form).
+  const versions = useWorkflowVersions();
+  const modeDefault = ((versions.data?.items ?? []).find((v) => v.is_current) as { lock_mode?: string } | undefined)?.lock_mode === 'open' ? 'Open' : '';
+  const [seeded, setSeeded] = useState(false);
+  if (!seeded && versions.data) {
+    setSeeded(true);
+    if (modeDefault && f.workflow_locks === '' && !f.site_code) setF((p) => ({ ...p, workflow_locks: modeDefault }));
+  }
   const [editing, setEditing] = useState<SiteDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,7 +82,7 @@ export function NewSite() {
     setFormError(text);
     toast(text, 'err');
   };
-  const reset = () => { setF(EMPTY); setEditing(null); setErrors({}); setFormError(null); };
+  const reset = () => { setF({ ...EMPTY, workflow_locks: modeDefault }); setEditing(null); setErrors({}); setFormError(null); };
   const save = () => {
     setErrors({}); setFormError(null);
     if (editing) update.mutate({ draft: editing, body: toInput(f) }, { onSuccess: (d) => { toast(t('newSite.saved')); setSaved(d.warnings?.length ? { code: d.site_code, warnings: d.warnings } : null); reset(); }, onError: fail });
@@ -79,21 +91,21 @@ export function NewSite() {
   const act = (m: { mutate: (v: never, o: { onSuccess: () => void; onError: (e: unknown) => void }) => void }, v: unknown, done: string) => m.mutate(v as never, { onSuccess: () => toast(done), onError: fail });
   const field = (k: string, label: string, o: { dir?: 'rtl' | 'ltr'; type?: string; required?: boolean } = {}) => (
     <div>
-      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <span aria-hidden> *</span>}</label>
+      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
       {o.type === 'date'
         ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} />
-        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} />}
-      {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
+        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `ns-error-${k}` : undefined} aria-required={o.required || undefined} />}
+      {errors[k] && <p role="alert" id={`ns-error-${k}`} className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );
   const select = (k: string, label: string, options: [string, string][], o: { blank?: string; required?: boolean } = {}) => (
     <div>
-      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <span aria-hidden> *</span>}</label>
-      <select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]}>
+      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
+      <Select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `ns-error-${k}` : undefined}>
         {o.blank !== undefined && <option value="">{o.blank}</option>}
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-      {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
+      </Select>
+      {errors[k] && <p role="alert" id={`ns-error-${k}`} className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );
   const warnList = (ws: NonNullable<SiteDraft['warnings']>, tid: string) => (
@@ -107,7 +119,8 @@ export function NewSite() {
   return (
     <div data-testid="page-new-site">
       <PageHeader title={t('newSite.title')} subtitle={t('newSite.subtitle')} context={<Link className="btn ms-auto px-2 py-1 text-xs" to="/sites" data-testid="ns-back">{t('newSite.back')}</Link>} />
-      <form className="card mb-6 space-y-4 p-4" data-testid="new-site-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <DraftRegion id="new-site" scope="pages" className="mb-6">
+      <form className="card space-y-4 p-4" data-testid="new-site-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <h2 className="text-lg font-bold">{editing ? t('newSite.edit_title', { code: editing.site_code }) : t('newSite.form_title')}</h2>
         {saved && <div role="status" className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ns-saved-warnings"><p className="font-semibold">{t('newSite.warn.saved_title', { code: saved.code })}</p>{warnList(saved.warnings, 'ns-saved-warning-list')}</div>}
         {formError && <p role="alert" className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="ns-form-error">{formError}</p>}
@@ -123,8 +136,8 @@ export function NewSite() {
           {select('site_scenario', t('newSite.site_scenario'), SITE_SCENARIOS.map((s) => [s, s]), { blank: '—' })}
           {field('site_type', t('newSite.site_type'))}
           {field('sub_region', t('newSite.sub_region'))}
-          {field('latitude', t('newSite.latitude'))}
-          {field('longitude', t('newSite.longitude'))}
+          {field('latitude', t('newSite.latitude'), { required: true })}
+          {field('longitude', t('newSite.longitude'), { required: true })}
           {field('address', t('newSite.address'))}
           {field('rf_survey_date', t('newSite.rf_survey_date'), { type: 'date' })}
         </fieldset>
@@ -146,11 +159,13 @@ export function NewSite() {
           {editing && <button type="button" className="btn" data-testid="ns-cancel-edit" onClick={reset}>{t('common.cancel')}</button>}
         </div>
       </form>
+      </DraftRegion>
 
       <section aria-labelledby="ns-drafts-title">
         <h2 id="ns-drafts-title" className="mb-2 text-lg font-bold">{t('newSite.drafts')}</h2>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm" data-testid="ns-drafts">
+            <caption className="sr-only">{t('newSite.drafts')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['code', 'name', 'region', 'status', 'note', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`newSite.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
               {items.map((d) => {

@@ -3,7 +3,7 @@ import { ArrowRight, Check, Send, ShieldCheck, Trash2, Undo2 } from 'lucide-reac
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useSubmitBatch } from '@/api/registers';
+import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useUndoBatch, useSubmitBatch } from '@/api/registers';
 import { batchPath, type ImportBatch, type ImportBatchOutcome, type ImportRow, type RegisterDefinition } from '@/api/types';
 import { batchTotals, BatchProgress } from '@/components/BatchProgress';
 import { BatchEmpty, BatchKpiCards, BatchSkeleton, BatchStepper, BatchToolbar, filterRows, searchRows, SelectionBar, sortRows, type BatchShow, type BatchSort } from '@/components/BatchReview';
@@ -20,17 +20,16 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 
-
 const ACTION_TONE: Record<string, string> = { create: 'bg-doneBg text-doneInk', update: 'bg-openBg text-openInk', unchanged: 'bg-lockBg text-lockInk', error: 'bg-lateBg text-lateInk' };
 const DECISION_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk', pending_previous_approval: 'bg-lockBg text-lockInk', saved: 'bg-openBg text-openInk' };
 const SENT = ['in_approval', 'partially_approved', 'approved', 'rejected', 'in_review'];
 /** One file row of a stream batch gives one batch row per touched task, so a row is identified by its number and its task. */
-export const rowId = (r: Pick<ImportRow, 'row_no' | 'task_code'>): string => (r.task_code ? `${r.row_no}-${r.task_code}` : String(r.row_no));
+const rowId = (r: Pick<ImportRow, 'row_no' | 'task_code'>): string => (r.task_code ? `${r.row_no}-${r.task_code}` : String(r.row_no));
 const totalRowsOf = (c: ReturnType<typeof batchTotals>) => c.rows;
 const humanize = (code: string) => { const s = code.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 /** The per-cell diff of one row: the field (by its label), what it was and what the file makes it. A new row lists the values it brings. */
-export function RowDiff({ row, def, site, fmt }: { row: ImportRow; def?: RegisterDefinition; site?: boolean; fmt?: ShowValue }) {
+function RowDiff({ row, def, site, fmt }: { row: ImportRow; def?: RegisterDefinition; site?: boolean; fmt?: ShowValue }) {
   const { t, i18n } = useTranslation();
   const entries = Object.entries(row.diff ?? {});
   if (!entries.length) return <span className="text-mute">—</span>;
@@ -61,7 +60,7 @@ export function RowDiff({ row, def, site, fmt }: { row: ImportRow; def?: Registe
 }
 
 /** The reasons per cell of an invalid row: the header of the column, then the plain sentence (the server's own words when the app has none). */
-export function RowErrors({ row, site }: { row: ImportRow; site?: boolean }) {
+function RowErrors({ row, site }: { row: ImportRow; site?: boolean }) {
   const { t } = useTranslation();
   return (
     <ul className="space-y-0.5" data-testid={`batch-reason-${rowId(row)}`}>
@@ -75,7 +74,7 @@ export function RowErrors({ row, site }: { row: ImportRow; site?: boolean }) {
 }
 
 /** The warnings of a task row (never blocking): an SLA that is negative or late, a calculated column that was not read, a row that waits for a predecessor. */
-export function RowWarnings({ row }: { row: ImportRow }) {
+function RowWarnings({ row }: { row: ImportRow }) {
   const { t } = useTranslation();
   if (!row.warnings?.length) return null;
   return (
@@ -102,7 +101,9 @@ export function RegisterBatch() {
   const stream = b?.stream ?? null;
   const siteBatch = b?.entity === 'site'; // a New sites batch (contract 0.14.0): its rows are site drafts, and a site is created when L2 approves a row
   const rows = useBatchRows(batchId, !!b && !upload);
-  const submit = useSubmitBatch(), decide = useDecideBatch();
+  const submit = useSubmitBatch(), decide = useDecideBatch(), undo = useUndoBatch();
+  const [undoReason, setUndoReason] = useState('');
+  const [undoOutcome, setUndoOutcome] = useState<{ voided?: number; corrected?: number; held?: { row_no: number; reason: string }[] } | null>(null);
   const [show, setShow] = useState<BatchShow>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<BatchSort>('row');
@@ -122,7 +123,7 @@ export function RegisterBatch() {
   const validN = c.valid, invalidN = c.error, heldN = c.held, decidableN = c.create + c.update, openN = c.pending;
   const held = filterRows(all, 'held');
   const shown = sortRows(searchRows(filterRows(all, show), query), sort);
-  const tabCounts: Record<BatchShow, number> = { all: totalRowsOf(c), valid: validN, invalid: Math.max(0, invalidN - (b?.counts.duplicate ?? 0)), duplicate: b?.counts.duplicate ?? 0, held: heldN, warnings: all.filter((r) => !!r.warnings?.length).length };
+  const tabCounts: Record<BatchShow, number> = { all: totalRowsOf(c), valid: validN, invalid: Math.max(0, invalidN - (b?.counts.duplicate ?? 0) - (b?.counts.overridden ?? 0)), duplicate: b?.counts.duplicate ?? 0, overridden: b?.counts.overridden ?? 0, held: heldN, warnings: all.filter((r) => !!r.warnings?.length).length };
   const sent = !!b && SENT.includes(b.status);
   // a big batch (a New sites file of ~500 rows) is windowed: only the rows in view are drawn
   const BIG = 300, ROW_H = 76, virtual = shown.length > BIG;
@@ -131,7 +132,7 @@ export function RegisterBatch() {
   const visible = virtual ? shown.slice(v.start, v.end) : shown;
   const totalRows = c.rows;
   const group = useBatches({ status: '', template_id: '', register_key: '', group_id: b?.group_id ?? '' }, !!b?.group_id);
-  const back = <Link className="btn" data-testid="batch-back" to={siteBatch ? '/sites' : stream ? '/templates' : `/registers/${key}`}>{siteBatch ? t('newSite.back') : stream ? t('tpl.back') : t('registers.back')}</Link>;
+  const back = <Link className="btn" data-testid="batch-back" to={siteBatch ? '/sites' : stream ? '/data-hub/templates' : `/registers/${key}`}>{siteBatch ? t('newSite.back') : stream ? t('tpl.back') : t('registers.back')}</Link>;
   const name = siteBatch ? t('batch.site_name') : stream ? t(`tpl.stream_${stream}`, { defaultValue: stream }) : def ? ((i18n.language === 'ar' && def.name_ar) || def.name_en) : key;
   const ok = (r: ImportBatchOutcome | undefined) => { if (r) setOutcome({ ...r, held: r.held ?? [], failed: r.failed ?? [] }); };
   // 0.14.4: a big New sites batch answers 202 `processing`: the page polls and the bar follows the background run
@@ -145,6 +146,7 @@ export function RegisterBatch() {
   const pickable = shown.filter(selectable);
   const picks = [...picked].filter((id) => all.some((r) => r.id === id && selectable(r)));
   const toggle = (id: string) => setPicked((p0) => { const n = new Set(p0); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const validOpen = all.filter(selectable);
   const allPicked = pickable.length > 0 && pickable.every((r) => picked.has(r.id));
   const report = () => { setReportBusy(true); downloadErrorReport(batchId).catch(fail).finally(() => setReportBusy(false)); };
   const clearFilters = () => { setShow('all'); setQuery(''); };
@@ -223,19 +225,51 @@ export function RegisterBatch() {
           {outcome && !!outcome.held.length && b.status !== 'validated' && (
             <p className="mb-3 rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="batch-outcome-held">{t('batch.outcome_held', { count: outcome.held.length })}</p>
           )}
+          {/* FR-9 (migration 1098): the loop closes — an applied register batch can be undone (uploader or System Admin, a reason and a step-up; the database undoes row by row) */}
+          {b.status === 'applied' && !stream && !siteBatch && (
+            <div className="mb-3 space-y-2 rounded-md bg-card2 p-3 text-sm" data-testid="batch-undo-panel">
+              <p className="font-semibold">{t('batch.undo_title')}</p>
+              <p className="text-mute">{t('batch.undo_body')}</p>
+              {undoOutcome ? (
+                <p className="rounded-md bg-doneBg p-2 text-doneInk" data-testid="batch-undone">{t('batch.undone', { voided: undoOutcome.voided ?? 0, corrected: undoOutcome.corrected ?? 0 })}</p>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input className="input flex-1" data-testid="batch-undo-reason" placeholder={t('batch.undo_reason')} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} />
+                  <button className="btn btn-danger" data-testid="batch-undo" disabled={undoReason.trim().length < 3 || undo.isPending}
+                    onClick={() => undo.mutate({ batch: b, reason: undoReason.trim() }, { onSuccess: (r) => setUndoOutcome((r.outcome ?? {}) as unknown as { voided?: number; corrected?: number; held?: { row_no: number; reason: string }[] }), onError: fail })}>
+                    <Undo2 size={16} />{t('batch.undo_button')}
+                  </button>
+                </div>
+              )}
+              {!!undoOutcome?.held?.length && (
+                <ul className="list-disc ps-5 text-lockInk" data-testid="batch-undo-held">
+                  <li className="font-semibold">{t('batch.undo_held', { count: undoOutcome.held.length })}</li>
+                  {undoOutcome.held.map((h) => <li key={h.row_no}>{t('batch.row_no', { n: h.row_no })} · {h.reason}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
           {b.status === 'approved' && <p className="mb-3 rounded-md bg-doneBg p-3 text-doneInk" data-testid="batch-done">{t('batch.done')}</p>}
           {b.status === 'rejected' && <p className="mb-3 rounded-md bg-lateBg p-3 text-lateInk" data-testid="batch-rejected">{t('batch.rejected')}{b.note ? ` ${b.note}` : ''}</p>}
           {b.status === 'discarded' && <p className="mb-3 rounded-md bg-card2 p-3 text-mute" data-testid="batch-discarded">{t('batch.discarded')}</p>}
           <BatchToolbar show={show} onShow={setShow} counts={tabCounts} query={query} onQuery={setQuery} sort={sort} onSort={setSort} onReport={report} reportBusy={reportBusy} reportable={invalidN > 0} />
+          {!picks.length && invalidN > 0 && validOpen.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-sm" data-testid="batch-partial">
+              <span className="flex-1">{t('batchReview.partial_note', { valid: validOpen.length, invalid: invalidN })}</span>
+              <button type="button" className="btn btn-primary" data-testid="batch-accept-valid" disabled={decide.isPending}
+                onClick={() => act(b, { action: 'approve', scope: 'rows', rows: validOpen.map((r) => ({ row_id: r.id, decision: 'approved' as const })) }, t('approvals.done'))}><Check size={14} aria-hidden />{t('batchReview.accept_valid', { count: validOpen.length })}</button>
+            </div>
+          )}
           <SelectionBar count={picks.length} busy={decide.isPending}
             onClear={() => setPicked(new Set())}
             onApprove={() => { const ids = picks; setPicked(new Set()); act(b, { action: 'approve', scope: 'rows', rows: ids.map((row_id) => ({ row_id, decision: 'approved' as const })) }, t('approvals.done')); }}
             onReturn={() => setReturning('selected')} />
           <div className={`card overflow-x-auto ${virtual ? 'max-h-[70vh] overflow-y-auto' : ''}`} data-testid="batch-scroller" data-loaded={all.length} data-total={totalRows} onScroll={virtual ? v.onScroll : undefined}>
             <table className="w-full min-w-[820px] text-sm" data-testid="batch-table">
+              <caption className="sr-only">{t('batch.title')}</caption>
               <thead className="bg-card2 text-mute"><tr>{decidingOpen && <th className="w-8 p-2"><input type="checkbox" data-testid="batch-select-all" aria-label={t('batchReview.select_all')} checked={allPicked} disabled={!pickable.length} onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((r) => r.id)))} /></th>}{['row', 'key', 'result', 'changes', 'reason', 'decision', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`batch.col_${c}`) : ''}</th>)}</tr></thead>
               <tbody>
-                {virtual && v.start > 0 && <tr aria-hidden style={{ height: v.start * ROW_H }} />}
+                {virtual && v.start > 0 && <tr role="presentation" style={{ height: v.start * ROW_H }} />}
                 {visible.map((r) => {
                   const canDecide = sent && (b.status === 'in_approval' || b.status === 'partially_approved') && (r.action === 'create' || r.action === 'update');
                   return (
@@ -270,7 +304,7 @@ export function RegisterBatch() {
                     </tr>
                   );
                 })}
-                {virtual && v.end < shown.length && <tr aria-hidden style={{ height: (shown.length - v.end) * ROW_H }} />}
+                {virtual && v.end < shown.length && <tr role="presentation" style={{ height: (shown.length - v.end) * ROW_H }} />}
               </tbody>
             </table>
             {!rows.isSuccess && !rows.isError && <BatchSkeleton />}

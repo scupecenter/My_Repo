@@ -1,14 +1,32 @@
+import { intersectRegions } from './region-scope';
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { Query } from "../common/query";
+import { problems } from "../common/problem";
+import { isCalendarDate, Query } from "../common/query";
 import { DbService } from "../db/db.service";
 import { ContractorPerformanceService } from "../contractors/contractor-performance.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { dashboardParams } from "./dashboard.service";
+import { monthlyOnAirTarget } from "./dashboard-targets";
 import {
   AgeBuckets,
+  ActionDueRow,
+  AdvanceRow,
+  financeSummary,
+  type InvoiceRow,
+  actionsSummary,
+  ApprovalWaitRow,
+  OpenInvoiceRow,
+  invoicesSummary,
+  StaleRow,
+  staleSummary,
+  WarehousePendingRow,
+  warehousePending,
+  ChangeWaitRow,
+  changesSummary,
+  approvalsByRole,
   bucketAges,
   firstPassPct,
   meanDays,
@@ -16,6 +34,9 @@ import {
   ptwCheckGaps,
   receivePct,
   scorecardSummary,
+  compareContractors,
+  phaseScope,
+  PhaseScopeRow,
 } from "./dashboard-ops.rules";
 
 interface OrderAges {
@@ -59,8 +80,42 @@ interface ShortageRow {
  *     the five worst parties. No amounts. Needs contractors view, else available false.
  *   - quality (0.15.203, item 6): the open snags and NCRs of the in-scope sites, the average closure age of each and
  *     the first-time acceptance rate (Pass over Pass + Fail of the decided inspections; the data keeps no
- *     re-inspection marker). Needs quality view, else available false.
+ *     re-inspection marker). Needs quality view, else available false. The same card carries the KCP/Smart QC
+ *     control points (ISDP-05, migration 1510): live pass/fail/pending, critical failures, blocking open and the
+ *     Snag/NCR records created at a failure, through field_form_qc_dashboard().
+ *   - approvals (0.15.204, item 7): the tasks waiting for review or approval (the same population as the Approvals
+ *     inbox), their ages in calendar days since the level opened (falling back to the last update, as the inbox
+ *     orders), split review against approve and grouped by the ball-in-court role. Needs the approvals and the sites
+ *     view, else available false.
+ *   - changes_meetings (0.15.205, item 8): the change requests still pending (aged since the request date, per kind)
+ *     and the approved ones not applied, and the meeting actions not closed with the overdue ones aged by days late.
+ *     Each part needs its own module view (change_control, meetings), else that part answers available false.
+ *   - finance (0.15.206, item 9): the restricted financial summary (advances, disbursed against assignment completion).
+ *     Shown only to a holder of a role the setting dashboard.finance_readers lists (default Project Manager and Finance
+ *     Officer, switched off until an admin turns it on) who also has the financial_advances view; otherwise
+ *     available false with no figure. Never part of an export or a share link: it is read only here, per caller.
  */
+/** DB-P10b: the reference date of the ops sections that can be rebuilt for an earlier day (absent, today or a future day: today, nothing
+ *  changes). A supplied value that is not a real calendar date (malformed, or impossible such as 2020-02-30) is 422 validation_failed,
+ *  as the contract states: it never silently falls back to today and never reaches the database as a date cast. */
+interface AsOf {
+  ref: string | null;
+  /** the date the ages are counted against */
+  day: Prisma.Sql;
+  /** the first instant after the reference day (a version approved before it is in force on the day) */
+  cut: Prisma.Sql;
+}
+export function asOfSql(ref: string | undefined | null): AsOf {
+  if (ref !== undefined && ref !== null && !isCalendarDate(ref)) {
+    throw problems.validation([{ path: '/ref_date', code: 'invalid', message: 'ref_date is a date, YYYY-MM-DD.' }]);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  if (!ref || ref >= today) {
+    return { ref: null, day: Prisma.sql`CURRENT_DATE`, cut: Prisma.empty };
+  }
+  return { ref, day: Prisma.sql`${ref}::date`, cut: Prisma.sql`(${ref}::date + 1)` };
+}
+
 @Injectable()
 export class DashboardOpsService {
   constructor(
@@ -81,12 +136,35 @@ export class DashboardOpsService {
     const hlcRegions = await this.access.regions("hlc", "view");
     const contractorRegions = await this.access.regions("contractors", "view");
     const qualityRegions = await this.access.regions("quality", "view");
-    const procScope = intersect(dash, procRegions);
-    const whScope = intersect(dash, whRegions);
-    const permitScope = intersect(dash, permitRegions);
-    const gecolScope = intersect(dash, gecolRegions);
-    const hlcScope = intersect(dash, hlcRegions);
-    const qualityScope = intersect(dash, qualityRegions);
+    const approvalsRegions = await this.access.regions("approvals", "view");
+    const sitesRegions = await this.access.regions("sites", "view");
+    const dashOk = dash === null || dash.length > 0;
+    const invoiceRegions = await this.access.regions("invoices", "view");
+    const riskRegions = await this.access.regions("risks", "view");
+    const issueRegions = await this.access.regions("issues", "view");
+    const invoicesOk = invoiceRegions === null || invoiceRegions.length > 0;
+    const risksOk = riskRegions === null || riskRegions.length > 0;
+    const issuesOk = issueRegions === null || issueRegions.length > 0;
+    const changeRegions = await this.access.regions("change_control", "view");
+    const meetingRegions = await this.access.regions("meetings", "view");
+    const finRegions = await this.access.regions("financial_advances", "view");
+    const finReader = await this.financeReader();
+    const financeOk = finReader && (finRegions === null || finRegions.length > 0);
+    const finScope = intersectRegions(dash, finRegions);
+    const changeScope = intersectRegions(dash, changeRegions);
+    const meetingScope = intersectRegions(dash, meetingRegions);
+    const changesOk = changeRegions === null || changeRegions.length > 0;
+    const meetingsOk = meetingRegions === null || meetingRegions.length > 0;
+    const procScope = intersectRegions(dash, procRegions);
+    const whScope = intersectRegions(dash, whRegions);
+    const permitScope = intersectRegions(dash, permitRegions);
+    const gecolScope = intersectRegions(dash, gecolRegions);
+    const hlcScope = intersectRegions(dash, hlcRegions);
+    const qualityScope = intersectRegions(dash, qualityRegions);
+    const approvalsScope = intersectRegions(
+      dash,
+      intersectRegions(approvalsRegions, sitesRegions),
+    );
     const procOk = procRegions === null || procRegions.length > 0;
     const whOk = whRegions === null || whRegions.length > 0;
     const permitsOk = permitRegions === null || permitRegions.length > 0;
@@ -96,30 +174,58 @@ export class DashboardOpsService {
       contractorRegions === null || contractorRegions.length > 0;
     const qualityOk =
       qualityRegions === null || qualityRegions.length > 0;
+    const approvalsOk =
+      (approvalsRegions === null || approvalsRegions.length > 0) &&
+      (sitesRegions === null || sitesRegions.length > 0);
 
-    const orders = procOk ? await this.ordersSection(procScope, p.region_id ?? null) : null;
+    // 0.15.368: the phase quick filter narrows the site-based sections like the region filter (materials narrow through the filter tree, `adv`)
+    const phaseFilter = p.project_phase ?? null;
+    const orders = procOk ? await this.ordersSection(procScope, p.region_id ?? null, phaseFilter) : null;
     const adv = whOk ? await this.filters.fromQuery("dashboard", q) : null;
     const materials = whOk
       ? await this.materialsSection(whScope, p.region_id ?? null, adv)
       : null;
     const permits = permitsOk
-      ? await this.permitsSection(permitScope, p.region_id ?? null)
+      ? await this.permitsSection(permitScope, p.region_id ?? null, phaseFilter)
       : null;
     const gecol = gecolOk
-      ? await this.gecolSection(gecolScope, p.region_id ?? null)
+      ? await this.gecolSection(gecolScope, p.region_id ?? null, phaseFilter)
       : null;
     const hlc = hlcOk
-      ? await this.hlcSection(hlcScope, p.region_id ?? null)
+      ? await this.hlcSection(hlcScope, p.region_id ?? null, phaseFilter)
       : null;
-    const score = contractorsOk
-      ? scorecardSummary((await this.perf.reportData()).items)
-      : null;
+    const perfItems = contractorsOk ? (await this.perf.reportData(phaseFilter)).items : null;
+    const score = perfItems ? scorecardSummary(perfItems) : null;
     const quality = qualityOk
-      ? await this.qualitySection(qualityScope, p.region_id ?? null)
+      ? await this.qualitySection(qualityScope, p.region_id ?? null, phaseFilter)
+      : null;
+    const approvals = approvalsOk
+      ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
+      : null;
+    const asOf = asOfSql(p.ref_date);
+    const invoices = invoicesOk ? await this.invoicesSection(intersectRegions(dash, invoiceRegions), p.region_id ?? null, asOf) : null;
+    const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null, asOf) : null;
+    const stale = risksOk || issuesOk
+      ? await this.staleSection(risksOk ? intersectRegions(dash, riskRegions) : [], issuesOk ? intersectRegions(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk, asOf)
+      : null;
+    const changes = changesOk
+      ? await this.changesSection(changeScope, p.region_id ?? null, phaseFilter, asOf)
+      : null;
+    const finance = financeOk
+      ? await this.financeSection(finScope, p.region_id ?? null, asOf)
+      : null;
+    const actions = meetingsOk
+      ? await this.actionsSection(meetingScope, p.region_id ?? null, phaseFilter)
+      : null;
+
+    const phase = dashOk
+      ? await this.phaseSection(dash, p.region_id ?? null, await this.filters.fromQuery("dashboard", q))
       : null;
 
     return {
       as_of: new Date().toISOString(),
+      // DB-P10b: the date the invoices, pending warehouse, stale, changes and finance sections were rebuilt for (null: today)
+      ref_date: asOf.ref,
       scope_regions: dash,
       procurement: {
         available: procOk,
@@ -174,6 +280,73 @@ export class DashboardOpsService {
         snags: quality?.snags ?? null,
         ncrs: quality?.ncrs ?? null,
         first_pass_pct: quality?.first_pass_pct ?? null,
+        qc_points: quality?.qc_points ?? null,
+      },
+      approvals: {
+        available: approvalsOk,
+        total: approvals?.total ?? null,
+        review: approvals?.review ?? null,
+        approve: approvals?.approve ?? null,
+        waiting: approvals?.waiting ?? null,
+        by_role: approvals?.by_role ?? null,
+        unassigned: approvals?.unassigned ?? null,
+      },
+      invoices_due: {
+        available: invoicesOk,
+        open: invoices?.open ?? null,
+        overdue: invoices?.overdue ?? null,
+        due_soon: invoices?.due_soon ?? null,
+        no_due_date: invoices?.no_due_date ?? null,
+        overdue_aging: invoices?.overdue_aging ?? null,
+        age_aging: invoices?.age_aging ?? null,
+      },
+      warehouse_pending: {
+        available: whOk,
+        pending: warehouseWait?.pending ?? null,
+        by_state: warehouseWait?.by_state ?? null,
+        aging: warehouseWait?.aging ?? null,
+      },
+      stale_open: {
+        available: risksOk || issuesOk,
+        stale_days: stale?.stale_days ?? null,
+        risks: risksOk && stale ? stale.risks : null,
+        issues: issuesOk && stale ? stale.issues : null,
+        idle_aging: stale?.idle_aging ?? null,
+      },
+      // 0.15.207 (item 10): the contractors side by side (the regions are compared by the page from the dashboard regions)
+      compare: {
+        available: contractorsOk,
+        contractors: perfItems ? compareContractors(perfItems) : null,
+      },
+      finance: {
+        available: financeOk,
+        advances: finance?.advances ?? null,
+        amounts: finance?.amounts ?? null,
+        open_aging: finance?.open_aging ?? null,
+        achievement: finance?.achievement ?? null,
+      },
+      changes_meetings: {
+        available: changesOk || meetingsOk,
+        changes: {
+          available: changesOk,
+          pending: changes?.pending ?? null,
+          approved_not_applied: changes?.approved_not_applied ?? null,
+          by_kind: changes?.by_kind ?? null,
+          pending_aging: changes?.pending_aging ?? null,
+        },
+        actions: {
+          available: meetingsOk,
+          open: actions?.open ?? null,
+          overdue: actions?.overdue ?? null,
+          no_due_date: actions?.no_due_date ?? null,
+          overdue_aging: actions?.overdue_aging ?? null,
+        },
+      },
+      phase_scope: {
+        available: dashOk,
+        phases: phase?.phases ?? null,
+        total: phase?.total ?? null,
+        monthly_on_air_auto: phase?.monthly_on_air_auto ?? null,
       },
       contractor_scorecard: {
         available: contractorsOk,
@@ -198,6 +371,7 @@ export class DashboardOpsService {
   private async gecolSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     in_scope: number;
     powered: number;
@@ -207,7 +381,8 @@ export class DashboardOpsService {
   }> {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const counts = await this.db.tx.$queryRaw<
       { in_scope: number; powered: number; no_record: number; civil_ready_no_power: number }[]
     >(Prisma.sql`
@@ -216,7 +391,7 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE g.id IS NULL)::int AS no_record,
              count(*) FILTER (WHERE g.power_on_date IS NULL AND pac.approved_date IS NOT NULL)::int AS civil_ready_no_power
       FROM sites s
-      LEFT JOIN gecol_records g ON g.site_id = s.id AND g.region_id = s.region_id
+      LEFT JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'pr_no' AS pr_no, r.data ->> 'contractor' AS contractor, NULLIF(r.data ->> 'request_date', '')::date AS request_date, NULLIF(r.data ->> 'survey_date', '')::date AS survey_date, NULLIF(r.data ->> 'layout_received', '')::date AS layout_received, NULLIF(r.data ->> 'layout_approved', '')::date AS layout_approved, NULLIF(r.data ->> 'notice_date', '')::date AS notice_date, NULLIF(r.data ->> 'mos_date', '')::date AS mos_date, NULLIF(r.data ->> 'installation_finish', '')::date AS installation_finish, NULLIF(r.data ->> 'aat_acceptance_date', '')::date AS aat_acceptance_date, NULLIF(r.data ->> 'docs_approval_date', '')::date AS docs_approval_date, r.data ->> 'meter_no' AS meter_no, NULLIF(r.data ->> 'power_on_date', '')::date AS power_on_date, NULLIF(r.data ->> 'billing_conversion_date', '')::date AS billing_conversion_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'gecol' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) g ON g.site_id = s.id AND g.region_id = s.region_id
       LEFT JOIN LATERAL (
         SELECT ti.approved_date FROM task_instances ti
         JOIN task_definitions td ON td.id = ti.task_def_id
@@ -226,7 +401,7 @@ export class DashboardOpsService {
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_gecol_power = 'yes' ${where}`);
     const ages = await this.db.tx.$queryRaw<{ days: number | null }[]>(Prisma.sql`
       SELECT (CURRENT_DATE - g.request_date)::int AS days
-      FROM sites s JOIN gecol_records g ON g.site_id = s.id AND g.region_id = s.region_id
+      FROM sites s JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'pr_no' AS pr_no, r.data ->> 'contractor' AS contractor, NULLIF(r.data ->> 'request_date', '')::date AS request_date, NULLIF(r.data ->> 'survey_date', '')::date AS survey_date, NULLIF(r.data ->> 'layout_received', '')::date AS layout_received, NULLIF(r.data ->> 'layout_approved', '')::date AS layout_approved, NULLIF(r.data ->> 'notice_date', '')::date AS notice_date, NULLIF(r.data ->> 'mos_date', '')::date AS mos_date, NULLIF(r.data ->> 'installation_finish', '')::date AS installation_finish, NULLIF(r.data ->> 'aat_acceptance_date', '')::date AS aat_acceptance_date, NULLIF(r.data ->> 'docs_approval_date', '')::date AS docs_approval_date, r.data ->> 'meter_no' AS meter_no, NULLIF(r.data ->> 'power_on_date', '')::date AS power_on_date, NULLIF(r.data ->> 'billing_conversion_date', '')::date AS billing_conversion_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'gecol' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) g ON g.site_id = s.id AND g.region_id = s.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_gecol_power = 'yes'
         AND g.power_on_date IS NULL ${where}`);
     const c = counts[0] ?? { in_scope: 0, powered: 0, no_record: 0, civil_ready_no_power: 0 };
@@ -248,6 +423,7 @@ export class DashboardOpsService {
   private async hlcSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     in_scope: number;
     in_service: number;
@@ -257,7 +433,8 @@ export class DashboardOpsService {
   }> {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const counts = await this.db.tx.$queryRaw<
       { in_scope: number; in_service: number; no_record: number; installed_not_in_service: number }[]
     >(Prisma.sql`
@@ -266,13 +443,13 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE h.id IS NULL)::int AS no_record,
              count(*) FILTER (WHERE h.in_service_date IS NULL AND h.installation_date IS NOT NULL)::int AS installed_not_in_service
       FROM sites s
-      LEFT JOIN hlc_records h ON h.site_id = s.id AND h.region_id = s.region_id
+      LEFT JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'request_no' AS request_no, NULLIF(r.data ->> 'request_date', '')::date AS request_date, r.data ->> 'fiber_uplink' AS fiber_uplink, r.data ->> 'fiber_status' AS fiber_status, r.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(r.data ->> 'installation_date', '')::date AS installation_date, NULLIF(r.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(r.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(r.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(r.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'hlc' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) h ON h.site_id = s.id AND h.region_id = s.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_hlc_fiber = 'yes' ${where}`);
     const ages = await this.db.tx.$queryRaw<{ days: number | null }[]>(Prisma.sql`
       SELECT (CURRENT_DATE - coalesce(h.request_date, pr.pr_date))::int AS days
       FROM sites s
-      JOIN hlc_records h ON h.site_id = s.id AND h.region_id = s.region_id
-      LEFT JOIN procurement_records pr ON pr.id = h.procurement_record_id
+      JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'request_no' AS request_no, NULLIF(r.data ->> 'request_date', '')::date AS request_date, r.data ->> 'fiber_uplink' AS fiber_uplink, r.data ->> 'fiber_status' AS fiber_status, r.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(r.data ->> 'installation_date', '')::date AS installation_date, NULLIF(r.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(r.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(r.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(r.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'hlc' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) h ON h.site_id = s.id AND h.region_id = s.region_id
+      LEFT JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) pr ON pr.id = h.procurement_record_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_hlc_fiber = 'yes'
         AND h.in_service_date IS NULL ${where}`);
     const c = counts[0] ?? { in_scope: 0, in_service: 0, no_record: 0, installed_not_in_service: 0 };
@@ -295,6 +472,7 @@ export class DashboardOpsService {
   private async permitsSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     total: number;
     by_status: { status: string; count: number }[];
@@ -307,7 +485,8 @@ export class DashboardOpsService {
   }> {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND p.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND p.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND p.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const agg = await this.db.tx.$queryRaw<
       {
         total: number;
@@ -324,18 +503,20 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE p.status = 'Approved' AND p.has_expiry
                               AND p.valid_to < CURRENT_DATE)::int AS expired,
              count(*) FILTER (WHERE p.stop_work AND p.stop_lifted_date IS NULL)::int AS stop_work_active
-      FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}`);
     const statuses = await this.db.tx.$queryRaw<
       { status: string; count: number }[]
     >(Prisma.sql`
-      SELECT coalesce(nullif(btrim(p.status), ''), '(none)') AS status, count(*)::int AS count
-      FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
-      WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}
-      GROUP BY 1 ORDER BY count DESC, status COLLATE "C"`);
+      SELECT t.status, t.count FROM (
+        SELECT coalesce(nullif(btrim(p.status), ''), '(none)') AS status, count(*)::int AS count
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+        WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}
+        GROUP BY 1) t
+      ORDER BY t.count DESC, t.status COLLATE "C"`);
     const ptwRows = await this.db.tx.$queryRaw<PtwChecksRow[]>(Prisma.sql`
       SELECT p.hse_checks
-      FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled'
         AND p.permit_type ILIKE 'PTW%' AND p.status IN ('Applied', 'Approved') ${where}`);
     const gapCounts = new Map<string, number>();
@@ -353,9 +534,10 @@ export class DashboardOpsService {
       SELECT count(*)::int AS n
       FROM sites s
       WHERE s.is_active AND s.overall_status <> 'cancelled'
-        AND NOT EXISTS (SELECT 1 FROM permit_records p WHERE p.site_id = s.id AND p.region_id = s.region_id)
+        AND NOT EXISTS (SELECT 1 FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p WHERE p.site_id = s.id AND p.region_id = s.region_id)
         ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
-        ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}`);
+        ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
+        ${phaseSql(phase)}`);
     const a = agg[0] ?? {
       total: 0,
       waiting: 0,
@@ -394,14 +576,21 @@ export class DashboardOpsService {
   private async qualitySection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     snags: { open: number; closed: number; avg_close_days: number | null; returned_open: number };
     ncrs: { open: number; closed: number; avg_close_days: number | null };
     first_pass_pct: number | null;
+    qc_points: {
+      total: number; kcp: number; smart_qc: number; pass: number; fail: number; pending: number;
+      approved: number; rejected: number; rework: number; skipped: number; critical_failed: number; blocking_open: number;
+      snags_created: number; ncrs_created: number; pass_rate: number | null;
+    };
   }> {
     const where = (alias: string) => Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const snagCounts = await this.db.tx.$queryRaw<
       { open: number; closed: number; returned_open: number }[]
     >(Prisma.sql`
@@ -423,15 +612,20 @@ export class DashboardOpsService {
       SELECT count(*) FILTER (WHERE q.closed_date IS NULL)::int AS open,
              count(*) FILTER (WHERE q.closed_date IS NOT NULL)::int AS closed,
              avg((q.closed_date - q.raised_date)::int) FILTER (WHERE q.closed_date IS NOT NULL AND q.raised_date IS NOT NULL) AS avg_close_days
-      FROM quality_inspections q
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) q
       JOIN sites s ON s.id = q.site_id AND s.region_id = q.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND lower(btrim(q.record_type)) = 'ncr' ${where('q')}`);
     const decided = await this.db.tx.$queryRaw<{ pass: number; fail: number }[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE lower(btrim(q.result)) = 'pass')::int AS pass,
              count(*) FILTER (WHERE lower(btrim(q.result)) = 'fail')::int AS fail
-      FROM quality_inspections q
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) q
       JOIN sites s ON s.id = q.site_id AND s.region_id = q.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND lower(btrim(q.result)) IN ('pass', 'fail') ${where('q')}`);
+    const qcRows = await this.db.tx.$queryRaw<{ r: {
+      total: number; kcp: number; smart_qc: number; pass: number; fail: number; pending: number;
+      approved: number; rejected: number; rework: number; skipped: number; critical_failed: number; blocking_open: number;
+      snags_created: number; ncrs_created: number; pass_rate: number | null;
+    } }[]>(Prisma.sql`SELECT field_form_qc_dashboard(${scope}::int[], ${region}::int, ${phase}::text[]) AS r`);
     const sc = snagCounts[0] ?? { open: 0, closed: 0, returned_open: 0 };
     const nc = ncrCounts[0] ?? { open: 0, closed: 0, avg_close_days: null };
     const dc = decided[0] ?? { pass: 0, fail: 0 };
@@ -450,22 +644,214 @@ export class DashboardOpsService {
         avg_close_days: nc.avg_close_days === null ? null : Math.round(Number(nc.avg_close_days) * 10) / 10,
       },
       first_pass_pct: firstPassPct(dc.pass, dc.fail),
+      qc_points: qcRows[0]?.r ?? {
+        total: 0, kcp: 0, smart_qc: 0, pass: 0, fail: 0, pending: 0, approved: 0, rejected: 0, rework: 0, skipped: 0,
+        critical_failed: 0, blocking_open: 0, snags_created: 0, ncrs_created: 0, pass_rate: null,
+      },
     };
+  }
+
+  /**
+   * The pending approvals bottleneck (0.15.204, item 7): the tasks of the active, not cancelled sites in scope whose
+   * state is in_review or in_approval (the population of the Approvals inbox), aged in calendar days from
+   * level_opened_at (falling back to updated_at, the same fallback the inbox orders by), and grouped by the
+   * ball-in-court role (approvalsByRole). A level a group holds, or nobody holds yet, has no role and counts as
+   * unassigned.
+   */
+  private async approvalsSection(
+    scope: number[] | null,
+    region: number | null,
+    phase: string[] | null = null,
+  ) {
+    const rows = await this.db.tx.$queryRaw<ApprovalWaitRow[]>(Prisma.sql`
+      SELECT t.ball_in_court_role_id::text AS role_id, r.name_en, r.name_ar,
+             (CURRENT_DATE - coalesce(t.level_opened_at::date, t.updated_at::date))::int AS days,
+             t.state::text AS state
+      FROM task_instances t
+      JOIN sites s ON s.id = t.site_id AND s.region_id = t.region_id
+      LEFT JOIN roles r ON r.id = t.ball_in_court_role_id
+      WHERE t.state::text IN ('in_review', 'in_approval') AND s.is_active AND s.overall_status <> 'cancelled'
+      ${scope === null ? Prisma.empty : Prisma.sql`AND t.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND t.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`);
+    return approvalsByRole(rows);
+  }
+
+  /** L4 (0.15.563): the open invoices (approved, current, not Paid or Cancelled) of the regions in scope; due dates and invoice dates are read only when they are real dates. */
+  private async invoicesSection(scope: number[] | null, region: number | null, asOf: AsOf) {
+    // DB-P10b: for an earlier day each invoice takes its latest approved version approved on or before that day
+    const src = asOf.ref
+      ? Prisma.sql`(SELECT DISTINCT ON (v.entity_id) v.* FROM register_records v
+                    WHERE v.register_key = 'invoices' AND v.state = 'approved' AND v.approved_at < ${asOf.cut}
+                    ORDER BY v.entity_id, v.version_no DESC) r WHERE true`
+      : Prisma.sql`register_records r WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved'`;
+    const rows = await this.db.tx.$queryRaw<OpenInvoiceRow[]>(Prisma.sql`
+      SELECT CASE WHEN r.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ((r.data ->> 'due_date')::date - ${asOf.day})::int END AS days_to_due,
+             CASE WHEN r.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (${asOf.day} - (r.data ->> 'invoice_date')::date)::int END AS age_days
+      FROM ${src}
+      AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Paid', 'Cancelled')
+      ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+    return invoicesSummary(rows);
+  }
+
+  /** L4: the warehouse movements still in entry, review or approval, aged from the level opening (the last update when it has none). */
+  private async warehousePendingSection(scope: number[] | null, region: number | null, asOf: AsOf) {
+    if (asOf.ref) {
+      // DB-P10b: a version that existed on the day and was not yet approved or voided by the end of it. The state it was in
+      // that day is not kept (steps are not dated per state), so only the total and the ages are rebuilt, never the split.
+      const earlier = await this.db.tx.$queryRaw<WarehousePendingRow[]>(Prisma.sql`
+        SELECT 'in_review'::text AS state, (${asOf.day} - coalesce(r.submitted_at, r.created_at)::date)::int AS days
+        FROM register_records r
+        WHERE r.register_key = 'warehouse' AND r.created_at < ${asOf.cut}
+          AND (r.approved_at IS NULL OR r.approved_at >= ${asOf.cut})
+          AND (r.voided_at IS NULL OR r.voided_at >= ${asOf.cut})
+          AND r.state IN ('entry', 'in_review', 'in_approval', 'approved')
+        ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
+        ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+      return { ...warehousePending(earlier), by_state: [] as { state: string; count: number }[] };
+    }
+    const rows = await this.db.tx.$queryRaw<WarehousePendingRow[]>(Prisma.sql`
+      SELECT r.state::text AS state, (CURRENT_DATE - coalesce(r.level_opened_at, r.updated_at)::date)::int AS days
+      FROM register_records r
+      WHERE r.register_key = 'warehouse' AND r.state IN ('entry', 'in_review', 'in_approval')
+      ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+    return warehousePending(rows);
+  }
+
+  /** L4: the open risks (Open, Monitoring) and issues (Open, In Progress) that have not changed for STALE_DAYS days. Each register answers only with its own view right. */
+  private async staleSection(riskScope: number[] | null, issueScope: number[] | null, region: number | null, risksOk: boolean, issuesOk: boolean, asOf: AsOf) {
+    // DB-P10b: for an earlier day the latest approved version on that day, idle since the day it was approved
+    const src = asOf.ref
+      ? Prisma.sql`(SELECT DISTINCT ON (v.entity_id) v.* FROM register_records v
+                    WHERE v.register_key IN ('risks', 'issues') AND v.state = 'approved' AND v.approved_at < ${asOf.cut}
+                    ORDER BY v.entity_id, v.version_no DESC) r WHERE true`
+      : Prisma.sql`register_records r WHERE r.is_current AND r.state = 'approved'`;
+    const idle = asOf.ref ? Prisma.sql`coalesce(r.approved_at, r.updated_at)::date` : Prisma.sql`r.updated_at::date`;
+    const rows = await this.db.tx.$queryRaw<StaleRow[]>(Prisma.sql`
+      SELECT r.register_key, (${asOf.day} - ${idle})::int AS days_idle
+      FROM ${src} AND (
+        (${risksOk} AND r.register_key = 'risks' AND coalesce(r.data ->> 'status', '') IN ('Open', 'Monitoring')
+          ${riskScope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${riskScope}::int[])`})
+        OR (${issuesOk} AND r.register_key = 'issues' AND coalesce(r.data ->> 'issue_status', '') IN ('Open', 'In Progress')
+          ${issueScope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${issueScope}::int[])`}))
+      ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+    return staleSummary(rows);
+  }
+
+  /** Does the caller see the restricted financial summary (the setting dashboard.finance_readers, role based). */
+  private async financeReader(): Promise<boolean> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT dashboard_finance_reader() AS ok`;
+    return r[0]?.ok === true;
+  }
+
+  /**
+   * The advances (0.15.206, item 9): the latest approved version of each advance record in the regions in scope, with
+   * the completion of the assignment (procurement record) it belongs to. Amounts of a record whose amounts are hidden
+   * are left out (financeSummary).
+   */
+  private async financeSection(scope: number[] | null, region: number | null, asOf: AsOf) {
+    const upTo = asOf.ref ? Prisma.sql`AND r.approved_at < ${asOf.cut}` : Prisma.empty;
+    const rows = await this.db.tx.$queryRaw<AdvanceRow[]>(Prisma.sql`
+      WITH num AS (SELECT '^-?[0-9]+([.][0-9]+)?$'::text AS re),
+      adv AS (
+        SELECT a.* FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
+                         WHERE r.register_key = 'financial_advances' AND r.state = 'approved' ${upTo}
+                         ORDER BY r.entity_id, r.version_no DESC) a
+        WHERE a.record_type = 'advance'
+        ${scope === null ? Prisma.empty : Prisma.sql`AND a.region_id = ANY(${scope}::int[])`}
+        ${region ? Prisma.sql`AND a.region_id = ${region}` : Prisma.empty}),
+      proc AS (
+        SELECT l.entity_id::text AS id, nullif(l.data ->> 'actual_end', '') IS NOT NULL AS done
+        FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
+              WHERE r.register_key = 'procurement' AND r.state = 'approved' ${upTo}
+              ORDER BY r.entity_id, r.version_no DESC) l)
+      SELECT adv.data ->> 'advance_state' AS state,
+             CASE WHEN adv.data ->> 'approved_amount' ~ num.re THEN (adv.data ->> 'approved_amount')::numeric END::float8 AS approved,
+             CASE WHEN adv.data ->> 'disbursed_amount' ~ num.re THEN (adv.data ->> 'disbursed_amount')::numeric END::float8 AS disbursed,
+             CASE WHEN adv.data ->> 'returned_amount' ~ num.re THEN (adv.data ->> 'returned_amount')::numeric END::float8 AS returned,
+             CASE WHEN adv.data ->> 'disbursed_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (${asOf.day} - (adv.data ->> 'disbursed_date')::date)::int END AS days_since_disbursed,
+             proc.id AS assignment_id, coalesce(proc.done, false) AS assignment_done,
+             coalesce(adv.data ->> 'amounts_hidden', 'false') = 'true' AS amounts_hidden
+      FROM adv CROSS JOIN num LEFT JOIN proc ON proc.id = adv.data ->> 'procurement_record_id'`);
+    // 0.15.540: the invoices register (latest approved version of each invoice), in the same regions
+    const inv = await this.db.tx.$queryRaw<InvoiceRow[]>(Prisma.sql`
+      SELECT i.data ->> 'invoice_state' AS state,
+             CASE WHEN i.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (${asOf.day} - (i.data ->> 'invoice_date')::date)::int END AS days_since_invoice,
+             CASE WHEN i.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (${asOf.day} - (i.data ->> 'due_date')::date)::int END AS days_past_due
+      FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
+            WHERE r.register_key = 'invoices' AND r.state = 'approved' ${upTo}
+            ORDER BY r.entity_id, r.version_no DESC) i
+      WHERE true
+      ${scope === null ? Prisma.empty : Prisma.sql`AND i.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND i.region_id = ${region}` : Prisma.empty}`);
+    return financeSummary(rows, inv);
+  }
+
+  /**
+   * The change requests (0.15.205, item 8): rows of change_requests in the regions in scope (a global row, with no
+   * region, is outside a regional scope like every other card), aged from request_date.
+   */
+  private async changesSection(scope: number[] | null, region: number | null, phase: string[] | null = null, asOf: AsOf = asOfSql(null)) {
+    // DB-P10b: for an earlier day a request made on or before it, approved only if its approval date is on or before it. A request
+    // rejected or applied later still counts as it stood that day only when it is still requested or approved now (no history kept).
+    const rows = await this.db.tx.$queryRaw<ChangeWaitRow[]>(
+      asOf.ref
+        ? Prisma.sql`
+      SELECT c.kind::text AS kind,
+             CASE WHEN c.status::text = 'approved' AND c.approval_date IS NOT NULL AND c.approval_date <= ${asOf.day} THEN 'approved' ELSE 'requested' END AS status,
+             (${asOf.day} - c.request_date)::int AS days
+      FROM change_requests c
+      WHERE c.status::text IN ('requested', 'approved') AND c.request_date IS NOT NULL AND c.request_date <= ${asOf.day}
+      ${scope === null ? Prisma.empty : Prisma.sql`AND c.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND c.region_id = ${region}` : Prisma.empty}
+      ${phaseSiteSql(phase, 'c.site_id')}`
+        : Prisma.sql`
+      SELECT c.kind::text AS kind, c.status::text AS status, (CURRENT_DATE - c.request_date)::int AS days
+      FROM change_requests c
+      WHERE c.status::text IN ('requested', 'approved')
+      ${scope === null ? Prisma.empty : Prisma.sql`AND c.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND c.region_id = ${region}` : Prisma.empty}
+      ${phaseSiteSql(phase, 'c.site_id')}`);
+    return changesSummary(rows);
+  }
+
+  /** The meeting actions not closed (0.15.205, item 8), by the region of their meeting; days overdue against the due date. */
+  private async actionsSection(scope: number[] | null, region: number | null, phase: string[] | null = null) {
+    const rows = await this.db.tx.$queryRaw<ActionDueRow[]>(Prisma.sql`
+      SELECT a.status::text AS status, (CURRENT_DATE - a.due_date)::int AS days_overdue
+      FROM (
+        SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.data
+        FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC
+      ) m
+      CROSS JOIN LATERAL (
+        SELECT coalesce(nullif(btrim(x ->> 'status'), ''), 'open') AS status, NULLIF(x ->> 'due_date', '')::date AS due_date,
+               x ->> 'closed_date' AS closed_date, m.site_id
+        FROM jsonb_array_elements(coalesce(m.data -> 'action_items_list', '[]'::jsonb)) x
+      ) a
+      WHERE a.closed_date IS NULL AND lower(a.status) IN ('open', 'in_progress')
+      ${scope === null ? Prisma.empty : Prisma.sql`AND m.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND m.region_id = ${region}` : Prisma.empty}
+      ${phaseSiteSql(phase, 'a.site_id')}`);
+    return actionsSummary(rows);
   }
 
   private async ordersSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{ open_total: number; pr_wait: AgeBuckets; po_wait: AgeBuckets }> {
     const rows = await this.db.tx.$queryRaw<OrderAges[]>(Prisma.sql`
       WITH cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1)
       SELECT (CURRENT_DATE - pr.pr_date)::int AS pr_days,
              (CURRENT_DATE - pr.po_wo_date)::int AS po_days,
              (pr.po_wo_no IS NOT NULL AND btrim(pr.po_wo_no) <> '') AS has_po
-      FROM procurement_records pr
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) pr
       WHERE NOT EXISTS (SELECT 1 FROM cfg, unnest(cfg.cl) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))
         ${scope === null ? Prisma.empty : Prisma.sql`AND pr.region_id = ANY(${scope}::int[])`}
-        ${region ? Prisma.sql`AND pr.region_id = ${region}` : Prisma.empty}`);
+        ${region ? Prisma.sql`AND pr.region_id = ${region}` : Prisma.empty}
+        ${phaseSiteSql(phase, 'pr.site_id')}`);
     // a waiting PR has no PO/WO yet; a waiting PO is an open order with a PO/WO date
     const prWait = rows
       .filter((r) => !r.has_po && r.pr_days !== null)
@@ -481,6 +867,50 @@ export class DashboardOpsService {
   }
 
   /** The materials position: the receive rate over every required line and the shortage lines with their contractor. */
+  /**
+   * Phase scope (0.15.367): the registered, not cancelled sites per project phase (sites.project_phase) and how many are on air (the approved
+   * On-Air task, as the monthly counter reads it). Only the sites table and its tasks are read, no typed number. monthly_on_air_auto is the
+   * target the monthly On-Air counter is measured against when no manual override is on.
+   */
+  private async phaseSection(
+    scope: number[] | null,
+    region: number | null,
+    adv: Prisma.Sql | null,
+  ) {
+    const siteWhere = Prisma.sql`
+      ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
+      ${adv ? Prisma.sql`AND ${adv}` : Prisma.empty}`;
+    const rows = await this.db.tx.$queryRaw<
+      (Omit<PhaseScopeRow, "sites" | "completed" | "in_progress" | "not_started" | "on_hold" | "on_air"> & {
+        sites: bigint; completed: bigint; in_progress: bigint; not_started: bigint; on_hold: bigint; on_air: bigint;
+      })[]
+    >(Prisma.sql`
+      SELECT nullif(btrim(s.project_phase), '') AS phase,
+             count(*) AS sites,
+             count(*) FILTER (WHERE s.overall_status = 'completed') AS completed,
+             count(*) FILTER (WHERE s.overall_status = 'in_progress') AS in_progress,
+             count(*) FILTER (WHERE s.overall_status = 'not_started') AS not_started,
+             count(*) FILTER (WHERE s.overall_status = 'on_hold') AS on_hold,
+             count(*) FILTER (WHERE EXISTS (
+               SELECT 1 FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id
+               WHERE ti.site_id = s.id AND td.code = 'MS6' AND ti.state::text = 'approved')) AS on_air
+      FROM sites s LEFT JOIN clusters c ON c.id = s.cluster_id
+      WHERE s.is_active AND s.overall_status <> 'cancelled' ${siteWhere}
+      GROUP BY 1`);
+    const summary = phaseScope(
+      rows.map((r) => ({
+        phase: r.phase, sites: Number(r.sites), completed: Number(r.completed), in_progress: Number(r.in_progress),
+        not_started: Number(r.not_started), on_hold: Number(r.on_hold), on_air: Number(r.on_air),
+      })),
+    );
+    const monthly = await monthlyOnAirTarget(this.db, siteWhere);
+    return {
+      ...summary,
+      monthly_on_air_auto: monthly,
+    };
+  }
+
   private async materialsSection(
     scope: number[] | null,
     region: number | null,
@@ -522,7 +952,7 @@ export class DashboardOpsService {
       SELECT s.id::text AS site_id, s.site_code, i.item_code, i.name AS item_name, i.item_group,
              q.required::float8 AS required, q.dispatched::float8 AS dispatched,
              (q.required - q.dispatched)::float8 AS missing,
-             (SELECT p.party_id::text FROM procurement_records p
+             (SELECT p.party_id::text FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p
               WHERE p.site_id = s.id AND p.party_id IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM contractor_rules cr, unnest(cr.closed_order_statuses) x
                                 WHERE public.p4b_norm(x) = public.p4b_norm(p.order_status))
@@ -586,9 +1016,15 @@ export class DashboardOpsService {
   }
 }
 
-/** The intersection of two region scopes (null = every region), as in dashboard-extras.service.ts. */
-function intersect(a: number[] | null, b: number[] | null): number[] | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return a.filter((r) => b.includes(r)).sort((x, y) => x - y);
+/** 0.15.368: the phase quick filter narrows a query that joins `sites s` to the sites of the chosen phases (like the region filter). */
+function phaseSql(phase: string[] | null): Prisma.Sql {
+  return phase && phase.length ? Prisma.sql`AND s.project_phase = ANY(${phase}::text[])` : Prisma.empty;
 }
+
+/** 0.15.368: the same narrowing for a section that holds only a site id (no sites join): the record counts when its site is in a chosen phase. */
+function phaseSiteSql(phase: string[] | null, siteIdCol: string): Prisma.Sql {
+  return phase && phase.length
+    ? Prisma.sql`AND EXISTS (SELECT 1 FROM sites psx WHERE psx.id = ${Prisma.raw(siteIdCol)} AND psx.project_phase = ANY(${phase}::text[]))`
+    : Prisma.empty;
+}
+

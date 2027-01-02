@@ -1,0 +1,9 @@
+# Site map on real map tiles
+
+The site map can draw real map tiles under the site pins. It is OFF by default, and the outline map stays until you turn it on.
+
+1. The tiles come from your own server. The tile address is a path on this server, for example `/tiles/{z}/{x}/{y}.png`. Another website is not accepted, so no site or person is contacted by the map and nothing leaves your server.
+2. The tiles can be built for you with one installer command (`install-map-tiles.sh`): it downloads the free OpenStreetMap data of the country once, draws roads, road names and towns for zoom 5 to 11 (about 100 MB) and keeps them on this server. Or put your own tiles on the server. For your own country or region, make an extract from OpenStreetMap data (for example with a tile renderer or a ready tile pack) as PNG files in folders `{z}/{x}/{y}.png`, and copy them to a folder such as `/srv/tiles`. Install with `TILES_DIR=/srv/tiles` so the web server serves `/tiles/`. Without `TILES_DIR` the installer adds nothing.
+3. A System Admin opens Settings > Screens > Map, turns it on and sets the address, the smallest and largest zoom, the start position and zoom, and the credit line (the source of the map data, shown in the map corner). Every save needs a reason and is audited.
+4. On Sites > Map a switch changes between the tiles and the outline map. Drag to move, use the wheel or the + and - buttons to zoom, arrow keys when the map has focus. A pin opens the same site drawer as before.
+5. If the tiles cannot be loaded, the map shows a notice and the outline map is one click away. Respect the licence of the map data you use, and keep its credit line.

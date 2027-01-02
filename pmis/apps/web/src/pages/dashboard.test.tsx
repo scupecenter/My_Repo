@@ -6,12 +6,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { buildDashboard } from '@/mocks/dashboardData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { tripoliToday } from '@/lib/today';
 import { Dashboard } from './Dashboard';
 
 // ECharts draws in the browser (the Playwright case checks it); here the chart is a placeholder with its text alternative.
-vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
+const chartClicks: Array<(p: { data?: unknown }) => void> = [];
+vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid, onClick }: { label: string; testid?: string; onClick?: (p: { data?: unknown }) => void }) => { if (onClick && testid === 'dash-status-chart') chartClicks.push(onClick); return <div role="img" aria-label={label} data-testid={testid} />; } }));
 
 const Where = () => { const l = useLocation(); return <output data-testid="where">{l.pathname}{l.search}</output>; };
 const page = (route = '/dashboard', locale: 'en' | 'ar' = 'en') =>
@@ -126,7 +127,7 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
     expect(screen.queryByTestId('dash-filter-region')).toBeNull(); // the separate selects are gone
     await waitFor(() => expect(seen.some((s) => s.includes('region_id=5'))).toBe(true));
-    await u.selectOptions(await screen.findByTestId('dash-filter-stream'), 'TE');
+    await pickSelect(u, await screen.findByTestId('dash-filter-stream'), 'TE');
     await waitFor(() => expect(seen.some((s) => s.includes('stream=TE') && s.includes('region_id=5'))).toBe(true));
     await waitFor(() => expect(within(screen.getByTestId('dash-pipeline')).queryByTestId('pipe-node-MS1')).toBeNull());
     expect(screen.getByTestId('dash-central-hidden')).toHaveTextContent('14');
@@ -167,7 +168,7 @@ describe('Dashboard', () => {
     await signIn('pm');
     const u = userEvent.setup();
     const asked: string[] = [];
-    server.use(http.get(`${API_BASE}/dashboard/export`, ({ request }) => { asked.push(new URL(request.url).search); return new HttpResponse('section,item,metric,value\r\n', { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="GSDN_Dashboard_2026-10-25.csv"' } }); }));
+    server.use(http.get(`${API_BASE}/dashboard/export`, ({ request }) => { asked.push(new URL(request.url).search); return new HttpResponse('section,item,metric,value\r\n', { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="PMIS_Dashboard_2026-10-25.csv"' } }); }));
     page('/dashboard?region_id=1');
     await u.click(await screen.findByTestId('dash-export'));
     await waitFor(() => expect(asked).toEqual(['?region_id=1&format=xlsx']));
@@ -200,11 +201,61 @@ describe('Dashboard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('لوحة القيادة');
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.queryByTestId('dash-health-draft')).toBeNull();
-    expect(within(screen.getByTestId('dash-filter-view')).getByRole('option', { name: 'التشغيل والصيانة' })).toBeInTheDocument();
+    expect(await selectHasOption(userEvent.setup(), screen.getByTestId('dash-filter-view'), 'التشغيل والصيانة')).toBe(true);
     expect(screen.getByTestId('dash-snapshot-kind-2026-10-31')).toHaveTextContent('نهاية الشهر');
     expect(screen.getByTestId('dash-kpi-rfi')).toHaveTextContent('جاهزية الموقع للتركيب');
-    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('طرابلس');
+    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('منطقة 1');
     expect(screen.getByTestId('dash-stream-DISMANTLE')).toHaveTextContent('الفك');
     expect(screen.getByTestId('dash-basis')).toHaveTextContent('مباشر');
   });
+  it('opens the matching sites when a part of the status chart is clicked (N-088)', async () => {
+    await signIn('pm');
+    const calls: Array<(p: { data?: unknown }) => void> = [];
+    chartClicks.length = 0;
+    page();
+    await screen.findByTestId('dash-status-chart');
+    expect(chartClicks.length).toBeGreaterThan(0);
+    chartClicks[0]({ data: { status: 'in_progress' } });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('dashboard_status=in_progress'));
+    void calls;
+  });
+
+  it('compares with last week: reads the same view for the earlier date and shows the change (N-066)', async () => {
+    await signIn('pm');
+    const base = buildDashboard(new URLSearchParams());
+    const seen: string[] = [];
+    server.use(http.get(`${API_BASE}/dashboard`, ({ request }) => {
+      const ref = new URL(request.url).searchParams.get('ref_date');
+      if (ref) seen.push(ref);
+      const earlier = !!ref;
+      return HttpResponse.json({ ...base, headline: { ...base.headline, by_overall_status: { ...base.headline.by_overall_status, completed: base.headline.by_overall_status.completed + (earlier ? -2 : 0) } } });
+    }));
+    page();
+    await screen.findByTestId('dash-kpi-progress');
+    expect(screen.queryByTestId('dash-status-change-completed')).toBeNull();
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), 'week');
+    expect(await screen.findByTestId('dash-status-change-completed')).toHaveTextContent('+2 vs last week');
+    expect(seen.length).toBeGreaterThan(0);
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), '');
+    await waitFor(() => expect(screen.queryByTestId('dash-status-change-completed')).toBeNull());
+    await userEvent.click(screen.getByTestId('dash-bar-sticky'));
+    expect(screen.getByTestId('dash-filters')).toHaveAttribute('data-sticky', 'true');
+  }, 30_000);
+
+  it('shows "vs plan" only where a plan exists (N-004) and "No sites yet" when there are no sites (N-034)', async () => {
+    await signIn('pm');
+    const base = buildDashboard(new URLSearchParams());
+    server.use(http.get(`${API_BASE}/dashboard`, () => HttpResponse.json({
+      ...base,
+      headline: { ...base.headline, on_air: { ...base.headline.on_air!, plan: 0, vs_plan: -3 } },
+    })));
+    page();
+    const k = await screen.findByTestId('dash-kpi-onair');
+    expect(k).not.toHaveTextContent('vs plan');
+    expect(screen.queryByText('No sites yet.')).toBeNull();
+    server.use(http.get(`${API_BASE}/dashboard`, () => HttpResponse.json({ ...base, headline: { ...base.headline, sites_total: 0 } })));
+    page();
+    expect((await screen.findAllByText('No sites yet.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('No site matches these filters.')).toBeNull();
+  }, 30_000);
 });

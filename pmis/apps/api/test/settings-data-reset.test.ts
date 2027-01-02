@@ -59,12 +59,12 @@ const settle = async () => {
 };
 const backupRow = (ageHours = 0) => db.query(
   `INSERT INTO system_log (at, level, source, message, context) VALUES (now() - make_interval(hours => $1), 'info', 'backup', 'Database backup completed',
-     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"gsdn-pmis"}'::jsonb)`, [ageHours]);
+     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`, [ageHours]);
 const post = (who: Actor, path: string, body: unknown, ifMatch?: string) =>
   who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
 
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), 'pmis-drst-'));
+  root = mkdtempSync(join(tmpdir(), 'sham-drst-'));
   store = join(root, 'files');
   outside = join(root, 'outside');
   mkdirSync(outside, { recursive: true });
@@ -93,6 +93,9 @@ beforeAll(async () => {
   await db.query(`UPDATE users SET email = 'reset.admin@example.test' WHERE id = $1`, [admin3.user.id]);
   await db.query(readFileSync(SEED, 'utf8').split('\n').filter((l) => !l.startsWith('\\')).map((l) => l.replace(/ \\g \/dev\/null$/, ';')).join('\n'));
   phrase = `RESET ${(await q<{ d: string }>(db, 'SELECT current_database() AS d'))[0]!.d}`;
+  // the existing run tests approve and run at once: the waiting period (default 24 h) is off for this suite, the tests of 0372 turn it on
+  const cur = await admin1.api.call('get', '/settings/data-reset');
+  await admin1.api.call('put', '/settings/data-reset/settings', { reason: 'Suite setup: no waiting period', request_expiry_minutes: 30, backup_max_age_hours: 24, cooloff_minutes: 0 }, { 'If-Match': String(cur.body.settings.version) });
 }, 120_000);
 
 afterAll(async () => {
@@ -112,7 +115,7 @@ describe('who may use the data reset', () => {
     expect(await q(db, 'SELECT 1 FROM data_reset_requests')).toHaveLength(0);
   });
 
-  it('pmis_app never writes the System Log source backup (the backup precondition reads it)', async () => {
+  it('sham_app never writes the System Log source backup (the backup precondition reads it)', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_DRST });
     await c.connect();
     try {
@@ -132,6 +135,8 @@ describe('the state of the screen', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ confirmation_phrase: phrase, single_admin: false, maintenance: false, request: null, storage: { driver: 'local', supported: true },
       backup: { ok: false, max_age_hours: 24, last_success: null }, settings: { request_expiry_minutes: 30, backup_max_age_hours: 24 }, can: { request: true } });
+    // a table without a decision is swallowed into an empty plan with this field: fail loudly
+    expect(res.body.plan.error ?? null).toBeNull();
     expect(res.body.system_admins_active).toBeGreaterThanOrEqual(4);
     const tables = new Map<string, { action: string; delete: number; keep: number }>(res.body.plan.tables.map((t: { table: string }) => [t.table, t]));
     expect(tables.get('sites')).toMatchObject({ action: 'delete', delete: 2, keep: 0 });
@@ -149,7 +154,7 @@ describe('the state of the screen', () => {
     expect(parts.get('sites').dependents).toEqual(expect.arrayContaining(['issues', 'documents', 'imports', 'procurement']));
     expect(parts.get('car_dispatcher')).toMatchObject({ depends_on: ['sites', 'procurement'] });
     expect(parts.get('procurement').rows).toBeGreaterThan(0);
-    expect(parts.get('procurement').tables).toMatchObject({ procurement_records: 1 });
+    expect(parts.get('procurement').tables).toMatchObject({ register_records: 1 });
     for (const code of ['users', 'roles', 'staff']) expect(parts.get(code)).toMatchObject({ kind: 'identity', selected: false });
     expect(res.body.everything).not.toContain('users');
     expect(res.body.plan.scope).toMatchObject({ everything: true, identity: [], hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
@@ -243,7 +248,7 @@ describe('the scope of a request (0.15.71)', () => {
       added: ['car_dispatcher', 'financial_advances', 'invoices'], everything: false });
     const tables = new Map<string, { delete: number; keep: number }>(res.body.tables.map((t: { table: string }) => [t.table, t]));
     expect(tables.get('sites')).toMatchObject({ delete: 0 });
-    expect(tables.get('procurement_records')).toMatchObject({ delete: 1 });
+    expect(tables.get('register_records')).toMatchObject({ delete: 3 });
     expect(tables.get('vehicle_reservations')).toMatchObject({ delete: 1 });
     expect(tables.get('register_records')).toMatchObject({ delete: 3 });
     const parts = new Map<string, any>(res.body.parts.map((p: { code: string }) => [p.code, p]));
@@ -295,6 +300,84 @@ describe('the scope of a request (0.15.71)', () => {
     const c = await post(admin1, `/requests/${id}/cancel`, { reason: 'Scope test only' }, etag(ok));
     expect(c.status).toBe(200);
   });
+
+  it('narrowing (migration 0370): the dry run counts only the matching records, the filter is bound into the scope hash, and parts that cannot follow one record refuse it', async () => {
+    const count = async (q2: string) => {
+      const r = await admin1.api.call('get', `/settings/data-reset/plan?${q2}`);
+      expect(r.status).toBe(200);
+      return r;
+    };
+    const whole = await count('parts=procurement');
+    const tripoli = await count('parts=procurement&regions=1');
+    const nowhere = await count('parts=procurement&from=2100-01-01&to=2100-12-31');
+    const unknownRegion = await admin1.api.call('get', '/settings/data-reset/plan?parts=procurement&regions=999');
+    expect(unknownRegion.status).toBe(422);
+    expect(unknownRegion.body.code).toBe('validation_failed');
+    const rows = (r: { body: { plan?: unknown; tables?: { table: string; delete: number }[] } }, t: string) =>
+      (r.body.tables ?? []).find((x) => x.table === t)?.delete ?? 0;
+    expect(rows(whole, 'register_records')).toBe(3);
+    expect(rows(tripoli, 'register_records')).toBe(1);
+    expect(rows(nowhere, 'register_records')).toBe(0);
+    expect(rows(nowhere, 'register_records')).toBe(0);
+    expect(tripoli.body.scope.narrow).toMatchObject({ regions: [1] });
+    expect(tripoli.body.scope.hash).not.toBe(whole.body.scope.hash);
+    expect((await count('parts=procurement&from=2000-01-01&to=2100-01-01')).body.tables.find((x: { table: string }) => x.table === 'register_records').delete).toBe(1);
+    const sitesNarrow = await admin1.api.call('get', '/settings/data-reset/plan?parts=sites&regions=1');
+    expect(sitesNarrow.status).toBeGreaterThanOrEqual(400);
+    expect(sitesNarrow.status).toBeLessThan(500);
+    const opts = await admin1.api.call('get', '/settings/data-reset/narrow-options?part=procurement');
+    expect(opts.status).toBe(200);
+    expect(opts.body.regions.length).toBeGreaterThan(0);
+    expect((await plain.api.call('get', '/settings/data-reset/narrow-options')).status).toBe(403);
+    // the request stores the filter in its scope, bound into the hash the approver approves
+    const r = await post(admin1, '/requests', { reason: 'Narrow scope synthetic test', confirm_text: phrase, parts: ['procurement'], narrow: { regions: [1] } });
+    expect(r.status).toBe(201);
+    expect(r.body.scope.narrow).toMatchObject({ regions: [1] });
+    expect(r.body.scope_hash).toBe(tripoli.body.scope.hash);
+    await expect(db.query(`UPDATE data_reset_requests SET scope = jsonb_set(scope, '{narrow}', '{"regions":[2]}') WHERE id = $1`, [r.body.id])).rejects.toThrow();
+    const c = await post(admin1, `/requests/${r.body.id}/cancel`, { reason: 'Narrow scope test only' }, etag(r));
+    expect(c.status).toBe(200);
+  });
+
+  it('archive before delete (migration 0371): the run is refused until the archive is made and (mode download) downloaded once; the download is System Admin only and logged', async () => {
+    // no backup row is written here: a later test of this file relies on there being none (the request says it needs none)
+    const r = await post(admin1, '/requests', { reason: 'Archive synthetic test', confirm_text: phrase, parts: ['procurement'], archive: 'download', require_backup: false, no_backup_confirm: 'NO BACKUP' });
+    expect(r.status).toBe(201);
+    expect(r.body.archive).toMatchObject({ mode: 'download', archive: null });
+    const id = r.body.id as string;
+    // the archive is made while the request is approved, not before
+    expect((await post(admin1, `/requests/${id}/archive`, {})).status).toBe(409);
+    const ap = await post(admin2, `/requests/${id}/approve`, { reason: 'Archive synthetic approval', scope_hash: r.body.scope_hash }, etag(r));
+    expect(ap.status).toBe(200);
+    const run1 = await post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, etag(ap));
+    expect(run1.status).toBe(409);
+    expect(run1.body.code).toBe('archive_required');
+    expect((await post(plain, `/requests/${id}/archive`, {})).status).toBe(403);
+    const made = await post(admin1, `/requests/${id}/archive`, {});
+    expect(made.status).toBe(202);
+    const { DataResetArchiveService } = await import('../src/settings/data-reset-archive.service');
+    for (let i = 0; i < 400 && app.get(DataResetArchiveService).running.size > 0; i++) await Promise.all([...app.get(DataResetArchiveService).running]);
+    const got = await admin1.api.call('get', `/settings/data-reset/requests/${id}`);
+    expect(got.body.archive.archive).toMatchObject({ status: 'ready', downloads: 0 });
+    expect(got.body.archive.archive.bytes).toBeGreaterThan(0);
+    expect(got.body.archive.archive.entries.records).toBeGreaterThan(0);
+    // mode download: still refused before the first download
+    const run2 = await post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, etag(got));
+    expect(run2.status).toBe(409);
+    expect(run2.body.code).toBe('archive_required');
+    expect((await plain.api.call('get', `/settings/data-reset/requests/${id}/archive/download`)).status).toBe(403);
+    expect((await adminNoStep.api.call('get', `/settings/data-reset/requests/${id}/archive/download`)).status).toBe(401);
+    const dl = await admin1.api.call('get', `/settings/data-reset/requests/${id}/archive/download`);
+    expect(dl.status).toBe(200);
+    expect(String(dl.headers['content-type'])).toContain('application/zip');
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'data_reset_archive_download' AND actor_id = $1`, [admin1.user.id])).toHaveLength(1);
+    expect((await q<{ downloads: number }>(db, `SELECT downloads FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!.downloads).toBe(1);
+    // the mode never changes with the request
+    await expect(db.query(`UPDATE data_reset_requests SET archive_mode = 'none' WHERE id = $1`, [id])).rejects.toThrow();
+    const last = await admin1.api.call('get', `/settings/data-reset/requests/${id}`);
+    const c = await post(admin1, `/requests/${id}/cancel`, { reason: 'Archive test only' }, etag(last));
+    expect(c.status).toBe(200);
+  });
 });
 
 describe('the guarded settings', () => {
@@ -309,7 +392,7 @@ describe('the guarded settings', () => {
     const ok = await admin1.api.call('put', '/settings/data-reset/settings', { reason: 'Owner: one hour', request_expiry_minutes: 60, backup_max_age_hours: 24 }, { 'If-Match': v });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ request_expiry_minutes: 60, backup_max_age_hours: 24 });
-    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'data_reset_settings_update' AND actor_id = $1`, [admin1.user.id])).toHaveLength(1);
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'data_reset_settings_update' AND actor_id = $1 AND reason = 'Owner: one hour'`, [admin1.user.id])).toHaveLength(1);
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_DRST });
     await c.connect();
     try {
@@ -321,6 +404,65 @@ describe('the guarded settings', () => {
     } finally {
       await c.end();
     }
+  });
+});
+
+const putSettings = async (body: Record<string, unknown>) => {
+  const st = await admin1.api.call('get', '/settings/data-reset');
+  return admin1.api.call('put', '/settings/data-reset/settings', { reason: 'Waiting period test', request_expiry_minutes: 60, backup_max_age_hours: 24, ...body }, { 'If-Match': String(st.body.settings.version) });
+};
+
+describe('the waiting period after the approval (migration 0372, contract 0.15.268)', () => {
+  it('the setting is validated, optional in the body (omitted keeps the value) and defaults to 24 hours', async () => {
+    const bad = await putSettings({ cooloff_minutes: 43201 });
+    expect(bad.status).toBe(422);
+    expect(bad.body.errors.map((e: { path: string; code: string }) => `${e.path}:${e.code}`)).toEqual(['/cooloff_minutes:out_of_range']);
+    expect((await putSettings({ cooloff_minutes: 1.5 })).status).toBe(422);
+    const ok = await putSettings({ cooloff_minutes: 60 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.cooloff_minutes).toBe(60);
+    expect((await putSettings({})).body.cooloff_minutes).toBe(60);
+    expect((await putSettings({ cooloff_minutes: 0 })).body.cooloff_minutes).toBe(0);
+  });
+
+  it('a request inherits the wait; the approval sets run_after and both admins are told; the run is 409 cooloff_active until then; the notice before the run is sent once', async () => {
+    // no backup row is written here: a later test of this file relies on there being none (the request says it needs none)
+    expect((await putSettings({ cooloff_minutes: 60 })).status).toBe(200);
+    const r = await post(admin1, '/requests', { reason: 'Waiting period synthetic test', confirm_text: phrase, parts: ['procurement'], archive: 'none', require_backup: false, no_backup_confirm: 'NO BACKUP' });
+    expect(r.status).toBe(201);
+    const id = r.body.id as string;
+    expect(r.body.cooloff).toMatchObject({ minutes: 60, run_after: null, active: false });
+    // the setting changes later, the request keeps its value (and the settings door refuses while a request is open)
+    expect((await putSettings({ cooloff_minutes: 5 })).status).toBe(409);
+    const ap = await post(admin2, `/requests/${id}/approve`, { reason: 'Waiting period synthetic approval', scope_hash: r.body.scope_hash }, etag(r));
+    expect(ap.status).toBe(200);
+    expect(ap.body.cooloff).toMatchObject({ minutes: 60, active: true });
+    expect(new Date(ap.body.cooloff.run_after).getTime() - Date.now()).toBeGreaterThan(55 * 60_000);
+    // the request stays open for the usual expiry counted from run_after
+    expect(new Date(ap.body.expires_at).getTime()).toBeGreaterThan(new Date(ap.body.cooloff.run_after).getTime());
+    const told = await q<{ user_id: string }>(db, `SELECT user_id FROM notifications WHERE kind = 'data_reset_request' AND title LIKE '%waiting before it can run%' AND created_at > now() - interval '1 minute'`);
+    expect(told.map((t) => t.user_id).sort()).toEqual([admin1.user.id, admin2.user.id].sort());
+    const run = await post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, etag(ap));
+    expect(run.status).toBe(409);
+    expect(run.body.code).toBe('cooloff_active');
+    // the wait and the moment never change with the request
+    await expect(db.query(`UPDATE data_reset_requests SET cooloff_minutes = 0 WHERE id = $1`, [id])).rejects.toThrow();
+    await expect(db.query(`UPDATE data_reset_requests SET run_after = now() WHERE id = $1`, [id])).rejects.toThrow();
+    // not yet near the end: no notice; near the end (the guard is bypassed for the test only): both admins once
+    expect(await svc().notifyCooloff()).toBe(0);
+    await db.query(`SET session_replication_role = replica`);
+    await db.query(`UPDATE data_reset_requests SET run_after = now() + interval '10 minutes' WHERE id = $1`, [id]);
+    await db.query(`RESET session_replication_role`);
+    expect(await svc().notifyCooloff()).toBe(1);
+    expect(await svc().notifyCooloff()).toBe(0);
+    const soon = await q<{ user_id: string }>(db, `SELECT user_id FROM notifications WHERE kind = 'data_reset_request' AND title LIKE '%can run soon%' AND created_at > now() - interval '1 minute'`);
+    expect(soon.map((t) => t.user_id).sort()).toEqual([admin1.user.id, admin2.user.id].sort());
+    // either admin cancels while it waits
+    const last = await admin2.api.call('get', `/settings/data-reset/requests/${id}`);
+    expect(last.body.cooloff.active).toBe(true);
+    const c = await post(admin2, `/requests/${id}/cancel`, { reason: 'Waiting period test only' }, etag(last));
+    expect(c.status).toBe(200);
+    expect((await putSettings({ cooloff_minutes: 0 })).status).toBe(200);
   });
 });
 
@@ -428,14 +570,17 @@ describe('the run', () => {
     const [a, b] = await Promise.all([post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, tag), post(admin2, `/requests/${id}/run`, { confirm_text: phrase }, tag)]);
     const codes = [a.status, b.status].sort();
     expect(codes[0]).toBe(202);
-    expect([409, 412]).toContain(codes[1]);
+    // The second start is refused: 409 (a run is already open) or 412 (the version moved), or 503 when the winner's run has already put this process
+    // into maintenance mode (the middleware answers before the door is reached). All three mean the second start did not run; under parallel load the
+    // 503 is the one that arrives.
+    expect([409, 412, 503]).toContain(codes[1]);
     const won = a.status === 202 ? a : b;
     expect(won.body).toMatchObject({ status: 'running' });
     expect(won.body.quarantine_dir).toMatch(/\/\.pre-reset-\d{8}-\d{6}(-\d+)?$/); // the code adds -2, -3 when a quarantine of the same second exists (data-reset-files.ts)
     await settle();
     const runner = won === a ? admin1 : admin2;
     const got = await runner.api.call('get', `/settings/data-reset/requests/${id}`);
-    expect(got.body).toMatchObject({ status: 'files_pending', files: { total: 4, pending: 4, moved: 0 } });
+    expect(got.body, `reset run error: ${got.body.error ?? 'none'}`).toMatchObject({ status: 'files_pending', files: { total: 4, pending: 4, moved: 0 } });
     expect(Number((await q<{ n: string }>(db, 'SELECT count(*) n FROM sites'))[0]!.n)).toBe(0);
     const st = await runner.api.call('get', '/settings/data-reset');
     expect(st.body.can).toMatchObject({ retry_files: true, request: false });
@@ -532,7 +677,7 @@ describe('a scoped run of the identity parts (0.15.71)', () => {
     expect(run.status).toBe(202);
     await settle();
     const got = await a1.call('get', `/settings/data-reset/requests/${res.body.id}`);
-    expect(got.body.status).toBe('completed');
+    expect(got.body.status, `reset run error: ${got.body.error ?? 'none'}`).toBe('completed');
     expect(got.body.result.identity.users.deactivated).toBeGreaterThanOrEqual(2);
     const status = async (u: string) => (await q<{ status: string }>(db, 'SELECT status FROM users WHERE id = $1', [u]))[0]!.status;
     for (const u of [plain.user.id, deleg.user.id]) expect(await status(u)).toBe('disabled');
@@ -673,7 +818,8 @@ describe('one System Admin', () => {
 
 describe('the quarantine move (no database)', () => {
   it('moves regular files only, refuses links, "..", absolute and odd keys, counts a key already in the quarantine as moved', async () => {
-    const r = mkdtempSync(join(tmpdir(), 'pmis-drst-q-'));
+    failMove.once = false; // never let an armed synthetic failure leak from an earlier test into this one
+    const r = mkdtempSync(join(tmpdir(), 'sham-drst-q-'));
     try {
       const s = join(r, 'files');
       mkdirSync(join(s, 'docs', 'a'), { recursive: true });

@@ -1,11 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { Api, beginAs, delegate, loggedIn, makeUser, startApp, superDbHw } from './helpers';
-import { JobRunsService } from '../src/logs/job-runs.service';
+import { JobRunsService } from '../src/jobs/job-runs.service';
 import { G } from './reg-helpers';
 import { day, uploadFile } from './tpl-helpers';
 import { SITE_APPROVE_GRANTS, filled } from './tpl-stream-helpers';
@@ -70,7 +70,7 @@ const rowsOf = async (api: Api, id: string): Promise<Record<string, any>[]> => {
   expect(res.status).toBe(200);
   return res.body.items;
 };
-const upl = async (a: Actor, rows: Record<string, ExcelJS.CellValue>[], fields: Record<string, string> = {}) => {
+const upl = async (a: Actor, rows: Record<string, Xlsx.CellValue>[], fields: Record<string, string> = {}) => {
   const buf = await filled(a.api, 'TPL-CIVIL', rows);
   return uploadFile(a.api, buf, 'filled.xlsx', fields);
 };
@@ -318,7 +318,7 @@ describe('the historical load through the P3 Master import', () => {
   type Cell = string | number | Date | { formula: string; result: unknown };
   async function masterFile(rows: Record<string, Cell>[]): Promise<Buffer> {
     const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
     const ws = wb.addWorksheet('Master');
     for (const c of cols) {
@@ -330,7 +330,7 @@ describe('the historical load through the P3 Master import', () => {
     rows.forEach((r, i) => {
       for (const [L, v] of Object.entries(r)) {
         const cell = ws.getCell(`${L}${5 + i}`);
-        cell.value = v as ExcelJS.CellValue;
+        cell.value = v as Xlsx.CellValue;
         if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
       }
     });
@@ -343,7 +343,7 @@ describe('the historical load through the P3 Master import', () => {
   const uploadMaster = (api: Api, buf: Buffer): request.Test => {
     const t = api.raw('post', '/master-import/runs');
     if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-    return t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+    return t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   };
   const apply = (api: Api, run: { id: string; version: number }, body: Record<string, unknown>) =>
     api.call('post', `/master-import/runs/${run.id}/apply`, { mode: 'submit', reason: 'Initial load of the Master', ...body }, { 'If-Match': `"${run.version}"` });
@@ -610,7 +610,7 @@ describe('the direct database paths refuse the flag and the mark unless the waiv
     ]) {
       await db.query('BEGIN');
       try {
-        await db.query('SET LOCAL ROLE pmis_app');
+        await db.query('SET LOCAL ROLE sham_app');
         await beginAs(db, t.admin.user.id, { stepupUntil: new Date(Date.now() + 300_000) });
         await expect(db.query(sql)).rejects.toThrow(/written only by hw_waiver_set/);
       } finally {

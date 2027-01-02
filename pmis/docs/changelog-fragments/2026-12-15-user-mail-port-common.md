@@ -1,0 +1,1 @@
+Add the UserMailPort contract in common/ and bind it to MailService, so password reset queues its mail through the lower common contract instead of importing the mail module; one owner, one direction, no behaviour change.

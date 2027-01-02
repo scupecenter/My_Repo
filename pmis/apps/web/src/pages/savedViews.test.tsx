@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useState } from 'react';
@@ -6,13 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { DraftBar, useDraft } from '@/components/DraftBar';
 import { legacyKey } from '@/components/SavedViews';
+import { setExtra } from '@/lib/uiExtras';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { AuditLog } from './logs/AuditLog';
 import { Sites } from './Sites';
 
 /** P10 (contract 0.12.12, owner answers Q115 and Q117): saved views on the server for every list screen, sharing, and server-side drafts. */
-const options = () => within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent);
+const options = async (u: Parameters<typeof readSelectOptions>[0]) => (await readSelectOptions(u, screen.getByTestId('views-select'))).map((o) => o.label);
 
 describe('saved views as tabs', () => {
   it('shows the default view and each saved view as a tab, and arrow keys move between them', async () => {
@@ -39,21 +40,40 @@ describe('saved views on the list screens', () => {
     await screen.findByTestId('sites-list');
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('col-toggle-scenario'));
-    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
+    await waitFor(() => expect(within(screen.getByTestId('sites-list-head')).queryByText('Scenario')).toBeNull());
     await u.keyboard('{Escape}');
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Tripoli lean');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Tripoli lean'));
+    await waitFor(async () => expect(await options(u)).toContain('Tripoli lean'));
 
     await u.click(await screen.findByTestId('filter-clear-all'));
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('cols-reset'));
-    expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
+    expect(await within(screen.getByTestId('sites-list-head')).findByText('Scenario')).toBeInTheDocument();
     await u.keyboard('{Escape}');
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Tripoli lean' }));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'Tripoli lean' });
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
+    await waitFor(() => expect(within(screen.getByTestId('sites-list-head')).queryByText('Scenario')).toBeNull());
+  });
+
+  it('shows the folder field when saving, and hides it when the switch filter_folders is off', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<AuditLog />);
+    await screen.findAllByTestId(/^audit-table-row-/);
+    await u.click(screen.getByTestId('views-save'));
+    expect(screen.getByTestId('views-folder-name')).toBeInTheDocument();
+    cleanup();
+    setExtra('filter_folders', false);
+    try {
+      renderApp(<AuditLog />);
+      await screen.findAllByTestId(/^audit-table-row-/);
+      await u.click(screen.getByTestId('views-save'));
+      expect(screen.getByTestId('views-name')).toBeInTheDocument();
+      expect(screen.queryByTestId('views-folder-name')).toBeNull();
+      expect(screen.queryByTestId('views-recent')).toBeNull();
+    } finally { setExtra('filter_folders', true); }
   });
 
   it('keeps a private view to its owner; a shared one reaches the others, read-only', async () => {
@@ -67,21 +87,21 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'For all');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('For all'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /For all/ }));
+    await waitFor(async () => expect(await options(u)).toContain('For all'));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: /For all/ });
     await u.click(screen.getByTestId('views-share'));
     const dlg = await screen.findByTestId('views-share-dialog');
     await u.click(within(dlg).getByTestId('views-share-everyone'));
     await u.click(within(dlg).getByTestId('views-share-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('views-share-dialog')).toBeNull());
-    await waitFor(() => expect(options()).toContain('For all · shared'));
+    await waitFor(async () => expect(await options(u)).toContain('For all · shared'));
     first.unmount();
 
     await signIn('reviewer');
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('For all · Demo User 01'));
-    expect(options().some((o) => o?.includes('Only mine'))).toBe(false);
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /For all/ }));
+    await waitFor(async () => expect(await options(u)).toContain('For all · Demo User 01'));
+    expect((await options(u)).some((o) => o?.includes('Only mine'))).toBe(false);
+    await pickSelect(u, screen.getByTestId('views-select'), { name: /For all/ });
     expect(screen.queryByTestId('views-update')).toBeNull();
     expect(screen.queryByTestId('views-delete')).toBeNull();
   });
@@ -94,8 +114,8 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Mine');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Mine'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Mine' }));
+    await waitFor(async () => expect(await options(u)).toContain('Mine'));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'Mine' });
     expect(screen.queryByTestId('views-share')).toBeNull();
     expect(screen.getByTestId('views-delete')).toBeInTheDocument();
   });
@@ -106,7 +126,7 @@ describe('saved views on the list screens', () => {
     let imported = 0;
     server.events.on('request:start', ({ request }) => { if (request.url.endsWith('/saved-views/import')) imported += 1; });
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('Old local'));
+    await waitFor(async () => expect(await options(userEvent.setup())).toContain('Old local'));
     expect(localStorage.getItem(legacyKey('audit-log'))).toBeNull();
     expect(imported).toBe(1);
     server.events.removeAllListeners();
@@ -120,8 +140,8 @@ describe('saved views on the list screens', () => {
     })));
     const u = userEvent.setup();
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('Lead view · Demo User 02'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /Lead view/ }));
+    await waitFor(async () => expect(await options(u)).toContain('Lead view · Demo User 02'));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: /Lead view/ });
     expect(screen.getByTestId('views-stripped')).toHaveTextContent('2 hidden columns left out');
     expect(screen.getByTestId('views-owner-left')).toBeInTheDocument();
   });
@@ -130,7 +150,7 @@ describe('saved views on the list screens', () => {
     await signIn('pm');
     renderApp(<AuditLog />, { locale: 'ar' });
     await waitFor(() => expect(screen.getByTestId('views-save')).toHaveTextContent('حفظ العرض'));
-    expect(options()[0]).toBe('العرض الافتراضي');
+    expect((await options(userEvent.setup()))[0]).toBe('العرض الافتراضي');
   });
 });
 

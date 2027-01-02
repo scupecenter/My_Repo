@@ -11,12 +11,14 @@ import { useTranslation } from 'react-i18next';
 import { useSetNavLayout } from '@/api/settings';
 import type { NavLayoutSetting } from '@/api/types';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import {
   addMain, addSub, dropOn, headingCount, headingIcon, headingName, headRef, isSub, itemRef, keyMove, MAX_HEADINGS, MAX_MAIN, NAME_MAX, NAV_SIDE, OTHER_ID, position,
   removeHeading, renameHeading, resolveLayout, sameLayout, type Layout, type NavHead, type NavSub, type Ref,
 } from '@/lib/navLayout';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { Select } from '@/components/ui/Select';
 
 type HeadingForm = { mode: 'main' } | { mode: 'sub'; main: string } | { mode: 'rename'; id: string };
 
@@ -60,6 +62,14 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
     return { index: p.index, count: p.count, where: p.container ? t('navEdit.in_heading', { heading: headingName(p.container, lang) }) : t('navEdit.top_level') };
   };
   const dirty = !sameLayout(draft, initial);
+  // Decision 11: an edited menu layout that was not saved is asked about before the user leaves (Save asks for the reason, as the Save button does)
+  useUnsavedGuard({
+    scope: 'settings', dirty: dirty && !!setting, needsReason: true, label: t('navEdit.title'),
+    onSave: (reason) => new Promise<boolean>((res) => {
+      if (!setting) { res(false); return; }
+      set.mutate({ version: setting.version, layout: draft, reason }, { onSuccess: () => { toast(t('navEdit.saved')); res(true); }, onError: () => res(false) });
+    }),
+  });
 
   // keep the focus on the handle of the picked entry when it moves to another list (its element is mounted again)
   useLayoutEffect(() => { if (picked) handles.current.get(picked.ref)?.focus(); }, [draft, picked]);
@@ -214,10 +224,10 @@ function HeadingDialog({ title, initial, onClose, onSubmit }: {
         <label className="block text-sm font-semibold" htmlFor="nav-heading-ar">{t('navEdit.name_ar')}</label>
         <input id="nav-heading-ar" dir="rtl" lang="ar" className="input" data-testid="nav-heading-ar" maxLength={NAME_MAX} value={ar} aria-invalid={tried && !ok(ar)} onChange={(e) => setAr(e.target.value)} />
         <label className="block text-sm font-semibold" htmlFor="nav-heading-icon">{t('navEdit.icon')}</label>
-        <select id="nav-heading-icon" className="input" data-testid="nav-heading-icon" value={icon} onChange={(e) => setIcon(e.target.value)}>
+        <Select id="nav-heading-icon" className="input" data-testid="nav-heading-icon" value={icon} onChange={(e) => setIcon(e.target.value)}>
           <option value="">{t('navEdit.no_icon')}</option>
           {(Object.keys(ICONS) as Concept[]).map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </Select>
         {tried && !valid && <p role="alert" className="text-sm text-lateInk" data-testid="nav-heading-error">{t('navEdit.name_required')}</p>}
       </div>
     </FormDialog>

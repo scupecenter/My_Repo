@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -29,6 +30,11 @@ describe('settings gear: central map', () => {
     expect(screenSettingsPath(k)).toMatch(/^\/admin\/settings\//);
   });
 
+  it('points the moved settings at their new Settings sections', () => {
+    expect(screenSettingsPath('template_mapping')).toBe('/admin/settings/data/mapping');
+    expect(screenSettingsPath('security_alerts')).toBe('/admin/settings/security/alerts');
+  });
+
   it('is permission-gated like the sidebar entry', () => {
     const grant = { is_system_admin: false, effective: { nav: ['admin.settings'] } };
     expect(canOpenScreenSettings(grant, 'sites')).toBe(true);
@@ -48,10 +54,11 @@ describe('settings gear: on screens', () => {
     await signIn('pm');
     page(<Sites />, '/sites');
     const gear = await screen.findByTestId('screen-settings-link');
-    expect(gear.getAttribute('aria-label')).toBe('Settings for this screen: Columns');
-    expect(gear.getAttribute('href')).toBe('/admin/settings/workflow/columns');
+    expect(gear.getAttribute('aria-label')).toBe('Settings for this screen: Register columns');
+    expect(gear.getAttribute('aria-label')).not.toContain('\n');
+    expect(gear.getAttribute('href')).toBe('/admin/settings/registers/columns');
     await userEvent.click(gear);
-    await waitFor(() => expect(screen.getByTestId('probe').textContent).toBe('/admin/settings/workflow/columns'));
+    await waitFor(() => expect(screen.getByTestId('probe').textContent).toBe('/admin/settings/registers/columns'));
   });
 
   it('is hidden for a person without Settings', async () => {

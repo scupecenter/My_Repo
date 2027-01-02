@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { ImportBatch, Page, SiteDraft } from '@/api/types';
 import { siteMeta } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { NewSite } from './NewSite';
 import { RegisterBatch } from './RegisterBatch';
 import { Sites } from './Sites';
@@ -22,7 +22,7 @@ const Routed = () => (
 const fill = async (u: ReturnType<typeof userEvent.setup>, o: Record<string, string>) => {
   for (const [k, v] of Object.entries(o)) {
     const el = await screen.findByTestId(`ns-${k}`);
-    if (el.tagName === 'SELECT') await u.selectOptions(el, v);
+    if (el.getAttribute('role') === 'combobox') await pickSelect(u, el, v);
     else { await u.clear(el); await u.type(el, v); }
   }
 };
@@ -77,8 +77,11 @@ describe('New site: the manual way', () => {
     const u = userEvent.setup();
     expect(await screen.findByTestId('new-site-form')).toBeInTheDocument();
     expect(screen.getByTestId('ns-privacy-note')).toHaveTextContent(/not loaded/);
-    await fill(u, { site_code: 'NS-HAND-1', region_id: '1', name: 'Hand site', name_ar: 'موقع يدوي', delivery_scenario: 'expansion', scope_tower_erection: 'Yes' });
+    await fill(u, { site_code: 'NS-HAND-1', region_id: '1', name: 'Hand site', latitude: '32.5', longitude: '13.2', name_ar: 'موقع يدوي', delivery_scenario: 'expansion', scope_tower_erection: 'Yes' });
     expect(screen.getByTestId('ns-name_ar')).toHaveAttribute('dir', 'rtl');
+    // the required marker: a red asterisk on the coordinates like the other required fields
+    for (const k of ['site_code', 'name', 'latitude', 'longitude']) expect(within(screen.getByTestId(`ns-${k}`).closest('div') as HTMLElement).getByTestId('required-mark')).toHaveClass('text-lateInk');
+    expect(within(screen.getByTestId('ns-address').closest('div') as HTMLElement).queryByTestId('required-mark')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('ns-save'));
     const row = await screen.findByTestId('ns-draft-NS-HAND-1');
     expect(row).toHaveAttribute('data-status', 'entry');
@@ -104,7 +107,7 @@ describe('New site: the manual way', () => {
     await signIn('engineer');
     const first = renderApp(<Routed />, { route: '/sites/new' });
     const u = userEvent.setup();
-    await fill(u, { site_code: 'NS-BACK-1', region_id: '2', name: 'Back site' });
+    await fill(u, { site_code: 'NS-BACK-1', region_id: '2', name: 'Back site', latitude: '32.6', longitude: '13.3' });
     await u.click(screen.getByTestId('ns-save'));
     await u.click(await screen.findByTestId('ns-submit-NS-BACK-1'));
     await waitFor(() => expect(screen.getByTestId('ns-draft-NS-BACK-1')).toHaveAttribute('data-status', 'in_approval'));
@@ -162,7 +165,7 @@ describe('New sites: the template and the L2 review of the batch', () => {
     expect(await screen.findByTestId('batch-count-valid')).toHaveTextContent('2');
     expect(screen.getByTestId('batch-count-invalid')).toHaveTextContent('2');
     // the preview: the diff of a new row (with the Arabic name), the reasons of the invalid ones, the cluster warning
-    expect(screen.getByTestId('batch-diff-2-name_ar')).toHaveTextContent('الموقع الجديد الأول');
+    expect(await screen.findByTestId('batch-diff-2-name_ar')).toHaveTextContent('الموقع الجديد الأول');
     expect(screen.getByTestId('batch-cell-error-4-site_code')).toHaveTextContent(/never reused/);
     expect(screen.getByTestId('batch-cell-error-5-region')).toHaveTextContent(/Unknown region/);
     expect(screen.getByTestId('batch-warning-3-cluster_will_be_created')).toBeInTheDocument();

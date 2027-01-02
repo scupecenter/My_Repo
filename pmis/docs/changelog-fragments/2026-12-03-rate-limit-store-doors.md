@@ -1,0 +1,1 @@
+- The rate-limit counters table `rate_limit_events` is now closed with forced row security, and the application reaches it only through five governed functions (`rl_hit` and its sisters), in the pattern of the idempotency-keys store. No change to values, settings or permissions.

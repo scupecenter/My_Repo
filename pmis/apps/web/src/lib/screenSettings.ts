@@ -4,28 +4,52 @@
  * (a test checks every row against it). `adminOnly` mirrors the section of the same name in SETTINGS_TABS. The destination name in the hint comes from
  * the existing settings.section_<tab>_<section> (or settings.tab_<tab>) texts, so nothing is typed twice.
  */
-export interface ScreenSettingsTarget { tab: string; section?: string; adminOnly?: boolean }
+interface ScreenSettingsTarget { tab: string; section?: string; adminOnly?: boolean }
 
 export const SCREEN_SETTINGS = {
   dashboard: { tab: 'screens', section: 'dashboard' },
   daily_plan: { tab: 'screens', section: 'daily-plan' },
   inbox: { tab: 'alerts', section: 'policy' },
   approvals: { tab: 'workflow', section: 'editor' },
-  sites: { tab: 'workflow', section: 'columns' },
+  sites: { tab: 'registers', section: 'columns' },
+  site_locks: { tab: 'workflow', section: 'sequence' },
   register: { tab: 'registers', section: 'columns' },
   register_gecol: { tab: 'registers', section: 'gecol' },
   register_issues: { tab: 'registers', section: 'issue-map' },
   register_contractors: { tab: 'registers', section: 'contractors' },
   contractor_reports: { tab: 'registers', section: 'contractors' },
   templates: { tab: 'data', section: 'imports' },
-  template_mapping: { tab: 'data', section: 'imports' },
+  template_mapping: { tab: 'data', section: 'mapping' },
   master_import: { tab: 'data', section: 'imports' },
   batch: { tab: 'data', section: 'imports' },
   library_forms: { tab: 'documents', section: 'forms' },
   library_archive: { tab: 'documents', section: 'archive' },
   library_templates: { tab: 'documents', section: 'types' },
   data_hub: { tab: 'screens', section: 'data-hub' },
+  field_forms: { tab: 'screens', section: 'field-forms' },
+  field_pwa: { tab: 'screens', section: 'field-mode' },
+  'mobile.features': { tab: 'connect', section: 'mobile' },
+
+  capacity: { tab: 'screens', section: 'capacity' },
+
+  time_tracking: { tab: 'screens', section: 'time-tracking' },
+
+  site_map: { tab: 'screens', section: 'map' },
+  finance_hub: { tab: 'screens', section: 'finance-hub' },
   audit_log: { tab: 'security', section: 'retention' },
+  security_alerts: { tab: 'security', section: 'alerts' },
+  users: { tab: 'security', section: 'limits' },
+  assignments: { tab: 'security', section: 'limits' },
+  matrix: { tab: 'workflow', section: 'coverage', adminOnly: true },
+  warehouse: { tab: 'screens', section: 'tables' },
+  my_work: { tab: 'workflow', section: 'board' },
+  site: { tab: 'workflow', section: 'freeze' },
+  system_log: { tab: 'security', section: 'retention' },
+  field_changes: { tab: 'security', section: 'retention' },
+  job_runs: { tab: 'security', section: 'retention' },
+  mail_delivery: { tab: 'security', section: 'retention' },
+  integrity_runs: { tab: 'security', section: 'retention' },
+  profile: { tab: 'security', section: 'newdevice' },
 } as const satisfies Record<string, ScreenSettingsTarget>;
 
 export type ScreenKey = keyof typeof SCREEN_SETTINGS;

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
-import { login } from './helpers';
+import { login, signOutViaMenu } from './helpers';
+import { pickSelect } from './select';
 
 // Run with: SHOTS=1 SHOTS_DIR=/some/dir npx playwright test e2e/screenshotsMsg.spec.ts
 const OUT = path.resolve(process.env.SHOTS_DIR ?? 'test-results/shots');
@@ -8,7 +9,7 @@ test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
 for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
   test(`messages, announcements, departments ${locale} ${theme}`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [locale, theme]);
     const shot = async (name: string) => { await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${name}-${locale}-${theme}.png`, fullPage: true }); };
     await login(page, 'engineer');
     await expect(page.getByTestId('ann-popup')).toBeVisible();
@@ -17,7 +18,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     await page.getByTestId('ann-popup-note').fill('Clashes with the night shift');
     await shot('announcement-popup-disagree');
     await page.getByTestId('ann-popup-submit').click();
-    await page.getByTestId('topbar-signout').click();
+    await signOutViaMenu(page);
 
     await login(page, 'reviewer');
     await page.getByTestId('nav-messages').click();
@@ -27,10 +28,10 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     await expect(page.getByTestId('reply-list')).toContainText('Noted, thanks.');
     await shot('messages-thread');
     await page.getByTestId('messages-new').click();
-    await page.getByTestId('new-message-to').selectOption({ index: 1 });
+    await pickSelect(page, page.getByTestId('new-message-to'), { index: 1 });
     await shot('messages-new');
     await page.keyboard.press('Escape');
-    await page.getByTestId('topbar-signout').click();
+    await signOutViaMenu(page);
 
     await login(page, 'pm');
     await page.getByTestId('nav-announcements').click();
@@ -51,7 +52,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     await page.getByTestId('users-tab-departments').click();
     await page.getByTestId('dept-row-CIVIL').waitFor();
     await shot('departments');
-    await page.getByTestId('users-tab-active').click();
+    await page.getByTestId('people-tab-users').click();
     await page.getByTestId('user-open-1103').click();
     await page.getByTestId('org-manager-value').waitFor();
     await shot('user-org');

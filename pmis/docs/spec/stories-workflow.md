@@ -1,6 +1,9 @@
 # Stories: task workflow
 
-Sources: CLAUDE.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
+Sources: owner-answers-2026-11-04.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
+Sources: owner-answers-2026-11-04.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
 Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
 
 ## WF-01 Three-level flow per task

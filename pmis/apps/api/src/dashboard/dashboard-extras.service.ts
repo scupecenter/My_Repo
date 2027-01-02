@@ -1,11 +1,14 @@
+import { intersectRegions } from './region-scope';
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { Query } from "../common/query";
+import { riskThresholdsOf } from "../common/rag";
 import { DbService } from "../db/db.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { SCENARIOS, dashboardParams } from "./dashboard.service";
+import { monthlyOnAirTarget } from "./dashboard-targets";
 import {
   aggregateGaps,
   kpiColour,
@@ -68,12 +71,6 @@ interface RiskRow {
   is_global: boolean;
 }
 
-/** The intersection of two region scopes (null = every region). */
-function intersect(a: number[] | null, b: number[] | null): number[] | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return a.filter((r) => b.includes(r)).sort((x, y) => x - y);
-}
 
 /**
  * GET /dashboard/extras (contract 0.15.16; F13 of the features build plan). The risk matrix, the data quality panel, the swap and relocation breakdown and the
@@ -94,8 +91,8 @@ export class DashboardExtrasService {
     await this.access.requireDashboardTab(p.view);
     const sitesRegions = await this.access.regions("sites", "view");
     const risksRegions = await this.access.regions("risks", "view");
-    const sitesScope = intersect(dash, sitesRegions);
-    const risksScope = intersect(dash, risksRegions);
+    const sitesScope = intersectRegions(dash, sitesRegions);
+    const risksScope = intersectRegions(dash, risksRegions);
     const sitesOk = sitesRegions === null || sitesRegions.length > 0;
     const risksOk = risksRegions === null || risksRegions.length > 0;
 
@@ -163,11 +160,19 @@ export class DashboardExtrasService {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${scope}::int[]))`}
       ${region ? Prisma.sql`AND (r.is_global OR r.region_id = ${region})` : Prisma.empty}`;
+    // ENG-19 (0.15.4918): the band edges come from the risk_matrix context of the shared thresholds store.
+    const ctx = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
+    const riskTh = riskThresholdsOf(ctx[0]?.j);
     const rows = await this.db.tx.$queryRaw<RiskRow[]>(Prisma.sql`
-      SELECT r.risk_code, r.statement, r.probability, r.impact, r.status::text AS status, r.risk_owner, r.region_id, r.is_global
-      FROM risks r WHERE r.status IN ('open', 'in_progress') ${where}`);
+      SELECT r.data ->> 'risk_id' AS risk_code, r.data ->> 'risk_statement' AS statement,
+        (CASE WHEN jsonb_typeof((r.data -> 'probability')) = 'object' THEN CASE WHEN jsonb_typeof(((r.data -> 'probability') -> 'value')) = 'number' THEN (((r.data -> 'probability') -> 'value') #>> '{}')::numeric WHEN jsonb_typeof(((r.data -> 'probability') -> 'value')) = 'string' AND (((r.data -> 'probability') -> 'value') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN (((r.data -> 'probability') -> 'value') #>> '{}')::numeric END ELSE CASE WHEN jsonb_typeof((r.data -> 'probability')) = 'number' THEN ((r.data -> 'probability') #>> '{}')::numeric WHEN jsonb_typeof((r.data -> 'probability')) = 'string' AND ((r.data -> 'probability') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN ((r.data -> 'probability') #>> '{}')::numeric END END)::int AS probability, (CASE WHEN jsonb_typeof((r.data -> 'impact')) = 'object' THEN CASE WHEN jsonb_typeof(((r.data -> 'impact') -> 'value')) = 'number' THEN (((r.data -> 'impact') -> 'value') #>> '{}')::numeric WHEN jsonb_typeof(((r.data -> 'impact') -> 'value')) = 'string' AND (((r.data -> 'impact') -> 'value') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN (((r.data -> 'impact') -> 'value') #>> '{}')::numeric END ELSE CASE WHEN jsonb_typeof((r.data -> 'impact')) = 'number' THEN ((r.data -> 'impact') #>> '{}')::numeric WHEN jsonb_typeof((r.data -> 'impact')) = 'string' AND ((r.data -> 'impact') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN ((r.data -> 'impact') #>> '{}')::numeric END END)::int AS impact,
+        (CASE WHEN lower(coalesce(r.data ->> 'status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(r.data ->> 'status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(r.data ->> 'status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text AS status, r.data ->> 'risk_owner' AS risk_owner, r.region_id, r.is_global
+      FROM (SELECT DISTINCT ON (x.entity_id) x.entity_id, x.region_id, x.is_global, x.data FROM register_records x WHERE x.register_key = 'risks' AND x.state = 'approved' ORDER BY x.entity_id, x.version_no DESC) r
+      WHERE (CASE WHEN jsonb_typeof((r.data -> 'probability')) = 'object' THEN CASE WHEN jsonb_typeof(((r.data -> 'probability') -> 'value')) = 'number' THEN (((r.data -> 'probability') -> 'value') #>> '{}')::numeric WHEN jsonb_typeof(((r.data -> 'probability') -> 'value')) = 'string' AND (((r.data -> 'probability') -> 'value') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN (((r.data -> 'probability') -> 'value') #>> '{}')::numeric END ELSE CASE WHEN jsonb_typeof((r.data -> 'probability')) = 'number' THEN ((r.data -> 'probability') #>> '{}')::numeric WHEN jsonb_typeof((r.data -> 'probability')) = 'string' AND ((r.data -> 'probability') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN ((r.data -> 'probability') #>> '{}')::numeric END END) IS NOT NULL AND (CASE WHEN jsonb_typeof((r.data -> 'impact')) = 'object' THEN CASE WHEN jsonb_typeof(((r.data -> 'impact') -> 'value')) = 'number' THEN (((r.data -> 'impact') -> 'value') #>> '{}')::numeric WHEN jsonb_typeof(((r.data -> 'impact') -> 'value')) = 'string' AND (((r.data -> 'impact') -> 'value') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN (((r.data -> 'impact') -> 'value') #>> '{}')::numeric END ELSE CASE WHEN jsonb_typeof((r.data -> 'impact')) = 'number' THEN ((r.data -> 'impact') #>> '{}')::numeric WHEN jsonb_typeof((r.data -> 'impact')) = 'string' AND ((r.data -> 'impact') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN ((r.data -> 'impact') #>> '{}')::numeric END END) IS NOT NULL
+        AND (CASE WHEN lower(coalesce(r.data ->> 'status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(r.data ->> 'status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(r.data ->> 'status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text IN ('open', 'in_progress') ${where}`);
     const matrix = buildRiskMatrix(
       rows.map((r) => ({ probability: r.probability, impact: r.impact })),
+      riskTh,
     );
     const scored: {
       risk_code: string;
@@ -183,7 +188,7 @@ export class DashboardExtrasService {
     }[] = [];
     for (const r of rows) {
       const score = riskScore(r.probability, r.impact);
-      const band = score === null ? null : riskBand(score);
+      const band = score === null ? null : riskBand(score, riskTh);
       if (score === null || band === null) continue;
       scored.push({
         risk_code: r.risk_code,
@@ -327,6 +332,19 @@ export class DashboardExtrasService {
   }
 
   /**
+   * 0348 (contract 0.15.249): the live KPI values system-wide for the daily alert-rules job. The job has no signed-in caller, so this
+   * skips the caller scoping of get(): the definer-role connection reads everything, the same queries the dashboard uses compute each
+   * catalogue KPI, and the alert_rules_kpi_run database function compares the values with each rule's own threshold. Null values stay
+   * null (a pending KPI alerts nobody).
+   */
+  async kpiValuesForJob(): Promise<Record<string, number | null>> {
+    const dq = await this.dataQuality(Prisma.empty);
+    const c = await this.counters(Prisma.empty, dq, { scope: null, region: null });
+    const kpis = (c as { kpis: { code: string; value: number | null }[] }).kpis;
+    return Object.fromEntries(kpis.map((k) => [k.code, k.value]));
+  }
+
+  /**
    * F20 (migration 0113, contract 0.15.29): the sources of the seven counters that had none before. Each reads the existing tables; the B3
    * scope applies (the regions of the caller; the site-based ones also the cluster and scenario filters). A count with no base answers null.
    *  The latest approved versions are read inline from register_records (not fa_latest, which is definer-only), so the reader's row security applies.
@@ -395,7 +413,12 @@ export class DashboardExtrasService {
       FROM pac
       JOIN sites s ON s.id = pac.site_id
       LEFT JOIN clusters c ON c.id = s.cluster_id
-      LEFT JOIN as_built_records ab ON ab.site_id = s.id
+      LEFT JOIN (
+        SELECT r.site_id, max(CASE WHEN r.data ->> 'as_built_date' ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN (r.data ->> 'as_built_date')::date END) AS te_submitted_date
+        FROM register_records r WHERE r.register_key = 'as_built' AND r.record_type = 'te_part' AND r.is_current
+          AND r.state = 'approved' AND r.voided_at IS NULL
+        GROUP BY r.site_id
+      ) ab ON ab.site_id = s.id
       WHERE s.is_active AND s.overall_status <> 'cancelled' ${siteWhere}`)
     )[0]!;
 
@@ -454,7 +477,8 @@ export class DashboardExtrasService {
       time_in_state_p85:
         Number(timeInState.n) > 0 ? roundDays(timeInState.p85) : null,
       stale_tasks: sharePct(Number(stale.stale), Number(stale.open_total)),
-      on_air_vs_target: targetPct(Number(onAir.n), cfg.targets.monthly_on_air),
+      // 0.15.367: the target in force, derived from the scope unless the manual override is on (then the typed number of Settings)
+      on_air_vs_target: targetPct(Number(onAir.n), (await monthlyOnAirTarget(this.db, siteWhere)).value),
     };
   }
 

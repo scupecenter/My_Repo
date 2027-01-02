@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react';
-import { useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { forwardRef, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next';
  * English browser, even in the Arabic UI) while every date the system shows is ISO. This field is typed and shown as YYYY-MM-DD in both languages,
  * accepts Arabic-Indic digits and "/" or "." as separators, and has a calendar button (hover hint and accessible label) that opens the native
  * picker. It is a drop-in for `<input type="date">`: the value is always an ISO date or empty, and `onChange` fires only with a complete valid date or
- * an empty value, so a half-typed date never reaches a form.
+ * an empty value, so a half-typed date never reaches a form. The whole control stays LTR in the Arabic UI too (the text always is), so the calendar
+ * button keeps its place at the right of the field instead of landing on the text.
  */
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -31,7 +32,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'def
   'data-testid'?: string;
 };
 
-export function DateInput({ value, onChange, className = '', min, max, disabled, picker: withPicker = true, 'data-testid': testid, ...rest }: Props) {
+export const DateInput = forwardRef<HTMLInputElement, Props>(function DateInput({ value, onChange, className = '', min, max, disabled, picker: withPicker = true, 'data-testid': testid, ...rest }: Props, ref) {
   const { t } = useTranslation();
   const [text, setText] = useState(value ?? '');
   const [seen, setSeen] = useState(value ?? '');
@@ -54,9 +55,10 @@ export function DateInput({ value, onChange, className = '', min, max, disabled,
     try { p.showPicker(); } catch { p.focus(); p.click(); }
   };
   return (
-    <span className={wrap}>
+    <span className={wrap} dir="ltr">
       <input
         {...rest}
+        ref={ref}
         data-testid={testid}
         min={min} max={max}
         type="text" inputMode="numeric" dir="ltr" autoComplete="off" spellCheck={false}
@@ -75,4 +77,4 @@ export function DateInput({ value, onChange, className = '', min, max, disabled,
         onChange={(e) => { if (e.target.value) { setText(e.target.value); onChange(e); } }} />}
     </span>
   );
-}
+});

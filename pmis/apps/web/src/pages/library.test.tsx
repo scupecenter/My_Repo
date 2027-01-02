@@ -14,16 +14,18 @@ const S0 = siteMeta(0), S1 = siteMeta(1);
 beforeEach(() => resetLibraryMock());
 
 describe('Library > Forms', () => {
-  it('the side menu has Library (Forms, Archive) between Data entry and Administration', async () => {
+  it('the side menu has Library (Forms, Archive) as a sub-heading inside Library/Data/Settings/Logs, before Data', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/library/forms' });
     expect(await screen.findByTestId('page-library-forms')).toBeInTheDocument();
     expect(await screen.findByTestId('nav-library.forms')).toHaveAttribute('href', '/library/forms');
     expect(screen.getByTestId('nav-library.archive')).toHaveAttribute('href', '/library/archive');
-    const groups = [...document.querySelectorAll('[data-testid^="nav-group-"][data-depth="1"]')].map((g) => g.getAttribute('data-testid'));
-    const at = (id: string) => groups.indexOf(`nav-group-${id}`);
-    expect(at('library')).toBeGreaterThan(at('data'));
-    expect(at('library')).toBeLessThan(at('admin'));
+    // 144 unified menu: Library and Data are sub-headings (depth 2) of the last main group.
+    expect(screen.getByTestId('nav-group-admin')).toContainElement(screen.getByTestId('nav-group-library'));
+    const subs = [...document.querySelectorAll('[data-testid^="nav-group-"][data-depth="2"]')].map((g) => g.getAttribute('data-testid'));
+    const at = (id: string) => subs.indexOf(`nav-group-${id}`);
+    expect(at('library')).toBeGreaterThanOrEqual(0);
+    expect(at('library')).toBeLessThan(at('data'));
   });
 
   it('lists the approved forms with code, version, document type, triggering task and numbering; an admin gets the Settings links', async () => {
@@ -54,6 +56,8 @@ describe('Library > Forms', () => {
     await u.click(screen.getByTestId('lib-generate'));
     expect(await screen.findByTestId('lib-generated-number')).toHaveTextContent('SSR-2026-0001');
     expect(await screen.findByTestId('lib-generated-status')).toHaveTextContent('Generated');
+    // N-038: the allowed types and the size limit are shown next to the signed-copy upload
+    expect(await screen.findByTestId('lib-upload-hint')).toHaveTextContent(/Allowed: .*PDF.*up to \d+ MB/);
     await u.upload(screen.getByTestId('lib-upload-input'), new File(['%PDF-1.4 signed'], 'signed.pdf', { type: 'application/pdf' }));
     await waitFor(() => expect(screen.getByTestId('lib-generated-status')).toHaveTextContent('Signed and uploaded'));
   });
@@ -90,7 +94,7 @@ describe('Library > Archive', () => {
     const bar = screen.getByTestId('lib-archive-toolbar');
     for (const a of ['data-has-search', 'data-has-columns', 'data-has-density', 'data-has-display', 'data-has-export']) expect(bar.hasAttribute(a), a).toBe(true);
     expect(screen.getByTestId('lib-archive-zip')).toBeInTheDocument();
-    expect(await screen.findByTestId('lib-archive-count')).toHaveTextContent('8 documents');
+    await waitFor(() => expect(screen.getByTestId('lib-archive-count')).toHaveTextContent('8 documents'));
     expect(screen.getAllByTestId('row-no').map((x) => x.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
     const first = screen.getByTestId(`lib-row-site-${S0.code}`).closest('[role="row"]')!;
     expect(first.getAttribute('data-status')).toBe('approved');
@@ -117,7 +121,7 @@ describe('Settings > Documents and Data entry > Templates', () => {
   it('Documents has Document types, Form templates and Archive (Mail kinds moved to Alerts); the old Library route opens Document types', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/admin/settings/documents/library' });
-    expect(await screen.findByTestId('settings-section-documents-types')).toHaveClass('btn-accent');
+    await waitFor(() => expect(screen.getByTestId('settings-section-documents-types')).toHaveClass('sui-tab-link active'));
     for (const k of ['forms', 'archive', 'numbering']) expect(await screen.findByTestId(`settings-section-documents-${k}`)).toBeInTheDocument();
     expect(screen.queryByTestId('settings-section-documents-mail')).toBeNull();
     expect(screen.getByTestId('settings-section-documents-types')).toHaveTextContent('Document types');
@@ -139,6 +143,29 @@ describe('Settings > Documents and Data entry > Templates', () => {
     await u.type(within(dlg).getByRole('textbox'), 'Owner form');
     await u.click(within(dlg).getByRole('button', { name: /upload|save|confirm/i }));
     expect(await screen.findByTestId('ft-row-HOC-v1')).toHaveAttribute('data-status', 'draft');
+  });
+
+  it('Form templates: a checklist written as items becomes the file of a new template (N-067)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<App />, { route: '/admin/settings/documents/forms' });
+    await screen.findByTestId('ft-row-SSR-v1');
+    await u.click(screen.getByText('Build a checklist'));
+    await u.type(screen.getByTestId('ft-cl-title'), 'Pre-visit checklist');
+    await u.type(screen.getByTestId('ft-cl-items'), '- Permit in hand{enter}Helmet and harness{enter}');
+    expect(screen.getByText('2 items')).toBeInTheDocument();
+    await u.click(screen.getByTestId('ft-cl-build'));
+    expect(screen.getByTestId('ft-name_en')).toHaveValue('Pre-visit checklist');
+    expect(screen.getByTestId('ft-bindings')).toHaveValue('site_code = site.code\nsite_name = site.name');
+    await u.type(screen.getByTestId('ft-code'), 'PVC');
+    await u.type(screen.getByTestId('ft-doc_code'), 'A1');
+    await u.type(screen.getByTestId('ft-trigger_task_code'), 'A1');
+    await u.type(screen.getByTestId('ft-numbering_pattern'), 'PVC-{{SEQ:4}');
+    await u.click(screen.getByTestId('ft-upload'));
+    const dlg = await screen.findByTestId('ft-upload-dialog');
+    await u.type(within(dlg).getByRole('textbox'), 'Stage checklist');
+    await u.click(within(dlg).getByRole('button', { name: /upload|save|confirm/i }));
+    expect(await screen.findByTestId('ft-row-PVC-v1')).toHaveAttribute('data-status', 'draft');
   });
 
   it('Archive settings: hide a card and change the zip limit, with a reason', async () => {

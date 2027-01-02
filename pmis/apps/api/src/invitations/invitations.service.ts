@@ -1,22 +1,14 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
-import {
-  LOGIN_IP_BASE_SECONDS,
-  LOGIN_IP_MAX_SECONDS,
-  LOGIN_IP_WINDOW_MS,
-  LOGIN_LIMIT_PER_IP,
-} from "../auth/auth.service";
 import type { AuthContext } from "../auth/auth.types";
 import { PasswordService } from "../auth/password.service";
-import {
-  PASSWORD_MAX,
-  PASSWORD_MIN,
-  passwordPolicyErrors,
-} from "../auth/password.policy";
+import { passwordPolicy, passwordPolicyErrors } from "../auth/password.policy";
 import { RateLimiter } from "../auth/rate-limiter";
+import { limit, loginLimits } from "../common/ops-limits";
+import { parseIfMatch } from "../common/etag";
 import { StepUpService } from "../auth/step-up.service";
 import {
   decodeTypedCursor,
@@ -38,7 +30,7 @@ const assignmentSchema = z
     permission_level: z.enum(["view", "entry", "review", "approve", "admin"]),
     team: z.enum(["cw", "te", "both", "none"]).optional(),
     all_regions: z.boolean().optional(),
-    region_ids: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+    region_ids: z.array(z.number().int().min(1).max(99)).max(99).optional(),
     all_modules: z.boolean().optional(),
     module_keys: z.array(z.string().min(1).max(100)).max(100).optional(),
     profile_ids: z.array(z.guid()).max(50).optional(),
@@ -69,6 +61,28 @@ const createSchema = z
   .strict();
 
 const reasonOnly = z.object({ reason }).strict();
+/** 9632 (card 17): invitation domains from the screen. Empty list = every domain (the previous
+ * behaviour); a non-empty list allows only those domains (subdomains included). */
+const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const normaliseDomain = (d: string): string => d.trim().toLowerCase().replace(/^@/, "").replace(/\.$/, "");
+const domainAllowed = (email: string, domains: string[]): boolean => {
+  if (domains.length === 0) return true;
+  const host = email.trim().toLowerCase().split("@").pop() ?? "";
+  return domains.some((d) => host === d || host.endsWith("." + d));
+};
+const domainsSchema = z.object({
+  domains: z.array(z.string().trim().toLowerCase().max(253).regex(DOMAIN_RE, "Use a domain such as example.com.")).max(50),
+  reason,
+}).strict();
+const domainTestSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254) }).strict();
+export interface InvitationDomainsDto {
+  domains: string[];
+  enabled: boolean;
+  version: number;
+  can_edit: boolean;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+}
 const acceptSchema = z
   .object({ password: z.string().min(1).max(1024) })
   .strict();
@@ -166,15 +180,15 @@ const toDto = (r: Row): InvitationDto => ({
 });
 
 /** The text of the invitation mail. It carries the link, which is the secret: the mail is stored as sensitive and never reaches a log. */
-export const INVITE_MAIL = {
+const INVITE_MAIL = {
   invite: (name: string, token: string, until: Date) => ({
     kind: "identity.user_invitation",
-    subject: "GSDN Workspace: you are invited to join",
+    subject: "Workspace: you are invited to join",
     sensitive: true,
     text:
-      `Hello ${name},\n\nYou are invited to GSDN Workspace. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
+      `Hello ${name},\n\nYou are invited to Workspace. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
       `{{app_url}}/invite/${token}\n\nThe link works once and expires at ${until.toISOString()}. If you did not expect this invitation, ignore this message.\n\n` +
-      `تمت دعوتك للانضمام إلى نظام GSDN Workspace. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
+      `تمت دعوتك للانضمام إلى نظام Workspace. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
       "الرابط يعمل مرة واحدة وينتهي في الموعد المذكور أعلاه. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.\n",
   }),
 };
@@ -252,6 +266,45 @@ export class InvitationsService {
     };
   }
 
+  /** Card 17 activation state: invitations on/off (ops.limits) and the allowed domains (setting
+   * invitations.allowed_domains, guarded door). Read by admins; changed by a System Admin only. */
+  async domainsState(): Promise<InvitationDomainsDto> {
+    await this.access.requireAdmin("users", "create");
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<InvitationDomainsDto, "enabled"> }[]>(
+      Prisma.sql`SELECT inv_domains_state() AS r`);
+    return { ...rows[0]!.r, enabled: limit("invitations.enabled") === 1 };
+  }
+
+  async setDomains(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<InvitationDomainsDto> {
+    const body = parse(domainsSchema, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.access.requireAdmin("users", "create");
+    await this.stepUp.require(auth);
+    const domains = [...new Set(body.domains.map(normaliseDomain))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<InvitationDomainsDto, "enabled"> }[]>(
+      Prisma.sql`SELECT admin_set_inv_domains(${JSON.stringify(domains)}::jsonb, ${body.reason}::text, ${etag}::int) AS r`);
+    return { ...rows[0]!.r, enabled: limit("invitations.enabled") === 1 };
+  }
+
+  /** The activation test for the domain list: would this address be invited under the saved list? */
+  async testDomain(raw: unknown): Promise<{ email: string; allowed: boolean; enabled: boolean; domains: string[] }> {
+    const body = parse(domainTestSchema, raw);
+    const state = await this.domainsState();
+    return { email: body.email, allowed: state.enabled && domainAllowed(body.email, state.domains), enabled: state.enabled, domains: state.domains };
+  }
+
+  /** Refuses before any mail or step-up when invitations are off or the domain is not allowed.
+   * The database door inv_assert_invitable repeats the same check inside inv_create/inv_resend. */
+  private async assertInvitable(email: string): Promise<void> {
+    if (limit("invitations.enabled") !== 1) {
+      throw problems.validation([{ path: "/email", code: "invitations_disabled", message: "Invitations are switched off in Settings > Security > Limits." }]);
+    }
+    const state = await this.domainsState();
+    if (!domainAllowed(email, state.domains)) {
+      throw problems.validation([{ path: "/email", code: "domain_not_allowed", message: "This email domain is not in the allowed invitation domains." }]);
+    }
+  }
+
   // ------------------------------------------------------------------ admin routes
   async list(
     q: Query,
@@ -319,6 +372,7 @@ export class InvitationsService {
   async create(auth: AuthContext, raw: unknown): Promise<InvitationDto> {
     const body = parse(createSchema, raw);
     await this.access.requireAdmin("users", "create");
+    await this.assertInvitable(body.email);
     const assignments = body.assignments.map((a, i) =>
       InvitationsService.canonical(a, i),
     );
@@ -353,6 +407,7 @@ export class InvitationsService {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     await this.access.requireAdmin("users", "create");
     const current = await this.one(id);
+    await this.assertInvitable(current.email);
     if (current.elevated) await this.stepUp.require(auth);
     const { token, hash } = InvitationsService.newToken();
     const r = await this.db.tx.$queryRaw<
@@ -395,19 +450,30 @@ export class InvitationsService {
     fn: () => Promise<T | null>,
   ): Promise<T> {
     const key = `invite:ip:${ip ?? "unknown"}`;
-    const wait = this.limiter.progressiveWait(
-      key,
-      LOGIN_LIMIT_PER_IP,
-      LOGIN_IP_WINDOW_MS,
-      LOGIN_IP_BASE_SECONDS,
-      LOGIN_IP_MAX_SECONDS,
-    );
-    if (wait) throw problems.rateLimited(wait);
+    // Reserved before the first await, so parallel attempts from one address count as failures until they end.
     const release = this.limiter.progressiveBegin(key);
+    let wait: number;
+    try {
+      wait = await this.limiter.progressiveWait(
+        key,
+        loginLimits().perIp,
+        loginLimits().windowMs,
+        loginLimits().baseSeconds,
+        loginLimits().maxSeconds,
+        1,
+      );
+    } catch (e) {
+      release();
+      throw e;
+    }
+    if (wait) {
+      release();
+      throw problems.rateLimited(wait);
+    }
     try {
       const r = await fn();
       if (r === null) {
-        this.limiter.progressiveFail(key, LOGIN_IP_WINDOW_MS);
+        await this.limiter.progressiveFail(key, loginLimits().windowMs);
         throw InvitationsService.invalid();
       }
       return r;
@@ -451,7 +517,7 @@ export class InvitationsService {
         employee_id: p.employee_id,
         phone: p.phone,
         expires_at: p.expires_at,
-        password_policy: { min_length: PASSWORD_MIN, max_length: PASSWORD_MAX },
+        password_policy: (() => { const p = passwordPolicy(); return { min_length: p.min_length, max_length: p.max_length, require_upper: p.require_upper, require_lower: p.require_lower, require_digit: p.require_digit, require_symbol: p.require_symbol }; })(),
       };
     });
   }

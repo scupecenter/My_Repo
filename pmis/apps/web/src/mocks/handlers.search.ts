@@ -8,6 +8,7 @@ interface MockRecord { type: 'sites' | 'registers' | 'documents' | 'meetings' | 
 
 const RECORDS: MockRecord[] = [
   { type: 'sites', id: '60000000-0000-4000-8000-000000000001', title: 'TR-101 - Tripoli test site one - موقع طرابلس التجريبي الأول', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-000000000001' },
+  { type: 'sites', id: '60000000-0000-4000-8000-0000000000f1', title: 'TR-102 - Tripoli test site duplicate', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-0000000000f1' },
   { type: 'sites', id: '60000000-0000-4000-8000-000000000002', title: 'BN-205 - Benghazi test site', subtitle: null, region_id: 5, href: '/sites/60000000-0000-4000-8000-000000000002' },
   { type: 'registers', id: '60000000-0000-4000-8000-000000000003', title: 'PR-TEST-1 synthetic procurement line', subtitle: 'Procurement (PR/PO/WO)', region_id: 1, href: '/registers/procurement' },
   { type: 'documents', id: '60000000-0000-4000-8000-000000000004', title: 'A2_TSSR_TR-101.pdf', subtitle: 'TR-101', region_id: 1, href: '/sites/60000000-0000-4000-8000-000000000001' },
@@ -48,5 +49,25 @@ export const searchHandlers = [
       else notFound.push(id.trim());
     }
     return HttpResponse.json({ found, not_found: notFound });
+  }),
+  http.get(`${B}/settings/site-merge/preview`, ({ request }) => {
+    const u = new URL(request.url);
+    const k = RECORDS.find((r) => r.id === u.searchParams.get('keep')), d = RECORDS.find((r) => r.id === u.searchParams.get('duplicate'));
+    const site = (r: typeof RECORDS[number] | undefined) => r ? { id: r.id, site_code: r.title.split(' - ')[0]!, name: r.title.split(' - ')[1]!, region_id: r.region_id! } : undefined;
+    const conflicts: { code: string }[] = [];
+    if (k && d && k.id === d.id) conflicts.push({ code: 'same_site' });
+    if (k && d && k.region_id !== d.region_id) conflicts.push({ code: 'different_region' });
+    const res = JSON.parse(u.searchParams.get('resolutions') ?? '[]') as { table: string; key: string; choice: string }[];
+    const m = res.find((x) => x.table === 'task_instances' && x.key === 'def-12')?.choice ?? 'progress';
+    const needs = m === 'progress';
+    if (needs) conflicts.push({ code: 'choice_needed' });
+    const clashes = [{ table: 'task_instances', key: 'def-12', label: 'T12 Site survey', keep_state: 'approved', duplicate_state: 'in_review', keep_progress: true, duplicate_progress: true, method: m, winner: needs ? null : m === 'duplicate' ? 'duplicate' : 'keep', needs_choice: needs }];
+    return HttpResponse.json({ ok: conflicts.length === 0, keep: site(k), duplicate: site(d), moves: [{ table: 'register_records', rows: 12 }, { table: 'snags', rows: 3 }, { table: 'task_instances', rows: 40 }], stays: [], clashes, conflicts });
+  }),
+  http.post(`${B}/settings/site-merge`, async ({ request }) => {
+    const b = (await request.json()) as { keep: string; duplicate: string; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return HttpResponse.json({ type: 'validation_failed', title: 'Validation failed', status: 422, errors: [{ path: '/reason', code: 'required' }] }, { status: 422 });
+    const site = (id: string) => { const r = RECORDS.find((x) => x.id === id)!; return { id: r.id, site_code: r.title.split(' - ')[0]!, name: r.title.split(' - ')[1]!, region_id: r.region_id! }; };
+    return HttpResponse.json({ ok: true, keep: site(b.keep), duplicate: site(b.duplicate), moved: [{ table: 'register_records', rows: 12 }], stays: [{ table: 'task_instances', rows: 40 }] });
   }),
 ];

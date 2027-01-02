@@ -23,6 +23,7 @@ const R = 6;
 const U = randomBytes(3).toString('hex').toUpperCase();
 const REGDOC = `TREG${U}`;
 const DL: [string, string] = ['sites.documents', 'download_documents'];
+const linkage = (uid: string) => ({ project_ref: 'P1', plan_item_ref: 'PLAN-1', pmo_request_ref: 'REQ-1', responsible_user: uid, due_date: '2027-01-01' }); // 12611 mandatory PMO linkage
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DOCS as string });
@@ -151,7 +152,7 @@ async function qualityTeam(): Promise<{ e: Actor; a: Actor; site: { id: string; 
 }
 let codeSeq = 0;
 const newQuality = async (who: Actor, siteId: string, type: string): Promise<Rec> => {
-  const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: type, data: { record_code: `${type.toUpperCase()}-${U}-${++codeSeq}`, description: 'Rebar cover too thin', severity: 'Major' } });
+  const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: type, data: { record_code: `${type.toUpperCase()}-${U}-${++codeSeq}`, description: 'Rebar cover too thin', severity: 'Major', ...linkage(who.user.id) } });
   if (r.status !== 201) throw new Error(`create ${r.status} ${JSON.stringify(r.body)}`);
   return r.body as Rec;
 };
@@ -365,6 +366,24 @@ describe('Q132: QC snag photos', () => {
     expect((await docsOnly.api.call('get', `/files/${none.body.file_id}/download`)).status).toBe(404);
     expect((await q(`SELECT 1 FROM audit_log WHERE action = 'document_file_download' AND entity_type = 'snag_photo' AND entity_id = $1`, [none.body.id]))).toHaveLength(1);
     expect((await q(`SELECT 1 FROM audit_log WHERE action = 'snag_photo_upload' AND entity_id = $1`, [id]))).toHaveLength(3);
+  });
+
+  it('0411 field PWA: a queued photo replayed with the same Idempotency-Key returns the first answer (one photo); another body under that key is refused', async () => {
+    const { e, a, site } = await snagTeam();
+    const r = await a.api.call('post', `/sites/${site.id}/snags`, { snag_type_id: snagType, scope: 'CW', title: 'Replay check', severity: 'MINOR' });
+    expect(r.status).toBe(201);
+    const id = r.body.id as string;
+    const buf = jpegWithExif(null);
+    const key = 'field-replay-key-0001';
+    const first = await photo(e, id, buf, 'wide').set('Idempotency-Key', key);
+    expect(first.status).toBe(201);
+    const again = await photo(e, id, buf, 'wide').set('Idempotency-Key', key);
+    expect(again.status).toBe(201);
+    expect(again.body.id).toBe(first.body.id);
+    expect((await q(`SELECT 1 FROM snag_photos WHERE snag_id = $1`, [id]))).toHaveLength(1);
+    const other = await photo(e, id, buf, 'close').set('Idempotency-Key', key);
+    expect(other.status).toBe(422);
+    expect((await photo(e, id, buf, 'close').set('Idempotency-Key', 'short')).status).toBe(422);
   });
 
   it('an open CW snag blocks CW PAC; L2 rejects with a note (back to L1), L1 resubmits, L2 approval closes the snag and the PAC is no longer blocked', async () => {

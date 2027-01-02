@@ -1,28 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, downloadFile } from './client';
+import { api, ApiError, downloadFile, viewFile } from './client';
 import type { Job, Page, TaskDetail } from './types';
 import type { components } from './schema';
-import { trackRealJob } from '@/lib/hybrid';
+import { pollZipJob } from './jobDownload';
 
 type S = components['schemas'];
 export type DocumentSlot = S['DocumentSlot'];
 export type DocumentListItem = S['DocumentListItem'];
 export type DocumentType = S['DocumentType'];
 export type DocumentTypeInput = S['DocumentTypeInput'];
-export type DocumentTypePatch = S['DocumentTypePatch'];
+type DocumentTypePatch = S['DocumentTypePatch'];
 export type DocumentTypeVersion = S['DocumentTypeVersion'];
-export type ZipExportRequest = S['ZipExportRequest'];
+type ZipExportRequest = S['ZipExportRequest'];
 export type SlotSuggestion = { file_name: string; suggestions: { slot_id: string; doc_code: string; score: number }[] };
-
-/** The reasons of a `file_rejected` answer (contract 0.6.0). */
-export const REJECT_REASONS = ['format_not_allowed', 'executable', 'archive', 'macro', 'script', 'html', 'empty', 'unknown_type', 'too_many_files'] as const;
 
 // ------------------------------------------------------------------------------------------------------------- slots of a task
 export const useTaskSlots = (taskId: string | null) =>
   useQuery({ queryKey: ['task-slots', taskId], enabled: !!taskId, queryFn: () => api.get<{ items: DocumentSlot[] }>(`/tasks/${taskId}/slots`).then((r) => r.items) });
 
 /** Who owns a set of slots: a task (`/tasks/{id}`) or a register record (`/registers/{key}/records/{id}`, Q131). */
-export interface SlotTarget { base: string; refresh: string[][] }
+export interface SlotTarget {
+  base: string; refresh: string[][];
+  /** 0473: the photo field of the Daily Plan or of Status Updates: the upload names its owner in the form, the withdraw has its own path */
+  photo?: { kind: 'daily-plan' | 'status-update'; fields: Record<string, string> };
+}
 export const taskTarget = (task: Pick<TaskDetail, 'id' | 'site_id'>): SlotTarget => ({
   base: `/tasks/${task.id}`, refresh: [['task', task.id], ['task-slots', task.id], ['site-tasks', task.site_id], ['documents']],
 });
@@ -40,12 +41,19 @@ function useRefresh(target: SlotTarget) {
 export function useSlotUpload(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTarget) {
   const target = asTarget(owner);
   const refresh = useRefresh(target);
-  return useMutation<unknown, ApiError, { slot: DocumentSlot; file: File }>({
-    mutationFn: ({ slot, file }) => {
+  return useMutation<unknown, ApiError, { slot: DocumentSlot; file: File; marks?: { signed: boolean; stamped: boolean }; replaceGroup?: string }>({
+    mutationFn: ({ slot, file, marks, replaceGroup }) => {
       const f = new FormData();
       f.append('file', file);
+      if (marks) { f.append('signed', String(marks.signed)); f.append('stamped', String(marks.stamped)); }
       const cur = slot.files.filter((x) => x.is_current);
-      if (slot.max_files === 1 && cur.length === 1) f.append('replaces_file_group_id', cur[0]!.file_group_id);
+      if (replaceGroup) f.append('replaces_file_group_id', replaceGroup);
+      else if (slot.max_files === 1 && cur.length === 1) f.append('replaces_file_group_id', cur[0]!.file_group_id);
+      if (target.photo) {
+        for (const [k, v] of Object.entries(target.photo.fields)) f.append(k, v);
+        f.append('site_id', (slot as DocumentSlot & { site_id?: string }).site_id ?? '');
+        return api.post(`/photo-slots/${target.photo.kind}/files`, { body: f });
+      }
       return api.post(`${target.base}/slots/${slot.id}/files`, { body: f });
     },
     onSettled: refresh,
@@ -55,7 +63,7 @@ export function useSlotUpload(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTa
 export function useWithdrawFile(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTarget) {
   const target = asTarget(owner);
   const refresh = useRefresh(target);
-  return useMutation<DocumentSlot, ApiError, { slotId: string; fileId: string }>({ mutationFn: ({ slotId, fileId }) => api.del(`${target.base}/slots/${slotId}/files/${fileId}`), onSettled: refresh });
+  return useMutation<DocumentSlot, ApiError, { slotId: string; fileId: string }>({ mutationFn: ({ slotId, fileId }) => api.del(target.photo ? `/photo-slots/${target.photo.kind}/${slotId}/files/${fileId}` : `${target.base}/slots/${slotId}/files/${fileId}`), onSettled: refresh });
 }
 
 export function useAddSlot(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTarget) {
@@ -65,7 +73,7 @@ export function useAddSlot(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTarge
 }
 
 /** The slots of a register record (keyed on its logical record), the task it is the source of and what Submit still needs (Q131). */
-export type RegisterRecordSlots = S['RegisterRecordSlots'];
+type RegisterRecordSlots = S['RegisterRecordSlots'];
 export const useRecordSlots = (key: string, id: string | null) =>
   useQuery({ queryKey: ['record-slots', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecordSlots>(`/registers/${key}/records/${id}/slots`) });
 
@@ -74,6 +82,8 @@ export const suggestSlots = (taskId: string, file_names: string[]) =>
 
 /** Download one file; the server audits it and names it SITE_TASK_DOC_APPROVEDDATE.ext. */
 export const downloadDocument = (fileId: string) => downloadFile(`/files/${fileId}/download`);
+/** Open (view) a stored file in a new tab when it is a PDF or an image; any other type is downloaded. */
+export const openDocument = (fileId: string, mime?: string | null) => viewFile(`/files/${fileId}/download`, mime);
 
 // ------------------------------------------------------------------------------------------------------------- the site Documents tab
 export interface DocFilters {
@@ -90,19 +100,11 @@ export const useDocuments = (f: DocFilters) =>
 /** Bulk zip: starts the job, polls it, then downloads the file (audited). Resolves with the downloaded name. */
 export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string) => void, wait = 500): Promise<string> {
   const job = await api.post<Job>('/exports/zip', { idempotencyKey: crypto.randomUUID(), body: scope });
-  trackRealJob(job.id);
-  onStart?.(job.id);
-  for (let i = 0; i < 600; i++) {
-    const j = await api.get<Job>(`/jobs/${job.id}`);
-    if (j.status === 'failed') throw new ApiError(500, j.error ?? ({ type: 'about:blank', title: 'Export failed', status: 500, code: 'unknown' } as never));
-    if (j.status === 'done') return downloadFile(`/exports/zip/${job.id}/download`);
-    await new Promise((r) => setTimeout(r, wait));
-  }
-  throw new Error('export timeout');
+  return pollZipJob(job, onStart, wait);
 }
 
 // ------------------------------------------------------------------------------------------------------------- the Document Library (admin)
-export interface LibFilters { kind?: string; placement_ref?: string; include_inactive?: boolean }
+interface LibFilters { kind?: string; placement_ref?: string; include_inactive?: boolean }
 export const useLibrary = (f: LibFilters) =>
   useQuery({ queryKey: ['library', f], queryFn: () => api.get<Page<DocumentType>>('/document-library', { query: { ...f, limit: 200 } }).then((r) => r.items) });
 
@@ -137,6 +139,43 @@ export function useBlankForm() {
   const refresh = useLibRefresh();
   return useMutation<DocumentType, ApiError, { id: string; version: number; file: File; reason: string }>({
     mutationFn: ({ id, version, file, reason }) => { const f = new FormData(); f.append('file', file); f.append('reason', reason); return api.post(`/document-library/${id}/blank-form`, { version, body: f }); },
+    onSettled: refresh,
+  });
+}
+
+/** 0555: which document types need a signed and a stamped copy (Settings > Documents > Archive). */
+type DocMarks = { types: Record<string, { signature: boolean; stamp: boolean }>; version: number };
+export const useDocMarks = () => useQuery({ queryKey: ['doc-marks'], queryFn: () => api.get<DocMarks>('/settings/document-marks') });
+export function useSaveDocMark() {
+  const qc = useQueryClient();
+  return useMutation<DocMarks, ApiError, { code: string; signature: boolean; stamp: boolean; reason: string }>({
+    mutationFn: ({ code, ...body }) => api.put<DocMarks>(`/settings/document-marks/${encodeURIComponent(code)}`, { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['doc-marks'] }); },
+  });
+}
+
+// ------------------------------------------------------------------------------------------------------------- photo fields (0473)
+export type ScreenPhotos = S['ScreenPhotos'];
+export const dailyPlanPhotoTarget = (region: number, date: string): SlotTarget => ({
+  base: '/photo-slots/daily-plan', refresh: [['photo-slots', 'daily-plan'], ['documents'], ['media']], photo: { kind: 'daily-plan', fields: { region_id: String(region), date } },
+});
+export const statusPhotoTarget = (update: string): SlotTarget => ({
+  base: '/photo-slots/status-update', refresh: [['photo-slots', 'status-update', update], ['documents'], ['media']], photo: { kind: 'status-update', fields: { update_id: update } },
+});
+export const useDailyPlanPhotos = (region: number, date: string) =>
+  useQuery({ queryKey: ['photo-slots', 'daily-plan', region, date], enabled: !!date, queryFn: () => api.get<ScreenPhotos>('/photo-slots/daily-plan', { query: { region_id: String(region), date } }) });
+export const useStatusPhotos = (update: string) =>
+  useQuery({ queryKey: ['photo-slots', 'status-update', update], queryFn: () => api.get<ScreenPhotos>('/photo-slots/status-update', { query: { update_id: update } }) });
+/** A photo for a site that has no slot yet: the server makes the slot on first use. */
+export function useNewPhoto(target: SlotTarget) {
+  const refresh = useRefresh(target);
+  return useMutation<unknown, ApiError, { site_id: string; file: File }>({
+    mutationFn: ({ site_id, file }) => {
+      const f = new FormData();
+      f.append('file', file); f.append('site_id', site_id);
+      for (const [k, v] of Object.entries(target.photo?.fields ?? {})) f.append(k, v);
+      return api.post(`/photo-slots/${target.photo?.kind}/files`, { body: f });
+    },
     onSettled: refresh,
   });
 }

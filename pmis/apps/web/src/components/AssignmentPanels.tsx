@@ -7,6 +7,9 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { useCreateRecord } from '@/api/registers';
+import { localToday } from '@/lib/dailyPlan';
+import { Select } from '@/components/ui/Select';
 
 export type Member = { user_id: string; member_role: 'supervisor' | 'executor'; is_lead?: boolean };
 
@@ -22,9 +25,9 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
       {rows.map((r, i) => (
         <div key={r.user_id} className="flex flex-wrap items-center gap-2" data-testid={`reg-member-${r.user_id}`}>
           <span className="chip bg-openBg text-openInk">{nameOf(r.user_id)}</span>
-          <select className="input w-auto" aria-label={t('procAssign.role')} disabled={disabled} value={r.member_role} onChange={(e) => patch(i, { member_role: e.target.value as Member['member_role'] })}>
+          <Select className="input w-auto" aria-label={t('procAssign.role')} disabled={disabled} value={r.member_role} onChange={(e) => patch(i, { member_role: e.target.value as Member['member_role'] })}>
             <option value="supervisor">{t('procAssign.supervisor')}</option><option value="executor">{t('procAssign.executor')}</option>
-          </select>
+          </Select>
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" disabled={disabled} checked={!!r.is_lead} onChange={(e) => patch(i, { is_lead: e.target.checked })} />{t('procAssign.lead')}</label>
           {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t('common.remove')}</button>}
         </div>
@@ -65,11 +68,11 @@ export function VehiclePicker({ value, onChange, from, to, vehicleType, homeRegi
   const list = q.data ?? [];
   return (
     <div>
-      <select id="reg-field-vehicle_id" data-testid="reg-field-vehicle_id" className="input" aria-invalid={invalid || undefined} disabled={disabled} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
+      <Select id="reg-field-vehicle_id" data-testid="reg-field-vehicle_id" className="input" aria-invalid={invalid || undefined} disabled={disabled} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
         <option value="">{from && to ? t('registers.choose') : t('fleet.pick_dates')}</option>
         {typeof value === 'string' && value && !list.some((v) => v.vehicle_id === value) && <option value={value}>{value}</option>}
         {list.map((v) => <option key={v.vehicle_id} value={v.vehicle_id}>{[v.plate_no, v.vehicle_type, v.model, v.home_region].filter(Boolean).join(' · ')}</option>)}
-      </select>
+      </Select>
       {q.isSuccess && !list.length && <p className="text-sm text-mute" data-testid="reg-no-vehicles">{t('fleet.none_free')}</p>}
     </div>
   );
@@ -96,7 +99,7 @@ export function ExtendBooking({ record, onDone }: { record: RegisterRecord; onDo
   const [to, setTo] = useState('');
   return (
     <ChildAction label={t('fleet.extend')} testid="reg-extend" busy={m.isPending || !to} error={m.isError ? reservedMessage(t, m.error) ?? registerErrorMessage(t, m.error) : null}
-      onGo={() => m.mutate({ to_date: to }, { onSuccess: (r) => { toast(t('fleet.extended')); onDone(r.id); } })}>
+      onGo={() => m.mutate({ to_date: to, version: record.version }, { onSuccess: (r) => { toast(t('fleet.extended')); onDone(r.id); } })}>
       <label className="text-sm text-mute">{t('fleet.extend_to')}<DateInput className="input mono" data-testid="reg-extend-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
     </ChildAction>
   );
@@ -110,10 +113,34 @@ export function TopUp({ record, onDone }: { record: RegisterRecord; onDone: (id:
   const [to, setTo] = useState('');
   return (
     <ChildAction label={t('fleet.top_up')} testid="reg-topup" busy={m.isPending || (!amount && !to)} error={m.isError ? registerErrorMessage(t, m.error) : null}
-      onGo={() => m.mutate({ ...(amount ? { requested_amount: Number(amount) } : {}), ...(to ? { period_to: to } : {}) }, { onSuccess: (r) => { toast(t('fleet.topped_up')); onDone(r.id); } })}>
+      onGo={() => m.mutate({ ...(amount ? { requested_amount: Number(amount) } : {}), ...(to ? { period_to: to } : {}), version: record.version }, { onSuccess: (r) => { toast(t('fleet.topped_up')); onDone(r.id); } })}>
       <label className="text-sm text-mute">{t('fleet.top_up_amount')}<input type="number" min={0} className="input mono" data-testid="reg-topup-amount" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <label className="text-sm text-mute">{t('fleet.period_to')}<DateInput className="input mono" data-testid="reg-topup-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
     </ChildAction>
+  );
+}
+
+/** D59: a new expense or settlement filled from this advance (the advance, the site, today, and the balance to return). The draft goes through the register's own create path as the caller. */
+export function AdvanceChildren({ record, onDone }: { record: RegisterRecord; onDone: (id: string) => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const create = useCreateRecord('financial_advances');
+  const d = record.data as { balance?: number | null; amounts_hidden?: boolean };
+  const go = (type: 'expense' | 'settlement') => {
+    const data: Record<string, unknown> = { advance_id: record.entity_id };
+    if (type === 'expense') data.expense_date = localToday();
+    else if (d.amounts_hidden !== true && typeof d.balance === 'number' && d.balance > 0) data.returned_amount = d.balance;
+    create.mutate({ site_id: record.site_id ?? undefined, record_type: type, data } as never, { onSuccess: (r) => { toast(t('fleet.child_created')); onDone(r.id); } });
+  };
+  return (
+    <div className="space-y-1 rounded-md bg-card2 p-3" data-testid="reg-advance-children">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" data-testid="reg-advance-new-expense" disabled={create.isPending} onClick={() => go('expense')}>{t('fleet.new_expense')}</button>
+        <button type="button" className="btn" data-testid="reg-advance-new-settlement" disabled={create.isPending} onClick={() => go('settlement')}>{t('fleet.new_settlement')}</button>
+      </div>
+      <p className="text-sm text-mute">{t('fleet.child_hint')}</p>
+      {create.isError && <p role="alert" data-testid="reg-advance-children-error" className="text-sm text-lateInk">{registerErrorMessage(t, create.error)}</p>}
+    </div>
   );
 }
 

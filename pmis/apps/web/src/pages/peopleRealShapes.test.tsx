@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { api, API_BASE, ApiError } from '@/api/client';
+import { isBuiltInRoleCode } from '@/lib/roleCodes';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Assignments } from './Assignments';
 import { Profiles } from './Profiles';
 import { Roles } from './Roles';
@@ -15,8 +16,8 @@ const problem = (status: number, code: string, extra = {}) => HttpResponse.json(
 async function openAssign(u: ReturnType<typeof userEvent.setup>) {
   renderApp(<Assignments />);
   const sel = await screen.findByTestId('assignments-role');
-  await waitFor(() => expect(sel.querySelectorAll('option').length).toBeGreaterThan(3));
-  await u.selectOptions(sel, (sel.querySelectorAll('option')[3] as HTMLOptionElement).value);
+  await waitFor(async () => expect((await readSelectOptions(u, sel)).length).toBeGreaterThan(3));
+  await pickSelect(u, sel, 3);
   await u.click(screen.getByTestId('assignments-assign'));
   return screen.findByTestId('assign-dialog');
 }
@@ -36,7 +37,7 @@ describe('bulk assign by role', () => {
     expect(within(dlg).getByTestId('assign-preview-skipped')).toBeInTheDocument();
     expect(Number(/\d+/.exec(done.textContent ?? '')?.[0])).toBeGreaterThan(0);
     // changing the selection makes the preview stale
-    await u.selectOptions(within(dlg).getByTestId('assign-level'), 'approve');
+    await pickSelect(u, within(dlg).getByTestId('assign-level'), 'approve');
     expect(within(dlg).queryByTestId('assign-preview-panel')).toBeNull();
     expect(within(dlg).getByTestId('assign-dialog-submit')).toBeDisabled();
     await u.click(within(dlg).getByTestId('assign-preview'));
@@ -79,15 +80,18 @@ describe('real response shapes', () => {
     expect(first.page.total).toBeGreaterThan(3);
   });
 
-  it('a delegation cannot be limited to modules: 422 not_supported, and module_codes reads back []', async () => {
+  it('a full delegation can be limited to modules and reads them back; a partial one cannot', async () => {
     await signIn('pm'); await stepUpDone();
     const body = { scope: 'full', target_kind: 'group', target_id: (await api.get<{ items: { id: string }[] }>('/groups')).items[0].id, valid_from: '2026-10-25T00:00:00Z', reason: 'cover', region_codes: [], allow_redelegate: false };
-    const err = await api.post('/delegations', { body: { ...body, module_codes: ['sites'] } }).catch((e: unknown) => e);
+    const made = await api.post<{ module_codes: string[]; scope: string }>('/delegations', { body: { ...body, module_codes: ['sites'] } });
+    expect(made.module_codes).toEqual(['sites']);
+    expect(made.scope).toBe('full');
+    const err = await api.post('/delegations', { body: { ...body, scope: 'partial', rights: ['unlock'], module_codes: ['sites'] } }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).problem.errors?.[0]).toMatchObject({ path: '/module_codes', code: 'not_supported' });
+    expect((err as ApiError).problem.errors?.[0]).toMatchObject({ path: '/module_codes', code: 'invalid' });
     await api.post('/delegations', { body: { ...body, module_codes: [] } });
     const list = await api.get<{ items: { module_codes: string[] }[] }>('/delegations');
-    expect(list.items.every((d) => d.module_codes.length === 0)).toBe(true);
+    expect(list.items.some((d) => d.module_codes.length === 0)).toBe(true);
   });
 
   it('PATCH /roles and PUT /permission-profiles need If-Match (428) and refuse a stale one (412)', async () => {
@@ -142,6 +146,33 @@ describe('roles', () => {
     expect((posted as Record<string, unknown> | null)?.parent_role_id ?? null).toBeNull();
   });
 
+  it('the code is editable with a warning; a built-in code is locked; the Arabic description is saved (D51)', async () => {
+    await signIn('pm'); await stepUpDone();
+    const u = userEvent.setup();
+    let patched: Record<string, unknown> | null = null;
+    server.use(http.patch(`${API_BASE}/roles/:id`, async ({ request }) => {
+      patched = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ id: 'a0000000-0000-4000-8000-000000000002', code: 'X', name_en: 'X', is_active: true, can_hold_matrix_levels: true, version: 2 });
+    }));
+    renderApp(<Roles />);
+    const list = await screen.findByTestId('roles-list');
+    await waitFor(() => expect(within(list).getAllByTestId(/^role-row-/).length).toBeGreaterThan(3));
+    const free = within(list).getAllByTestId(/^role-row-/)[0].getAttribute('data-testid')!.replace('role-row-', '');
+    expect(isBuiltInRoleCode('PM')).toBe(true);
+    expect(isBuiltInRoleCode('NEW_CODE')).toBe(false);
+    await u.click(screen.getByTestId(`role-edit-${free}`));
+    const dlg = await screen.findByTestId('role-dialog');
+    const code = within(dlg).getByTestId('role-code');
+    expect(code).not.toBeDisabled();
+    await u.clear(code); await u.type(code, 'NEW_CODE');
+    expect(within(dlg).getByTestId('role-code-warning')).toBeInTheDocument();
+    await u.type(within(dlg).getByTestId('role-desc-ar'), 'وصف');
+    await u.type(within(dlg).getByTestId('role-dialog-reason'), 'Rename');
+    await u.click(within(dlg).getByTestId('role-dialog-submit'));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched).toMatchObject({ code: 'NEW_CODE', description_ar: expect.stringContaining('وصف') });
+  });
+
   it('the Arabic role texts never say main or sub (رئيسي / فرعي)', async () => {
     const ar = (await import('@/i18n/ar.json')).default as { roles: Record<string, string> };
     expect(JSON.stringify(ar.roles)).not.toMatch(/رئيسي|فرعي/);
@@ -159,6 +190,7 @@ describe('permission profiles', () => {
     let dlg = await screen.findByTestId('profile-dialog');
     await u.click(await within(dlg).findByTestId('grant-quality-view'));
     await u.type(within(dlg).getByTestId('profile-dialog-reason'), 'Add quality');
+    { const seen = within(dlg).queryByTestId('profile-preview-seen'); if (seen) await u.click(seen); }
     await u.click(within(dlg).getByTestId('profile-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('profile-dialog')).toBeNull());
     await waitFor(() => expect(screen.getByTestId('profile-row-ENTRY_STD').textContent).not.toBe(before));
@@ -169,6 +201,7 @@ describe('permission profiles', () => {
     dlg = await screen.findByTestId('profile-dialog');
     await u.click(await within(dlg).findByTestId('grant-risks-view'));
     await u.type(within(dlg).getByTestId('profile-dialog-reason'), 'Again');
+    { const seen = within(dlg).queryByTestId('profile-preview-seen'); if (seen) await u.click(seen); }
     await u.click(within(dlg).getByTestId('profile-dialog-submit'));
     expect(await within(dlg).findByTestId('profile-dialog-error')).toHaveTextContent('Someone changed this');
     expect(screen.getByTestId('profile-row-ENTRY_STD').textContent).toBe(saved);

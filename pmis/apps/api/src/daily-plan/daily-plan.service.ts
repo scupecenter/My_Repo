@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import ExcelJS from 'exceljs';
+import { Prisma } from '../generated/prisma/client';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
+import { SyslogService } from '../auth/syslog.service';
+import { runTemplateImport, type ImportProfile } from '../imports/import-runner';
+import type { UploadedFile } from '../imports/upload.interceptor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
@@ -14,12 +17,12 @@ type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
 
 /** The columns of the owner's sheet, in its exact order (the export and the copy for email keep it whatever the settings say). */
-export const PROGRESS_EXPORT_COLUMNS: [string, string][] = [
+const PROGRESS_EXPORT_COLUMNS: [string, string][] = [
   ['no', 'No'], ['site_code', 'Site ID'], ['tower_owner', 'Tower Owner'], ['owner_id', 'Owner ID'], ['latitude', 'Latitude'], ['longitude', 'Longitude'],
   ['region', 'Region'], ['site_type', 'Site Type'], ['sow', 'SOW'], ['contractor', 'Vendor / Contractor Name'], ['aat_se', 'AAT SE'],
   ['planned_work', 'Planned Work'], ['actual_work', 'Actual Work'], ['reason', 'Reason (if not reach target)'],
 ];
-export const TOMORROW_EXPORT_COLUMNS: [string, string][] = [
+const TOMORROW_EXPORT_COLUMNS: [string, string][] = [
   ['no', 'No'], ['site_code', 'Site ID'], ['tower_owner', 'Tower Owner'], ['owner_id', 'Owner ID'], ['latitude', 'Latitude'], ['longitude', 'Longitude'],
   ['region', 'Region'], ['site_type', 'Site Type'], ['sow', 'SOW'], ['contractor', 'Vendor / Contractor Name'], ['aat_se', 'AAT SE'],
   ['access_valid', 'Access Valid'], ['planned_work', 'Planned Work'], ['remark', 'Remark'],
@@ -63,7 +66,7 @@ function split(raw: unknown): { reason: string | null; rest: J } {
  */
 @Injectable()
 export class DailyPlanService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly syslog: SyslogService) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     try {
@@ -81,6 +84,14 @@ export class DailyPlanService {
     const d = oneParam(q, 'date');
     if (d === undefined) throw problems.validation([{ path: '/date', code: 'required', message: 'A date YYYY-MM-DD is required.' }]);
     return this.one(Prisma.sql`SELECT daily_plan_json(${date(d)}::date, ${regions(q)}::integer[]) AS j`);
+  }
+
+  /** GET /daily-plans/needs-action?region_id= : the Create-plan candidates (0.15.805, migration 0826). The closed rule - completed by the
+      workflow's final milestone and no open problem - is computed live in dp_needs_action; the discipline default is a view, not a permission. */
+  needsAction(q: Query): Promise<J> {
+    const r = oneParam(q, 'region_id');
+    if (r === undefined) throw problems.validation([{ path: '/region_id', code: 'required', message: 'A region id is required.' }]);
+    return this.one(Prisma.sql`SELECT dp_needs_action(${region(r)}::integer) AS j`);
   }
 
   /** PATCH /daily-plans/{date}/regions/{region_id}/sites/{site_id} */
@@ -127,6 +138,97 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT dp_unlock(${region(r)}::integer, ${date(d)}::date, ${reason}::text, ${version}::integer) AS j`);
   }
 
+  /** Migration 0567: the audit trail of one plan day (rows changed, added, removed, locks) with the field changes. GET /daily-plans/{date}/regions/{region_id}/history */
+  history(d: string, r: string): Promise<J[]> {
+    return this.one(Prisma.sql`SELECT dp_plan_history(${region(r)}::integer, ${date(d)}::date) AS j`);
+  }
+
+  /** Migration 0567: claim and triage state of a plan day (target: region + date). */
+  triage(d: string, r: string): Promise<J> {
+    return this.one(Prisma.sql`SELECT dp_plan_triage_get(${region(r)}::integer, ${date(d)}::date) AS j`);
+  }
+
+  claim(d: string, r: string, claim: boolean): Promise<J> {
+    return this.one(Prisma.sql`SELECT dp_plan_claim(${region(r)}::integer, ${date(d)}::date, ${claim}::boolean) AS j`);
+  }
+
+  decide(d: string, r: string, body: unknown): Promise<J> {
+    const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const extra = Object.keys(b).filter((k) => k !== 'state' && k !== 'note');
+    if (extra.length) throw problems.validation(extra.map((k) => ({ path: `/${k}`, code: 'unknown_key', message: 'Unknown key.' })));
+    const state = typeof b.state === 'string' ? b.state : '';
+    const note = typeof b.note === 'string' ? b.note : '';
+    return this.one(Prisma.sql`SELECT dp_plan_triage(${region(r)}::integer, ${date(d)}::date, ${state}::text, ${note}::text) AS j`);
+  }
+
+  /**
+   * POST /daily-plans/import (0564, 3b): the approved xlsx template TPL-DAILY-PLAN only. The guards of the other template imports apply (size limit of the upload
+   * interceptor, xlsx guard, the _tpl sheet naming the template and its current version, the header row as issued); each rejection goes to the System Log. The
+   * rows go to dp_import_rows in one call: each row is applied through dp_add_site, dp_save_row and dp_remove_site (rights, lock, audit inside), and one refused
+   * row refuses the whole file (errors at /rows/<line>/<field>).
+   */
+  async importTemplate(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<J> {
+    type DpOut = { id: string; rows: number; updated: number; added: number; removed: number; unchanged: number };
+    const profile: ImportProfile<J, DpOut> = {
+      source: 'daily-plan-import',
+      label: 'daily plan import',
+      messages: {
+        fileRequired: 'Send the filled TPL-DAILY-PLAN template as the form field "file".',
+        guardFallback: 'The file is not accepted: upload the TPL-DAILY-PLAN template (.xlsx).',
+        tplMissing: 'This file is not an approved Workspace template: the hidden _tpl sheet is missing. Download TPL-DAILY-PLAN from the Templates page.',
+        wrongTemplate: (id) => `This file is not the Daily Plan template (TPL-DAILY-PLAN); it names ${id || 'no template'}.`,
+        unknownOrInactive: 'The Daily Plan template is not in use.',
+        outdated: (v, cur) => `This file was made from version ${v} of TPL-DAILY-PLAN; the current version is ${cur}. Download the template again.`,
+        tooManyRows: (max) => `At most ${max} rows per file.`,
+        noRows: 'The Data sheet has no row.',
+      },
+      dateCells: true,
+      accepts: (id) => id === 'TPL-DAILY-PLAN',
+      parseRow: (cells, line, cols) => {
+        const row: J = { line };
+        cols.forEach((c, i) => { row[c.code ?? ''] = cells[i]; });
+        return row;
+      },
+      apply: (rows, meta) => this.one<DpOut>(
+        Prisma.sql`SELECT dp_import_rows(${JSON.stringify(rows)}::jsonb, ${JSON.stringify({ file_name: meta.file_name, template_version: meta.template_version })}::jsonb) AS j`),
+      successMessage: 'daily plan imported',
+      successContext: (out, m) => ({ import_id: out.id, ...out, version: m.version }),
+    };
+    const run = await runTemplateImport({ db: this.db, syslog: this.syslog }, profile, { file, userId: auth.user.id, requestId, ctx: undefined });
+    return { ...run.out, template_id: 'TPL-DAILY-PLAN', template_version: run.version, source: 'template', file_name: run.fileName, status: 'applied' };
+  }
+
+  /** PMO cycle (12527): declare a plan row's needs (vehicle / custody / assignment). POST .../sites/{siteId}/needs */
+  setRowNeeds(d: string, r: string, site: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(site).success) throw problems.notFound('The site is not in this plan.');
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    return this.one(Prisma.sql`SELECT dp_set_row_needs(${region(r)}::integer, ${date(d)}::date, ${site}::uuid, ${JSON.stringify(body)}::jsonb) AS j`);
+  }
+  /** PMO cycle (12527): generate the unified requests of an approved plan (idempotent; locking also generates). */
+  generateRequests(d: string, r: string): Promise<J> {
+    return this.one(Prisma.sql`SELECT dp_generate_requests(${region(r)}::integer, ${date(d)}::date) AS j`);
+  }
+  pmoRequests(q: Query): Promise<J[]> {
+    const st = oneParam(q, 'status'); const kind = oneParam(q, 'kind');
+    return this.one(Prisma.sql`SELECT pmo_requests_json(${st ?? null}::text, ${kind ?? null}::text) AS j`);
+  }
+  pmoTransition(id: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('The PMO request does not exist.');
+    const b = (body && typeof body === 'object' ? body : {}) as J;
+    return this.one(Prisma.sql`SELECT pmo_request_transition(${id}::uuid, ${String(b.action ?? '')}::text, ${typeof b.reason === 'string' ? b.reason : null}::text, ${typeof b.body === 'string' ? b.body : null}::text) AS j`);
+  }
+  pmoLetter(id: string): Promise<J> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('No issued assignment letter for this request.');
+    return this.one(Prisma.sql`SELECT pmo_assignment_letter(${id}::uuid) AS j`);
+  }
+  pmoDashboard(): Promise<J> { return this.one(Prisma.sql`SELECT pmo_requests_dashboard() AS j`); }
+  pmoCycleSettings(): Promise<{ version: number }> { return this.one(Prisma.sql`SELECT pmo_cycle_settings_json() AS j`); }
+  setPmoCycleSettings(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_pmo_cycle_settings(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::integer) AS j`);
+  }
+
   /** GET /settings/daily-plan */
   settings(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT dp_settings_json() AS j`);
@@ -159,9 +261,9 @@ const cellText = (row: J, key: string, n: number): string | number => {
 };
 
 /** The workbook: the title row and the table of each day, one below the other, as in the owner's sheet. */
-export async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'GSDN Workspace';
+async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
+  const wb = createExcelWorkbook('daily-plan');
+  wb.creator = 'Workspace';
   const ws = wb.addWorksheet('Daily Plan', { views: [{ state: 'frozen', ySplit: 0 }] });
   const block = (title: string, cols: [string, string][], rows: J[]) => {
     const t = ws.addRow([title]);
@@ -187,5 +289,5 @@ export async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
   block(`Tomorrow Plan ${String(tomorrow.date)}`, TOMORROW_EXPORT_COLUMNS, (tomorrow.rows as J[]) ?? []);
   const widths = [6, 14, 16, 14, 11, 11, 12, 12, 24, 24, 20, 36, 36, 30];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('daily-plan', wb);
 }

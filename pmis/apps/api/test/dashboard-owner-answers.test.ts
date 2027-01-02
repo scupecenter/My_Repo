@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ago, buildFixture, q, wdBetween } from './dash-fixture';
@@ -47,6 +47,9 @@ const addValue = (a: Actor, code: string, body: J) => a.api.call('post', `${MANU
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DASH2 as string });
   db = await superDbDash2();
+  // this suite's hand-computed project figures predate 0593 site-complexity weighting; pin it off
+  await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('dashboard.site_complexity_weighting', 'false'::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb, updated_at = now()`);
   const x = await makeUser(db, { assigned: true });
   const y = await makeUser(db, { assigned: true });
   fx = await buildFixture(db, x.id, y.id);
@@ -239,7 +242,7 @@ describe('Q122: delay attribution periods', () => {
   });
 
   it('the reviewer (L2 holder) proposes a period; another viewer may not; the panel says who may', async () => {
-    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] });
+    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'workspace'] });
     expect((await periods(tripoli, t1b8)).body).toMatchObject({ can_edit: false, can_propose: false });
     const body = { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'no power from GECOL' };
     expect((await addPeriod(tripoli, t1b8, body)).status).toBe(403);
@@ -431,9 +434,9 @@ describe('Q127: Excel export', () => {
     const res = await download(exporter, '');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
-    expect(res.headers['content-disposition']).toMatch(/GSDN_Dashboard_\d{4}-\d{2}-\d{2}\.xlsx/);
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(res.body as unknown as ExcelJS.Buffer);
+    expect(res.headers['content-disposition']).toMatch(/PMIS_Dashboard_\d{4}-\d{2}-\d{2}\.xlsx/);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(res.body as unknown as Xlsx.Buffer);
     const ws = wb.getWorksheet('Project Overview')!; // 0059 (Q187): the sheet Dashboard became Project Overview
     expect(ws.getRow(1).values).toEqual([undefined, 'section', 'item', 'metric', 'value']);
     const rows: unknown[][] = [];
@@ -444,7 +447,7 @@ describe('Q127: Excel export', () => {
     ws.eachRow((r) => r.eachCell((c) => {
       if (String(c.value).startsWith('=HYPERLINK')) {
         found = true;
-        expect(c.type).toBe(ExcelJS.ValueType.String);
+        expect(c.type).toBe(Xlsx.ValueType.String);
         expect(c.formula).toBeUndefined();
       }
     }));

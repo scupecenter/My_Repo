@@ -97,9 +97,9 @@ async function seed(d: PgClient): Promise<void> {
   await task("B", "D5", "open", { updatedAgo: 0 });
 
   await d.query(
-    `INSERT INTO as_built_records (site_id, region_id, quantities, te_submitted_date)
-     VALUES ($1, 1, '{}'::jsonb, cal_today())`,
-    [site.A!.id],
+    `INSERT INTO register_records (entity_id, version_no, register_key, record_type, site_id, region_id, state, is_current, data, approved_at, current_level)
+     VALUES (gen_random_uuid(), 1, 'as_built', 'te_part', $1, $2, 'approved', true, $3::jsonb, now(), 3)`,
+    [site.A!.id, site.A!.region, JSON.stringify({ as_built_date: await dayAgo(0) })],
   );
 
   // Dismantle: A CW closed, A TE open, B CW open, and the cancelled site C TE open (never counted)
@@ -174,6 +174,8 @@ async function seed(d: PgClient): Promise<void> {
   await d.query(
     `UPDATE settings SET value = jsonb_set(value, '{targets,monthly_on_air}', '4'::jsonb) WHERE key = 'dashboard.settings'`,
   );
+  // 0.15.367: a typed target counts only while the manual override of the target policy is on (off by default: the target is derived from the scope)
+  await d.query(`UPDATE settings SET value = '{"manual_override": true}'::jsonb WHERE key = 'dashboard.target_policy'`);
 
   // Task transitions of the open task of A: entry, then in review, then approved (the approved state is not a working state)
   const dA = (

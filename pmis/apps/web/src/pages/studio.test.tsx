@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { resetWorkflowEditorMock } from '@/mocks/handlers.workflowEditor';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Settings, Workflow, "Workflow Studio" (S1): the tree, the selection, the add menu and screen, the gate conditions, the review and publish screen. */
@@ -38,7 +38,7 @@ describe('Workflow Studio', () => {
     expect(screen.getByTestId('studio-lockpanel')).toBeInTheDocument();
     expect(screen.getByTestId('studio-tree-title')).toHaveTextContent('WORKFLOW, VERSION 2 (DRAFT)');
     expect(screen.getByTestId('studio-tree-counts')).toHaveTextContent('2 milestones, 5 tasks, 1 gates');
-    expect(screen.getByTestId('studio-pending')).toHaveTextContent('0 pending changes');
+    expect(screen.getByTestId('studio-pending')).toHaveTextContent('No pending changes');
     expect(screen.getByTestId('studio-gate-G1')).toBeInTheDocument();
     expect(screen.getByTestId('studio-frozen-banner')).toHaveTextContent(/locked until/i);
   }, 60_000);
@@ -96,6 +96,20 @@ describe('Workflow Studio', () => {
     expect(screen.getByTestId('studio-task-A1')).toHaveTextContent('Site acceptance report');
   }, 60_000);
 
+  it('flags a task for the claim pool with a reason: the amber dot and the pending count go up (N-097)', async () => {
+    const u = userEvent.setup();
+    await open();
+    await expand(u, 'MS1');
+    await u.click(screen.getByTestId('studio-task-A1'));
+    const cb = await screen.findByTestId('studio-claim-pool');
+    expect(cb).not.toBeChecked();
+    await u.click(cb);
+    await u.click(screen.getByTestId('studio-general-save'));
+    await reasonAndSave(u);
+    expect(await screen.findByTestId('studio-edited-A1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('1 pending change'));
+  }, 60_000);
+
   it('opens the add menu: the Site Master column is on (it is not part of the draft); task, milestone and gate are off while the structure is locked', async () => {
     const u = userEvent.setup();
     await open();
@@ -113,8 +127,8 @@ describe('Workflow Studio', () => {
     await u.click(await waitForEnabled('studio-add-task-MS1'));
     expect(await screen.findByTestId('studio-add-task')).toBeInTheDocument();
     expect(screen.getByTestId('studio-add-stage')).toHaveValue('MS1');
-    await u.selectOptions(screen.getByTestId('studio-add-after'), 'A1');
-    await u.selectOptions(screen.getByTestId('studio-add-before'), 'A2');
+    await pickSelect(u, screen.getByTestId('studio-add-after'), 'A1');
+    await pickSelect(u, screen.getByTestId('studio-add-before'), 'A2');
     await u.click(screen.getByTestId('studio-add-rewire'));
     expect(await screen.findByTestId('studio-add-rewire-A2')).toHaveTextContent('A1 → ? → A2');
     await u.type(screen.getByTestId('studio-add-code'), 'NEW1');
@@ -160,7 +174,7 @@ describe('Workflow Studio', () => {
     await open();
     await u.click(screen.getByTestId('studio-gate-G1'));
     await u.click(await screen.findByTestId('studio-gate-cond-add-date_field'));
-    await u.selectOptions(await screen.findByTestId('studio-gate-cond-0-dkind'), 'site');
+    await pickSelect(u, await screen.findByTestId('studio-gate-cond-0-dkind'), 'site');
     const off = screen.getByTestId('studio-gate-cond-offset-0');
     await u.clear(off); await u.type(off, '2');
     await u.click(screen.getByTestId('studio-gate-save'));
@@ -168,6 +182,35 @@ describe('Workflow Studio', () => {
     await waitFor(async () => {
       const v2 = await api.get<{ gates: { conditions: { type: string; offset_wd?: number }[] }[] }>('/workflow/versions/2');
       expect(v2.gates[0]!.conditions).toMatchObject([{ type: 'date_field', offset_wd: 2 }]);
+    });
+  }, 60_000);
+
+  it('sets the lock mode of the draft to Open in the review screen and keeps Strict as the default (D49)', async () => {
+    const u = userEvent.setup();
+    await open({ lift: true });
+    await u.click(await waitForEnabled('studio-review-btn'));
+    const sel = await screen.findByTestId('studio-lock-mode');
+    expect(sel).toHaveValue('strict');
+    await pickSelect(u, sel, 'open');
+    await reasonAndSave(u);
+    await waitFor(async () => {
+      const v2 = await api.get<{ lock_mode?: string }>('/workflow/versions/2');
+      expect(v2.lock_mode).toBe('open');
+    });
+  }, 60_000);
+
+  it('moves a gate to other milestones without replacing the structure by hand (D53)', async () => {
+    const u = userEvent.setup();
+    await open({ lift: true });
+    await u.click(screen.getByTestId('studio-gate-G1'));
+    expect(await screen.findByTestId('studio-gate-move-save')).toBeDisabled();
+    await pickSelect(u, screen.getByTestId('studio-gate-from'), 'MS2');
+    await pickSelect(u, screen.getByTestId('studio-gate-to'), 'MS1');
+    await u.click(await waitForEnabled('studio-gate-move-save'));
+    await reasonAndSave(u);
+    await waitFor(async () => {
+      const v2 = await api.get<{ gates: { from_milestone: string; to_milestone: string }[] }>('/workflow/versions/2');
+      expect(v2.gates[0]).toMatchObject({ from_milestone: 'MS2', to_milestone: 'MS1' });
     });
   }, 60_000);
 
@@ -184,6 +227,8 @@ describe('Workflow Studio', () => {
     const ch = await screen.findByTestId('studio-change-ms_renamed:MS2');
     expect(within(ch).getByTestId('studio-badge-light')).toHaveTextContent('Light');
     expect(await screen.findByTestId('studio-impact')).toHaveTextContent('1 open sites');
+    // D53: a milestone with tasks but no closing task is a warning, never a block
+    expect(screen.getByTestId('studio-review-no-closing')).toHaveTextContent('no closing task');
     expect(screen.getByTestId('studio-opt-sla')).toBeDisabled();
     expect(screen.getByTestId('studio-opt-new_only')).toBeChecked();
     expect(screen.getByTestId('studio-stepup-note')).toBeInTheDocument();

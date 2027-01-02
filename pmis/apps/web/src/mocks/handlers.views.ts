@@ -11,13 +11,13 @@ import { uid } from './ids';
 
 const B = API_BASE;
 type Row = SavedView & { owner_key: string; audience_in: SavedViewAudience };
-type State = { views: Row[]; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
+type State = { views: Row[]; pins: string[]; defaults: Record<string, string>; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
 const states = new WeakMap<Db, State>();
 const omit = <T extends object>(o: T, ...keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { views: [], drafts: new Map() }; states.set(d, s); }
+  if (!s) { s = { views: [], pins: [], defaults: {}, drafts: new Map() }; states.set(d, s); }
   return s;
 };
 const me = () => viewer()!;
@@ -81,6 +81,9 @@ const SITE_FIELDS: FF[] = [
   { key: 'workflow_locks', label_en: 'Workflow locks on', label_ar: 'أقفال التسلسل مفعّلة', type: 'bool' },
   // 0.15.45: a Master column with its real distinct values
   { key: 'delivery_batch', label_en: 'Delivery batch', label_ar: 'دفعة التسليم', type: 'enum', options: ['B1', 'B2', 'B3', 'B4'].map((x) => ({ value: x, label_en: x })) },
+  { key: 'project_phase', label_en: 'Project phase', label_ar: 'مرحلة المشروع', type: 'enum', options: ['Phase 1', 'Phase 2'].map((x) => ({ value: x, label_en: x })) },
+  { key: 'site_type', label_en: 'Site type', label_ar: 'نوع الموقع', type: 'enum', options: ['Macro', 'Micro', 'Rooftop'].map((x) => ({ value: x, label_en: x })) },
+  { key: 'tower_owner', label_en: 'Tower owner', label_ar: 'مالك البرج', type: 'enum', options: ['LibyaTowers', 'Own'].map((x) => ({ value: x, label_en: x })) },
 ];
 /** 0.15.45: the groups the server sends (Site, Status and stage, Dates, Menu columns / Register fields). */
 const GROUP_OF: Record<string, string> = { site_code: 'site', name: 'site', region_id: 'site', delivery_scenario: 'site', overall_status: 'status', state: 'status', stage_code: 'status', rf_survey_date: 'dates', created_at: 'dates', due_date: 'dates', tower_height_m: 'columns', delivery_batch: 'columns', workflow_locks: 'columns', task_code: 'fields' };
@@ -90,7 +93,7 @@ const GROUPS: Record<string, { key: string; label_en: string; label_ar: string }
   fields: { key: 'fields', label_en: 'Register fields', label_ar: 'حقول السجل' },
 };
 const withGroup = (items: FF[], fallback: string) => items.map((f) => ({ ...f, group: GROUPS[f.group ?? GROUP_OF[f.key] ?? fallback] }));
-/** A site360 menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
+/** A site-master menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
 const MENU_FIELDS: FF[] = [
   { key: 'c:project_phase', label_en: 'Project Phase', label_ar: 'مرحلة المشروع', type: 'enum', options: ['Phase 1', 'Phase 2'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
   { key: 'c:cw_delivery_model', label_en: 'CW Delivery Model', label_ar: 'نموذج تسليم الأعمال المدنية', type: 'enum', options: ['outsourced', 'internal'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
@@ -123,7 +126,7 @@ const ARCHIVE_FIELDS: FF[] = [
   { key: 'uploaded_at', label_en: 'Upload date', label_ar: 'تاريخ الرفع', type: 'date' },
 ];
 
-/** Pilot admin lists (users, assignments): the builtin fields of the screens `users` and `assignments`. */
+/** Admin lists (users, assignments): the builtin fields of the screens `users` and `assignments`. */
 const USER_FIELDS: FF[] = [
   { key: 'display_name', label_en: 'Name', label_ar: 'الاسم', type: 'text' },
   { key: 'email', label_en: 'Email', label_ar: 'البريد', type: 'text' },
@@ -158,7 +161,7 @@ const WH_MOVEMENT_FIELDS: FF[] = [
 
 const fieldsOf = (screen: string) => screen === 'warehouse-movements' ? withGroup(WH_MOVEMENT_FIELDS, 'fields') : screen === 'audit-log' ? withGroup(AUDIT_FILTER_FIELDS, 'fields') : screen === 'security-log' ? withGroup(SECURITY_FILTER_FIELDS, 'fields') : screen === 'users' ? withGroup(USER_FIELDS, 'fields') : screen === 'assignments' ? withGroup(ASSIGNMENT_FIELDS, 'fields') : screen === 'library-archive' ? withGroup(ARCHIVE_FIELDS, 'fields') : screen === 'sites' || screen === 'sites-stream' ? withGroup(SITE_FIELDS, 'columns')
   : screen === 'dashboard' ? withGroup(SITE_FIELDS.filter((f) => f.key !== 'workflow_locks'), 'columns')
-  : /^site360-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
+  : /^(site360|site-master)-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
   : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(REGISTER_FIELDS, 'fields') : null;
 
 export const viewsHandlers = [
@@ -268,14 +271,60 @@ export const viewsHandlers = [
   }),
 
   // ---- drafts (Q115): the caller's own; never a submission
+  // 0.15.582: a default view per screen. Personal, one per screen, the read check of the view applies; inactive views drop out.
+  http.get(`${B}/me/default-views`, () => {
+    const g = guard(); if (g) return g;
+    const items = Object.entries(S().defaults).map(([sk, id]) => ({ sk, v: S().views.find((x) => x.id === id) })).filter((x): x is { sk: string; v: Row } => !!x.v && x.v.is_active && canRead(x.v))
+      .map((x) => ({ screen_key: x.sk, view_id: x.v.id, name: x.v.name }));
+    return HttpResponse.json({ items });
+  }),
+  http.post(`${B}/saved-views/:id/set-default`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const v = S().views.find((x) => x.id === String(params.id));
+    if (!v || !v.is_active || !canRead(v)) return problem(404, 'not_found', 'Not found');
+    S().defaults[v.screen_key] = v.id;
+    return HttpResponse.json({ view_id: v.id, screen_key: v.screen_key, is_default: true });
+  }),
+  http.post(`${B}/saved-views/:id/clear-default`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = String(params.id);
+    const sk = Object.keys(S().defaults).find((k) => S().defaults[k] === id) ?? null;
+    if (sk) delete S().defaults[sk];
+    return HttpResponse.json({ view_id: id, screen_key: sk, is_default: false });
+  }),
+  // 0.15.245 (item 16): home pins. Personal, at most 12, the read check of the view applies; inactive views drop out.
+  http.get(`${B}/me/home-pins`, () => {
+    const g = guard(); if (g) return g;
+    const items = S().pins.map((id) => S().views.find((v) => v.id === id)).filter((v): v is Row => !!v && v.is_active && canRead(v))
+      .map((v, i) => ({ view_id: v.id, name: v.name, screen_key: v.screen_key, filters: v.filters, position: i + 1 }));
+    return HttpResponse.json({ items });
+  }),
+  http.post(`${B}/saved-views/:id/pin`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = String(params.id);
+    const v = S().views.find((x) => x.id === id);
+    if (!v || !v.is_active || !canRead(v)) return problem(404, 'not_found', 'Not found');
+    if (!S().pins.includes(id)) {
+      if (S().pins.length >= 12) return invalid('/view', 'too_many');
+      S().pins.push(id);
+    }
+    return HttpResponse.json({ view_id: id, pinned_home: true });
+  }),
+  http.post(`${B}/saved-views/:id/unpin`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = String(params.id);
+    S().pins = S().pins.filter((x) => x !== id);
+    return HttpResponse.json({ view_id: id, pinned_home: false });
+  }),
   http.get(`${B}/me/drafts`, () => {
     const g = guard(); if (g) return g;
     const items = [...S().drafts.values()].filter((d) => d.owner === me().key).map((d) => omit(d, 'owner', 'payload'));
     return HttpResponse.json({ items, retention_days: 30 });
   }),
-  http.get(`${B}/me/drafts/:key`, ({ params }) => {
+  http.get(`${B}/me/drafts/:key`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const d = S().drafts.get(`${me().key}|${String(params.key)}`);
+    if (!d && new URL(request.url).searchParams.get('optional') === 'true') return new HttpResponse(null, { status: 204 });
     if (!d) return problem(404, 'not_found', 'There is no draft');
     return HttpResponse.json(omit(d, 'owner'));
   }),

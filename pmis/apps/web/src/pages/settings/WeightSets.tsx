@@ -1,3 +1,5 @@
+import { RuleVersionsTable } from "./RuleVersionsTable";
+import { fieldAria } from '@/lib/fields';
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,7 +20,13 @@ import { tripoliToday } from "@/lib/today";
 import { sumOf, weightIssues } from "@/lib/weights";
 import { FieldErr } from "./Calendar";
 import { QueryError, QueryFallback } from "@/components/States";
+import { MissingArabicHint } from '@/components/MissingArabicHint';
 import { DateInput } from '@/components/DateInput';
+import { MeasureRuleEditor } from "./MeasureRuleEditor";
+import { ruleErrors } from "@/lib/measureRule";
+import { diffWeightSets } from "@/lib/weightDiff";
+import { LoadingSkeleton } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -56,6 +64,11 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
     run();
   }, [run]);
   const p = prev.data;
+  const draftQ = useWeightSet(id),
+    listQ = useWeightSetList();
+  const draftSet = draftQ.data?.data;
+  const active = draftSet ? listQ.data?.find((w) => w.code === draftSet.code && w.is_active) : undefined;
+  const diff = draftSet && active ? diffWeightSets(active.activities, draftSet.activities) : null;
   return (
     <FormDialog inline
       open
@@ -69,7 +82,7 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
       error={prev.isError ? errText(prev.error, t) : null}
     >
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div className="space-y-2 text-sm">
@@ -83,7 +96,7 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
             </span>
           </p>
           {p.errors.length > 0 && (
-            <ul role="alert" className="text-lateInk">
+            <ul role="alert" id="weights-preview-errors" className="text-lateInk">
               {p.errors.map((e) => (
                 <li
                   key={e.path}
@@ -106,6 +119,35 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
                 next: p.progress_new_pct ?? "-",
               })}
             </p>
+          )}
+          {diff && (
+            <div className="space-y-1" data-testid="weights-preview-diff">
+              <h3 className="font-semibold">{t("wtSet.diffTitle")}</h3>
+              {diff.length === 0 ? (
+                <p className="text-mute" data-testid="weights-preview-diff-empty">
+                  {t("wtSet.diffNone")}
+                </p>
+              ) : (
+                <ul aria-label={t("wtSet.diffTitle")} className="space-y-1">
+                  {diff.map((d) => (
+                    <li
+                      key={`${d.level}-${d.activity}-${d.code}-${d.kind}`}
+                      data-testid={`weights-diff-${d.kind}-${d.code}`}
+                      data-kind={d.kind}
+                      className={d.level === "item" ? "ms-4" : "font-medium"}
+                    >
+                      <span className="chip">{t(`wtSet.diff_${d.kind}`)}</span>{" "}
+                      <span className="mono" dir="ltr">{d.code}</span> {d.name}
+                      {d.fields.map((f) => (
+                        <span key={f.field} className="block text-xs text-mute">
+                          {t(`wtSet.diffField_${f.field}`)}: <span dir="ltr">{f.before || "-"} → {f.after || "-"}</span>
+                        </span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -156,7 +198,7 @@ function Publish({
           data-testid="weights-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
@@ -164,6 +206,7 @@ function Publish({
       {list.filter((e) => e.path !== "/effective_date").length > 0 && (
         <ul
           role="alert"
+          id="weights-publish-errors"
           className="text-xs text-lateInk"
           data-testid="weights-publish-errors"
         >
@@ -212,7 +255,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
     (a) =>
       !okWeight(a.weight) ||
       !a.name_en.trim() ||
-      a.items.some((i) => !okWeight(i.weight) || !i.name_en.trim()),
+      a.items.some((i) => !okWeight(i.weight) || !i.name_en.trim() || ruleErrors(i.measure_rule).some((e) => e !== 'unknown_task' && e !== 'legacy')),
   );
   const setAct = (ai: number, patch: Partial<Act>) =>
     setActs(view.map((a, k) => (k === ai ? { ...a, ...patch } : a)));
@@ -262,7 +305,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
     })),
   });
   const serverErrs = fieldErrors(save.error);
-  const num = (v: string) => (v === "" ? NaN : Number(v));
+  const num = (v: string) => (v === "" ? Number.NaN : Number(v));
 
   return (
     <section className="card space-y-3 p-4" data-testid={`weights-${set.code}`}>
@@ -327,6 +370,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
       {top && (
         <p
           role="alert"
+          id={`weights-error-${set.code}`}
           className="text-sm font-semibold text-lateInk"
           data-testid={`weights-error-${set.code}`}
         >
@@ -353,14 +397,17 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       value={a.name_en}
                       onChange={(e) => setAct(ai, { name_en: e.target.value })}
                     />
-                    <input
-                      className="input min-w-40 flex-1"
-                      dir="rtl"
-                      aria-label={t("wtSet.name_ar")}
-                      data-testid={`weights-name-ar-${a.code}`}
-                      value={a.name_ar ?? ""}
-                      onChange={(e) => setAct(ai, { name_ar: e.target.value })}
-                    />
+                    <span className="min-w-40 flex-1">
+                      <input
+                        className="input w-full"
+                        dir="rtl"
+                        aria-label={t("wtSet.name_ar")}
+                        data-testid={`weights-name-ar-${a.code}`}
+                        value={a.name_ar ?? ""}
+                        onChange={(e) => setAct(ai, { name_ar: e.target.value })}
+                      />
+                      <MissingArabicHint en={a.name_en} ar={a.name_ar} testid={`weights-name-ar-warn-${a.code}`} />
+                    </span>
                     <input
                       type="number"
                       min={0}
@@ -368,7 +415,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       step={0.001}
                       className="input w-24"
                       aria-label={t("wtSet.weight")}
-                      aria-invalid={!okWeight(a.weight)}
+                      aria-invalid={!okWeight(a.weight) || !!top} aria-describedby={top ? `weights-error-${set.code}` : undefined}
                       data-testid={`weights-weight-${a.code}`}
                       value={Number.isNaN(a.weight) ? "" : a.weight}
                       onChange={(e) =>
@@ -404,16 +451,19 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               setItem(ai, ii, { name_en: e.target.value })
                             }
                           />
-                          <input
-                            className="input min-w-32 flex-1"
-                            dir="rtl"
-                            aria-label={t("wtSet.name_ar")}
-                            data-testid={`weights-item-name-ar-${it.code}`}
-                            value={it.name_ar ?? ""}
-                            onChange={(e) =>
-                              setItem(ai, ii, { name_ar: e.target.value })
-                            }
-                          />
+                          <span className="min-w-32 flex-1">
+                            <input
+                              className="input w-full"
+                              dir="rtl"
+                              aria-label={t("wtSet.name_ar")}
+                              data-testid={`weights-item-name-ar-${it.code}`}
+                              value={it.name_ar ?? ""}
+                              onChange={(e) =>
+                                setItem(ai, ii, { name_ar: e.target.value })
+                              }
+                            />
+                            <MissingArabicHint en={it.name_en} ar={it.name_ar} testid={`weights-item-name-ar-warn-${it.code}`} />
+                          </span>
                           <input
                             className="input w-24"
                             aria-label={t("wtSet.unit")}
@@ -424,15 +474,10 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               setItem(ai, ii, { unit: e.target.value })
                             }
                           />
-                          <input
-                            className="input min-w-40 flex-1"
-                            aria-label={t("wtSet.measure")}
-                            placeholder={t("wtSet.measure")}
-                            data-testid={`weights-item-measure-${it.code}`}
-                            value={it.measure_rule ?? ""}
-                            onChange={(e) =>
-                              setItem(ai, ii, { measure_rule: e.target.value })
-                            }
+                          <MeasureRuleEditor
+                            code={it.code}
+                            value={it.measure_rule}
+                            onChange={(text) => setItem(ai, ii, { measure_rule: text })}
                           />
                           <input
                             type="number"
@@ -441,7 +486,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             step={0.001}
                             className="input w-24"
                             aria-label={t("wtSet.weight")}
-                            aria-invalid={!okWeight(it.weight)}
+                            aria-invalid={!okWeight(it.weight) || !!bad} aria-describedby={bad ? `weights-error-${set.code}-${a.code}` : undefined}
                             data-testid={`weights-item-weight-${it.code}`}
                             value={Number.isNaN(it.weight) ? "" : it.weight}
                             onChange={(e) =>
@@ -498,6 +543,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                   {bad && (
                     <p
                       role="alert"
+                      id={`weights-error-${set.code}-${a.code}`}
                       className="text-xs text-lateInk"
                       data-testid={`weights-error-${set.code}-${a.code}`}
                     >
@@ -582,7 +628,7 @@ export function WeightSets() {
     <div className="space-y-4" data-testid="page-weights">
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             className="input w-auto"
             aria-label={t("wtSet.set")}
             data-testid="weights-code"
@@ -597,7 +643,7 @@ export function WeightSets() {
                 {t(`rules.set_${c}`)}
               </option>
             ))}
-          </select>
+          </Select>
           <span className="me-auto" />
           {draft ? (
             <button
@@ -623,62 +669,28 @@ export function WeightSets() {
         <p className="text-sm text-mute">{t("wtSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
-        <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["version", "effective", "who", "when", "why"].map((k) => (
-                <th key={k} className="p-2 text-start">
-                  {t(`slaSet.vcol_${k}`)}
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody data-testid="weights-versions">
-            {sets.map((w) => (
-              <tr
-                key={w.id}
-                className="border-t border-line"
-                data-testid={`weights-version-${w.code}-${w.version}`}
-              >
-                <td className="p-2">
-                  v{w.version}{" "}
-                  <span
-                    className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                  >
-                    {t(`rules.status_${w.status}`)}
-                  </span>
-                  {w.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
-                      {t("rules.current")}
-                    </span>
-                  )}
-                </td>
-                <td className="mono p-2 text-xs">
-                  {w.effective_from}
-                  {w.effective_to ? ` → ${w.effective_to}` : ""}
-                </td>
-                <td className="p-2">{w.changed_by?.display_name}</td>
-                <td className="mono p-2 text-xs">
-                  {(w.published_at ?? w.created_at ?? "").slice(0, 10)}
-                </td>
-                <td className="p-2 text-mute">{w.reason}</td>
-                <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`weights-view-${w.code}-${w.version}`}
-                    onClick={() => setSel(w.id)}
-                  >
-                    {t("slaSet.view")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <RuleVersionsTable
+        prefix="weights"
+        columns={["version", "effective", "who", "when", "why"]}
+        rows={sets.map((w) => ({
+          id: w.id,
+          version: w.version,
+          status: w.status,
+          is_active: w.is_active,
+          effective: (
+            <>
+              {w.effective_from}
+              {w.effective_to ? ` → ${w.effective_to}` : ""}
+            </>
+          ),
+          who: w.changed_by?.display_name,
+          when: (w.published_at ?? w.created_at ?? "").slice(0, 10),
+          reason: w.reason,
+          rowTestid: `weights-version-${w.code}-${w.version}`,
+          viewTestid: `weights-view-${w.code}-${w.version}`,
+          onView: () => setSel(w.id),
+        }))}
+      />
       {open && (
         <FormDialog inline
           open
@@ -722,7 +734,7 @@ export function WeightSets() {
         >
           <label className="block text-sm font-semibold">
             {t("wtSet.base")}
-            <select
+            <Select
               className="input mt-1 font-normal"
               data-testid="weights-base"
               value={base}
@@ -736,7 +748,7 @@ export function WeightSets() {
                     v{w.version} · {w.effective_from}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
         </FormDialog>
       )}

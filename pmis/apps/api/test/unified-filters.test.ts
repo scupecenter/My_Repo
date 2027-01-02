@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { actor, makeSite, makeTask, Site } from "./wf-helpers";
 import type { Actor } from "./wf-helpers";
+import { regRow } from './legacy-rows';
 
 /**
  * The unified filter (contract 0.15.45): value lists of the enum fields, the screens `site-master-<menu>` and `dashboard`, the Master columns `m:<ord>`, the `filter`
@@ -226,6 +227,22 @@ describe("enum value lists on GET /saved-views/filter-fields", () => {
   });
 });
 
+describe("fields of the records related to the site (N-089)", () => {
+  it("offers record counts as number fields in the Related records group, on the sites screen", async () => {
+    const a = await actor(app, db, { regions: null, grants: SITES_VIEW });
+    const cat = await catalogue(a, "sites");
+    for (const k of ["rel_records_open", "rel_records_approved", "rel_records_returned"]) {
+      const f = cat.get(k);
+      expect(f, k).toBeDefined();
+      expect(f?.type).toBe("number");
+      expect(f?.group?.key).toBe("related");
+      expect(f?.operators).toContain("gt");
+    }
+    const res = await a.api.call("get", `/sites?${q(mine(cond("rel_records_open", "gte", 0)))}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  });
+});
+
 describe("screens site360-<menu> and dashboard", () => {
   it("site-master-master offers the sites fields and the Master columns as m:<ord>, typed like the grid, with the phase band as group", async () => {
     const a = await actor(app, db, { regions: null, grants: SITES_VIEW });
@@ -359,10 +376,7 @@ describe("a hidden field stays hidden", () => {
         [name],
       )
     ).rows[0].id as string;
-    await db.query(
-      `INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id) VALUES ($1, 1, 'CW', 'issued', $2)`,
-      [s.id, party],
-    );
+    await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'issued', party_id: party });
     const mod = (
       await db.query(
         `SELECT module_key FROM register_definitions WHERE register_key = 'procurement'`,
@@ -724,7 +738,7 @@ describe("permission denied", () => {
     // anonymous
     const anon = await noDash.api
       .raw("get", "/saved-views/filter-fields?screen_key=dashboard")
-      .set("Cookie", "pmis_session=bad");
+      .set("Cookie", "workspace_session=bad");
     expect(anon.status).toBe(401);
   });
 

@@ -6,7 +6,7 @@ export const etagHeader = (version: number | string): string => `"${version}"`;
 /** An integer version derived from content (for resources without a version column). 48 bits, safe in JSON. */
 export function contentVersion(value: unknown): number {
   const h = createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 12);
-  return parseInt(h, 16);
+  return Number.parseInt(h, 16);
 }
 
 /** If-Match: missing is 428, a stale or malformed value is 412. `*` matches any current version. */
@@ -31,6 +31,7 @@ export function parseIfMatch(header: string | undefined): number | null {
   }
   if (header.trim() === '*') return null;
   const first = header.split(',')[0]?.trim().replace(/^W\//, '').replace(/^"|"$/g, '') ?? '';
-  if (!/^[0-9]{1,9}$/.test(first)) throw new ProblemException(412, 'precondition_failed', { detail: 'The If-Match value does not match any version.' });
+  // A version can be the seconds of the last change (10 digits, e.g. the snapshot weekday), so 10 digits are allowed up to the int range.
+  if (!/^[0-9]{1,10}$/.test(first) || Number(first) > 2147483647) throw new ProblemException(412, 'precondition_failed', { detail: 'The If-Match value does not match any version.' });
   return Number(first);
 }

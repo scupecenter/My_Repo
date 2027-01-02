@@ -42,13 +42,19 @@ async function globalCell(key: string, level: 1 | 3, users: string[]): Promise<v
   for (const u of users) await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`, [c.rows[0].id, u]);
 }
 
-interface Ctx { proc: Team; car: Team; fin: Team; viewerCar: Actor; viewerFin: Actor; m1: Actor; m2: Actor; cust: Actor }
+interface Ctx { proc: Team; fa: Team; car: Team; fin: Team; viewerCar: Actor; viewerFin: Actor; m1: Actor; m2: Actor; cust: Actor }
 
 /** The three registers' holders in region 7, two members (m1 is also a Finance L2 holder: the custodian of the expense test) and two read-only users. */
 async function setup(): Promise<Ctx> {
   // the shared test database switches the seeded Document Library off; the proof and receipt types of this feature are switched on for this suite
   await db.query(`UPDATE document_types SET is_active = true WHERE code IN ('ADV_PROOF', 'ADV_RECEIPT')`);
   const proc = await team(app, db, 'procurement', 'procurement', R);
+  // 999641: assignments live in their own register, on the same site as the rest of this suite
+  const faEntry = await actor(app, db, { level: 'entry', grants: G('field_assignments', 'view', 'create', 'edit'), regions: [R], modules: null });
+  const faApprove = await actor(app, db, { level: 'approve', grants: G('field_assignments', 'view', 'approve'), regions: [R], modules: null });
+  await globalCell('field_assignments', 1, [faEntry.user.id]);
+  await globalCell('field_assignments', 3, [faApprove.user.id]);
+  const fa: Team = { entry: faEntry, review: faApprove, approve: faApprove, site: proc.site, region: R, key: 'field_assignments' };
   const carEntry = await actor(app, db, { level: 'entry', grants: G('car_dispatcher', 'view', 'create', 'edit'), regions: [R], modules: null });
   const carApprove = await actor(app, db, { level: 'approve', grants: G('car_dispatcher', 'view', 'approve'), regions: [R], modules: null });
   await globalCell('car_dispatcher', 1, [carEntry.user.id]);
@@ -66,11 +72,11 @@ async function setup(): Promise<Ctx> {
   });
   const m1 = await actor(app, db, { regions: [R], modules: null });
   const m2 = await actor(app, db, { regions: [R], modules: null });
-  return { proc, car, fin, viewerCar, viewerFin, m1, m2, cust };
+  return { proc, fa, car, fin, viewerCar, viewerFin, m1, m2, cust };
 }
 
 const members = (...ids: string[]) => ids.map((id, i) => ({ user_id: id, member_role: i === 0 ? 'supervisor' : 'executor', is_lead: i === 0 }));
-const ASG = { scope: 'Survey', delivery: 'In-House', order_status: 'Open', planned_start: '2026-11-10', planned_end: '2026-11-12' };
+const ASG = { assignment_type: 'Survey', scope: 'Survey', planned_start: '2026-11-10', planned_end: '2026-11-12' };
 
 async function mk(t: Team, rt: string | null, data: Record<string, unknown>, site = true): Promise<Record<string, any>> {
   const res = await t.entry.api.call('post', recPath(t.key), { ...(site ? { site_id: t.site.id } : {}), ...(rt ? { record_type: rt } : {}), data });
@@ -78,15 +84,15 @@ async function mk(t: Team, rt: string | null, data: Record<string, unknown>, sit
   return res.body as Record<string, any>;
 }
 
-/** An approved Procurement assignment (field work). */
+/** An approved field assignment (999641: its own register, separated from Procurement). */
 async function assignment(c: Ctx, over: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const rec = await mk(c.proc, null, { ...ASG, members: members(c.m1.user.id, c.m2.user.id), vehicle_required: true, advance_required: true, ...over });
-  return approveFlex(c.proc, rec.id, rec.version);
+  const rec = await mk(c.fa, 'assignment', { ...ASG, members: members(c.m1.user.id, c.m2.user.id), vehicle_required: true, advance_required: true, ...over });
+  return approveFlex(c.fa, rec.id, rec.version);
 }
 
 const children = async (t: Team, rt: string, asg: Record<string, any>): Promise<Record<string, any>[]> => {
   const res = await t.entry.api.call('get', `${recPath(t.key)}?record_type=${rt}&limit=100`);
-  return (res.body.items as Record<string, any>[]).filter((x) => x.data.procurement_record_id === asg.entity_id);
+  return (res.body.items as Record<string, any>[]).filter((x) => x.data.assignment_record_id === asg.entity_id);
 };
 
 async function newVehicle(c: Ctx, over: Record<string, unknown> = {}): Promise<Record<string, any>> {
@@ -104,7 +110,7 @@ async function reserve(c: Ctx, booking: Record<string, any>, vehicle: Record<str
 }
 
 const readiness = async (c: Ctx, asg: Record<string, any>): Promise<Record<string, any>> =>
-  (await c.proc.entry.api.call('get', `/registers/procurement/records/${asg.id}/readiness`)).body as Record<string, any>;
+  (await c.fa.entry.api.call('get', `/registers/field_assignments/records/${asg.id}/readiness`)).body as Record<string, any>;
 
 async function approveAdvance(c: Ctx, adv: Record<string, any>, amount: number): Promise<Record<string, any>> {
   const p = await patch(c.fin.entry.api, 'financial_advances', adv.id, adv.version, { data: { advance_kind: 'Daily allowance', requested_amount: amount } });
@@ -147,25 +153,25 @@ describe('the link rule', () => {
     expect(a.map((x) => x.data.custodian_user_id).sort()).toEqual([c.m1.user.id, c.m2.user.id].sort());
     expect(a.every((x) => x.data.advance_scope === 'individual' && x.site_id === c.proc.site.id)).toBe(true);
     // a correction of the assignment, approved again: nothing is opened twice
-    const nv = await c.proc.entry.api.call('post', recPath('procurement', asg.id, '/versions'), undefined, { 'If-Match': `"${asg.version}"` });
+    const nv = await c.fa.entry.api.call('post', recPath('field_assignments', asg.id, '/versions'), undefined, { 'If-Match': `"${asg.version}"` });
     expect(nv.status).toBe(201);
-    await approveFlex(c.proc, nv.body.id, nv.body.version);
+    await approveFlex(c.fa, nv.body.id, nv.body.version);
     expect(await children(c.car, 'booking', asg)).toHaveLength(1);
     expect(await children(c.fin, 'advance', asg)).toHaveLength(2);
   });
 
   it('a "not required" answer needs a reason, and then opens nothing', async () => {
     const c = await setup();
-    const rec = await mk(c.proc, null, { ...ASG, members: members(c.m1.user.id), vehicle_required: false, advance_required: false });
-    const bad = await post(c.proc.entry.api, 'procurement', rec.id, 'submit', rec.version);
+    const rec = await mk(c.fa, 'assignment', { ...ASG, members: members(c.m1.user.id), vehicle_required: false, advance_required: false });
+    const bad = await post(c.fa.entry.api, 'field_assignments', rec.id, 'submit', rec.version);
     expect(bad.status).toBe(422);
     const codes = (bad.body.errors as { path: string; code: string }[]).map((e) => `${e.path}:${e.code}`).sort();
     expect(codes).toEqual(['/data/advance_not_required_reason:reason_required', '/data/vehicle_not_required_reason:reason_required']);
-    const fixed = await patch(c.proc.entry.api, 'procurement', rec.id, rec.version, {
+    const fixed = await patch(c.fa.entry.api, 'field_assignments', rec.id, rec.version, {
       data: { vehicle_not_required_reason: 'Site next to the office', advance_not_required_reason: 'Paid by the contractor' },
     });
     expect(fixed.status).toBe(200);
-    const done = await approveFlex(c.proc, rec.id, fixed.body.version);
+    const done = await approveFlex(c.fa, rec.id, fixed.body.version);
     expect(done.state).toBe('approved');
     expect(await children(c.car, 'booking', done)).toHaveLength(0);
     expect(await children(c.fin, 'advance', done)).toHaveLength(0);
@@ -190,7 +196,7 @@ describe('the Car Dispatcher', () => {
     // the constraint itself
     await db.query('BEGIN');
     try {
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       await expect(db.query(
         `INSERT INTO vehicle_reservations (vehicle_entity_id, booking_entity_id, booking_record_id, period) VALUES ($1, gen_random_uuid(), $2, daterange('2026-11-12', '2026-11-14'))`,
         [veh.entity_id, done.id],
@@ -235,7 +241,15 @@ describe('the Car Dispatcher', () => {
     const done = await reserve(c, (await children(c.car, 'booking', a1))[0]!, veh);
     const denied = await c.viewerCar.api.call('post', `/registers/car_dispatcher/records/${done.id}/extend`, { to_date: '2026-11-15' });
     expect(denied.status).toBe(403);
-    const ok = await c.car.entry.api.call('post', `/registers/car_dispatcher/records/${done.id}/extend`, { to_date: '2026-11-15' });
+    // hardening layer 2 (0.15.406): If-Match and a recent step-up
+    const ext = `/registers/car_dispatcher/records/${done.id}/extend`;
+    expect((await c.car.entry.api.call('post', ext, { to_date: '2026-11-15' })).status).toBe(428);
+    expect((await c.car.entry.api.call('post', ext, { to_date: '2026-11-15' }, { 'If-Match': `"${done.version + 5}"` })).status).toBe(412);
+    const noStep = await actor(app, db, { level: 'entry', grants: G('car_dispatcher', 'view', 'create', 'edit'), regions: [R], modules: null, stepUp: false });
+    const stepRes = await noStep.api.call('post', ext, { to_date: '2026-11-15' }, { 'If-Match': `"${done.version}"` });
+    expect(stepRes.status).toBe(401);
+    expect(stepRes.body.code).toBe('step_up_required');
+    const ok = await c.car.entry.api.call('post', ext, { to_date: '2026-11-15' }, { 'If-Match': `"${done.version}"` });
     expect(ok.status).toBe(201);
     expect(ok.body.data).toMatchObject({ parent_booking_id: done.entity_id, from_date: '2026-11-13', to_date: '2026-11-15', vehicle_id: veh.entity_id });
     expect(ok.body.state).toBe('entry');
@@ -264,7 +278,7 @@ describe('readiness and the MOB task', () => {
     const today = await dbDate(db, 'cal_today()');
     expect(r.readiness).toBe('ready_to_mobilize');
     expect(r.ready_date).toBe(today);
-    const rec = await c.proc.entry.api.call('get', recPath('procurement', asg.id));
+    const rec = await c.fa.entry.api.call('get', recPath('field_assignments', asg.id));
     expect(rec.body.data).toMatchObject({ readiness: 'ready_to_mobilize', ready_date: today });
     const mob = await taskRow(db, c.proc.site, 'MOB-1');
     expect(mob.state).toBe('approved');
@@ -335,10 +349,27 @@ describe('Financial Advances', () => {
     const other = await newSite(db, R);
     const today = await dbDate(db, 'cal_today()');
     const res = await c.fin.entry.api.call('post', recPath('financial_advances'), { site_id: other.id, record_type: 'expense', data: { advance_id: dis.entity_id, expense_date: today, expense_kind: 'Fuel', amount: 5 } });
-    expect(res.status).toBe(201);
-    const sub = await post(c.fin.entry.api, 'financial_advances', res.body.id, 'submit', res.body.version);
-    expect(sub.status).toBe(422);
-    expect(sub.body.errors[0].code).toBe('advance_not_disbursed');
+    // D58 (0407): the link is checked while the row is in entry, so the advance of another site is refused at creation
+    expect(res.status).toBe(422);
+    expect(res.body.errors[0].code).toBe('unknown_advance');
+  });
+
+  it('refuses an advance_id that is not an advance, and lists the advances of the site (D58)', async () => {
+    const c = await setup();
+    const asg = await assignment(c, { vehicle_required: false, vehicle_not_required_reason: 'none', members: members(c.m1.user.id) });
+    const [a] = await children(c.fin, 'advance', asg);
+    const dis = await disburse(c, await approveAdvance(c, a!, 100), 100);
+    const today = await dbDate(db, 'cal_today()');
+    const bad = await c.fin.entry.api.call('post', recPath('financial_advances'), { site_id: c.fin.site.id, record_type: 'expense', data: { advance_id: 'not-a-uuid', expense_date: today, expense_kind: 'Fuel', amount: 5 } });
+    expect(bad.status).toBe(422);
+    expect(bad.body.errors[0].code).toBe('unknown_advance');
+    const ok = await c.fin.entry.api.call('post', recPath('financial_advances'), { site_id: c.fin.site.id, record_type: 'expense', data: { advance_id: dis.entity_id, expense_date: today, expense_kind: 'Fuel', amount: 5 } });
+    expect(ok.status).toBe(201);
+    const opts = await c.fin.entry.api.call('get', `/registers/financial_advances/advance-options?site_id=${c.fin.site.id}`);
+    expect(opts.status).toBe(200);
+    expect((opts.body.items as { entity_id: string }[]).map((i) => i.entity_id)).toContain(dis.entity_id);
+    const none = await c.viewerCar.api.call('get', '/registers/financial_advances/advance-options');
+    expect(none.status).toBe(403);
   });
 
   it('hides the amounts from users outside Finance, in the record, the search and the template (Q512)', async () => {
@@ -357,7 +388,9 @@ describe('Financial Advances', () => {
     // The search matches the digits anywhere in the masked record text, opaque IDs included, so a 4-digit amount can hit an unrelated
     // record by chance. What must hold: this advance is never returned for its amount, and no hit exposes an amount field.
     const hits = JSON.stringify(search.body.items);
-    expect(hits).not.toContain(ap.id);
+    // The masked record itself can carry the digits by chance (random ids, site code). Then a hit is not a leak by amount, so the id check
+    // only runs when the viewer's masked record does not contain the digits anywhere. The no-amount-field check below always runs.
+    if (!JSON.stringify(seen.body).includes(String(AMOUNT))) expect(hits).not.toContain(ap.id);
     expect(hits).not.toMatch(/"(requested|approved|disbursed)_amount"/);
     const own = await c.fin.entry.api.call('get', `${recPath('financial_advances')}?q=${AMOUNT}`);
     expect((own.body.items as unknown[]).length).toBeGreaterThan(0);
@@ -375,7 +408,14 @@ describe('Financial Advances', () => {
     const dis = await disburse(c, ap, AMOUNT);
     const denied = await c.viewerFin.api.call('post', `/registers/financial_advances/records/${dis.id}/top-up`, { requested_amount: 10 });
     expect(denied.status).toBe(403);
-    const top = await c.fin.entry.api.call('post', `/registers/financial_advances/records/${dis.id}/top-up`, { requested_amount: 10 });
+    const up = `/registers/financial_advances/records/${dis.id}/top-up`;
+    expect((await c.fin.entry.api.call('post', up, { requested_amount: 10 })).status).toBe(428);
+    expect((await c.fin.entry.api.call('post', up, { requested_amount: 10 }, { 'If-Match': `"${dis.version + 5}"` })).status).toBe(412);
+    const noStep = await actor(app, db, { level: 'entry', grants: G('financial_advances', 'view', 'create', 'edit'), regions: [R], modules: null, stepUp: false });
+    const stepRes = await noStep.api.call('post', up, { requested_amount: 10 }, { 'If-Match': `"${dis.version}"` });
+    expect(stepRes.status).toBe(401);
+    expect(stepRes.body.code).toBe('step_up_required');
+    const top = await c.fin.entry.api.call('post', up, { requested_amount: 10 }, { 'If-Match': `"${dis.version}"` });
     expect(top.status).toBe(201);
     expect(top.body.data).toMatchObject({ parent_advance_id: dis.entity_id, advance_state: 'requested' });
   });
@@ -384,13 +424,15 @@ describe('Financial Advances', () => {
 describe('milestones and gates do not change with the MOB tasks', () => {
   it('the MOB tasks count toward no milestone and sit in no gate condition', async () => {
     const rows = await q<{ code: string; counts_toward_milestone: boolean; has_documents: boolean }>(
-      db, `SELECT code, counts_toward_milestone, has_documents FROM task_definitions WHERE code LIKE 'MOB-%'`);
+      db, `SELECT code, counts_toward_milestone, has_documents FROM task_definitions WHERE code LIKE 'MOB-%'
+        AND workflow_id = (SELECT id FROM workflow_definitions WHERE version = 1)`);
     expect(rows.map((r) => r.code).sort()).toEqual(['MOB-1', 'MOB-2', 'MOB-5']);
     expect(rows.every((r) => !r.counts_toward_milestone && !r.has_documents)).toBe(true);
     const gates = await q<{ n: string }>(db, `SELECT count(*) AS n FROM phase_gate_rules WHERE conditions::text ILIKE '%MOB%'`);
     expect(Number(gates[0]!.n)).toBe(0);
     const sla = await q<{ code: string; min_working_days: number; max_working_days: number; start_ref: string }>(
-      db, `SELECT td.code, r.min_working_days, r.max_working_days, r.start_ref FROM sla_rules r JOIN task_definitions td ON td.id = r.task_def_id WHERE td.code LIKE 'MOB-%' ORDER BY td.code`);
+      db, `SELECT td.code, r.min_working_days, r.max_working_days, r.start_ref FROM sla_rules r JOIN task_definitions td ON td.id = r.task_def_id WHERE td.code LIKE 'MOB-%'
+        AND td.workflow_id = (SELECT id FROM workflow_definitions WHERE version = 1) ORDER BY td.code`);
     expect(sla.map((s) => [s.min_working_days, s.max_working_days, s.start_ref])).toEqual([[2, 3, 'REC:procurement'], [2, 3, 'REC:procurement'], [2, 3, 'REC:procurement']]);
   });
 
@@ -454,7 +496,7 @@ describe('voiding a vehicle (migration 0119, audit C X4): its future reservation
   async function reservation(vehicleEntity: string, bookingRecord: string, fromAgo: number, toAgo: number): Promise<string> {
     await db.query('BEGIN');
     try {
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       const r = await db.query(
         `INSERT INTO vehicle_reservations (vehicle_entity_id, booking_entity_id, booking_record_id, period) VALUES ($1, gen_random_uuid(), $2, daterange(cal_today() - $3::int, cal_today() - $4::int + 1)) RETURNING id`,
         [vehicleEntity, bookingRecord, fromAgo, toAgo]);

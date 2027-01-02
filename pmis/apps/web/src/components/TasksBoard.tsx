@@ -8,6 +8,7 @@ import { Holders } from './HolderChip';
 import { BallSince, SlaOverrun, StaleBadge } from './TaskTiming';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * F5 (contract 0.15.32): the tasks board by approval state. A card dropped on a column, or moved with its "Open action" menu (keyboard),
@@ -15,7 +16,7 @@ import { useToast } from './Toast';
  * its mandatory note), and only when the server lists that action in `allowed_actions` of the task; otherwise the drop is refused with a
  * message. The action then runs only when the person confirms it with the usual button, through the usual endpoint.
  */
-export const BOARD_COLUMNS: readonly TaskBoardColumn[] = ['entry', 'review', 'rejected', 'approved'];
+const BOARD_COLUMNS: readonly TaskBoardColumn[] = ['entry', 'review', 'rejected', 'approved'];
 
 /** The existing actions a drop on a column may open, in order of preference (a final review approves, so it may open on Approved). */
 export function intentFor(target: TaskBoardColumn, allowed: TaskDetail['allowed_actions']): DrawerIntent | null {
@@ -30,10 +31,10 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
   const { t, i18n } = useTranslation();
   const name = (i18n.language === 'ar' && task.name_ar) || task.name_en;
   return (
-    <li draggable data-testid={`board-task-${task.id}`} data-column={column}
+    <li draggable data-ctx data-swipe data-testid={`board-task-${task.id}`} data-column={column}
       onDragStart={(e) => { e.dataTransfer.setData('text/plain', task.id); e.dataTransfer.effectAllowed = 'move'; }}
       className="rounded-md border border-line bg-card p-2 text-sm">
-      <button type="button" className="block w-full text-start" data-testid={`board-task-open-${task.id}`} onClick={() => onOpen(task.id)}>
+      <button type="button" data-ctx-open data-swipe-action className="block w-full text-start" data-testid={`board-task-open-${task.id}`} onClick={() => onOpen(task.id)}>
         <b className="mono" dir="ltr">{task.site_code}</b> {task.task_code} · {name}
       </button>
       <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
@@ -43,11 +44,11 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
       {column === 'rejected' && task.last_return_note && <p className="mt-1 text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</p>}
       <label className="mt-1 flex items-center gap-1 text-xs text-mute">
         <span>{t('board.open_action')}</span>
-        <select className="input w-auto py-0 text-xs" data-testid={`board-task-move-${task.id}`} value="" aria-label={t('board.open_action_for', { code: `${task.site_code} ${task.task_code}` })}
+        <Select className="input w-auto py-0 text-xs" data-testid={`board-task-move-${task.id}`} value="" aria-label={t('board.open_action_for', { code: `${task.site_code} ${task.task_code}` })}
           onChange={(e) => { if (e.target.value) onMove(task, e.target.value as TaskBoardColumn); }}>
           <option value="">—</option>
           {BOARD_COLUMNS.filter((c) => c !== column).map((c) => <option key={c} value={c}>{t(`board.col_${c}`)}</option>)}
-        </select>
+        </Select>
       </label>
     </li>
   );

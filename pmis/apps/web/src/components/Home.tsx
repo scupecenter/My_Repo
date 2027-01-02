@@ -1,10 +1,11 @@
 import { Navigate } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
-import { landingPath } from '@/lib/landing';
+import { homePath, useHomeScreen } from '@/lib/homePref';
 
-/** The page after sign-in and on "/": My Work, or the Dashboard for someone whose only viewable module is the dashboard (0163). */
+/** The page after sign-in and on "/": the screen the person chose (N-082), else My Work, or the Dashboard for someone whose only viewable module is the dashboard (0163). */
 export function Home() {
   const me = useMe(true);
-  if (me.isLoading) return null;
-  return <Navigate to={landingPath(me.data?.effective.nav)} replace />;
+  const [pref, , ready] = useHomeScreen();
+  if (me.isLoading || !ready) return null;
+  return <Navigate to={homePath(pref, me.data?.effective.nav)} replace />;
 }

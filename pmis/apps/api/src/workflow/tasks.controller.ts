@@ -1,14 +1,25 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { IdempotencyService } from '../db/idempotency.service';
+import { ProblemException } from '../common/problem';
 import { ApprovalsService } from './approvals.service';
+import { MyDayService } from './my-day.service';
 import { MyWorkService } from './my-work.service';
 import { OverridesService } from './overrides.service';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TransitionAction, TransitionResultDto, WorkflowService } from './workflow.service';
+import { downloadHeaders } from '../documents/naming';
+
+/** PM item 18: the reaction body is exactly `{emoji: "👍"}`; anything else is a plain 422 (the database re-checks the emoji list). */
+function reactionEmoji(body: unknown): string {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b.emoji !== 'string' || !b.emoji) throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/emoji', code: 'required', message: 'Name the emoji.' }] });
+  return b.emoji;
+}
 
 @Controller()
 export class TasksController {
@@ -18,6 +29,8 @@ export class TasksController {
     private readonly approvals: ApprovalsService,
     private readonly overrides: OverridesService,
     private readonly myWork: MyWorkService,
+    private readonly myDay: MyDayService,
+    private readonly idem: IdempotencyService,
   ) {}
 
   @Get('tasks/:id')
@@ -140,11 +153,43 @@ export class TasksController {
 
   @Post('tasks/:id/comments')
   @HttpCode(201)
-  addComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.workflow.addComment(auth, id, body);
+  addComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined) {
+    // 1406 (idempotency audit): a queued note replayed after a lost answer is stored once.
+    return this.idem.run(auth.user.id, `addTaskComment:${id}`, key, body ?? null, () => this.workflow.addComment(auth, id, body));
+  }
+
+  // PM item 18 (0.15.247): a 👍 reaction and a resolved flag on any comment the caller can read (task or register record).
+  @Put('comments/:id/reactions')
+  @HttpCode(204)
+  async react(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.workflow.react(auth, id, reactionEmoji(body), true);
+  }
+
+  @Delete('comments/:id/reactions')
+  @HttpCode(204)
+  async unreact(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.workflow.react(auth, id, reactionEmoji(body), false);
+  }
+
+  @Put('comments/:id/resolved')
+  @HttpCode(204)
+  async resolveComment(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
+    await this.workflow.setResolved(auth, id, true);
+  }
+
+  @Delete('comments/:id/resolved')
+  @HttpCode(204)
+  async unresolveComment(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
+    await this.workflow.setResolved(auth, id, false);
   }
 
   /** My Work (contract 0.2; built with F2, 0.15.30): the caller's open tasks in the buckets late, do_now and waiting. */
+  /** 0.15.850 (N-076): the four counts of the "My day" strip on Home, with the caller's rights and region scope. */
+  @Get('me/day')
+  meDay(@Auth() auth: AuthContext) {
+    return this.myDay.day(auth);
+  }
+
   @Get('me/tasks')
   myTasks(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.myWork.list(auth, q);
@@ -155,11 +200,25 @@ export class TasksController {
   @Get('me/tasks.ics')
   async myTasksIcs(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<string> {
     const body = await this.myWork.ics(auth);
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="my-work.ics"');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: 'my-work.ics', contentType: 'text/calendar; charset=utf-8' });
     return body;
+  }
+
+  /**
+   * The two numbers beside Approvals and My Work in the menu (N-002, N-024): one call instead of two list calls. Each number is the `counts.total` the matching
+   * list already answers (same scope, same rights, nothing new); a number the caller may not read is null. No row is returned.
+   */
+  @Get('me/menu-counts')
+  async menuCounts(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const total = async (f: () => Promise<{ counts: { total: number } }>): Promise<number | null> => {
+      try { return (await f()).counts.total; } catch (e) { if (e instanceof ProblemException && e.getStatus() === 403) return null; throw e; }
+    };
+    const [approvals, my_work] = await Promise.all([
+      total(() => this.approvals.list(auth, { tab: 'all', limit: '1' }) as Promise<{ counts: { total: number } }>),
+      total(() => this.myWork.list(auth, { bucket: 'do_now', limit: '1' })),
+    ]);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return { approvals, my_work };
   }
 
   @Get('approvals')

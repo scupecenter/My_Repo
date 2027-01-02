@@ -1,4 +1,5 @@
 // MSW handlers for phase 3a: users and roles, groups, delegation, absence and cover, exports. Synthetic data only.
+import { isBuiltInRoleCode } from '@/lib/roleCodes';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { Assignment, UserDetail } from '@/api/types';
@@ -24,7 +25,7 @@ const now = () => new Date().toISOString();
 const prof = (u: MockUser) => (u.local ? { name_en: u.local.display_name, name_ar: u.local.display_name, email: u.local.email, phone: u.local.phone } : byId(u.employee_id));
 export const uref = (u: MockUser) => (u.local ? { id: u.local.id, display_name: u.local.display_name, ...(u.employee_id ? { employee_id: u.employee_id } : {}) } : ref(u.employee_id));
 /** Direct manager and department of a user (0.4.0). */
-export const orgOf = (u: MockUser) => {
+const orgOf = (u: MockUser) => {
   const id = uref(u).id, o = O(), mgr = o.managers[id] ? A().users.find((x) => uref(x).id === o.managers[id]) : undefined, d = o.departments.find((x) => x.id === o.deptOf[id]);
   return { manager: mgr ? uref(mgr) : null, department: d ? { id: d.id, code: d.code, name_en: d.name_en, name_ar: d.name_ar } : null };
 };
@@ -55,7 +56,12 @@ const profileBody = (p: MockProfile) => ({
 });
 
 /** Scheduled Master exports (contract 0.15.99): demo rows. */
-type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[] }; enabled: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; alert?: Record<string, unknown>; retries?: number; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+/** Calendar settings and delivery subscriptions (11712): demo state, subscriptions off by default. */
+const CAL_SETTINGS = { calendar_enabled: true, subscriptions_enabled: false, max_subscriptions_per_user: 20, conflict_threshold: 3, weekend_days: [5, 6], digest_enabled: true, default_send_time: 8, allowed_formats: ['csv', 'pdf', 'xlsx'], allowed_channels: ['in_app', 'mail', 'both'], holidays: [] as string[], holiday_policy: 'flag', missed_alert_hours: 24, schedule_version_mode: 'follow', version: 1, can_edit: true };
+const SUBS: Record<string, unknown>[] = [];
+/** The switch for unattended scheduled exports (contract 0.15.584), default OFF. */
+const UNATTENDED = { enabled: false, version: 1 };
 const SCHEDULES: MockSchedule[] = [{ id: '00000000-0000-4000-8000-0000000000b1', name: 'Weekly Master', cadence: 'weekly', weekday: 1, spec: {}, enabled: true, created_at: '2026-11-20T08:00:00.000Z', last_started_at: null, last_job_id: null, last_error: null, next_due_at: '2026-11-30T22:00:00.000Z', due: true }];
 
 export const adminHandlers = [
@@ -80,6 +86,18 @@ export const adminHandlers = [
     const u = userBy(params.id as string);
     return u ? HttpResponse.json(detail(u), tag(u.version)) : problem(404, 'not_found', 'User not found');
   }),
+  http.get(`${B}/access-requests/texts`, () => HttpResponse.json({ title: '', body: '', granted: '', declined: '', version: 0 })),
+  http.put(`${B}/access-requests/texts`, () => HttpResponse.json({ title: 'T', body: '', granted: '', declined: '', version: 1 })),
+  http.post(`${B}/access-requests`, () => HttpResponse.json({ id: uid('9301') }, { status: 201 })),
+  http.get(`${B}/access-requests`, () => HttpResponse.json({ items: [{ id: uid('9301'), user_id: uid('9201'), user_name: 'Sara', area: '/reports/finance', module_key: 'reports', note: null, status: 'open', created_at: '2026-03-01T08:00:00Z', decided_at: null, decision_reason: null, profile_id: null }] })),
+  http.post(`${B}/access-requests/:id/decision`, () => new HttpResponse(null, { status: 204 })),
+  http.get(`${B}/users/:id/effective-access`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = userBy(params.id as string);
+    if (!u) return problem(404, 'not_found', 'User not found');
+    return HttpResponse.json({ user_id: params.id as string, effective: { grants: [{ module_key: 'sites', action: 'view', region_ids: 'all' }, { module_key: 'sites', action: 'edit', region_ids: [1] }], nav: ['sites'] }, assignments: detail(u).assignments ?? [] });
+  }),
+  http.get(`${B}/permissions/unopenable-modules`, () => HttpResponse.json({ items: [{ module_key: 'invoices', name_en: 'Invoices', suggested_profile: null }] })),
   http.patch(`${B}/users/:id`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
@@ -147,6 +165,8 @@ export const adminHandlers = [
   }),
 
   // ------------------------------------------------------------------ assignments
+  // Gap 33: the demo data names only real modules, so the list is empty.
+  http.get(`${B}/assignments/unknown-modules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
   http.get(`${B}/assignments`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url).searchParams, role = u.get('role_id'), user = u.get('user_id'), ended = u.get('include_ended') === 'true';
@@ -256,10 +276,11 @@ export const adminHandlers = [
         { key: 'issues', name_en: 'Issue Log', actions: op },
         { key: 'risks', name_en: 'Risk Register', actions: op },
         { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
+        { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
         { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
       ],
       actions: [...op, 'administer'],
-      delegable_rights: ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'],
+      delegable_rights: ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'integrations.view', 'settings.view', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'],
     });
   }),
   http.get(`${B}/permission-profiles`, ({ request }) => {
@@ -356,6 +377,12 @@ export const adminHandlers = [
     if (request.headers.get('If-Match') !== `"${role.version ?? 1}"`) return problem(412, 'precondition_failed', 'The role changed; reload and retry');
     const { reason, ...patch } = (await request.json()) as { reason?: string; is_active?: boolean };
     const r = noReason({ reason }); if (r) return r;
+    const nc = (patch as { code?: string }).code;
+    if (nc !== undefined && nc !== role.code) {
+      if (!/^[A-Z][A-Z0-9_]{1,40}$/.test(nc)) return problem(422, 'validation_failed', 'role code must be 2 to 41 characters: A-Z, 0-9 and _, starting with a letter');
+      if (isBuiltInRoleCode(role.code)) return problem(422, 'validation_failed', `role code ${role.code} is used by the platform by name and cannot be changed`);
+      if (A().roles.some((x) => x.code === nc && x.id !== role.id)) return problem(409, 'duplicate', 'A role with this code exists');
+    }
     if (patch.is_active === false && A().assignments.some((a) => a.is_active_now && a.role.id === role.id)) return problem(409, 'role_in_use', 'The role is assigned to people');
     Object.assign(role, patch, { version: (role.version ?? 1) + 1 }); save();
     return HttpResponse.json(role, tag(role.version ?? 1));
@@ -443,10 +470,10 @@ export const adminHandlers = [
     const label = kind === 'user' ? to && byId(to.employee_id).name_en : kind === 'role' ? roleOf(tid!)?.name_en : A().groups.find((x) => x.id === tid)?.name;
     if (!label) return bad(b.target_kind ? '/target_id' : '/to_user_id', 'not_found');
     if (b.scope === 'partial' && !b.rights?.length) return bad('/rights', 'required');
-    // Real API: a delegation cannot be limited to modules yet (module_codes is always [] on read).
-    if (b.module_codes?.length) return bad('/module_codes', 'not_supported');
+    // Real API (gap 34): module_codes limits a full delegation to every action on those modules; a partial one lists rights instead.
+    if (b.module_codes?.length && b.scope !== 'full') return bad('/module_codes', 'invalid');
     if (b.valid_to && b.valid_to < b.valid_from) return bad('/valid_to', 'before_valid_from');
-    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
+    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: b.module_codes ?? [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
     A().delegations.push(d); save();
     return HttpResponse.json(delegationBody(d), { status: 201 });
   }),
@@ -505,7 +532,7 @@ export const adminHandlers = [
     const b = (await request.json()) as { scope: 'task' | 'site' | 'person'; task_id?: string; site_id?: string; from_user_id?: string; decision: 'reassign' | 'act_on_behalf' | 'keep'; to_user_id?: string; reason?: string; dry_run?: boolean };
     const r = noReason(b); if (r) return r;
     const from = b.from_user_id ? eOf(b.from_user_id) : undefined;
-    let tasks: MockTask[] = [];
+    let tasks: MockTask[];
     if (b.scope === 'task') { const t = b.task_id ? find(b.task_id) : undefined; if (!t) return problem(404, 'not_found', 'Task not found'); tasks = [t]; }
     else if (!from) return bad('/from_user_id', 'required');
     else tasks = tasksAll().filter((t) => heldBy(t, from) && t.state !== 'approved' && (b.scope === 'person' || t.site_id === b.site_id));
@@ -558,7 +585,8 @@ export const adminHandlers = [
   }),
   http.post(`${B}/exports/master`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = ((await request.json().catch(() => ({}))) ?? {}) as { parts?: string[]; view?: { source: string; filters: object; columns: string[] }; regions?: number[]; as_of?: string };
+    const b = ((await request.json().catch(() => ({}))) ?? {}) as { parts?: string[]; view?: { source: string; filters: object; columns: string[] }; regions?: number[]; as_of?: string; site_pack?: { site_id: string; parts?: string[] } };
+    if (b.site_pack && (b.parts?.length || b.view || b.regions)) return bad('/site_pack', 'site_pack_exclusive');
     if (b.parts?.length && b.view) return bad('/view', 'parts_and_view_exclusive');
     if (b.view && (!b.view.source || !b.view.columns?.length)) return bad('/view/columns', 'required');
     if (b.as_of && b.as_of > TODAY) return bad('/as_of', 'future_date');
@@ -569,7 +597,7 @@ export const adminHandlers = [
     if (no.length) return problem(403, 'action_forbidden', 'You may not export these parts', { errors: no.map((p) => ({ path: `/parts/${p}`, code: 'export_denied' })) });
     const id = crypto.randomUUID();
     A().exports.unshift({
-      id, kind: b.view ? 'view' : b.parts?.length ? 'partial' : 'full', parts: b.view ? [] : (b.parts ?? []), view: b.view, job_id: id, created_at: now(), status: 'queued', regions: b.regions ?? [1, 2, 3, 4, 5, 6, 7],
+      id, kind: b.site_pack ? 'site_pack' : b.view ? 'view' : b.parts?.length ? 'partial' : 'full', ...(b.site_pack ? { site_id: b.site_pack.site_id } : {}), parts: b.view ? [] : (b.parts ?? []), view: b.view, job_id: id, created_at: now(), status: 'queued', regions: b.regions ?? [1, 2, 3, 4, 5, 6, 7],
       as_of: b.as_of ?? TODAY, row_count: null, expires_at: null, progress: 0, polls: 0, size: 2048,
     } as never);
     save();
@@ -578,13 +606,58 @@ export const adminHandlers = [
   http.get(`${B}/exports/schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: SCHEDULES }); }),
   http.put(`${B}/exports/schedules`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { id?: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec?: { parts?: string[] }; enabled?: boolean };
-    const row = { id: b.id ?? crypto.randomUUID(), name: b.name, cadence: b.cadence, ...(b.weekday !== undefined ? { weekday: b.weekday } : {}), ...(b.day_of_month !== undefined ? { day_of_month: b.day_of_month } : {}),
-      spec: b.spec ?? {}, enabled: b.enabled !== false, created_at: new Date().toISOString(), last_started_at: null, last_job_id: null, last_error: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString(), due: false };
+    const b = (await request.json()) as { id?: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec?: { parts?: string[] }; enabled?: boolean; mail?: boolean; unattended?: boolean; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; alert?: Record<string, unknown> };
+    const row: MockSchedule = { id: b.id ?? crypto.randomUUID(), name: b.name, cadence: b.cadence, ...(b.weekday !== undefined ? { weekday: b.weekday } : {}), ...(b.day_of_month !== undefined ? { day_of_month: b.day_of_month } : {}),
+      spec: b.spec ?? {}, enabled: b.enabled !== false, mail: b.mail === true, unattended: b.unattended === true, send_time: b.send_time ?? 8, kind: b.kind ?? 'report', recipients: b.recipients ?? [], deleted: b.deleted === true, ...(b.alert ? { alert: b.alert } : {}), created_at: new Date().toISOString(), last_started_at: null, last_job_id: null, last_error: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString(), due: b.deleted !== true };
     const i = SCHEDULES.findIndex((x) => x.id === row.id); if (i >= 0) SCHEDULES[i] = row; else SCHEDULES.push(row);
     return HttpResponse.json({ items: SCHEDULES });
   }),
+  http.get(`${B}/exports/unattended`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: UNATTENDED.enabled, updated_at: null, updated_by: null, version: UNATTENDED.version, can_edit: true }, { headers: { ETag: `"${UNATTENDED.version}"` } }); }),
+  http.put(`${B}/exports/unattended`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { enabled: boolean; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required');
+    if (b.enabled === UNATTENDED.enabled) return problem(409, 'invalid_transition', 'This value is already set.');
+    UNATTENDED.enabled = b.enabled; UNATTENDED.version += 1;
+    return HttpResponse.json({ enabled: UNATTENDED.enabled, updated_at: new Date().toISOString(), updated_by: null, version: UNATTENDED.version, can_edit: true }, { headers: { ETag: `"${UNATTENDED.version}"` } });
+  }),
   http.delete(`${B}/exports/schedules/:id`, ({ params }) => { const g = guard(); if (g) return g; const i = SCHEDULES.findIndex((x) => x.id === params.id); if (i >= 0) SCHEDULES.splice(i, 1); return HttpResponse.json({ items: SCHEDULES }); }),
+  http.post(`${B}/exports/schedules/test-send`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ job_id: crypto.randomUUID() }, { status: 202 }); }),
+  http.post(`${B}/exports/schedules/:id/transfer`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { new_owner_id?: string; reason?: string };
+    if (!b.new_owner_id || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A new owner and a reason are required');
+    const i = SCHEDULES.findIndex((x) => x.id === params.id); if (i >= 0) SCHEDULES.splice(i, 1);
+    return HttpResponse.json({ items: SCHEDULES });
+  }),
+  http.get(`${B}/exports/schedules/calendar`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url); const from = u.searchParams.get('from') ?? ''; const to = u.searchParams.get('to') ?? '';
+    const days: { date: string; weekend: boolean; holiday: boolean; load: number; occurrences: never[] }[] = [];
+    if (from && to) for (let d = Date.parse(`${from}T00:00:00Z`); d <= Date.parse(`${to}T00:00:00Z`); d += 86_400_000) {
+      const date = new Date(d).toISOString().slice(0, 10);
+      days.push({ date, weekend: CAL_SETTINGS.weekend_days.includes(new Date(d).getUTCDay()), holiday: CAL_SETTINGS.holidays.includes(date), load: 0, occurrences: [] });
+    }
+    return HttpResponse.json({ from, to, total: 0, days, conflicts: [], recipient_conflicts: [], missed: [] });
+  }),
+  http.get(`${B}/exports/calendar/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(CAL_SETTINGS, { headers: { ETag: `"${CAL_SETTINGS.version}"` } }); }),
+  http.put(`${B}/exports/calendar/settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required');
+    const { reason: _r, ...rest } = b; void _r;
+    Object.assign(CAL_SETTINGS, rest); CAL_SETTINGS.version += 1;
+    return HttpResponse.json(CAL_SETTINGS, { headers: { ETag: `"${CAL_SETTINGS.version}"` } });
+  }),
+  http.get(`${B}/exports/subscriptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: SUBS }); }),
+  http.put(`${B}/exports/subscriptions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    const row = { weekday: null, day_of_month: null, send_time: 8, format: 'pdf', channel: 'in_app', digest: false, layout_hash: null, paused: false, next_due: null, definition_version: null, version_mode: 'follow', ...b, id: (b.id as string) ?? crypto.randomUUID() };
+    const i = SUBS.findIndex((x) => x.id === row.id); if (i >= 0) SUBS[i] = row; else SUBS.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.delete(`${B}/exports/subscriptions/:id`, ({ params }) => { const g = guard(); if (g) return g; const i = SUBS.findIndex((x) => x.id === params.id); if (i >= 0) SUBS.splice(i, 1); return new HttpResponse(null, { status: 204 }); }),
   http.get(`${B}/exports/master`, () => {
     const g = guard(); if (g) return g;
     // Each poll moves a running job one step: queued -> running -> done.
@@ -604,7 +677,7 @@ export const adminHandlers = [
     if (!e) return problem(404, 'not_found', 'Export not found');
     if (e.status === 'expired') return problem(410, 'export_expired', 'The file expired; start a new export');
     if (e.status !== 'done') return problem(409, 'invalid_transition', 'The export is not ready');
-    const name = `GSDN_Site_Master_${TODAY.replace(/-/g, '')}.xlsx`;
+    const name = `PMIS_Site_Master_${TODAY.replace(/-/g, '')}.xlsx`;
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), {
       headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' },
     });
@@ -627,11 +700,14 @@ const PARTS = ([
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],
   ['rf_design', 'RF & Design', 'التصميم الراديوي', 'RF & Design'], ['acquisition', 'Acquisition', 'الاستحواذ', 'Acquisition'], ['dismantle', 'Dismantle', 'الإزالة', 'Master'],
   ['car_dispatcher', 'Car Dispatcher', 'حجز وتوزيع السيارات', 'Car Dispatcher'], ['financial_advances', 'Financial Advances', 'السلف المالية', 'Financial Advances'], ['incidents', 'Incidents', 'الحوادث', 'Incidents'],
-  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['sms_connectors', 'SMS Connectors', 'موصلات الرسائل النصية', 'SMS Connectors'], ['calendar_connectors', 'Calendar Connectors', 'موصلات التقويم', 'Calendar Connectors'], ['site_daily_reports', 'Site Daily Report', 'التقرير اليومي للموقع', 'Site Daily Report'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'], ['tenders', 'Bids & Tenders', 'العطاءات والمناقصات', 'Bids & Tenders'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['acceptance_tests', 'Acceptance Tests & Commissioning', 'اختبارات القبول والتشغيل', 'Acceptance Tests & Commissioning'],
 ] as const).map(([key, label_en, label_ar, master_sheet]) => ({ key, label_en, label_ar, master_sheet }));
 const COLUMNS: Record<string, string[]> = {
   sites: ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'],
   tasks: ['site_code', 'task_code', 'task_name', 'stage', 'task_state', 'holder', 'due_date', 'sla_status', 'approved_at'],
+  permits_hse: ['site_code', 'region', 'record_type', 'state', 'permit_type', 'status', 'valid_to'],
+  quality: ['site_code', 'region', 'record_type', 'state', 'inspection_date', 'result'],
 };
 // A reviewer lacks the export grant for the commercial and finance registers.
 const denied = (): string[] => (viewer()?.key === 'pm' ? [] : ['procurement', 'contractors', 'warehouse', 'financial_advances', 'invoices']);
@@ -649,9 +725,9 @@ function lastAdmin(u: MockUser) {
 const blocked = (d: ReturnType<typeof db>['admin']['deleted'][number]) =>
   A().users.some((u) => u.employee_id === d.employee_id) ? { path: '/employee_id', text: 'employee ID' } : A().users.some((u) => prof(u).email === d.email) ? { path: '/email', text: 'email' } : null;
 function deletedBody(d: ReturnType<typeof db>['admin']['deleted'][number]) {
-  const b = blocked(d), s = STAFF.find((x) => x.employee_id === d.employee_id);
+  const b = blocked(d);
   return { id: uid(d.employee_id), display_name: d.name_en, employee_id: d.employee_id, email: d.email, status: d.status, locale: 'en' as const, mfa_exempt: false, created_at: '2026-09-01T08:00:00Z', version: d.version,
-    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null, ...(s ? {} : {}) };
+    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null };
 }
 function delegationBody(d: ReturnType<typeof db>['admin']['delegations'][number]) {
   const t = Date.now(), from = Date.parse(d.valid_from), to = d.valid_to ? Date.parse(d.valid_to) : Infinity;

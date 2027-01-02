@@ -106,7 +106,7 @@ export function ShownFooter({ shown, filtered, testid = 'table-shown', children 
 }
 
 /** Text pasted from Excel cells keeps its codes apart: new lines and tabs become spaces (a one-line input would otherwise drop them and join the codes). */
-export function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string, onChange: (v: string) => void) {
+function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string, onChange: (v: string) => void) {
   const text = e.clipboardData?.getData('text') ?? '';
   if (!/[\r\n\t]/.test(text)) return;
   e.preventDefault();
@@ -156,7 +156,7 @@ export function PastedChip({ search, testid = 'pasted-chip' }: { search: PastedS
 }
 
 /** The `#` column (W8 item 1): first of the frozen columns, 1..n in the current sort and filter, continuing across "Load more" pages. */
-export const ROWNO_ID = 'rowno';
+const ROWNO_ID = 'rowno';
 export const ROWNO_COL: ColDef = { id: ROWNO_ID, w: 52, min: 40, max: 80, pinned: true };
 export function RowNo({ n }: { n: number }) {
   return <span className="mono block text-end text-mute tabular-nums" data-testid="row-no" data-row-no={n}>{n}</span>;
@@ -173,7 +173,7 @@ export function bareHeader(c: { header: string; group_top?: string | null; group
   return h || c.header;
 }
 
-export type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
+type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
 /**
  * Adjacent columns with the same value merge into one header cell (W8 item 2). Frozen columns never merge with the columns after them, so the
  * merged cell can stay frozen with them. `level` reads the section (row 1) or the group (row 2) of a column id; null = no value.
@@ -210,10 +210,10 @@ export function GroupBands({ cols, sel, section, group, selW, testid = 'list-ban
   // a frozen run sticks where its first column sticks: after the select box and the frozen columns before it
   const at = (id: string) => { let x = sel ? selW : 0; for (const c of cols) { if (c.id === id) break; if (c.pinned) x += c.px; } return x; };
   const row = (runs: HeaderRun[], kind: 'section' | 'group') => (
-    <div role="row" className={`gx-head grid items-stretch text-xs font-semibold ${kind === 'section' ? 'text-mute' : ''}`} style={{ gridTemplateColumns: tracksCss, minWidth, height: 26 }} data-testid={`${testid}-${kind}`}>
+    <div role="presentation" className={`gx-head grid items-stretch text-xs font-semibold ${kind === 'section' ? 'text-mute' : ''}`} style={{ gridTemplateColumns: tracksCss, minWidth, height: 26 }} data-testid={`${testid}-${kind}`}>
       {sel && <div className="sticky start-0 z-10 bg-inherit" aria-hidden />}
       {runs.map((r) => (
-        <div key={r.key} role="columnheader" aria-colspan={r.span} data-testid={`${testid}-${kind}-cell`} data-span={r.span}
+        <div key={r.key} role="presentation" data-colspan={r.span} data-testid={`${testid}-${kind}-cell`} data-span={r.span}
           className={`truncate border-e border-line px-2 leading-[26px] ${r.label || kind === 'section' ? 'border-b' : ''} ${r.pinned ? 'sticky z-10 bg-inherit' : ''}`}
           style={{ gridColumn: `span ${r.span}`, ...(r.pinned ? { insetInlineStart: at(r.ids[0]!) } : {}) }} title={r.label || undefined}>
           {r.label}
@@ -234,14 +234,14 @@ export const canEditDisplayDefaults = (me: Me | undefined) => !!me && (!!me.is_s
 
 /** The data attributes that draw the Display options on a table container (styles in index.css, `[data-tsize]` and the others). */
 export function displayAttrs(d: Display): Record<string, string> {
-  return { 'data-tsize': d.size, 'data-talign': d.align, 'data-twrap': d.wrap ? '1' : '0', 'data-tzebra': d.zebra ? '1' : '0', 'data-density': d.density };
+  return { 'data-tsize': d.size, 'data-talign': d.align, 'data-twrap': d.wrap ? '1' : '0', 'data-tzebra': d.zebra ? '1' : '0', 'data-tgroupbar': d.groupbar ? '1' : '0', 'data-trangeedit': d.rangeedit ? '1' : '0', 'data-density': d.density };
 }
 
 /** Extra pixels of a virtualised row when long text wraps on two lines. */
 export const WRAP_EXTRA = 18;
 
 /** One cell of a CSV line: quoted when it holds a separator, a quote or a new line; a leading formula sign is neutralised (CSV injection). */
-export function csvCell(v: unknown): string {
+function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -252,7 +252,7 @@ export const toCsv = (head: string[], rows: unknown[][]) => [head, ...rows].map(
  * Export current view of a list that the server export service does not cover (My Work, Approvals): the rows of the view as they stand (the
  * server's filtered set, every page loaded), as a UTF-8 CSV with a BOM so Excel reads Arabic. The download stays in the browser.
  */
-export function ExportCsvButton({ testid, name, head, rows }: { testid: string; name: string; head: string[]; rows: () => unknown[][] }) {
+export function ExportCsvButton({ testid, name, head, rows, className = 'btn', label }: { testid: string; name: string; head: string[]; rows: () => unknown[][]; className?: string; label?: string }) {
   const gate = useDownloadGate();
   const { t } = useTranslation();
   const go = () => {
@@ -266,7 +266,7 @@ export function ExportCsvButton({ testid, name, head, rows }: { testid: string; 
   };
   return (
     <Tip text={t('tstd.export_view')}>
-      <button type="button" className="btn" data-testid={testid} aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} /></button>
+      <button type="button" className={className} data-testid={testid} aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} />{label}</button>
     </Tip>
   );
 }

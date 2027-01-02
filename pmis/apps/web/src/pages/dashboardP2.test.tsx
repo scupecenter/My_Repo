@@ -8,7 +8,7 @@ import { DelayPeriodsPanel } from '@/components/DelayPeriods';
 import { tripoliToday } from '@/lib/today';
 import { planPct } from '@/mocks/handlers.dashboard';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 import { ManualItems } from './ManualItems';
 
@@ -180,6 +180,20 @@ describe('Delay periods P2 (Q182, Q184)', () => {
   const TASK = '00000000-0000-4000-8000-0000000000b2';
   const panel = (locale: 'en' | 'ar' = 'en') => renderApp(<DelayPeriodsPanel taskId={TASK} />, { locale });
 
+  it('A6: a late task shows a suggested period; it only fills the form, nothing is saved by itself', async () => {
+    await signIn('engineer');
+    const u = userEvent.setup();
+    renderApp(<DelayPeriodsPanel taskId="00000000-0000-4000-8000-0000000000b3" />, { locale: 'en' });
+    const box = await screen.findByTestId('delayp-suggestion');
+    expect(box).toHaveTextContent('The planned date has passed. Suggested delay period: 2026-09-21 to 2026-10-02.');
+    expect(box).toHaveTextContent('GECOL');
+    expect(screen.getByTestId('delayp-none')).toBeInTheDocument();
+    await u.click(screen.getByTestId('delayp-suggest-use'));
+    expect(screen.getByTestId('delayp-from')).toHaveValue('2026-09-21');
+    expect(screen.getByTestId('delayp-party')).toHaveValue('gecol');
+    expect(screen.getByTestId('delayp-none')).toBeInTheDocument();
+  });
+
   it('L1 proposes (with evidence); L2 must name the contractor to approve; the proposer does not decide', async () => {
     await signIn('engineer');
     const u = userEvent.setup();
@@ -187,7 +201,7 @@ describe('Delay periods P2 (Q182, Q184)', () => {
     expect(await screen.findByTestId('delayp-form')).toBeInTheDocument();
     await u.type(screen.getByTestId('delayp-from'), '2026-09-25');
     await u.type(screen.getByTestId('delayp-to'), '2026-10-05');
-    await u.selectOptions(screen.getByTestId('delayp-party'), 'contractor');
+    await pickSelect(u, screen.getByTestId('delayp-party'), 'contractor');
     await u.type(screen.getByTestId('delayp-reason'), 'crew not on site');
     await u.type(screen.getByTestId('delayp-evidence'), 'site diary p. 12');
     await u.click(screen.getByTestId('delayp-add'));
@@ -204,7 +218,7 @@ describe('Delay periods P2 (Q182, Q184)', () => {
     const box = await screen.findByTestId(`delayp-decide-${id}`);
     expect(within(box).getByTestId('delayp-approve')).toBeDisabled(); // the contractor must be named (Q184)
     expect(within(box).getByTestId('delayp-reject')).toBeDisabled();  // a rejection needs a note
-    await u.selectOptions(within(box).getByTestId('delayp-decide-party'), 'Sahara Civil Works');
+    await pickSelect(u, within(box).getByTestId('delayp-decide-party'), 'Sahara Civil Works');
     await u.click(within(box).getByTestId('delayp-approve'));
     expect(await screen.findByText('The period was approved.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId(`delayp-status-${id}`)).toHaveTextContent('Approved'));

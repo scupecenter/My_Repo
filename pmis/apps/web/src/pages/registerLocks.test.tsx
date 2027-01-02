@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { recId } from '@/mocks/registersData';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 const Routed = () => (
@@ -33,11 +33,13 @@ describe('Register locks (F16, contract 0.15.22)', () => {
     await signIn('pm');
     await api.post('/__mock/step-up');
     renderApp(<Routed />, { route: '/registers/procurement' });
-    const sel = await screen.findByTestId('register-column-lock-select');
     const u = userEvent.setup();
-    const choice = within(sel).getAllByRole('option').find((o) => (o as HTMLOptionElement).value !== '') as HTMLOptionElement;
-    await u.selectOptions(sel, choice.value);
-    await u.click(screen.getByTestId('register-column-lock'));
+    expect(screen.queryByTestId('register-column-locks')).toBeNull(); // P8: no loose row above the table
+    await u.click(await screen.findByTestId('more-menu'));
+    await u.click(await screen.findByTestId('register-column-lock'));
+    const sel = await screen.findByTestId('register-column-lock-select');
+    await pickSelect(u, sel, { firstNonEmpty: true });
+    await u.click(screen.getByTestId('register-column-lock-continue'));
     await u.click(await screen.findByTestId('reject-submit'));
     expect(await screen.findByTestId('reject-error')).toBeInTheDocument();
     await u.type(screen.getByTestId('reject-note'), 'Frozen after approval');

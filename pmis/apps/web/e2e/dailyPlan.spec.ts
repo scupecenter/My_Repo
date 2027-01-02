@@ -21,7 +21,7 @@ for (const c of CASES) {
         w.__clip = out;
       };
     });
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-daily_plan').click();
     await expect(page.getByTestId('page-daily-plan')).toBeVisible();
@@ -45,6 +45,7 @@ for (const c of CASES) {
     await expect(page.getByTestId('daily-plan-shown-date')).toContainText('2026-11-23');
     await expect(page.getByTestId('daily-plan-th-access_valid')).toBeVisible();
 
+    await page.getByTestId('more-menu').click();
     await page.getByTestId('daily-plan-copy').click();
     const readClip = (type: string) => page.evaluate((t) => (window as unknown as { __clip?: Record<string, string> }).__clip?.[t] ?? '', type);
     await expect.poll(() => readClip('text/html'), { timeout: 10_000 }).toContain('<table');

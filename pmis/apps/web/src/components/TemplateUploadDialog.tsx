@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useHistoricalOffer } from '@/api/historicalWaiver';
-import { downloadErrorReport, downloadTemplate, useUploadBatch } from '@/api/registers';
+import { downloadErrorReport, downloadTemplate, useImportLimits, useUploadBatch } from '@/api/registers';
 import type { ImportBatch, UploadedBatch } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { HistoricalLoadOption, historicalReady, NO_HISTORICAL, type HistoricalChoice } from './HistoricalLoadOption';
 import { UploadResult } from './UploadResult';
+import { TemplateVersionNotice } from './TemplateChanges';
 import { Tip } from './Tip';
 import { pct } from './BatchProgress';
 
@@ -33,7 +34,7 @@ function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
  * Upload dialog (contract 0.7.0, 0.11.5): pick the filled template and send it. The server checks the hidden `_tpl` sheet, the version and the header row,
  * so a refusal comes back with its reason (an old version, a changed header, macros, too large) and is shown here, in the dialog, with the server's own words.
  * On success the caller opens the batch review. A TPL-MASTER file is split into one batch per part: the dialog lists the parts and the warnings first
- * (columns and sheets GSDN Workspace does not own are ignored), then the caller opens the first batch.
+ * (columns and sheets Workspace does not own are ignored), then the caller opens the first batch.
  * 0.15.3: a big file is staged in the background: the answer is the upload in status `parsing`, so the dialog closes at once into the batch page, which shows
  * "Checking the file" with the real progress and then the batch (or the parts) the file produced. The same file while it is checked answers 409
  * `upload_processing`: the dialog offers to open the check in progress.
@@ -43,6 +44,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
 }) {
   const { t } = useTranslation();
   const upload = useUploadBatch();
+  const limits = useImportLimits(open).data;
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'submit' | 'draft'>('submit');
@@ -80,12 +82,13 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
           <Dialog.Title className="text-lg font-bold">{t('tpl.upload_title', { name: templateName })}</Dialog.Title>
           <Dialog.Description className="text-mute">{t('tpl.upload_hint')}</Dialog.Description>
           <UploadSteps step={result ? 3 : upload.isPending ? 2 : 1} />
+          {!result && kind === 'register' && <TemplateVersionNotice templateId={templateId} />}
           {!result && (
             <>
               <ul className="list-disc space-y-1 ps-5 text-sm text-mute">
                 <li>{t('tpl.rule_same')}</li>
                 <li>{t('tpl.rule_version')}</li>
-                <li>{t('tpl.rule_xlsx')}</li>
+                <li data-testid="template-upload-rule-xlsx">{limits ? t('tpl.rule_xlsx_limits', { mb: Math.round((limits.max_bytes / 1048576) * 10) / 10, rows: limits.max_rows }) : t('tpl.rule_xlsx')}</li>
                 <li>{t('tpl.rule_flow')}</li>
                 {kind !== 'register' && kind !== 'sites' && <li data-testid="template-upload-rule-tasks">{t('tpl.rule_tasks')}</li>}
                 {kind === 'sites' && <li data-testid="template-upload-rule-sites">{t('tpl.rule_sites')}</li>}
@@ -95,7 +98,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                 <fieldset className="space-y-1 text-sm" data-testid="template-upload-mode">
                   <legend className="font-semibold">{t('tpl.mode')}</legend>
                   {(['submit', 'draft'] as const).map((m) => (
-                    <label key={m} className="flex items-start gap-2">
+                    <label key={m} aria-label={t(`tpl.mode_${m}`)} className="flex items-start gap-2">
                       <input type="radio" name="tpl-mode" value={m} data-testid={`template-upload-mode-${m}`} checked={mode === m} onChange={() => setMode(m)} />
                       <span><span className="font-semibold">{t(`tpl.mode_${m}`)}</span><span className="block text-mute">{t(`tpl.mode_${m}_hint`)}</span></span>
                     </label>
@@ -151,9 +154,9 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
 /** P4: the check of the file inside the dialog: a stacked bar (valid, duplicate, rejected) with the numbers, and the error report. */
 function CheckSummary({ batch: b, busy, onReport }: { batch: UploadedBatch; busy: boolean; onReport: () => void }) {
   const { t } = useTranslation();
-  const err = b.counts.error ?? 0, dup = Math.min(b.counts.duplicate ?? 0, err), bad = err - dup;
+  const err = b.counts.error ?? 0, dup = Math.min(b.counts.duplicate ?? 0, err), over = Math.min(b.counts.overridden ?? 0, err - dup), bad = err - dup - over;
   const valid = (b.counts.create ?? 0) + (b.counts.update ?? 0) + (b.counts.unchanged ?? 0), total = valid + err;
-  const segs = [{ key: 'valid', n: valid, tone: 'bg-done', label: t('batchReview.kpi_valid') }, { key: 'duplicate', n: dup, tone: 'bg-wait', label: t('batchReview.kpi_duplicate') }, { key: 'invalid', n: bad, tone: 'bg-late', label: t('batchReview.kpi_invalid') }];
+  const segs = [{ key: 'valid', n: valid, tone: 'bg-done', label: t('batchReview.kpi_valid') }, { key: 'duplicate', n: dup, tone: 'bg-wait', label: t('batchReview.kpi_duplicate') }, { key: 'overridden', n: over, tone: 'bg-lock', label: t('batchReview.kpi_overridden') }, { key: 'invalid', n: bad, tone: 'bg-late', label: t('batchReview.kpi_invalid') }];
   return (
     <div className="space-y-2" data-testid="template-upload-check">
       <p className="font-semibold">{t('tpl.up_checked', { total, valid })}</p>

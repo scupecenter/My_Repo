@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as PgClient } from "pg";
 import { randomBytes } from "node:crypto";
-import ExcelJS from "exceljs";
+import * as Xlsx from './workbook';
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
@@ -42,9 +42,9 @@ const patch = async (path: string, body: Record<string, unknown>) => {
 
 // a workbook like the ones the template issues: the Data sheet with the issued header row, and the hidden _tpl sheet
 const workbook = async (tplId: string, version: number, rows: (string | number)[][]) => {
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   const data = wb.addWorksheet("Data");
-  data.addRow(["Value code", "Label EN", "Label AR", "Aliases (separate with ;)", "Colour (#RRGGBB)", "Parent value", "Sort order"]);
+  data.addRow(["Value code", "Label EN", "Label AR", "Aliases (separate with ;)", "Colour (#RRGGBB)", "Kind (open, progress, waiting, done, late, rejected, neutral, lock)", "Parent value", "Sort order"]);
   for (const r of rows) data.addRow(r);
   const tpl = wb.addWorksheet("_tpl");
   tpl.addRow(["template_id", tplId]);
@@ -73,6 +73,7 @@ const listOf = async (c: string) =>
     values: {
       id: string;
       code: string;
+      label_en: string;
       is_active: boolean;
       is_default: boolean;
       colour: string | null;
@@ -252,7 +253,7 @@ describe("dropdown lists (migration 0102)", () => {
   it("the values import accepts only the issued list values template; a bad file is refused and nothing is applied", async () => {
     const L = code("Imported");
     await createList(L);
-    const wrong = await workbook("TPL-NEW-SITES", 1, [["Gamma", "Gamma", "", "", "", "", ""]]);
+    const wrong = await workbook("TPL-NEW-SITES", 1, [["Gamma", "Gamma", "", "", "", "", "", ""]]);
     const refused = await admin.api
       .call("post", `/list-catalogues/${L}/values/import`, undefined)
       .attach("file", wrong, "wrong.xlsx")
@@ -260,9 +261,26 @@ describe("dropdown lists (migration 0102)", () => {
     expect(refused.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const badRow = await workbook("TPL-LISTVALUES", 1, [
-      ["Delta", "Delta", "", "", "", "", ""],
-      ["Epsilon", "Epsilon", "", "", "red", "", ""],
+    // ARCH46-26: signed identity is mandatory by default, so fill the issued
+    // TPL-LISTVALUES workbook (signed _tpl) instead of hand-building unsigned ones.
+    const issued = async (rows: (string | number)[][]) => {
+      const res = await admin.api.raw("get", `/templates/TPL-LISTVALUES/download?list=${L}`)
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on("data", (c: Buffer) => chunks.push(c));
+          r.on("end", () => cb(null, Buffer.concat(chunks)));
+        });
+      expect(res.status).toBe(200);
+      const book = new Xlsx.Workbook();
+      await book.xlsx.load(res.body as unknown as Xlsx.Buffer);
+      const data = book.getWorksheet("Data")!;
+      rows.forEach((row, i) => row.forEach((v, c) => { data.getRow(2 + i).getCell(1 + c).value = v as never; }));
+      return Buffer.from(await book.xlsx.writeBuffer());
+    };
+    const badRow = await issued([
+      ["Delta", "Delta", "", "", "", "", "", ""],
+      ["Epsilon", "Epsilon", "", "", "red", "", "", ""],
     ]);
     const badRes = await admin.api
       .call("post", `/list-catalogues/${L}/values/import`, undefined)
@@ -271,18 +289,58 @@ describe("dropdown lists (migration 0102)", () => {
     expect(badRes.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const good = await workbook("TPL-LISTVALUES", 1, [
-      ["Alpha", "Alpha EN", "", "a1;a2", "#2E86C1", "", 10],
-      ["Beta", "Beta EN", "", "", "", "", ""],
+    const good = await issued([
+      ["Alpha", "Alpha EN", "", "a1;a2", "#2E86C1", "", "", 10],
+      ["Beta", "Beta EN", "", "", "", "", "", ""],
     ]);
     const ok = await admin.api
       .call("post", `/list-catalogues/${L}/values/import`, undefined)
       .attach("file", good, "good.xlsx")
       .field("reason", "F17 import");
-    expect(ok.status).toBe(200);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     const alpha = (await listOf(L)).values.find((x) => x.code === "Alpha");
     expect(alpha?.colour).toBe("#2E86C1");
     expect((await listOf(L)).values.map((x) => x.code).sort()).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("D54: the template filled with the current values is downloaded, edited and uploaded again (update by code, unchanged rows, new codes)", async () => {
+    const L = code("RoundTrip");
+    await createList(L);
+    await addValue(L, "Alpha", { label_en: "Alpha EN", colour: "#2E86C1" });
+    await addValue(L, "Beta", { label_en: "Beta EN" });
+    const res = await admin.api
+      .call("get", `/templates/TPL-LISTVALUES/download?list=${L}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    const book = new Xlsx.Workbook();
+    await book.xlsx.load(res.body as unknown as Xlsx.Buffer);
+    const data = book.getWorksheet("Data")!;
+    const cells = (r: number) => [1, 2, 3, 4, 5, 6, 7].map((c) => (data.getRow(r).getCell(c).text ?? "").toString());
+    expect(cells(2).slice(0, 2)).toEqual(["Alpha", "Alpha EN"]);
+    expect(cells(2)[4]).toBe("#2E86C1");
+    expect(cells(3).slice(0, 2)).toEqual(["Beta", "Beta EN"]);
+    // edit one label, leave the other row, add a new code
+    data.getRow(2).getCell(2).value = "Alpha changed";
+    data.getRow(4).getCell(1).value = "Gamma";
+    data.getRow(4).getCell(2).value = "Gamma EN";
+    const buffer = Buffer.from(await book.xlsx.writeBuffer());
+    const up = await admin.api
+      .call("post", `/list-catalogues/${L}/values/import`, undefined)
+      .attach("file", buffer, "roundtrip.xlsx")
+      .field("reason", "D54 round trip");
+    expect(up.status).toBe(200);
+    expect(up.body).toMatchObject({ imported: 2, created: 1, updated: 1, unchanged: 1 });
+    const vals = (await listOf(L)).values;
+    expect(vals.find((x) => x.code === "Alpha")?.label_en).toBe("Alpha changed");
+    expect(vals.find((x) => x.code === "Beta")?.label_en).toBe("Beta EN");
+    expect(vals.map((x) => x.code).sort()).toEqual(["Alpha", "Beta", "Gamma"]);
+    // an unknown list is 404; a plain download stays empty
+    expect((await admin.api.call("get", "/templates/TPL-LISTVALUES/download?list=NoSuchList9")).status).toBe(404);
   });
 });
 

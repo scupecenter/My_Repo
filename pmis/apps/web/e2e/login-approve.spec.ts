@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, login, stepUp } from './helpers';
+import { DEMO, login, stepUp, signOutViaMenu } from './helpers';
 
 for (const locale of ['en', 'ar'] as const) {
   test.describe(locale, () => {
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+      await page.addInitScript((l) => { if (!localStorage.getItem('workspace.locale')) localStorage.setItem('workspace.locale', l); }, locale);
     });
 
     test('login errors are generic, then login -> My Work -> approve with step-up by password', async ({ page }) => {
       await page.goto('/login');
       await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
-      await expect(page.getByTestId('login-m365')).toHaveCount(0); // Microsoft 365 is hidden by default
+      await expect(page.getByTestId('login-m365')).toHaveCount(0); // company sign-in is hidden by default
 
       // An unknown ID and a wrong password give the very same message.
       await page.getByTestId('login-identifier').fill('9999');
@@ -63,7 +63,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('temp-password-dialog')).toHaveCount(0);
       await expect(page.getByTestId('must-change-badge-4821')).toBeVisible();
       await expect(page.getByTestId('local-badge-4821')).toBeVisible();
-      await page.getByTestId('topbar-signout').click();
+      await signOutViaMenu(page);
 
       await page.getByTestId('login-identifier').fill('4821');
       await page.getByTestId('login-password').fill(temp);
