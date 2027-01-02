@@ -360,6 +360,7 @@ export type PortfolioSetSite = S['PortfolioSetSite'];
 export type PortfolioStatusPost = S['PortfolioStatusPost'];
 export type MessageThread = S['MessageThread'];
 export type TaskProposal = S['MessageTaskProposal'];
+export type SavedReply = S['MessageSavedReply'];
 export type MessageAttachment = S['MessageAttachment'];
 export type MessageLink = S['MessageLink'];
 export type MessageLinkInput = S['MessageLinkInput'];

@@ -82,6 +82,11 @@
     "attached": "{{count}} file(s) attached",
     "remove_attachment": "Remove {{name}}",
     "download": "Download {{name}}",
-    "mentions": "Mention suggestions"
+    "mentions": "Mention suggestions",
+    "saved_replies": "Saved replies",
+    "saved_empty": "No saved replies yet. Write a reply, name it and save it here.",
+    "saved_save": "Save draft",
+    "saved_delete": "Delete this saved reply",
+    "saved_title_placeholder": "A name for this reply"
   }
 }

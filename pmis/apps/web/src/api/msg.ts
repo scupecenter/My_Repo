@@ -6,6 +6,14 @@ import { useEffect, useRef } from 'react';
 import type { AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary, MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, TaskProposal, UserDetail, UserRef } from './types';
 
 const LIVE = { 'X-Workspace-Live': '1' };
+import type {
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
+  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, SavedReply, UserDetail, UserRef,
+} from './types';
+
+const LIVE = { 'X-Sham-Live': '1' };
+/** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
+const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
 
 // ------------------------------------------------------------------ messages
@@ -163,6 +171,25 @@ export function useUpdateDepartment() {
 
 /** The switch and the windows for the composer (any signed-in user). */
 export const useMessageFeatures = (enabled = true) => useQuery({ queryKey: ['msg-features'], enabled, queryFn: () => api.get<MessagingFeaturesState>('/messages/features') });
+
+// ------------------------------------------------------------------ MSG-1 GAP-2 (2894): personal saved replies
+export const useSavedReplies = (enabled = true) => useQuery({ queryKey: ['saved-replies'], enabled, queryFn: () => api.get<SavedReply[]>('/messages/saved-replies') });
+
+export const useSaveSavedReply = () => {
+  const qc = useQueryClient();
+  return useMutation<SavedReply, ApiError, { title: string; body: string }>({
+    mutationFn: (b) => api.post<SavedReply>('/messages/saved-replies', { body: b }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['saved-replies'] }); },
+  });
+};
+
+export const useDeleteSavedReply = () => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/messages/saved-replies/${id}`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['saved-replies'] }); },
+  });
+};
 
 /** Chat search (8068): the switch and the paging options for the boxes (any signed-in user). */
 export const useConnectSearchFeatures = (enabled = true) => useQuery({ queryKey: ['connect-search-features'], enabled, queryFn: () => api.get<ConnectSearch>('/messages/search/features'), staleTime: 30_000 });
@@ -524,7 +551,7 @@ export function usePresenceHeartbeat() {
   const last = useRef(0);
   useEffect(() => {
     if (!on) return;
-    const beat = () => { void api.post('/me/presence/touch').catch(() => undefined); };
+    const beat = () => { void api.post('/me/presence/touch').catch((err: unknown) => { console.warn('[p1] msg.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); };
     const gesture = () => { const n = Date.now(); if (n - last.current < 60_000) return; last.current = n; beat(); };
     const tick = window.setInterval(() => { if (document.visibilityState === 'visible') beat(); }, 30_000);
     const opts: AddEventListenerOptions = { passive: true };
@@ -607,7 +634,7 @@ export function useSetConnectAdvancedSettings() {
 }
 
 // ------------------------------------------------------------------ MSG-1 GAP-3 (2895): propose a task from a message
-export const useTaskProposals = (threadId: string, enabled = true) =>
+const useTaskProposals = (threadId: string, enabled = true) =>
   useQuery({ queryKey: ['task-proposals', threadId], enabled, queryFn: () => api.get<TaskProposal[]>(`/messages/threads/${threadId}/task-proposals`) });
 
 export const useProposeTask = (threadId: string) => {
@@ -618,7 +645,7 @@ export const useProposeTask = (threadId: string) => {
   });
 };
 
-export const useWithdrawTaskProposal = (threadId: string) => {
+const useWithdrawTaskProposal = (threadId: string) => {
   const qc = useQueryClient();
   return useMutation<void, ApiError, string>({
     mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
@@ -626,7 +653,7 @@ export const useWithdrawTaskProposal = (threadId: string) => {
   });
 };
 
-export const useLinkTaskProposal = (threadId: string) => {
+const useLinkTaskProposal = (threadId: string) => {
   const qc = useQueryClient();
   return useMutation<void, ApiError, { id: string; task_id: string }>({
     mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),

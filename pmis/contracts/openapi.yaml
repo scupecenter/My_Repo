@@ -76728,6 +76728,84 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /messages/saved-replies:
+    get:
+      tags: [messages]
+      operationId: listSavedReplies
+      summary: My saved replies, by title
+      description: '0.15.2894. Personal: only my own rows (`message_saved_replies`, RLS).'
+      x-db-path: msg_saved_reply_list
+      responses:
+        '200':
+          description: My saved replies.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageSavedReply' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [messages]
+      operationId: createSavedReply
+      summary: Save a reply of mine (at most 50)
+      description: '0.15.2894.'
+      x-db-path: msg_saved_reply_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, body]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 80 }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '201':
+          description: The saved reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageSavedReply' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/saved-replies/{reply_id}:
+    parameters:
+      - { name: reply_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: updateSavedReply
+      summary: Edit one of my saved replies
+      description: '0.15.2894. My own rows only.'
+      x-db-path: msg_saved_reply_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, body]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 80 }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: The saved reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageSavedReply' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: deleteSavedReply
+      summary: Remove one of my saved replies
+      description: '0.15.2894. My own rows only.'
+      x-db-path: msg_saved_reply_delete
+      responses:
+        '204': { description: 'Removed.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112430,12 @@ components:
         recipe:
           type: array
           items: {type: string}
+    MessageSavedReply:
+      type: object
+      required: [id, title, body, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }

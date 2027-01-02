@@ -1,4 +1,5 @@
 import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Bookmark, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +8,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useSession } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite, useLinkTaskProposal, useProposeTask, useTaskProposals, useWithdrawTaskProposal,} from '@/api/msg';
+  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useDeleteSavedReply, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSavedReplies, useSaveSavedReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite } from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
 import { ChatAsk } from '@/components/ChatAsk';
 import { normalizeAskExperience, useAskFeatures, useConnectAskFeatures } from '@/api/ask';
@@ -440,7 +441,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
           {m.attachments!.map((a) => (
-            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
+            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch((err: unknown) => { console.warn('[p1] Messages.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
           ))}
         </ul>
       )}
@@ -763,41 +764,34 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
   );
 }
 
-// MSG-1 GAP-3 (2895): the task proposals of a thread - propose from a message, withdraw (the proposer), link an existing task (a member).
-function TaskProposalsBar({ threadId, meId }: { threadId: string; meId: string }) {
+// MSG-1 GAP-2 (2894): my saved replies - insert one into the draft, save the draft as one, delete one.
+function SavedRepliesBar({ draft, onInsert }: { draft: string; onInsert: (body: string) => void }) {
   const { t } = useTranslation();
+  const replies = useSavedReplies();
+  const save = useSaveSavedReply();
+  const del = useDeleteSavedReply();
   const [open, setOpen] = useState(false);
-  const proposals = useTaskProposals(threadId, open);
-  const withdraw = useWithdrawTaskProposal(threadId);
-  const link = useLinkTaskProposal(threadId);
-  const [taskId, setTaskId] = useState<Record<string, string>>({});
-  const rows = proposals.data ?? [];
+  const [title, setTitle] = useState('');
+  const rows = replies.data ?? [];
   return (
     <div>
-      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="task-proposals-toggle" aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}>
-        <ListPlus size={12} aria-hidden />{t('messages.task_proposals', { count: rows.length })}</button>
+      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="saved-replies-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Bookmark size={12} aria-hidden />{t('messages.saved_replies')}</button>
       {open && (
-        <div className="mt-1 space-y-1 rounded border border-line p-2" data-testid="task-proposals-panel">
-          {rows.length === 0 && <p className="text-xs text-mute" data-testid="task-proposals-empty">{t('messages.task_proposals_empty')}</p>}
+        <div className="mt-1 space-y-1 rounded border border-line p-2" data-testid="saved-replies-panel">
+          {rows.length === 0 && <p className="text-xs text-mute" data-testid="saved-replies-empty">{t('messages.saved_empty')}</p>}
           {rows.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`task-proposal-${r.id}`}>
-              <span className="font-semibold" dir="auto">{r.title}</span>
-              <span className="chip bg-card2 text-mute" data-testid={`task-proposal-status-${r.id}`}>{t(`messages.proposal_status_${r.status}`)}</span>
-              {r.status === 'pending' && r.proposed_by === meId && (
-                <button type="button" className="btn-ghost text-xs" data-testid={`proposal-withdraw-${r.id}`} disabled={withdraw.isPending}
-                  onClick={() => withdraw.mutate(r.id)}>{t('messages.proposal_withdraw')}</button>)}
-              {r.status === 'pending' && (
-                <span className="ms-auto inline-flex items-center gap-1">
-                  <input className="input w-40 px-1 py-0.5 text-xs" placeholder={t('messages.proposal_task_id_ph')} data-testid={`proposal-task-input-${r.id}`}
-                    value={taskId[r.id] ?? ''} onChange={(e) => setTaskId({ ...taskId, [r.id]: e.target.value })} />
-                  <button type="button" className="btn-ghost text-xs" data-testid={`proposal-link-${r.id}`} disabled={link.isPending || !(taskId[r.id] ?? '').trim()}
-                    onClick={() => link.mutate({ id: r.id, task_id: (taskId[r.id] ?? '').trim() })}>{t('messages.proposal_link')}</button>
-                </span>
-              )}
-              {r.status === 'linked' && r.task_id && <span className="text-xs text-mute" data-testid={`proposal-task-${r.id}`}>{r.task_id}</span>}
+            <div key={r.id} className="flex items-center gap-2" data-testid={`saved-reply-${r.id}`}>
+              <button type="button" className="text-start text-sm underline" data-testid={`saved-insert-${r.id}`} onClick={() => onInsert(r.body)}>{r.title}</button>
+              <button type="button" className="btn ms-auto px-1 py-0 text-xs" data-testid={`saved-delete-${r.id}`} aria-label={t('messages.saved_delete')} onClick={() => del.mutate(r.id)}>
+                <Trash2 size={12} aria-hidden /></button>
             </div>
           ))}
+          <div className="flex items-center gap-1 pt-1">
+            <input className="input flex-1 px-1 py-0.5 text-xs" data-testid="saved-reply-title" maxLength={80} placeholder={t('messages.saved_title_placeholder')} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="saved-reply-save" disabled={!title.trim() || !draft.trim() || save.isPending}
+              onClick={() => save.mutate({ title: title.trim(), body: draft.trim() }, { onSuccess: () => setTitle('') })}>{t('messages.saved_save')}</button>
+          </div>
         </div>
       )}
     </div>
@@ -961,7 +955,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           if (!suppressed.length) return;
           const mine = [t2.original, ...t2.replies].filter((m) => m.author.id === author.id && m.body === text).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
           if (!mine) return;
-          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch(() => undefined);
+          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch((err: unknown) => { console.warn('[p1] Messages.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
         },
       });
     } finally {
@@ -1034,6 +1028,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
       {!th.archived && <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
+        <SavedRepliesBar draft={body} onInsert={(txt) => setBody((cur) => (cur.trim() ? `${cur.replace(/\s+$/, '')}\n${txt}` : txt))} />
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={draftsOn && draftsFx.data?.max_draft_chars ? Math.min(BODY_MAX, draftsFx.data.max_draft_chars) : BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>

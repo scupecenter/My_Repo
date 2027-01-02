@@ -12208,7 +12208,12 @@
     "attached": "أُرفق {{count}} ملف",
     "remove_attachment": "إزالة {{name}}",
     "download": "تنزيل {{name}}",
-    "mentions": "اقتراحات الذكر"
+    "mentions": "اقتراحات الذكر",
+    "saved_replies": "الردود المحفوظة",
+    "saved_empty": "لا ردود محفوظة بعد. اكتب ردًا وسمِّه واحفظه هنا.",
+    "saved_save": "حفظ المسودة",
+    "saved_delete": "حذف هذا الرد المحفوظ",
+    "saved_title_placeholder": "اسم لهذا الرد"
   },
   "methodology": {
     "acceptance_criteria": "معايير القبول",

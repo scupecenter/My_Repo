@@ -8,6 +8,7 @@ import { RateLimiter } from '../auth/rate-limiter';
 import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
+import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageSavedReplyDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
 
 const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
@@ -360,4 +361,28 @@ export class MessagesController {
   taskProposalSources(@Auth() auth: AuthContext, @Param('taskId') taskId: string): Promise<MessageTaskProposalDto[]> {
     return this.messages.taskProposalSources(auth, taskId);
   }
+  // ---------------------------------------------------------------- MSG-1 GAP-2 (2894): personal saved replies
+
+  @Get('saved-replies')
+  savedReplies(): Promise<MessageSavedReplyDto[]> {
+    return this.messages.savedReplies();
+  }
+
+  @Post('saved-replies')
+  @HttpCode(201)
+  savedReplyCreate(@Body() body: unknown): Promise<MessageSavedReplyDto> {
+    return this.messages.savedReplyCreate(body);
+  }
+
+  @Put('saved-replies/:id')
+  savedReplyUpdate(@Param('id') id: string, @Body() body: unknown): Promise<MessageSavedReplyDto> {
+    return this.messages.savedReplyUpdate(id, body);
+  }
+
+  @Delete('saved-replies/:id')
+  @HttpCode(204)
+  async savedReplyRemove(@Param('id') id: string): Promise<void> {
+    await this.messages.savedReplyDelete(id);
+  }
+
 }
