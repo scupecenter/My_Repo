@@ -18016,7 +18016,10 @@
     "join_left": "كل صفوف هذا التقرير",
     "join_inner": "المطابقات فقط",
     "join_add": "ربط",
-    "join_active": "مرتبط بـ {{source}} على {{left}} = {{right}} ({{type}})"
+    "join_active": "مرتبط بـ {{source}} على {{left}} = {{right}} ({{type}})",
+    "pdf": "PDF",
+    "pdf_hint": "ينشئ ملف PDF بحجم A4 على الخادم بنفس الخيارات. يتطلب تثبيت محرك PDF.",
+    "pdf_failed": "تعذّر إنشاء ملف PDF. قد لا يكون محرك PDF مثبتًا، أو أن التصدير موقوف."
   },
   "reportDesigner": {
     "template": "القالب",
