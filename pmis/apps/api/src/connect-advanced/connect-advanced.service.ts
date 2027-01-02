@@ -30,7 +30,7 @@ const actionUpdateBody = z.object({
   status: z.enum(['open', 'in_progress', 'done', 'cancelled']).optional(), task_id: uuidSchema.nullish(),
   owner_id: uuidSchema.nullish(), due_at: z.string().datetime({ offset: true }).nullish(),
 }).strict();
-const ensureBody = z.object({ site_id: uuidSchema, member_ids: z.array(uuidSchema).max(500).optional() }).strict();
+const ensureBody = z.object({ site_id: uuidSchema, member_ids: z.array(uuidSchema).optional() }).strict();
 const contextBody = z.object({
   context_kind: z.enum(['site', 'register', 'record', 'meeting', 'task', 'report']), site_id: uuidSchema.nullish(),
   register_key: z.string().max(200).nullish(), entity_id: z.string().max(200).nullish(),
@@ -60,11 +60,11 @@ const confirmBody = z.object({
 }).strict();
 const lifecycleBody = z.object({
   site_id: uuidSchema, action: z.enum(['sync_members', 'rename', 'archive', 'reopen']),
-  member_ids: z.array(uuidSchema).max(500).nullish(), name: z.string().trim().min(1).max(200).nullish(),
+  member_ids: z.array(uuidSchema).nullish(), name: z.string().trim().min(1).max(200).nullish(),
 }).strict();
 const contextOpenBody = z.object({
   context_kind: z.enum(['site', 'register', 'record', 'meeting', 'task', 'report']),
-  subject: z.string().trim().min(1).max(200), member_ids: z.array(uuidSchema).max(500).optional(),
+  subject: z.string().trim().min(1).max(200), member_ids: z.array(uuidSchema).optional(),
   site_id: uuidSchema.nullish(), register_key: z.string().max(200).nullish(),
   entity_id: z.string().max(200).nullish(), meeting_id: uuidSchema.nullish(), task_id: uuidSchema.nullish(),
   label: z.string().max(200).optional(), deep_link: z.string().max(500).optional(),

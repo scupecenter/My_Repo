@@ -88,8 +88,8 @@ const convertSchema = z
     values: z
       .object({
         organiser: z.guid().optional(),
-        attendee_users: z.array(z.guid()).max(200).optional(),
-        linked_site_ids: z.array(z.guid()).max(500).optional(),
+        attendee_users: z.array(z.guid()).optional(),
+        linked_site_ids: z.array(z.guid()).optional(),
         action_items_list: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
       })
       .strict(),

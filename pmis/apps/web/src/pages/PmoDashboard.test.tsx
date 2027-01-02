@@ -70,7 +70,7 @@ describe("pmo dashboard", () => {
     let posted: unknown = null;
     server.use(
       http.get(`${API_BASE}/settings/pmo-exports`, () =>
-        HttpResponse.json({ default_format: "pdf", pdf_orientation: "portrait", site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, updated_at: null, updated_by: null, version: 1, can_edit: true })),
+        HttpResponse.json({ default_format: "pdf", pdf_orientation: "portrait", site_row_cap: 1500, bulk_max_sites: 0, include_cover: true, notify_on_done: false, updated_at: null, updated_by: null, version: 1, can_edit: true })),
       http.post(`${API_BASE}/pmo/exports/site-package`, async ({ request }) => {
         posted = await request.json();
         return HttpResponse.json({ id: "00000000-0000-4000-8000-0000000000b1", kind: "pmo_export", export_kind: "site_package", format: "pdf", parts: ["tasks"], site_id: "a0000000-0000-4000-8000-000000000001", site_code: "S-001", status: "queued", progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 });

@@ -28,7 +28,7 @@ export type WriteScope = (typeof WRITE_SCOPES)[number];
 const scopeBody = z.object({
   enabled: z.boolean(), approval_required: z.boolean(),
   phase: z.enum(["off", "pilot", "general"]).optional(),
-  pilot_users: z.array(z.string().uuid()).max(200).optional(),
+  pilot_users: z.array(z.string().uuid()).optional(),
   providers: z.array(z.enum(["local", "external"])).max(2).optional(),
   models: z.array(z.string().min(1).max(120)).max(50).optional(),
 }).strict();
@@ -325,9 +325,9 @@ export class AiWriteService {
     const b = parse(z.object({
       transcription: z.object({
         settings: z.object({ transcriptionEnabled: z.boolean(), mode: z.enum(["notice", "consent"]) }).strict(),
-        participantIds: z.array(z.string().min(1).max(120)).max(500),
-        notifiedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
-        consentedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
+        participantIds: z.array(z.string().min(1).max(120)),
+        notifiedParticipantIds: z.array(z.string().min(1).max(120)),
+        consentedParticipantIds: z.array(z.string().min(1).max(120)),
       }).strict().optional(),
       segments: z.array(z.object({ segmentId: z.string().min(1).max(120), speakerId: z.string().min(1).max(120),
         startSeconds: z.number().min(0), text: z.string().max(8000) }).strict()).max(2000).optional(),

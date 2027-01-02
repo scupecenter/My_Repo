@@ -143,7 +143,7 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
   "notification.send_internal_draft": z.object({
     title: shortText,
     body: longText,
-    recipient_user_ids: z.array(uuid).min(1).max(200),
+    recipient_user_ids: z.array(uuid).min(1),
   }).strict(),
 } as const;
 

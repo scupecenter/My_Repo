@@ -429,7 +429,7 @@ export class NotificationsService {
       events: z.array(z.enum(INITIATION_COMMUNICATION_EVENTS)).max(8),
       audiences: z.array(z.object({
         role: z.enum(COMMUNICATION_ROLES),
-        user_ids: z.array(z.string().trim().min(1).max(200)).max(200),
+        user_ids: z.array(z.string().trim().min(1).max(200)),
         lead_user_id: z.string().trim().max(200).nullable().optional(),
         deputy_user_id: z.string().trim().max(200).nullable().optional(),
         lead_available: z.boolean().optional(),

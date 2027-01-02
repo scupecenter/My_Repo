@@ -14616,7 +14616,7 @@ export interface paths {
          * Excel-like grid, sites in rows and document types in columns, one status per cell (0097)
          * @description Region scope applies (a site outside the caller's regions is not listed) and so does the register scope of each document type. Needs `view` on the Documents screen.
          *     Columns are the active document types that have a placement (task, QC or register), grouped by stage, register or QC. Each cell has one status: missing, pending (uploaded or in review), approved, expired (approved, past its expiry date), rejected, not_required (a site override, or a slot marked not required), generatable (a generated form that can be issued now; generation itself is not in this version), blocked (a generated form that cannot be issued yet, with `reason`) or not_applicable (the type does not apply to the site).
-         *     `site_code` takes many Site IDs at once, separated by commas, spaces or new lines (at most 500). `status`, `uploaded_from` and `uploaded_to` keep a row when at least one of its cells has that status or a current file uploaded in the range; the server reads ahead until the page is full. `download_allowed` says whether the caller may download the files of the row.
+         *     `site_code` takes many Site IDs at once, separated by commas, spaces or new lines (any number). `status`, `uploaded_from` and `uploaded_to` keep a row when at least one of its cells has that status or a current file uploaded in the range; the server reads ahead until the page is full. `download_allowed` says whether the caller may download the files of the row.
          */
         get: operations["getDocumentsGrid"];
         put?: never;
@@ -31170,7 +31170,7 @@ export interface paths {
         /**
          * The cached forecast per site (0.15.2770)
          * @description 0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
-         *     A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+         *     A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (any number); absent means every active site the caller can see.
          *     The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
          */
         get: operations["getWeatherForecast"];
@@ -48818,7 +48818,7 @@ export interface paths {
         };
         /**
          * The PMO export formats and rules (0.15.9630)
-         * @description 0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (50, 1 to 200), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
+         * @description 0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (0 = no limit, the default; a positive value caps one bulk export), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
          */
         get: operations["getPmoExportSettings"];
         /**
@@ -61839,7 +61839,7 @@ export interface components {
             unattended?: boolean;
             /** @description 0.15.9907. The send hour, Libya time (default 08:00). Without it the schedule is due at midnight, as before. */
             send_time?: number;
-            /** @description 0.15.9907. At most 20 active users holding read grants on the report; empty means the owner only. */
+            /** @description 0.15.9907. Active users holding read grants on the report, any number; empty means the owner only. */
             recipients?: string[];
             /**
              * @description 0.15.9907. A register view or Master export, or one of the scheduled PMO packs.
@@ -85640,6 +85640,7 @@ export interface components {
             /** @enum {string} */
             pdf_orientation: "portrait" | "landscape";
             site_row_cap: number;
+            /** @description Sites in one bulk export; 0 means no limit (the default). */
             bulk_max_sites: number;
             include_cover: boolean;
             notify_on_done: boolean;
@@ -85658,6 +85659,7 @@ export interface components {
             /** @enum {string} */
             pdf_orientation: "portrait" | "landscape";
             site_row_cap: number;
+            /** @description Sites in one bulk export; 0 means no limit (the default). */
             bulk_max_sites: number;
             include_cover: boolean;
             notify_on_done: boolean;
@@ -108128,7 +108130,7 @@ export interface operations {
     getPresenceOf: {
         parameters: {
             query: {
-                /** @description Comma-separated user ids, at most 200. */
+                /** @description Comma-separated user ids, any number. */
                 users: string;
             };
             header?: never;
@@ -112858,7 +112860,7 @@ export interface operations {
                 filter?: components["parameters"]["FilterTree"];
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
-                /** @description 0.15.19 (F4): a pasted list of Site IDs, separated by commas, spaces or new lines (at most 500). Keeps only those sites; the match ignores case. IDs out of reach or unknown simply match nothing here (see POST /search/site-ids for the list of IDs not found). */
+                /** @description 0.15.19 (F4): a pasted list of Site IDs, separated by commas, spaces or new lines (any number). Keeps only those sites; the match ignores case. IDs out of reach or unknown simply match nothing here (see POST /search/site-ids for the list of IDs not found). */
                 site_codes?: string;
                 region_id?: components["schemas"]["RegionId"][];
                 /** @description Current milestone/stage code (stable code, ADR 0010). */

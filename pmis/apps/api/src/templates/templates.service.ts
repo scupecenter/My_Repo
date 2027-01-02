@@ -93,7 +93,7 @@ export const LISTS_SHEET = '_lists';
 /** Rows below the pre-filled ones that are formatted and validated for typing. */
 const BLANK_ROWS = 300;
 const maxPrefillRows = (): number => limit('prefill.max_rows');
-/** The most sites a filter-based pre-fill reads (one row per site in a stream template). */
+/** Sites a filter-based pre-fill reads (one row per site); prefill.max_sites 0 = no limit. */
 const maxPrefillSites = (): number => limit('prefill.max_sites');
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -421,7 +421,7 @@ export class TemplatesService {
       (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
-  /** The ids of the sites the Sites list shows for these filters (JSON object of the list's query), at most the prefill.max_sites limit. */
+  /** The ids of the sites the Sites list shows for these filters (JSON object of the list's query); prefill.max_sites 0 = every matching site. */
   private async siteIdsFromFilters(auth: AuthContext, raw: string): Promise<string[]> {
     let parsed: unknown;
     try { parsed = JSON.parse(raw); } catch { throw problems.validation([{ path: '/filters', code: 'invalid', message: 'filters is a JSON object.' }]); }
@@ -437,16 +437,15 @@ export class TemplatesService {
       const r = (await this.sitesSvc.list(auth, { ...base, limit: '200', ...(cursor ? { cursor } : {}) })) as { items: { id: string }[]; page: { next_cursor: string | null } };
       for (const it of r.items) if (typeof it.id === 'string') ids.push(it.id);
       cursor = r.page.next_cursor;
-      if (!cursor || ids.length >= maxPrefillSites()) break;
+      if (!cursor || (maxPrefillSites() > 0 && ids.length >= maxPrefillSites())) break;
     }
-    return ids.slice(0, maxPrefillSites());
+    return maxPrefillSites() > 0 ? ids.slice(0, maxPrefillSites()) : ids;
   }
 
   private siteIds(q: Record<string, unknown>): string[] {
     const v = q.site_ids ?? q['site_ids[]'];
     if (v === undefined) return [];
     const list = (Array.isArray(v) ? v : [v]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
-    if (list.length > 500) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: 'At most 500 sites.' }]);
     return list;
   }
 

@@ -304,7 +304,7 @@ export const plcAutomationEventPreviewSchema = z.object({
     actorId: uuidSchema,
     reason: z.string().trim().min(1).max(500),
     occurredAt: z.string().trim().min(1).max(64),
-    recipientIds: z.array(uuidSchema).min(1).max(128),
+    recipientIds: z.array(uuidSchema).min(1),
     correlationId: plcStr.optional(),
     causationId: plcStr.optional(),
     kind: plcStr.optional(),

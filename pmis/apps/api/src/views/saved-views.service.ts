@@ -53,7 +53,7 @@ const audienceSchema = z.object({
   everyone: z.boolean().optional(),
   role_ids: z.array(uuidSchema).max(100).optional(),
   group_ids: z.array(uuidSchema).max(100).optional(),
-  user_ids: z.array(uuidSchema).max(100).optional(),
+  user_ids: z.array(uuidSchema).optional(),
   // F3 (0.15.31): a view shared with regions reaches the users whose own view right covers the region
   region_ids: z.array(z.number().int().min(1).max(999)).max(100).optional(),
 }).strict();

@@ -37,7 +37,7 @@ const itemSchema = z.object({
   // grants on the report, at most 20), the schedule kind (a register view or one of the scheduled PMO packs), the
   // soft-delete flag, and the alert slot (evaluated after a run; the general engine alternative is 0900).
   send_time: z.number().int().min(0).max(23).optional(),
-  recipients: z.array(z.string().uuid()).max(20).optional(),
+  recipients: z.array(z.string().uuid()).optional(),
   kind: z.enum(['report', 'pmo_portfolio_pack', 'pmo_gate_pack', 'pmo_benefits_pack']).optional(),
   deleted: z.boolean().optional(),
   alert: z.object({

@@ -40,7 +40,7 @@ const policyBody = z.object({
   value_field: z.string().trim().max(80).nullable().optional(),
   value_min: z.number().nullable().optional(), value_max: z.number().nullable().optional(),
   currency: z.string().trim().max(12).nullable().optional(),
-  eligible_user_ids: z.array(uuid).min(1).max(100),
+  eligible_user_ids: z.array(uuid).min(1),
   is_active: z.boolean().optional(), reason: z.string().trim().max(1000).optional(),
 }).strict().refine((b) => b.quorum_m >= b.quorum_n, 'quorum_m must be at least quorum_n');
 const evaluateBody = z.object({

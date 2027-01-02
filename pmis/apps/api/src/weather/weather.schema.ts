@@ -14,13 +14,13 @@ export const weatherConfigPutSchema = z
   })
   .strict();
 
-/** GET /weather/forecast query: an optional comma list of site ids (at most 500); absent = every active site the caller can see. */
+/** GET /weather/forecast query: an optional comma list of site ids (any number); absent = every active site the caller can see. */
 export const weatherForecastQuerySchema = z
   .object({
     site_ids: z
       .string()
       .optional()
       .transform((v) => (v ? v.split(",").map((x) => x.trim()).filter(Boolean) : []))
-      .pipe(z.array(z.string().uuid()).max(500)),
+      .pipe(z.array(z.string().uuid())),
   })
   .strict();

@@ -1049,7 +1049,7 @@ export class AskService extends DoorService {
       op: z.enum(['save', 'list', 'open', 'share', 'revoke', 'bookmark', 'export', 'import']).optional(),
       chat_id: z.string().uuid().optional(),
       bookmarked: z.boolean().optional(),
-      grantee_user_ids: z.array(z.string().uuid()).max(50).optional(),
+      grantee_user_ids: z.array(z.string().uuid()).optional(),
       grantee_group_ids: z.array(z.string().uuid()).max(50).optional(),
       resume_from: z.number().int().min(0).max(10).optional(),
       confirm_write: z.boolean().optional(),

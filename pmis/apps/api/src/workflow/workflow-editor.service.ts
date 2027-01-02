@@ -65,7 +65,7 @@ const insertPreviewBody = z.object({
 const taskInsertBody = z.object({ ...insertFields, add_to_open_sites: z.boolean().optional(), reason, confirm_master_impact: confirmImpact }).strict();
 const successorsBody = z.object({ successors: z.array(code).max(100), reason }).strict();
 const selection = z.object({
-  site_ids: z.array(uuidSchema).max(1000).optional(),
+  site_ids: z.array(uuidSchema).optional(),
   filter: z.object({ region_id: z.array(z.number().int()).optional(), from_version: z.number().int().optional(), overall_status: z.array(z.string()).optional() }).strict().optional(),
 }).strict();
 

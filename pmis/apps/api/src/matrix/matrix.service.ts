@@ -25,7 +25,7 @@ const patchSchema = z.object({
     level: z.number().int().min(1).max(3),
     region_id: z.number().int().min(1).max(99).nullish(),
     rule: z.enum(['any_one', 'all_members']),
-    assignees: z.array(z.object({ kind: z.enum(['user', 'role', 'group']), ref_id: z.guid() }).strict()).max(100),
+    assignees: z.array(z.object({ kind: z.enum(['user', 'role', 'group']), ref_id: z.guid() }).strict()),
   }).strict()).max(300).optional(),
   reason,
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });

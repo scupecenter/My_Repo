@@ -4,6 +4,7 @@ info:
   version: 0.15.9999999
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.202701021237 (2027-01-02, migration 202701021237, mirror `db/sql/202701021237_user_site_no_caps.sql`): no cap on the number of users or sites. Presence reads, the warehouse need-lines batch, mentions, group members, saved-view audience, BI owners, report and digest recipients, pilot users and every site/user selection in the API take any number. `pmo_exports.bulk_max_sites` and `ops.limits` `prefill.max_sites` are 0 = no limit with no-limit defaults and stay adjustable in Settings (AR/EN). Page sizes, rate limits, file sizes and the signed licence seat_limit (empty = no limit) stay. No new path, table, permission or role. Additive.
     - 0.15.9999999 (2026-12-28, migration 9999999, mirror `db/sql/9999999_orphan_settings_wired.sql`, items 334+335): orphan settings wired to production readers and env closure. New paths: `GET /engines/switches` (kill-switch, dry-run, background-tick and AI operator-lock state from settings_registry, all off by default), `GET /engines/search/coverage` and `POST /engines/search/expand` (the stored `search.unified_completion` applied: required-corpus coverage and admin synonym expansion; identity while off), `POST /engines/platform/test-matrix/evaluate` (the stored `platform.integration_test_matrix` entry/exit decision over a reported run and its exact head; runs nothing). The three stored-setting doors require `admin.settings` view. Additive.
     - 0.15.12524 (2026-12-21, migration 12524, carrier #4051): conditional trust slices, each settings-gated and fail-closed: key registry/rotation by purpose, optional HSM/KMS/PKCS11 provider with no silent local fallback, verifiable credentials only for a named external consumer, licence/update vendor-key separation, Excel legacy-template deadline under the signed-template identity policy, mobile device revocation with sealed-queue wipe report, and OAuth client-credentials with scopes/quota. Additive: 16 trust paths/operations (including key rotation by key_version); no private key material and no client secret or hash is ever returned.
     - 0.15.202612310901 (2026-12-31, migration 202612310901, mirror `db/sql/202612310901_project_initiation_orchestration.sql`; renumbered from 999715 on the union with main b8159965, legacy 999997 byte-identical to main): project founding orchestration (Master decision 585, items 162-169). Creating a project by any door (direct PMO door included) or approving an initiation package founds in the same transaction, on existing tables only: the PLC initiation package (12083), the four initiation plan drafts risk/resource/quality/communications (12221-12224, drafts only), the root WBS package + first stage records, the bound stage gates (9795, no fabricated decision) and the Steering Committee shell (12083, forming, stored-policy snapshot). Idempotent re-runs create nothing twice; while the orchestration settings are enabled, activation requires the approved package + plans + WBS + steering chain (settings off by default: the existing activation contract is unchanged). Folded from duplicate #4451: pmo.project_orchestration settings (default OFF, can_execute hard false), readiness door naming missing links, stricter activation readiness while enabled, emit-once chain events, steering_committees formation with members carried, WBS dictionary guard. No new table, engine or committee. Additive.
@@ -10328,7 +10329,7 @@ paths:
                 op: { type: string, enum: [save, list, open, share, revoke, bookmark, export, import] }
                 chat_id: { type: string, format: uuid }
                 bookmarked: { type: boolean }
-                grantee_user_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                grantee_user_ids: { type: array, items: { type: string, format: uuid } }
                 grantee_group_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
                 resume_from: { type: integer, minimum: 0, maximum: 10 }
                 confirm_write: { type: boolean }
@@ -11375,7 +11376,7 @@ paths:
                 to_user_id: { type: string, format: uuid }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                mention_user_ids: { type: array, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
                 attachment_ids: { type: array, maxItems: 10, description: 'Files staged by POST /messages/attachments, linked to the first message.', items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
@@ -11448,7 +11449,7 @@ paths:
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                mention_user_ids: { type: array, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
                 attachment_ids: { type: array, maxItems: 10, description: 'Files uploaded by POST .../attachments, linked to this reply.', items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
@@ -11589,7 +11590,7 @@ paths:
               additionalProperties: false
               required: [member_ids, subject, body]
               properties:
-                member_ids: { type: array, minItems: 2, maxItems: 500, items: { type: string, format: uuid } }
+                member_ids: { type: array, minItems: 2, items: { type: string, format: uuid } }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
                 external: { type: boolean, description: '0.15.9879. True opens an external channel (guests by email invite), irreversible; needs `connect.features.external_channels` and the inviter right. Guests join later, by invite.' }
@@ -13231,7 +13232,7 @@ paths:
               additionalProperties: false
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                mention_user_ids: { type: array, items: { type: string, format: uuid } }
                 attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/MessageLinkInput' } }
       responses:
@@ -14241,7 +14242,7 @@ paths:
       description: '0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
       x-db-path: presence_of
       parameters:
-        - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, at most 200.' }
+        - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, any number.' }
       responses:
         '200':
           description: Status by user id.
@@ -15381,7 +15382,7 @@ paths:
         - { name: card_limit, in: query, description: 'Cards per cell (column and lane).', schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
         - { name: include_cancelled, in: query, schema: { type: boolean, default: false } }
         - { name: q, in: query, description: 'Site code, owner ID or name.', schema: { type: string } }
-        - { name: site_codes, in: query, description: 'A pasted list of Site IDs (as on `GET /sites`).', schema: { type: string, maxLength: 8000 } }
+        - { name: site_codes, in: query, description: 'A pasted list of Site IDs (as on `GET /sites`).', schema: { type: string } }
         - name: region_id
           in: query
           style: form
@@ -17203,7 +17204,7 @@ paths:
               properties:
                 name: { type: string, minLength: 2, maxLength: 120 }
                 description: { type: string, maxLength: 500 }
-                member_ids: { type: array, items: { type: string, format: uuid }, maxItems: 500 }
+                member_ids: { type: array, items: { type: string, format: uuid } }
                 reason: { $ref: '#/components/schemas/Reason' }
       responses:
         '201':
@@ -17289,7 +17290,7 @@ paths:
               type: object
               required: [user_ids, reason]
               properties:
-                user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+                user_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
                 reason: { $ref: '#/components/schemas/Reason' }
       responses:
         '200':
@@ -18344,7 +18345,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/FilterTree'
         - $ref: '#/components/parameters/SiteSearch'
-        - { name: site_codes, in: query, description: '0.15.19 (F4): a pasted list of Site IDs, separated by commas, spaces or new lines (at most 500). Keeps only those sites; the match ignores case. IDs out of reach or unknown simply match nothing here (see POST /search/site-ids for the list of IDs not found).', schema: { type: string, maxLength: 8000 } }
+        - { name: site_codes, in: query, description: '0.15.19 (F4): a pasted list of Site IDs, separated by commas, spaces or new lines (any number). Keeps only those sites; the match ignores case. IDs out of reach or unknown simply match nothing here (see POST /search/site-ids for the list of IDs not found).', schema: { type: string } }
         - name: region_id
           in: query
           style: form
@@ -19397,7 +19398,7 @@ paths:
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 4000 }
-                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                mention_user_ids: { type: array, items: { type: string, format: uuid } }
                 parent_id: { type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).' }
                 cell_key: { type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the task this comment is about.' }
       responses:
@@ -19857,7 +19858,7 @@ paths:
       description: |
         Region scope applies (a site outside the caller's regions is not listed) and so does the register scope of each document type. Needs `view` on the Documents screen.
         Columns are the active document types that have a placement (task, QC or register), grouped by stage, register or QC. Each cell has one status: missing, pending (uploaded or in review), approved, expired (approved, past its expiry date), rejected, not_required (a site override, or a slot marked not required), generatable (a generated form that can be issued now; generation itself is not in this version), blocked (a generated form that cannot be issued yet, with `reason`) or not_applicable (the type does not apply to the site).
-        `site_code` takes many Site IDs at once, separated by commas, spaces or new lines (at most 500). `status`, `uploaded_from` and `uploaded_to` keep a row when at least one of its cells has that status or a current file uploaded in the range; the server reads ahead until the page is full. `download_allowed` says whether the caller may download the files of the row.
+        `site_code` takes many Site IDs at once, separated by commas, spaces or new lines (any number). `status`, `uploaded_from` and `uploaded_to` keep a row when at least one of its cells has that status or a current file uploaded in the range; the server reads ahead until the page is full. `download_allowed` says whether the caller may download the files of the row.
       parameters:
         - { name: site_code, in: query, schema: { type: string, maxLength: 6000 }, description: 'Site IDs, separated by commas, spaces or new lines.' }
         - name: region_id
@@ -27257,7 +27258,7 @@ paths:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
                 daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
-                owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                owner_ids: {type: array, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
         '200':
@@ -41877,7 +41878,7 @@ paths:
       summary: The cached forecast per site (0.15.2770)
       description: |
         0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
-        A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+        A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (any number); absent means every active site the caller can see.
         The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
       x-db-path: weather_forecast_json
       parameters:
@@ -52240,7 +52241,7 @@ paths:
               additionalProperties: false
               properties:
                 body: {type: string, minLength: 1, maxLength: 4000}
-                mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                mention_user_ids: {type: array, items: {type: string, format: uuid}}
                 parent_id: {type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).'}
                 cell_key: {type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the record this comment is about.'}
       responses:
@@ -68352,7 +68353,7 @@ paths:
       operationId: getPmoExportSettings
       summary: The PMO export formats and rules (0.15.9630)
       description: |
-        0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (50, 1 to 200), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
+        0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (0 = no limit, the default; a positive value caps one bulk export), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
       responses:
         '200':
           description: The setting.
@@ -80000,7 +80001,7 @@ components:
         slug: {type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
         body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
         owner_id: {type: [string, 'null'], format: uuid}
-        site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
+        site_ids: {type: array, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
@@ -80738,7 +80739,7 @@ components:
         mail: { type: boolean, description: '0.15.584. Mail the owner when the export is done or failed.' }
         unattended: { type: boolean, description: '0.15.584. Start it when due without the owner signed in (only while the system switch is ON).' }
         send_time: { type: integer, minimum: 0, maximum: 23, description: '0.15.9907. The send hour, Libya time (default 08:00). Without it the schedule is due at midnight, as before.' }
-        recipients: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: '0.15.9907. At most 20 active users holding read grants on the report; empty means the owner only.' }
+        recipients: { type: array, items: { type: string, format: uuid }, description: '0.15.9907. Active users holding read grants on the report, any number; empty means the owner only.' }
         kind: { type: string, enum: [report, pmo_portfolio_pack, pmo_gate_pack, pmo_benefits_pack], description: '0.15.9907. A register view or Master export, or one of the scheduled PMO packs.' }
         deleted: { type: boolean, description: '0.15.9907. Soft delete: listed with deleted true for restore, never runs.' }
         alert: { $ref: '#/components/schemas/ExportScheduleAlert' }
@@ -83410,7 +83411,7 @@ components:
       required: [user_ids, role_ids, defaults, reason]
       description: Cartesian product of users and roles. By role = 1 role, N users. By person = N roles, 1 user. Missing defaults come from the role definition.
       properties:
-        user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+        user_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         role_ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
         defaults:
           description: 'Defaults for every created row. `project_ids` names the project scope of the new rows: `all` (explicit portfolio delegation only), one project, or several named projects; an empty list is refused.'
@@ -83647,7 +83648,7 @@ components:
       properties:
         locked: { type: boolean }
         reason: { type: string, minLength: 3, maxLength: 2000 }
-        site_ids: { type: array, minItems: 1, maxItems: 5000, items: { type: string, format: uuid } }
+        site_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         master_run_id: { type: string, format: uuid }
         import_batch_id: { type: string, format: uuid }
     SiteWorkflowLocksResult:
@@ -85327,7 +85328,7 @@ components:
       type: object
       description: Either explicit site ids or a filter. Only sites on another version are considered.
       properties:
-        site_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid } }
+        site_ids: { type: array, items: { type: string, format: uuid } }
         filter:
           type: object
           properties:
@@ -86816,7 +86817,7 @@ components:
       additionalProperties: false
       properties:
         all: { type: boolean, default: false }
-        user_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        user_ids: { type: array, items: { type: string, format: uuid } }
         group_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
         role_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
         department_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
@@ -92180,7 +92181,7 @@ components:
       properties:
         site_id: {type: string, format: uuid}
         task_id: {type: [string, 'null'], format: uuid, description: 'The origin plan step; null for an ad-hoc request from a plan row or the site page.'}
-        engineer_user_ids: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 20, description: 'The first is the lead and carries the booking; every engineer carries an individual advance.'}
+        engineer_user_ids: {type: array, items: {type: string, format: uuid}, minItems: 1, description: 'The first is the lead and carries the booking; every engineer carries an individual advance.'}
         from_date: {type: string, format: date}
         to_date: {type: string, format: date}
         vehicle: {type: boolean}
@@ -101311,7 +101312,7 @@ components:
         everyone: {type: boolean}
         role_ids: {type: array, maxItems: 100, items: {type: string, format: uuid}}
         group_ids: {type: array, maxItems: 100, items: {type: string, format: uuid}}
-        user_ids: {type: array, maxItems: 100, items: {type: string, format: uuid}}
+        user_ids: {type: array, items: {type: string, format: uuid}}
         region_ids: {type: array, maxItems: 100, items: {type: integer, minimum: 1}, description: '0.15.31 (F3): regions. The view reaches every user whose own view right on the screen''s module covers the region (all regions = every region). A region-limited sharer names only their own regions (403 `action_forbidden`).'}
     SavedViewInput:
       type: object
@@ -104486,7 +104487,7 @@ components:
         default_format: {$ref: '#/components/schemas/PmoExportFormat'}
         pdf_orientation: {type: string, enum: [portrait, landscape]}
         site_row_cap: {type: integer, minimum: 100, maximum: 5000}
-        bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
+        bulk_max_sites: {type: integer, minimum: 0, description: 'Sites in one bulk export; 0 means no limit (the default).'}
         include_cover: {type: boolean}
         notify_on_done: {type: boolean}
         pdf_engine_enabled: {type: boolean}
@@ -104505,7 +104506,7 @@ components:
         default_format: {$ref: '#/components/schemas/PmoExportFormat'}
         pdf_orientation: {type: string, enum: [portrait, landscape]}
         site_row_cap: {type: integer, minimum: 100, maximum: 5000}
-        bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
+        bulk_max_sites: {type: integer, minimum: 0, description: 'Sites in one bulk export; 0 means no limit (the default).'}
         include_cover: {type: boolean}
         notify_on_done: {type: boolean}
         pdf_engine_enabled: {type: boolean}
@@ -104544,7 +104545,7 @@ components:
       required: [site_ids]
       additionalProperties: false
       properties:
-        site_ids: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string, format: uuid}}
+        site_ids: {type: array, minItems: 1, uniqueItems: true, items: {type: string, format: uuid}}
         format: {$ref: '#/components/schemas/PmoExportFormat'}
         parts: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
     PmoExportJob:
@@ -112007,7 +112008,7 @@ components:
         team_record_id: { type: string, format: uuid }
         ehs_attachment_id: { type: string, format: uuid }
         team_count: { type: integer, minimum: 1, maximum: 500 }
-        team_member_user_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        team_member_user_ids: { type: array, items: { type: string, format: uuid } }
         client_action_id: { type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$' }
         source: { type: string, enum: [online, offline, mobile] }
     AttendanceClockInFieldInput:
@@ -112027,7 +112028,7 @@ components:
         team_record_id: { type: string, format: uuid }
         ehs_attachment_id: { type: string, format: uuid }
         team_count: { type: integer, minimum: 1, maximum: 500 }
-        team_member_user_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        team_member_user_ids: { type: array, items: { type: string, format: uuid } }
         link_client_action_id: { type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$' }
         source: { type: string, enum: [online, offline, mobile] }
     AttendanceFieldLink:

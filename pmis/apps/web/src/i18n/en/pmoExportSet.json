@@ -16,7 +16,7 @@
     "site_row_cap": "Rows per site package",
     "site_row_cap_hint": "Maximum rows per part of one site package (100 to 5000).",
     "bulk_max_sites": "Sites per bulk export",
-    "bulk_max_sites_hint": "Maximum sites in one bulk export (1 to 200).",
+    "bulk_max_sites_hint": "Maximum sites in one bulk export. 0 means no limit.",
     "include_cover": "Include cover page",
     "include_cover_hint": "On by default: each package starts with a cover page.",
     "notify_on_done": "Notify when export is ready",

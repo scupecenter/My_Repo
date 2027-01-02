@@ -51,7 +51,7 @@ const linkSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('record'), label: z.string().trim().min(1).max(120), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
 ]);
 const extrasSchema = {
-  mention_user_ids: z.array(z.guid()).max(20).optional(),
+  mention_user_ids: z.array(z.guid()).optional(),
   attachment_ids: z.array(z.guid()).max(MAX_ATTACHMENTS).optional(),
   links: z.array(linkSchema).max(10).optional(),
 };
@@ -67,7 +67,7 @@ const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extr
 const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
 const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
 const channelStartSchema = z.object({
-  member_ids: z.array(z.guid()).min(2).max(500),
+  member_ids: z.array(z.guid()).min(2),
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(5000),
   external: z.boolean().optional(), // 8078: an external channel, irreversible (the door checks the switch and the right)
@@ -1144,7 +1144,7 @@ export class MessagesService extends FeatureSettingsService {
 
   /** 8072: presence snapshots for the users a payload shows, one door call per request. Empty while the door is off. */
   private async presenceMap(ids: readonly (string | null | undefined)[]): Promise<PresenceRow> {
-    const uniq = [...new Set(ids.filter((x): x is string => typeof x === 'string' && uuidSchema.safeParse(x).success))].slice(0, 200);
+    const uniq = [...new Set(ids.filter((x): x is string => typeof x === 'string' && uuidSchema.safeParse(x).success))];
     if (!uniq.length) return {};
     const rows = await this.db.tx.$queryRaw<{ r: PresenceRow | null }[]>(Prisma.sql`SELECT presence_of(${uniq}::uuid[]) AS r`);
     return rows[0]?.r ?? {};

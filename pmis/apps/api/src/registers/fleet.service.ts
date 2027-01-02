@@ -17,7 +17,7 @@ const tripSchema = z
   .object({
     site_id: z.string().uuid(),
     task_id: z.string().uuid().nullish(),
-    engineer_user_ids: z.array(z.string().uuid()).min(1).max(20),
+    engineer_user_ids: z.array(z.string().uuid()).min(1),
     from_date: day,
     to_date: day,
     vehicle: z.boolean(),

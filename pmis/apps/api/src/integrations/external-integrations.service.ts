@@ -247,7 +247,7 @@ const scimGroupBody = z.object({
   externalId: z.string().trim().min(1).max(512),
   displayName: z.string().trim().min(1).max(200),
   active: z.boolean().default(true),
-  members: z.array(scimMember).max(5000).optional(),
+  members: z.array(scimMember).optional(),
 }).passthrough();
 /** Group PATCH carries the same Operations envelope as user PATCH: one schema, no copy. */
 const scimGroupPatchBody = scimPatchBody;

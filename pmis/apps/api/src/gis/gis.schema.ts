@@ -21,7 +21,7 @@ export const gisNetworkSchema = z.object({
 }).strict();
 
 export const gisAssignSchema = z.object({
-  site_ids: z.array(uuid).min(1).max(500),
+  site_ids: z.array(uuid).min(1),
   role: z.enum(['hub', 'node', 'leaf', 'gateway']).optional(),
 }).strict();
 
