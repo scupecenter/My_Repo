@@ -11385,8 +11385,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Shipped defaults of the settings (0.15.10181)
-         * @description 0.15.10181 (migration 10181). View on `admin.settings` (403 `action_forbidden` otherwise). One row per setting key that has an audit row: the shipped value, the current value, whether it changed, and the source (`audit` or `seed`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only.
+         * Which saved settings differ from what the system shipped with (0.15.1391)
+         * @description 0.15.1391 (migration 1391, mirror `db/sql/202701021452_settings_defaults.sql`). Read only. For every setting that has been saved at least once and whose first audit row carries a
+         *     value before: `default` (that value, the one the system shipped with) and `changed` (the value now differs from it). A setting never saved is not listed (it is at its default).
+         *     The audit rows the saves already write are read; nothing is written. Needs `admin.settings` view (403 `module_forbidden` otherwise), the same right as the screens.
          */
         get: operations["getSettingsDefaults"];
         put?: never;
@@ -74713,45 +74715,15 @@ export interface components {
              */
             settings_mode?: "basic" | "advanced";
             /**
-             * @description 0.15.9641 (9641): confirmation dialogs shown (on, default) or skipped for bulk actions (off).
+             * @description 1390: the short success messages after an action (on, default). An error and a lock notice always show.
              * @enum {string}
              */
             show_confirmations?: "on" | "off";
             /**
-             * @description 0.15.9641 (9641): seconds a destructive confirmation waits before its button works (0 = no wait, the default).
+             * @description 1390: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).
              * @enum {string}
              */
             confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
-            /**
-             * @description 0.15.10182 (10182): the first page of Settings — the start page (default), all sections, or the last section visited.
-             * @enum {string}
-             */
-            settings_default_page?: "start" | "all" | "last";
-            /**
-             * @description 0.15.10182 (10182): the goals strip on the Settings start page (on, default).
-             * @enum {string}
-             */
-            settings_show_goals?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the "changed by others" strip on the Settings start page (on, default).
-             * @enum {string}
-             */
-            settings_show_changed_by_others?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the Changed dots in the Settings navigation (on, default).
-             * @enum {string}
-             */
-            settings_show_changed_dots?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the shipped default beside each setting (on, default).
-             * @enum {string}
-             */
-            settings_show_defaults?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the `/` shortcut that focuses the Settings search (on, default).
-             * @enum {string}
-             */
-            settings_search_shortcut?: "on" | "off";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {
@@ -79725,9 +79697,15 @@ export interface components {
             creation_rows_excluded: string;
             scoped_and_personal: string;
         };
+        /** @description 0.15.1391. The shipped value of each saved setting and whether it was changed. */
         SettingsDefaults: {
-            items: components["schemas"]["SettingDefaultRow"][];
-            limits: components["schemas"]["SettingDefaultsLimits"];
+            items: {
+                /** @description The setting key (the audit entity id), for example ui.features. */
+                key: string;
+                /** @description The value before the first saved change (the version counter and the catalogue left out). */
+                default: unknown;
+                changed: boolean;
+            }[];
         };
         /** @description 0.15.10182 (migration 10182). The settings of the Settings: the sensitive-change notification. */
         SettingsSystem: {
@@ -109056,7 +109034,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Shipped defaults. */
+            /** @description The shipped values and whether each was changed. */
             200: {
                 headers: {
                     [name: string]: unknown;
