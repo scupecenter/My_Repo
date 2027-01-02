@@ -1,0 +1,13 @@
+{
+  "contractorRules": {
+    "title": "Contractor rules",
+    "note": "Alerts and checks of the Contractors and Procurement registers. The safety certificate date is information only: it never blocks an order or an assignment.",
+    "lead_days": "Safety certificate alert (days before expiry)",
+    "lead_note": "The team owner / lead and Procurement are told in-app this many days ahead, and again once it has expired.",
+    "roles": "Roles alerted (\"Procurement\"), role codes separated by commas",
+    "cw_scopes": "Scopes of the CW Delivery Model",
+    "cw_scopes_note": "Outsourced: once the order has its PO / WO it needs its contractor with an active contract. In-House: it names a qualified internal team. Changing these needs a step-up.",
+    "internal_types": "Team types of an internal team (In-House), separated by commas",
+    "closed": "Order statuses that end an order, separated by commas"
+  }
+}

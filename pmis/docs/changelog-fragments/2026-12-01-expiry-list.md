@@ -1,5 +1,5 @@
-## 2026-12-01 (إضافة): قائمة القادم والمتأخر في تبويب الانتهاء
-**إضافة**
-- في الإعدادات > التنبيهات > الانتهاء قائمة بالسجلات القادمة والمتأخرة، تُقرأ من قوائم السجلات المعتادة فتبقى صلاحيات العرض ونطاق المناطق كما هي.
-- يمكن حفظ عرض شخصي (التصفية حسب الحالة والسجل) وتصدير ما على الشاشة إلى CSV.
-- الهجرة 4730 تعيد تطبيق مصدر انتهاء المستودع فوق 1450 المدموجة (الهجرة المطبَّقة لا تتغير). لا جدول ولا تغيير في الصلاحيات.
+## 2026-12-01 (Added): Upcoming and overdue list in the Expiry tab
+**Added**
+- In Settings > Alerts > Expiry a list of upcoming and overdue records, read from the usual register lists so view permissions and region scope stay as they are.
+- A personal view can be saved (filtering by status and register) and what is on screen exported to CSV.
+- Migration 4730 re-applies the warehouse expiry source over the merged 1450 (an applied migration does not change). No table and no change to permissions.

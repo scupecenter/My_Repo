@@ -1,3 +1,5 @@
+/** Auth types are owned in common (pure types, used across folders) so lower layers never import from auth; re-exported here so existing imports are unchanged. */
+export * from '../common/auth.types';
 export type AuthMethod = 'local' | 'm365' | 'saml' | 'break_glass';
 export type UserStatus = 'pending_assignment' | 'active' | 'suspended' | 'disabled';
 
@@ -16,7 +18,6 @@ export interface SessionRow {
 }
 
 export interface UserRow {
-  id: string;
   email: string;
   displayName: string;
   employeeId: string | null;
@@ -27,7 +28,6 @@ export interface UserRow {
   /** 0130: the stored personal UI design (null = the organization default) and the design the user sees. */
   uiBrand: string | null;
   brand: string;
-}
 
 /** Cached for at most 60 seconds (ADR 0002 section 5). */
 export interface UserState {
@@ -38,7 +38,6 @@ export interface UserState {
   pending: boolean;
   /** Set for a guest account (migration 0872): its end date and whether an admin ended it. Null for everyone else. */
   guest: { expiresAt: Date; ended: boolean } | null;
-}
 
 export interface AuthContext {
   session: SessionRow;
@@ -48,11 +47,9 @@ export interface AuthContext {
   live: boolean;
   /** Set when the request came with a personal API token (migration 0890) instead of a session: the token id and its scopes. */
   apiToken?: { id: string; scopes: string[] };
-}
 
 declare module 'express-serve-static-core' {
   interface Request {
     id?: string;
     auth?: AuthContext;
   }
-}

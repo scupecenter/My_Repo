@@ -14,8 +14,3 @@ The timeline of a site (read only) now shows which stages set the finish date.
 - Settings > Screens > Interface > Critical path method (System Admin): switch it on or off, show or hide the float, the finish to measure against, the offset in days, the near critical limit and a shortest stage length.
 - Display only: no date changes and nothing is saved. Dates change through the usual task and gate workflow.
 
-### بالعربية
-- تعرض كل مرحلة مفتوحة **الفائض**: عدد الأيام التي يمكن أن تتأخرها قبل أن يتحرك تاريخ الانتهاء. الفائض صفر أو أقل يعني حرجة (أحمر)، وحتى حد "القريبة من الحرجة" برتقالي. الفائض السالب يعني أن المرحلة تجاوزت التاريخ المطلوب. يعدّ السطر أعلى الأشرطة النوعين.
-- يُقاس الفائض مقابل تاريخ الانتهاء الذي تعطيه الخطوط الأساس (مع إزاحة اختيارية) أو مقابل انتهاء الموقع نفسه (فلا تُظهر السلسلة العادية فائضًا).
-- الإعدادات > الشاشات > الواجهة > طريقة المسار الحرج (مدير النظام): التشغيل والإيقاف وإظهار الفائض والتاريخ المقاس عليه والإزاحة بالأيام وحد القريبة من الحرجة وأقصر طول للمرحلة.
-- عرض فقط: لا يتغير أي تاريخ ولا يُحفظ شيء.
