@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # PMO/PMIS: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
+# Sham PMIS: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
 
@@ -50,11 +51,6 @@ LEGACY_LAST=0009_identity_writes
 
 say()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!! %s\033[0m\n' "$*"; }
-# S7: the old environment variable names are still read when the new ones are not set (deprecated: they go in a later release).
-legacy_env() { local new=$1 old=$2; if [[ -z ${!new-} && -n ${!old-} ]]; then printf -v "$new" '%s' "${!old}"; warn "$old is deprecated, use $new"; fi; }
-legacy_env SHAM_DEMO GSDN_DEMO
-legacy_env SHAM_SKIP_PRE_UPDATE_BACKUP GSDN_SKIP_PRE_UPDATE_BACKUP
-legacy_env SHAM_UNATTENDED GSDN_UNATTENDED
 die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- offline bundle (ARCH46-42)
@@ -297,6 +293,8 @@ cat <<EOF
 
 GSDN Workspace installer
 Repository: $SYSTEM_DIR
+Sham PMIS installer
+Repository: $SHAM_DIR
 Ubuntu:     $PRETTY_NAME
 Mode:       $( (( UPGRADE )) && echo "upgrade of the existing installation (previous answers are the defaults)" || echo "new installation" )
 
@@ -323,7 +321,7 @@ fi
 echo "  1) Let's Encrypt  (needs a public domain pointing to this server and port 80 reachable)"
 echo "  2) My own certificate files (for example from your internal CA)"
 echo "  3) Self-signed    (you must then install the certificate as trusted on every client PC)"
-echo "  4) A Let's Encrypt certificate already on this server, used in place (no copy: certbot renewals reach GSDN Workspace)"
+echo "  4) A Let's Encrypt certificate already on this server, used in place (no copy: certbot renewals reach Sham PMIS)"
 if (( HAVE_CERT )); then DEF_TLS=0; elif [[ $PREV_TLS_MODE == le-existing ]]; then DEF_TLS=4; elif (( IS_IP )); then DEF_TLS=3; else DEF_TLS=1; fi
 # Non-interactive: TLS_MODE=0..4 (or le-existing) skips this question. Option 4 also needs TLS_LE_NAME=<name>.
 # Example: sudo env TLS_MODE=le-existing TLS_LE_NAME=pmis.example.ly bash pmis/tools/install/install-ubuntu.sh
@@ -369,7 +367,7 @@ say "3/6 Database (PostgreSQL 16, listens on localhost only)"
 # Other PostgreSQL clusters on this server are left alone; The system gets its own 16/main cluster.
 PG16_PORT=$(awk '/^port *=/ {print $3}' /etc/postgresql/16/main/postgresql.conf 2>/dev/null || true)
 if command -v pg_lsclusters >/dev/null && pg_lsclusters -h 2>/dev/null | grep -q .; then
-  echo "PostgreSQL clusters already on this server (only 16/main is used by GSDN Workspace):"
+  echo "PostgreSQL clusters already on this server (only 16/main is used by Sham PMIS):"
   pg_lsclusters | sed 's/^/   /'
 fi
 if [[ -n $PG16_PORT ]]; then
@@ -438,7 +436,7 @@ if (( ADMINS > 0 )); then
   echo "A System Admin already exists ($ADMINS). Create more users from Users & Roles in the app."
 else
   NEED_ADMIN=1
-  echo "This account signs in to GSDN Workspace first and creates everybody else. Use real details of the admin (not synthetic)."
+  echo "This account signs in to Sham PMIS first and creates everybody else. Use real details of the admin (not synthetic)."
   ask ADMIN_NAME  "Full name"
   ask ADMIN_EMAIL "Email"
   [[ $ADMIN_EMAIL == *@*.* ]] || die "That does not look like an email."
@@ -646,6 +644,8 @@ npx --no-install prisma generate >/dev/null
 npm run build
 # 2026-11-10 (owner report): with a strict root umask (077) "install -d" made $SYSTEM_STATE_DIR 0700 root, so the API (the service user) could not
 # reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the GSDN Workspace data root is
+# 2026-11-10 (owner report): with a strict root umask (077) "install -d" made /var/lib/sham 0700 root, so the API (the service user) could not
+# reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the Sham PMIS data root is
 # made traversable (0755: it only holds the service folders, each 0700/0750 and owned by the service user), and the service user must be able to
 # write it before the installer goes on.
 service_dir() {
@@ -716,6 +716,28 @@ EOF
   chown root:$SYSTEM_MINIO_USER "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
   render_template "$TEMPLATES/minio.service.tpl" /etc/systemd/system/$SYSTEM_MINIO_UNIT.service CONF_DIR="$CONF_DIR" MINIO_BIN="$MINIO_BIN" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_MINIO_USER="$SYSTEM_MINIO_USER" \
     MINIO_DIR="$MINIO_DIR" || die "Could not write the MinIO service."
+  chown root:sham-minio "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
+  cat > /etc/systemd/system/sham-minio.service <<EOF
+[Unit]
+Description=Sham PMIS MinIO object storage
+After=network.target
+
+[Service]
+User=sham-minio
+Group=sham-minio
+EnvironmentFile=$CONF_DIR/minio.env
+ExecStart=$MINIO_BIN server \$MINIO_OPTS \$MINIO_VOLUMES
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=$MINIO_DIR
+
+[Install]
+WantedBy=multi-user.target
+EOF
   systemctl daemon-reload
   systemctl enable -q $SYSTEM_MINIO_UNIT
   systemctl restart $SYSTEM_MINIO_UNIT
@@ -775,6 +797,8 @@ grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$SYSTEM_ENV_FILE" || true )
+# they are on every update; a first install writes them empty (mail off: Sham PMIS records what it would have sent). See tools/install/README.md.
+MAIL_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/sham.env" || true )
 grep -q '^SMTP_HOST=' <<<"$MAIL_LINES" || MAIL_LINES="${MAIL_LINES:+$MAIL_LINES
 }SMTP_HOST=
 SMTP_PORT=587
@@ -799,6 +823,8 @@ service_dir "$ANCHOR_DIR" 700
 umask 027
 cat > "$SYSTEM_ENV_FILE" <<EOF
 # GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
+cat > "$CONF_DIR/sham.env" <<EOF
+# Sham PMIS settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
 NODE_ENV=production
 APP_URL=$APP_URL
 HOST=127.0.0.1
@@ -845,6 +871,31 @@ render_template "$TEMPLATES/api.service.tpl" /etc/systemd/system/$SYSTEM_API_UNI
   API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
 render_template "$TEMPLATES/worker.service.tpl" /etc/systemd/system/${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
   API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the worker service."
+chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
+
+cat > /etc/systemd/system/sham-api.service <<EOF
+[Unit]
+Description=Sham PMIS API
+After=network.target postgresql@16-main.service$API_AFTER
+Requires=postgresql@16-main.service
+
+[Service]
+User=$SERVICE_USER
+Group=$SERVICE_USER
+WorkingDirectory=$API_ROOT
+EnvironmentFile=$CONF_DIR/sham.env
+ExecStart=/usr/bin/node $API_ROOT/dist/main.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
+
+[Install]
+WantedBy=multi-user.target
+EOF
 systemctl daemon-reload
 systemctl enable -q $SYSTEM_API_UNIT ${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}
 systemctl restart $SYSTEM_API_UNIT
@@ -976,6 +1027,77 @@ if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE";
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
   REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
   CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
+cat > "$SITE" <<EOF
+server {
+  listen $HTTP_PORT;
+  server_name $SERVER_NAME;
+  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
+  location / { return 301 https://$REDIRECT_HOST\$request_uri; }
+}
+
+  listen $HTTPS_PORT ssl;
+  http2 on;
+
+  ssl_certificate     $CERT_PATH;
+  ssl_certificate_key $KEY_PATH;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  # S-4: modern ciphers only, no session tickets, stapling when the certificate is public (below), and no version in error pages/headers.
+  ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
+  ssl_prefer_server_ciphers off;
+  ssl_session_timeout 1d;
+  ssl_session_cache shared:SHAMSSL:10m;
+  ssl_session_tickets off;
+  server_tokens off;
+  $STAPLING
+  root $WEB_ROOT;
+  index index.html;
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options DENY always;
+  add_header Referrer-Policy same-origin always;
+  add_header Strict-Transport-Security "$HSTS_VALUE" always;
+  $CSP_DIRECTIVE
+
+  # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
+  # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
+  location /api/v1/auth/ {
+    limit_req zone=sham_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
+  location /api/v1/email-in {
+    client_max_body_size 25m;
+  location /api/v1/public/ {
+  # L-2: the personal calendar feed carries its secret in the URL path, so nginx writes no access log line for it (the app log already masks it).
+  location ^~ /api/v1/me/calendar-feed/ {
+    access_log off;
+    limit_req zone=sham_api burst=60 nodelay;
+    limit_conn sham_conn 50;
+  location /api/ {
+    proxy_read_timeout 300s;   # 0074: long requests are not needed (big batches run in the background); the API ends a request transaction after 30 s
+  # SEC-5: nginx drops every server-level add_header in a location that sets its own add_header, so these locations repeat the four security headers
+  # (above). Without this the main document (index.html) and the assets went out without Strict-Transport-Security.
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
+    $CSP_DIRECTIVE
+    try_files \$uri =404;
+  location = /sw.js {
+    add_header Cache-Control "no-cache";
+  location = /manifest.webmanifest {
+  location = /mockServiceWorker.js {
+  location = /index.html {
+  location / { try_files \$uri /index.html; }
+EOF
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
@@ -983,6 +1105,10 @@ cat > $SYSTEM_LIMITS_FILE <<EOF
 limit_req_zone \$binary_remote_addr zone=$SYSTEM_NGINX_API_ZONE:10m rate=30r/s;
 limit_req_zone \$binary_remote_addr zone=$SYSTEM_NGINX_AUTH_ZONE:10m rate=10r/m;
 limit_conn_zone \$binary_remote_addr zone=$SYSTEM_NGINX_CONN_ZONE:10m;
+cat > /etc/nginx/conf.d/sham-limits.conf <<EOF
+limit_req_zone \$binary_remote_addr zone=sham_api:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=sham_auth:10m rate=10r/m;
+limit_conn_zone \$binary_remote_addr zone=sham_conn:10m;
 EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/$SYSTEM_SITE_NAME
 rm -f /etc/nginx/sites-enabled/default
@@ -1032,7 +1158,7 @@ APT::Periodic::Unattended-Upgrade "1";
 EOF
   fi
   # fail2ban on SSH: an address that keeps failing sign-in is banned for an hour (default filter, 5 tries in 10 minutes).
-  cat > /etc/fail2ban/jail.d/gsdn-sshd.local <<EOF
+  cat > /etc/fail2ban/jail.d/sham-sshd.local <<EOF
 [sshd]
 enabled = true
 port = ${SSH_PORT:-22}
@@ -1051,18 +1177,18 @@ EOF
     if [[ -z $key_found ]]; then
       warn "SSHD_ENFORCE_KEYS=on but no ~/.ssh/authorized_keys found anywhere; leaving sshd unchanged."
     else
-      cp -a /etc/ssh/sshd_config "/etc/ssh/sshd_config.gsdn-backup-$(date +%Y%m%d%H%M%S)"
-      cat > /etc/ssh/sshd_config.d/gsdn-keys-only.conf <<EOF2
+      cp -a /etc/ssh/sshd_config "/etc/ssh/sshd_config.sham-backup-$(date +%Y%m%d%H%M%S)"
+      cat > /etc/ssh/sshd_config.d/sham-keys-only.conf <<EOF2
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 EOF2
       if sshd -t; then
         systemctl reload ssh 2>/dev/null || systemctl reload sshd
-        say "SSH password sign-in disabled (keys only). Rollback: rm /etc/ssh/sshd_config.d/gsdn-keys-only.conf && systemctl reload ssh"
+        say "SSH password sign-in disabled (keys only). Rollback: rm /etc/ssh/sshd_config.d/sham-keys-only.conf && systemctl reload ssh"
       else
-        rm -f /etc/ssh/sshd_config.d/gsdn-keys-only.conf
-        warn "sshd rejected the new config (sshd -t failed); left unchanged. Backup kept at /etc/ssh/sshd_config.gsdn-backup-*"
+        rm -f /etc/ssh/sshd_config.d/sham-keys-only.conf
+        warn "sshd rejected the new config (sshd -t failed); left unchanged. Backup kept at /etc/ssh/sshd_config.sham-backup-*"
       fi
     fi
   fi

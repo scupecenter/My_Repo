@@ -957,7 +957,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | EXC-G-UNKNOWN | In progress |  |
 | EXC-GOLIVE-CHECKLIST | In progress |  |
 | EXC-GRANTS-CATCHALL-PROPOSAL | In progress |  |
-| EXC-GSDN-PKG-ICS | In progress |  |
+| EXC-SHAM-PKG-ICS | In progress |  |
 | EXC-ICS-STRINGS | In progress |  |
 | EXC-M205-JOB-EXEMPT | In progress |  |
 | EXC-PR-3631 | In progress |  |

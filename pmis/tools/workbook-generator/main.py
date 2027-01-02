@@ -1,4 +1,4 @@
-"""Build GSDN_Site_Master.xlsx from scratch (no data or formulas copied from old files).
+"""Build Sham_Site_Master.xlsx from scratch (no data or formulas copied from old files).
 
 Usage: python3 main.py <Rebuilt.xlsx> <old Site Master with Risk Register> <out.xlsx>
 """

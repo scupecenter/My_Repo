@@ -3,7 +3,7 @@
 Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Sources:
-- The owner's approved CW forms: `design/forms/source/GSDN_CW_DN.html`, `GSDN_CW_RN.html`, `GSDN_CW_PAC.html`, `GSDN_CW_FAC.html`. They are cited as "DN form", "RN form" and so on, with the section number printed on the form.
+- The owner's approved CW forms: `design/forms/source/PMIS_CW_DN.html`, `PMIS_CW_RN.html`, `PMIS_CW_PAC.html`, `PMIS_CW_FAC.html`. They are cited as "DN form", "RN form" and so on, with the section number printed on the form.
 - owner-answers-2026-11-04.md "Generated documents" and "Defects Liability Period". These are cited as owner-answers-2026-11-04.md.
 - Blueprint v1.1 §05 "auto-filled forms", §03 step table and §10 warehouse. These are cited as "BP §nn".
 - Decisions D54, D57–D62, D73, and the Master sheets Master, WH, WH Serials, PR-PO, Quality Inspections and Setting.

@@ -1620,7 +1620,7 @@ export const settingsHandlers = [
     if (!passkeyState.enabled || !passkeyState.ready) return problem(409, 'invalid_transition', 'Passkeys are not turned on.');
     if (!cred(k)?.tf?.on) return problem(409, 'invalid_transition', 'Turn on two-step verification first.');
     if (!stepUpValid()) return stepUp();
-    return HttpResponse.json({ challenge: 'AAAA', rp: { id: 'localhost', name: 'GSDN' }, user: { id: 'AAAA', name: 'user', displayName: 'user' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], excludeCredentials: [] });
+    return HttpResponse.json({ challenge: 'AAAA', rp: { id: 'localhost', name: 'Sham PMIS' }, user: { id: 'AAAA', name: 'user', displayName: 'user' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], excludeCredentials: [] });
   }),
   http.post(`${B}/me/passkeys/register/verify`, async ({ request }) => {
     const g = guard(); if (g) return g;

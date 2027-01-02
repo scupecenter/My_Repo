@@ -16,7 +16,7 @@ An admin turns on Settings > Alerts > Outbound. From then on, each new in-app no
 `event`, `title`, `notification_id`, `task_id`, `link`, `at`. Never the recipient, never the body.
 
 ## Webhook
-https only; the host must resolve to public addresses (loopback, private, link-local, carrier-grade NAT, unique-local, multicast are refused, checked at save and again at send); no credentials in the URL; redirects are not followed; 10 s timeout; headers `x-gsdn-timestamp` and `x-gsdn-signature: sha256=<hex>` (HMAC SHA-256 over `<timestamp>.<body>`). 3 attempts (after 1 and 5 minutes), then `dead`.
+https only; the host must resolve to public addresses (loopback, private, link-local, carrier-grade NAT, unique-local, multicast are refused, checked at save and again at send); no credentials in the URL; redirects are not followed; 10 s timeout; headers `x-sham-timestamp` and `x-sham-signature: sha256=<hex>` (HMAC SHA-256 over `<timestamp>.<body>`). 3 attempts (after 1 and 5 minutes), then `dead`.
 
 ## Data
 `outbound_destinations` (configuration, kept by a data reset, archived never deleted) and `outbound_deliveries` (a log, one row per destination and notification). Setting `integrations.outbound_enabled`. Every change is audited with a reason; the audit rows never hold the secret.
@@ -38,7 +38,7 @@ function verify(secret, timestamp, rawBody, signatureHeader) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 ```
-The headers are `x-gsdn-timestamp` and `x-gsdn-signature`. Answer with a 2xx status; any other answer is retried up to 3 times.
+The headers are `x-sham-timestamp` and `x-sham-signature`. Answer with a 2xx status; any other answer is retried up to 3 times.
 
 ## Known limit
 The address is checked just before the request, but the request resolves the name again. A name that changes its answer in between could pass the check. An egress firewall on the API host closes that gap; recommended.

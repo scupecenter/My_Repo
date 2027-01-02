@@ -22,8 +22,8 @@ MODE=run
 # Area drawn: the country and a small margin (degrees).
 LON_MIN=9.3; LON_MAX=25.2; LAT_MIN=19.4; LAT_MAX=33.3
 PBF_URL="https://download.geofabrik.de/africa/libya/libya-latest.osm.pbf"
-DB=gsdn_tiles
-WORK=/var/tmp/gsdn-tiles-work
+DB=sham_tiles
+WORK=/var/tmp/sham-tiles-work
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

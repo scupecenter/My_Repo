@@ -372,6 +372,10 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const ts = legacyHeaders ? h("x-workspace-timestamp") ?? h("x-gsdn-timestamp") : h("x-workspace-timestamp");
     const nonce = legacyHeaders ? h("x-workspace-nonce") ?? h("x-gsdn-nonce") : h("x-workspace-nonce");
     const sig = legacyHeaders ? h("x-workspace-signature") ?? h("x-gsdn-signature") : h("x-workspace-signature");
+    const keyId = h("x-sham-key");
+    const ts = h("x-sham-timestamp");
+    const nonce = h("x-sham-nonce");
+    const sig = h("x-sham-signature");
     const src = await this.lookup(code);
     if (!src || !src.enabled || src.connection_enabled === false) return { ok: false, result: unauthorised };
     if (bodyBytes > (src.max_body_bytes ?? 262144)) {

@@ -4,15 +4,15 @@
 # (exit 2), the next install run records it (trust on first use). Exit 1 when a stored checksum differs from the
 # shipped file, exit 0 when everything matches.
 #   sudo bash pmis/tools/install/verify-migration-checksums.sh
-# Database name and port come from DATABASE_URL in /etc/gsdn-pmis/pmis.env (DB_NAME/DB_PORT override both, tests use that).
+# Database name and port come from DATABASE_URL in /etc/sham/sham.env (DB_NAME/DB_PORT override both, tests use that).
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PMIS_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MIGRATIONS_DIR="$PMIS_DIR/apps/api/prisma/migrations"
-CONF_DIR=${CONF_DIR:-/etc/gsdn-pmis}
+CONF_DIR=${CONF_DIR:-/etc/sham}
 if [[ -z ${DB_NAME:-} || -z ${DB_PORT:-} ]]; then
-  read -r DB_PORT DB_NAME < <(python3 -c 'import sys, urllib.parse as u; p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"))' <<<"$(sed -n 's/^DATABASE_URL=//p' "$CONF_DIR/pmis.env" | tail -1)") || true
-  [[ ${DB_NAME:-} =~ ^[A-Za-z0-9_]+$ && ${DB_PORT:-} =~ ^[0-9]+$ ]] || { echo "DATABASE_URL in $CONF_DIR/pmis.env has no usable database name and port." >&2; exit 1; }
+  read -r DB_PORT DB_NAME < <(python3 -c 'import sys, urllib.parse as u; p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"))' <<<"$(sed -n 's/^DATABASE_URL=//p' "$CONF_DIR/sham.env" | tail -1)") || true
+  [[ ${DB_NAME:-} =~ ^[A-Za-z0-9_]+$ && ${DB_PORT:-} =~ ^[0-9]+$ ]] || { echo "DATABASE_URL in $CONF_DIR/sham.env has no usable database name and port." >&2; exit 1; }
 fi
 source "$SCRIPT_DIR/migration-checksums.sh"
 echo "Verifying the checksums of the applied migrations against $MIGRATIONS_DIR"

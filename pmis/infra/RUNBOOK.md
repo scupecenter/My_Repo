@@ -59,12 +59,12 @@ To run uploads without a scanner (only with the owner's decision, Q195): set `SC
 
 The backup is optional at install time (`install-file-backup.sh`). Choose a repository on **another building**:
 
-- another disk or share mounted on this server: an absolute path, for example `/mnt/backup-b/gsdn-files`;
-- another server by SFTP: `sftp:backup@other-building.example:/srv/gsdn-files` (the key for the SFTP user is set up by the network team; the
+- another disk or share mounted on this server: an absolute path, for example `/mnt/backup-b/sham-files`;
+- another server by SFTP: `sftp:backup@other-building.example:/srv/sham-files` (the key for the SFTP user is set up by the network team; the
   password file of restic stays on this server and offline).
 
 ```bash
-sudo env FILES_BACKUP_REPO=/mnt/backup-b/gsdn-files bash pmis/tools/install/install-file-backup.sh
+sudo env FILES_BACKUP_REPO=/mnt/backup-b/sham-files bash pmis/tools/install/install-file-backup.sh
 sudo systemctl start sham-files-backup.service     # the first run now, instead of waiting for 02:30
 sudo journalctl -u sham-files-backup -n 30 --no-pager
 ```
@@ -131,18 +131,18 @@ a. Restore the newest snapshot into an empty directory with the restore script o
 
 ```bash
 sudo bash -c 'set -a; . /etc/sham/backup.env; set +a; RESTIC_PASSWORD_FILE=/etc/sham/restic.password \
-  bash /opt/sham/pmis/infra/backup/files-restore.sh latest /var/restore/gsdn-files'
+  bash /opt/sham/pmis/infra/backup/files-restore.sh latest /var/restore/sham-files'
 ```
 
 The restored tree keeps the absolute path of the backed-up directory (restic stores paths), so the files are under
-`/var/restore/gsdn-files/<STORAGE_DIR path>` (or `<staging path>` for MinIO). Note the path that printed. The integrity anchors are in the same
+`/var/restore/sham-files/<STORAGE_DIR path>` (or `<staging path>` for MinIO). Note the path that printed. The integrity anchors are in the same
 tree under `<LOG_ANCHOR_DIR path>` (`anchor-audit.jsonl`, `anchor-security.jsonl`): the last line of each must carry the head hash that the System
 Admins received by mail for that check.
 
 ```bash
 b. Restore the database from the dump taken the same day (a scratch database, never the live one)
 c. Verify the restored files against the restored database, with the same FILE_ENC_KEY:
-sudo -u sham env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<scratch url> FILE_ENC_KEY=<key> \
+sudo -u sham env STORAGE_DIR=/var/restore/sham-files/<path> DATABASE_URL=<scratch url> FILE_ENC_KEY=<key> \
   FILE_ENC_KEY_ID=k1 node /opt/sham/api/dist/documents/storage-cli.js verify
 ```
 

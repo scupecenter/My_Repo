@@ -12,6 +12,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
+import { JobRunsService } from "../logs/job-runs.service";
 import { gated } from "../jobs/job-gate";
 import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
@@ -459,6 +460,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const meta = await requestPinnedHttpsMeta(resolved.target, {
         method: "POST",
         headers: { "content-type": "application/json", "x-workspace-timestamp": ts, "x-workspace-signature": signature },
+        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature },
         body,
       });
       return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }
