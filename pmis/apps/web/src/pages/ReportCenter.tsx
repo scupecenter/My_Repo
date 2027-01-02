@@ -161,6 +161,7 @@ export function ReportCenter() {
       )}
       <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
       <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }} />
+      <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch((err: unknown) => { console.warn('[p1] ReportCenter.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); }} />
       <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
       {sharing && <ReportShareDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp }} open onClose={() => setSharing(false)} />}
     </div>
