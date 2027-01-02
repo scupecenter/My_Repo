@@ -1,4 +1,4 @@
-## 2026-12-04 (إضافة): هيكل تحميل للوحة المعلومات (FINAL-D5)
-**إضافة**
-- عرض هيكل تحميل بدل الشاشة الفارغة أثناء جلب بيانات لوحة المعلومات.
-- تخطي رسم المخططات عند غياب سياق 2d، لتفادي تعثر الاختبار في jsdom.
+## 2026-12-04 (Added): A loading skeleton for the dashboard (FINAL-D5)
+**Added**
+- Showing a loading skeleton instead of the empty screen while dashboard data is fetched.
+- Skipping chart drawing when there is no 2d context, to avoid the test stumbling in jsdom.

@@ -1,0 +1,53 @@
+# arc20-order: 748
+  /sessions/active:
+    get:
+      tags: [security]
+      operationId: listActiveSessions
+      summary: Who is online now
+      description: |
+        Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Workspace-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+      parameters:
+        - $ref: '#/components/parameters/LivePoll'
+        - { name: status, in: query, schema: { type: string, enum: [online, idle] } }
+        - { name: q, in: query, description: 'Search name or employee ID.', schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Sessions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/ActiveSession' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 749
+  /sessions/{session_id}/revoke:
+    post:
+      tags: [security]
+      operationId: revokeSession
+      summary: End one session
+      description: Needs a System Admin or the grant `manage_users`. The person's next request answers 401. Security log `session_revoked_by_admin`; audited with the reason. The caller's own session is refused (use `POST /auth/logout`).
+      x-step-up: true
+      x-db-path: idm_revoke_session
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage, RegisterRecordPage } from './Register';
 
 /** A successful create of a register record must not open the "unsaved changes" prompt: the drawer settles before it navigates to the new record. */
@@ -21,7 +21,7 @@ describe('register drawer: create then navigate', () => {
     await u.click(await screen.findByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
-    await u.selectOptions(screen.getByTestId('reg-record-type'), 'cw');
+    await pickSelect(u, screen.getByTestId('reg-record-type'), 'cw');
     await u.type(screen.getByTestId('reg-field-rfd_date'), '2026-09-01');
     await u.click(screen.getByTestId('reg-save'));
     await waitFor(() => expect(screen.getAllByTestId('toast').some((x) => x.getAttribute('data-kind') !== 'err')).toBe(true));

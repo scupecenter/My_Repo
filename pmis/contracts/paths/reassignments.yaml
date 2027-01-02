@@ -1,0 +1,74 @@
+# arc20-order: 839
+  /reassignments/eligible-users:
+    get:
+      tags: [reassignment]
+      operationId: listEligibleReassignees
+      summary: People who may receive the task(s)
+      description: Eligible = would be a valid holder of the level in the Responsibility Matrix, region and module. Pass `task_id`, or `site_id` with `from_user_id`, or `from_user_id` alone. 0.15.54 active people only, never someone absent today or the person the task is on; with `from_user_id`, anyone eligible for at least one of that person's open tasks in the regions the caller leads. Only for a lead (the `reassign` grant for the task's region) or a System Admin.
+      parameters:
+      - name: task_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: from_user_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: q
+        in: query
+        schema: {type: string}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Eligible people.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/UserPickerItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 840
+  /reassignments/alerts:
+    get:
+      tags: [reassignment]
+      operationId: listReassignmentAlerts
+      summary: Tasks that need a lead decision (absent holder or idle)
+      description: A task shows when the person it is on has an active absence today, when it has had no activity for the idle limit (0.15.54 the dashboard setting `stale_idle_days`, default 2 working days), or when the person it is on has a deactivated or deleted account (`holder_deactivated`, B14). 0.15.54 a task is on a person when its current level is pinned to them, else when they are the only eligible holder of the level, else (nobody eligible) when the Matrix cell names their deactivated or deleted account. A `keep` or `act_on_behalf` decision silences the absent and deactivated alerts of the task for the idle window. Only for a lead (the `reassign` grant) or a System Admin (else 403), scoped to the regions the caller leads and sees.
+      parameters:
+      - name: cause
+        in: query
+        schema:
+          type: string
+          enum: [absent, idle, holder_deactivated]
+      - name: user_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Alerts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/ReassignmentAlert'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
