@@ -505,6 +505,9 @@ CREATE OR REPLACE FUNCTION public.doc_job_fail_stale() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE n int;
 BEGIN
+  -- grant-gate: system bootstrap sweeper (ZipService.onApplicationBootstrap, no session exists);
+  -- it only marks stale queued/running non-media export jobs failed, EXECUTE is revoked from
+  -- PUBLIC and granted to the application roles only at the end of this migration.
   UPDATE public.document_export_jobs SET status = 'failed', error = 'interrupted', finished_at = now()
   WHERE status IN ('queued', 'running') AND created_at < now() - interval '2 minutes'
     AND coalesce(scope ->> 'kind', '') <> 'media_export';

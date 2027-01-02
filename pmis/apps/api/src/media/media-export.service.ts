@@ -212,7 +212,7 @@ export class MediaExportService implements OnModuleInit {
           }
         });
       } finally {
-        await fs.rm(indexTmp, { force: true }).catch(() => undefined);
+        await fs.rm(indexTmp, { force: true }).catch((e) => { this.log.warn(`media export ${jobId}: index cleanup failed: ${e instanceof Error ? e.message : String(e)}`); });
       }
     } catch (e) {
       // Cooperative cancellation: doc_job_update refuses to move a cancelled
@@ -220,16 +220,16 @@ export class MediaExportService implements OnModuleInit {
       const cur = await this.inContext(userId, async () => {
         const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`SELECT * FROM document_export_jobs WHERE id = ${jobId}::uuid`);
         return rows[0];
-      }).catch(() => undefined);
+      }).catch((e) => { this.log.warn(`media export ${jobId}: cancel-state read failed: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
       if (cur?.status === 'cancelled') return;
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch((e) => { this.log.warn(`media export ${jobId}: partial object cleanup failed: ${e instanceof Error ? e.message : String(e)}`); });
       await this.inContext(userId, async () => {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`);
-      }).catch(() => undefined);
+      }).catch((e) => { this.log.warn(`media export ${jobId}: fail-state write failed: ${e instanceof Error ? e.message : String(e)}`); });
       await this.syslog.write('error', 'media export failed', { job_id: jobId, error: msg });
     } finally {
-      if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);
+      if (tmp) await fs.rm(tmp, { force: true }).catch((e) => { this.log.warn(`media export ${jobId}: temp cleanup failed: ${e instanceof Error ? e.message : String(e)}`); });
     }
   }
 
