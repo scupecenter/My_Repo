@@ -1,4 +1,4 @@
--- 202701021201_scan_connector_packages: packages 30/58 in carrier #4510.
+-- 202701021226_scan_connector_packages: packages 30/58 in carrier #4510.
 -- OCR/ClamAV activation from Settings (no env/daemon in the activation
 -- path) and VirusTotal/ICAP beside ClamAV. Unscanned stays pending_rescan
 -- (never clean) in download quarantine; inbound verdicts are applied to
@@ -8,7 +8,7 @@
 -- Test fingerprint enforced at enable and runtime. Zero parallel
 -- table/queue: retry/DLQ rows live in automation_event_outbox alone,
 -- verdicts on the attachment scan state, no verdict/secret table.
--- Mirror: db/sql/202701021201_scan_connector_packages.sql (byte-identical).
+-- Mirror: db/sql/202701021226_scan_connector_packages.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
@@ -364,9 +364,9 @@ CREATE TRIGGER scan_connector_settings_guard
 -- has (pmis_* or sham_*), never assume one exists.
 DO $$ DECLARE f text; definer_role text; app_role text; BEGIN
   SELECT rolname INTO definer_role FROM pg_roles
-   WHERE rolname IN ('sham_definer', 'pmis_definer') ORDER BY rolname LIMIT 1;
+   WHERE rolname IN ('sham_definer', 'sham_definer') ORDER BY rolname LIMIT 1;
   SELECT rolname INTO app_role FROM pg_roles
-   WHERE rolname IN ('sham_app', 'pmis_app') ORDER BY rolname LIMIT 1;
+   WHERE rolname IN ('sham_app', 'sham_app') ORDER BY rolname LIMIT 1;
   FOREACH f IN ARRAY ARRAY['scan_connector_test_record(text, text, boolean)',
     'scan_connector_quota_consume(int)', 'scan_connector_delivery_enqueue(jsonb)',
     'scan_connector_delivery_claim(int)', 'scan_connector_delivery_finish(jsonb)',
