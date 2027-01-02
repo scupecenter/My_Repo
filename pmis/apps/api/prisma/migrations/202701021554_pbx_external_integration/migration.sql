@@ -174,11 +174,11 @@ BEGIN
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true)', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')) THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
         (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')));
@@ -383,6 +383,7 @@ DECLARE
       ('registered', 'unregistered', 'busy', 'ringing', 'unknown', 'disabled')
       THEN p_json ->> 'extension_status' ELSE 'unknown' END;
 BEGIN
+  PERFORM public.arc19_caller_check('pbx_apply_extension');
   IF v_ext IS NULL AND v_provider IS NULL THEN RETURN NULL; END IF;
   -- The provider extension id is the stable identity: a renumbered extension
   -- updates its own row instead of colliding with the unique provider id.
@@ -445,6 +446,7 @@ DECLARE
   inserted boolean := false; differs boolean := false; replay boolean := false;
   apply_children boolean := true; rec jsonb; cdr jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('pbx_apply_call');
   v_status := CASE WHEN COALESCE(p_json ->> 'status', '') IN
       ('received', 'ringing', 'answered', 'completed', 'failed', 'busy', 'no_answer', 'cancelled', 'sent')
     THEN p_json ->> 'status' ELSE 'received' END;
@@ -795,15 +797,10 @@ BEGIN
     'calls', n_calls, 'extensions', n_ext, 'outbox', n_outbox);
 END $$;
 
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('pbx_calls' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''pbx_calls'', ''pbx_extensions'', ''pbx_recordings'', ''pbx_cdr'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021554_pbx_external_integration).
+SELECT public.cat_reset_table_upsert('pbx_calls', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021554_pbx_external_integration)');
+SELECT public.cat_reset_table_upsert('pbx_extensions', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021554_pbx_external_integration)');
+SELECT public.cat_reset_table_upsert('pbx_recordings', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021554_pbx_external_integration)');
 
 DO $$
 DECLARE f text;
