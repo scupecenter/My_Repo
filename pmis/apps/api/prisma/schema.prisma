@@ -831,7 +831,6 @@ model Site {
   @@index([workflow_version_id])
   // 9585: also sites_active_region_code_idx (region_id, site_code) WHERE is_active, a partial index Prisma cannot express
   @@index([custom], type: Gin)
-  @@index([workflow_version_id])
   @@map("sites")
 }
 
