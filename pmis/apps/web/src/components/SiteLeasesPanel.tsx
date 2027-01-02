@@ -18,10 +18,10 @@ export function SiteLeasesPanel() {
   const qc = useQueryClient();
   const [reason, setReason] = useState('');
   const data = useQuery({ queryKey: ['feat10Leases'], retry: false,
-    queryFn: () => api.get<LeasesJson>('/finance-hub/leases') });
+    queryFn: () => api.get<LeasesJson>('/finance-hub/summary?view=leases') });
   const act = useMutation({
     mutationFn: (v: { id: string; action: 'approve' | 'renew' | 'terminate' }) =>
-      api.patch(`/finance-hub/leases/${v.id}`, { body: { action: v.action, reason: reason || 'Lease action' } }),
+      api.post('/finance-hub/leases', { body: { id: v.id, action: v.action, reason: reason || 'Lease action' } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat10Leases'] }),
   });
   const d = data.data;

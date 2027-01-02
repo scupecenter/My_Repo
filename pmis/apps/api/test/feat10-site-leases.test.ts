@@ -90,21 +90,19 @@ describe('V14-02 FEAT-10 authorization under sham_app', () => {
   it('ordinary and contractor refused, cross-region refused, scoped and signed job allowed', async () => {
     const ordinary = await makeUser(db, { status: 'active' });
     const ordinaryApi = await loggedIn(app, ordinary);
-    expect((await ordinaryApi.call('get', '/finance-hub/leases')).status).toBe(403);
+    expect((await ordinaryApi.call('get', '/finance-hub/summary?view=leases')).status).toBe(403);
     expect((await ordinaryApi.call('post', '/finance-hub/leases',
       { reason: 'v14 ordinary lease' })).status).toBe(403);
     const scoped = await actor(app, db, { regions: [1], modules: ['property'],
       grants: [['property', 'view'], ['property', 'edit'], ['property', 'approve']] });
-    expect((await scoped.api.call('get', '/finance-hub/leases')).status).toBe(200);
-    // Merged transition door: PATCH leases/:id with the action in the body.
-    // Approve without the property approve permission is refused, an unknown
+    expect((await scoped.api.call('get', '/finance-hub/summary?view=leases')).status).toBe(200);
+    // One write door: POST leases with the action in the body. Approve
+    // without the property approve permission is refused, an unknown
     // action is a 422, and the retired verb door no longer exists.
-    expect((await ordinaryApi.call('patch',
-      '/finance-hub/leases/00000000-0000-4000-8000-000000000000',
-      { action: 'approve', reason: 'v14 ordinary approve' })).status).toBe(403);
-    expect((await scoped.api.call('patch',
-      '/finance-hub/leases/00000000-0000-4000-8000-000000000000',
-      { action: 'bogus', reason: 'v14 bogus action' })).status).toBe(422);
+    expect((await ordinaryApi.call('post', '/finance-hub/leases',
+      { id: '00000000-0000-4000-8000-000000000000', action: 'approve', reason: 'v14 ordinary approve' })).status).toBe(403);
+    expect((await scoped.api.call('post', '/finance-hub/leases',
+      { id: '00000000-0000-4000-8000-000000000000', action: 'bogus', reason: 'v14 bogus action' })).status).toBe(422);
     expect((await scoped.api.call('post',
       '/finance-hub/leases/00000000-0000-4000-8000-000000000000/approve',
       { reason: 'v14 retired door' })).status).toBe(404);

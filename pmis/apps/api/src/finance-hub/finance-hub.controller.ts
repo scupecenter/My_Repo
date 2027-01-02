@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { FinanceControlsService } from './finance-controls.service';
 import { FinanceHubService } from './finance-hub.service';
 import { AccessService } from '../access/access.service';
@@ -22,47 +22,28 @@ export class FinanceHubController {
   }
 
   @Get('summary')
-  summary() {
+  async summary(@Query() query: Record<string, unknown>) {
+    // ?view=outstanding: the outstanding-advances money tile (0.15.1004, B4).
+    if (query.view === 'outstanding') return this.hub.outstanding();
+    // FEAT-10/DOM-30 ?view=leases: leases/sharing/KPI, property view required
+    // here and again in the service and the database doors (V14-02).
+    if (query.view === 'leases') {
+      await this.access.requireRegions('property', 'view');
+      return this.hub.leases();
+    }
     return this.hub.summary();
   }
 
-  /** The outstanding-advances money tile (0.15.1004, B4): open advances per custodian and site, read only. */
-  @Get('outstanding')
-  outstanding() {
-    return this.hub.outstanding();
-  }
-
-  // FEAT-10/DOM-30 leases and tower sharing. V14-02: the property permission
-  // is required at the controller and again in the service; the database
-  // doors repeat it with the site region scope, so no layer alone widens it.
-  @Get('leases')
-  async leases() {
-    await this.access.requireRegions('property', 'view');
-    return this.hub.leases();
-  }
+  // FEAT-10/DOM-30 leases and tower sharing: one write door. The body
+  // action selects save (absent/'save'), approve/renew/terminate (with id),
+  // pay-line (with line_id) or sharing. V14-02: the property permission is
+  // required at the controller and again in the service; the database
+  // doors repeat it with the site region scope, so no layer alone widens
+  // it. Approve requires the property approve permission; the rest edit.
   @Post('leases') @HttpCode(200)
-  async leaseSave(@Body() body: unknown) {
-    await this.access.requireRegions('property', 'edit');
-    return this.hub.leaseSave(body);
-  }
-  // One merged resource door for the three lease transitions (approve,
-  // renew, terminate): the action travels in the body, so no verb segment
-  // is added to the route. Approve still requires the property approve
-  // permission; renew/terminate require edit, here and in the service.
-  @Patch('leases/:id') @HttpCode(200)
-  async leaseTransition(@Param('id') id: string, @Body() body: unknown) {
+  async leasePost(@Body() body: unknown) {
     const action = (body as { action?: unknown } | null)?.action;
     await this.access.requireRegions('property', action === 'approve' ? 'approve' : 'edit');
-    return this.hub.leaseTransition(id, body);
-  }
-  @Post('leases/lines/:lineId/pay') @HttpCode(200)
-  async leaseLinePay(@Param('lineId') lineId: string, @Body() body: unknown) {
-    await this.access.requireRegions('property', 'edit');
-    return this.hub.leaseLinePay(lineId, body);
-  }
-  @Post('sharing/agreements') @HttpCode(200)
-  async sharingSave(@Body() body: unknown) {
-    await this.access.requireRegions('property', 'edit');
-    return this.hub.sharingSave(body);
+    return this.hub.leasePost(body);
   }
 }

@@ -13,7 +13,8 @@ const full = {
   invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: [{ upto: 30, count: 2 }, { upto: 60, count: 1 }, { upto: null, count: 1 }], overdue_count: 2 },
 };
 const useSummary = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/summary`, () => HttpResponse.json(body)));
-const useOutstanding = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/outstanding`, () => HttpResponse.json(body)));
+const useOutstanding = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/summary`, ({ request }) =>
+  new URL(request.url).searchParams.get('view') === 'outstanding' ? HttpResponse.json(body) : undefined));
 
 describe('Finance hub landing', () => {
   it('shows both cards, the links, the templates and the settings gear', async () => {

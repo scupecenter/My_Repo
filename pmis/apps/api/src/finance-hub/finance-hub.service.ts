@@ -141,6 +141,22 @@ export class FinanceHubService {
       Prisma.sql`SELECT public.leases_json() AS j`);
     return r[0]!.j;
   }
+  /** FEAT-10 write dispatch on POST /finance-hub/leases (see controller). */
+  async leasePost(raw: unknown) {
+    const b = parse(z.object({
+      action: z.enum(['save', 'approve', 'renew', 'terminate', 'pay-line', 'sharing']).optional(),
+    }).passthrough(), raw) as { action?: string; id?: unknown; line_id?: unknown;
+      reason?: unknown; amount?: unknown };
+    const { action, ...rest } = b;
+    if (!action || action === 'save') return this.leaseSave(rest);
+    if (action === 'sharing') return this.sharingSave(rest);
+    if (action === 'pay-line') {
+      const { line_id } = parse(z.object({ line_id: z.string().uuid() }).passthrough(), raw);
+      return this.leaseLinePay(line_id, { reason: b.reason, amount: b.amount });
+    }
+    const { id } = parse(z.object({ id: z.string().uuid() }).passthrough(), raw);
+    return this.leaseTransition(id, { action, reason: b.reason });
+  }
   async leaseSave(raw: unknown) {
     await this.access.requireRegions('property', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),

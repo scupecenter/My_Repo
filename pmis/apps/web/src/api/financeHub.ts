@@ -48,6 +48,6 @@ export const useSetFinanceBudgets = () => {
 /** The outstanding-advances money tile (0.15.1004, B4): open advances per custodian and site, read only. */
 type FinanceHubOutstanding = components['schemas']['FinanceHubOutstanding'];
 
-/** GET /finance-hub/outstanding: the money-in-the-field tile. Polled lightly while the page is open. */
+/** GET /finance-hub/summary?view=outstanding: the money-in-the-field tile. Polled lightly while the page is open. */
 export const useFinanceHubOutstanding = (enabled = true) =>
-  useQuery({ queryKey: ['finance-hub', 'outstanding'], enabled, staleTime: 15_000, refetchInterval: 60_000, refetchIntervalInBackground: false, queryFn: () => api.get<FinanceHubOutstanding>('/finance-hub/outstanding') });
+  useQuery({ queryKey: ['finance-hub', 'outstanding'], enabled, staleTime: 15_000, refetchInterval: 60_000, refetchIntervalInBackground: false, queryFn: () => api.get<FinanceHubOutstanding>('/finance-hub/summary?view=outstanding') });
