@@ -62,8 +62,8 @@ describe('W8 row numbers', () => {
     renderApp(<Sites />, { route: '/sites?layout=list' });
     const first = await screen.findByTestId('site-row-TR101');
     expect(within(first).getByTestId('row-no')).toHaveTextContent('1');
-    const heads = screen.getAllByRole('columnheader');
-    expect(heads[1]).toHaveTextContent('#');
+    const heads = screen.getByTestId('sites-list-head').querySelectorAll('[data-col]');
+    expect(heads[0]).toHaveTextContent('#');
     const nums = screen.getAllByTestId('row-no').slice(0, 5).map((e) => Number(e.textContent));
     expect(nums).toEqual([1, 2, 3, 4, 5]);
   });

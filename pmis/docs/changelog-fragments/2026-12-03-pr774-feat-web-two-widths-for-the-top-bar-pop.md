@@ -1,4 +1,4 @@
-## عرضان لنوافذ الشريط العلوي
+## Two widths for the top-bar popovers
 
-**إضافة**
-- قائمة المستخدم والإنشاء السريع بعرض واحد والجرس بعرض أكبر (N-118). عرض لوحة الإشعارات المختار من الإعدادات لم يتغير.
+**Added**
+- The user menu and quick create at one width and the bell at a larger width (N-118). The notification panel width chosen from settings did not change.

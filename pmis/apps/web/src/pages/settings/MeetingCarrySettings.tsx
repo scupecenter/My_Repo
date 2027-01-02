@@ -27,7 +27,7 @@ export function MeetingCarrySettings() {
   return (
     <section className="card space-y-4 p-4" data-testid="page-meeting-carry">
       <div><h2 className="font-bold">{t("meetingCarry.title")}</h2><p className="text-sm text-mute">{t("meetingCarry.note")}</p></div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('meetingCarry.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="meeting-carry-enabled" checked={v} onChange={(e) => setDraft(e.target.checked)} />
         <span><span className="font-semibold">{t("meetingCarry.enabled")}</span><span className="block text-xs text-mute">{t("meetingCarry.enabled_note")}</span></span>
       </label>

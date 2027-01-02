@@ -1,1 +1,1 @@
-- إتاحة الوصول في نماذج الاستقبال فوق ‏#598‏: حقل بحث الموقع كان يعتمد على ‏placeholder‏ وحده فأُضيف له ‏aria-label‏.
+- Accessibility in intake forms above #598: the site search field relied on placeholder alone, so an aria-label was added to it.

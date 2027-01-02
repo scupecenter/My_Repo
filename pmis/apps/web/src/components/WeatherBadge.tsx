@@ -7,7 +7,7 @@ import { CREDIT, daysOf, risksOf, RISKS, type Risk } from "@/lib/weather";
 const ICON = { clear: Sun, partly: CloudSun, cloudy: Cloud, fog: CloudFog, rain: CloudRain, storm: CloudLightning, snow: Snowflake, dust: Wind } as const;
 const RISK_ICON = { rain: CloudSunRain, wind: Wind, heat: Thermometer } as const;
 
-export function CondIcon({ cond, size = 14 }: { cond: WeatherDay["cond"]; size?: number }) {
+function CondIcon({ cond, size = 14 }: { cond: WeatherDay["cond"]; size?: number }) {
   const { t } = useTranslation();
   const I = ICON[cond] ?? Cloud;
   return <I size={size} aria-label={t(`weather.cond.${cond}`)} role="img" />;
