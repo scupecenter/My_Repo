@@ -2,7 +2,7 @@
 -- Mirror: db/sql/202701021316_export_schedule_deliveries_rls.sql (kept byte-identical to prisma/migrations/202701021316_export_schedule_deliveries_rls/migration.sql).
 -- Depends on 202701021315_export_schedule_delivery (the tables). export_schedule_deliveries is closed to the application role (REVOKE ALL, repeated below and in app_grants.sql, which re-runs the blanket grant on every deploy) and
 -- reached only through SECURITY DEFINER functions owned by sham_definer (BYPASSRLS), so row security is ENABLED and FORCED with no policy: a table with RLS and no policy is closed to every other role.
--- No sham_app grant is widened (pmis_reset_owner gets SELECT, UPDATE as its siblings do), no table is added, no permission key changes. Applied migrations are not edited. Idempotent: a second run changes nothing.
+-- No sham_app grant is widened (sham_reset_owner gets SELECT, UPDATE as its siblings do), no table is added, no permission key changes. Applied migrations are not edited. Idempotent: a second run changes nothing.
 
 ALTER TABLE export_schedule_deliveries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE export_schedule_deliveries FORCE ROW LEVEL SECURITY;
@@ -22,19 +22,11 @@ DO $$ BEGIN
 END $$;
 
 -- Data reset coverage (0152): the delivery list of a scheduled export is configuration (KEEP), like the schedule itself. data_reset_plan() is
--- patched in place (0772 pattern), never redefined, and pmis_reset_owner gets the same grant its siblings have. Idempotent.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''export_schedule_deliveries''' IN def) = 0 THEN
-    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: register_links of 0409 was not found'; END IF;
-    def := replace(def, '''register_links''', '''register_links'', ''export_schedule_deliveries''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- patched in place (0772 pattern), never redefined, and sham_reset_owner gets the same grant its siblings have. Idempotent.
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021316_export_schedule_deliveries_rls).
+SELECT public.cat_reset_table_upsert('export_schedule_deliveries', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021316_export_schedule_deliveries_rls)');
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.export_schedule_deliveries TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.export_schedule_deliveries TO sham_reset_owner;
   END IF;
 END $$;

@@ -56,73 +56,88 @@ export class ExportsController {
   @Get('layouts/by-key/:report_key')
   layout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string) {
     return this.layouts.get(auth, reportKey);
+  }
 
   @Put('layouts/by-key/:report_key')
   saveLayout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string, @Body() body: unknown) {
     return this.layouts.save(auth, reportKey, body);
+  }
 
   @Delete('layouts/by-key/:report_key')
   deleteLayout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string) {
     return this.layouts.remove(auth, reportKey);
+  }
 
   /** DIRECT-ACT-47 (10102): external data sources for the Report Center dashboards. Admin settings list (secret-free). */
   @Get('external-sources')
   listExternalSources() {
     return this.externalSources.list();
+  }
 
   /** Enabled sources inside the caller's scope, for the dashboard cards. */
   @Get('external-sources/visible')
   visibleExternalSources(@Auth() auth: AuthContext) {
     return this.externalSources.visible(auth);
+  }
 
   /** Create or update one source from the screen: scope, https link, sealed secret, activate/deactivate. */
   @Put('external-sources')
   saveExternalSource(@Body() body: unknown) {
     return this.externalSources.save(body);
+  }
 
   /** One connection test before relying on the source; outcome recorded. */
   @Post('external-sources/:id/test')
   @HttpCode(200)
   testExternalSource(@Param('id') id: string, @Body() body: unknown) {
     return this.externalSources.test(id, body);
+  }
 
   /** The live dashboard read; a deactivated or out-of-scope source never leaks. */
   @Get('external-sources/:id/read')
   readExternalSource(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.externalSources.read(auth, id);
+  }
 
   /** Audited delete; the sealed secret is wiped with the row. */
   @Delete('external-sources/:id')
   removeExternalSource(@Param('id') id: string, @Body() body: unknown) {
     return this.externalSources.remove(id, body);
+  }
 
   /** FT-16 (migration 4251): who else a finished schedule is delivered to (e-mail + push). Own schedules only. */
   @Get('schedules/:id/delivery')
   getDelivery(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.schedules.getDelivery(auth, id);
+  }
 
   @Put('schedules/:id/delivery')
   saveDelivery(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.schedules.saveDelivery(auth, id, body);
+  }
 
   /** DIRECT-ACT-46 (9994): delete delivery settings, results log, scoped candidates, real test delivery. */
   @Delete('schedules/:id/delivery')
   deleteDelivery(@Param('id') id: string) {
     return this.schedules.deleteDelivery(id);
+  }
 
   @Get('schedules/:id/delivery/log')
   deliveryLog(@Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.schedules.deliveryLog(id, q);
+  }
 
   @Get('schedules/:id/delivery/candidates')
   deliveryCandidates(@Param('id') id: string, @Query('q') q?: string) {
     return this.schedules.deliveryCandidates(id, q);
+  }
 
   @ExportAction()
   @Post('schedules/:id/delivery/test-send')
   @HttpCode(202)
   testDelivery(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.schedules.testDelivery(auth, id, body, (go) => { res.once('finish', go); });
+  }
 
   /** The system switch for unattended scheduled exports (0659): read by every signed-in user, changed by a System Admin (reason, If-Match). */
   @Get('unattended')

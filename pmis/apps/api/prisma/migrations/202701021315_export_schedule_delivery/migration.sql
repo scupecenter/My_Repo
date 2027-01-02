@@ -107,3 +107,8 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('export_schedule_delivery_applied', 'workflow', NULL,
         jsonb_build_object('migration', 4251, 'tables', jsonb_build_array('export_schedule_deliveries')),
         'Scheduled export delivery: e-mail and push recipients per schedule (migration 4251, contract 0.15.4251).');
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021315_export_schedule_delivery); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.export_schedule_deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.export_schedule_deliveries FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.export_schedule_deliveries FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);

@@ -615,18 +615,23 @@ export class MasterExportService extends ExportJobService {
           outcomes.push({ channel: 'email', kind: 'email', value: email, status: 'failed', reason: 'mail_not_activated' });
           continue;
         }
+        try {
           const queued = await this.mail.sendToAddress(email, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
           outcomes.push({ channel: 'email', kind: 'email', value: email, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
         } catch {
           outcomes.push({ channel: 'email', kind: 'email', value: email, status: 'failed', reason: 'mail_failed' });
+        }
       }
       for (const userId of notify.user_ids ?? []) {
         const tag = createHash('sha256').update(userId).digest('hex').slice(0, 12);
+        if (!mailReady) {
           outcomes.push({ channel: 'email', kind: 'push', value: userId, status: 'failed', reason: 'mail_not_activated' });
         } else try {
           const queued = await this.mail.sendToUser(userId, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
           outcomes.push({ channel: 'email', kind: 'push', value: userId, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
+        } catch {
           outcomes.push({ channel: 'email', kind: 'push', value: userId, status: 'failed', reason: 'mail_failed' });
+        }
         if (notify.push) {
           try {
             const r = await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT export_delivery_notify(${userId}::uuid,
@@ -644,6 +649,8 @@ export class MasterExportService extends ExportJobService {
           } catch {
             outcomes.push({ channel: 'push', kind: 'push', value: userId, status: 'failed', reason: 'push_failed' });
           }
+        }
+      }
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_export_mail`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_export_mail`;
