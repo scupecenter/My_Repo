@@ -1302,26 +1302,16 @@
   /reports/library:
     get:
       tags: [reports]
-      operationId: listReportLibrary
-      summary: The report library — folders, tags and the reports the caller may read (C1-1, migration 10260)
-      description: |
-        Folders as a flat list (the web nests them into a tree and rolls the counts up), tags with counts, and
-        the active reports the caller may read, filtered by folder_id, tag_id and q (name, folder name, tag
-        name or slug). A folder is listed when the caller manages the library, owns it, or can read at least
-        one report in it or below it; counts count only the reports the caller may read. Favourite flags come
-        from the caller's home pins. A report the caller may not read never appears, in any count or list.
-      parameters:
-      - {name: folder_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: tag_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      operationId: getReportLibrary
+      summary: The ready reports the caller may run (0.15.598)
+      description: 0.15.598. Groups and the reports whose register the caller can view in at least one region.
       responses:
         '200':
-          description: Folders, tags and reports.
+          description: The library.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportLibrary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 1773
   /reports/library/suggest:
     get:
@@ -2109,7 +2099,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1953 blank-after: 1
+# arc20-order: 1953
   /reports/visibility/metrics/{key}/value:
     get:
       summary: One metric's value through the single engine
@@ -2436,3 +2426,179 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /reports/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.598)
+      description: 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /reports/{key}/pdf:
+    post:
+      tags: [reports]
+      operationId: getReportPdf
+      summary: A ready report as an A4 PDF (0.15.599)
+      description: 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The PDF file.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host.}
+# arc20-order: 2683
+  /reports/{key}/send:
+    post:
+      tags: [reports]
+      operationId: sendReport
+      summary: Send a report to system users by email (0.15.601)
+      description: 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendInput'}
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /reports/{key}/send-contacts:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a text notice of a report to saved company contacts (0.15.854)
+      description: 0.15.854. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+      responses:
+        '201':
+          description: Queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /reports/deliveries:
+    get:
+      tags: [reports]
+      operationId: listReportDeliveries
+      summary: The delivery log (0.15.601)
+      description: 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2686
+  /reports/deliveries/{id}/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportSnapshot
+      summary: The saved figures of a delivery (0.15.601)
+      description: 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The saved run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2687
+  /reports/schedules:
+    get:
+      tags: [reports]
+      operationId: listReportSchedules
+      summary: Report schedules (0.15.602)
+      description: 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportSchedule
+      summary: Create or change a report schedule (0.15.602)
+      description: 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportScheduleInput'}
+      responses:
+        '200':
+          description: The saved schedule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2688
+  /reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportSchedule
+      summary: Remove (hide) a report schedule (0.15.602)
+      description: 0.15.602. The row stays, hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
