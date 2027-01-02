@@ -1,17 +1,17 @@
 import { Injectable, Logger, OnApplicationBootstrap, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { Zip, ZipPassThrough } from 'fflate';
-import { createWriteStream, promises as fs } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../logs/context';
+import { applyContext } from '../common/context';
+import { addZipStream, addZipText, csvCell, openZipFile, scanPartition, uniqueZipPath } from '../common/zip-file';
 import { SyslogService } from '../auth/syslog.service';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 import { archiveName, attachmentHeader, displayName, safePart } from './naming';
@@ -35,7 +35,7 @@ type Scope = z.infer<typeof body>;
 
 export interface JobDto {
   id: string;
-  kind: 'zip_export' | 'audit_export' | 'security_export' | 'master_export';
+  kind: 'zip_export' | 'audit_export' | 'security_export' | 'master_export' | 'audit_archive_export';
   status: 'queued' | 'running' | 'done' | 'failed';
   progress: number;
   result?: Record<string, unknown>;
@@ -47,7 +47,7 @@ export interface JobDto {
 interface JobRow {
   id: string;
   requested_by: string;
-  scope: Scope & { kind?: 'audit_export' | 'security_export' | 'master_export'; filters?: unknown };
+  scope: Scope & { kind?: 'audit_export' | 'security_export' | 'master_export' | 'audit_archive_export'; filters?: unknown };
   status: 'queued' | 'running' | 'done' | 'failed';
   progress: string | number;
   file_count: number | null;
@@ -58,12 +58,6 @@ interface JobRow {
   finished_at: Date | null;
   expires_at: Date | null;
 }
-
-const csvCell = (v: unknown): string => {
-  let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // a spreadsheet must not run a file name
-  return `"${s.replace(/"/g, '""')}"`;
-};
 
 /**
  * Bulk zip (ADR 0008 section 6): per site, per stage, per document type across sites, or an explicit list. A background job: the request returns a job at
@@ -104,7 +98,7 @@ export class ZipService implements OnApplicationBootstrap {
     const dto: JobDto = { id: j.id, kind, status: j.status, progress: Number(j.progress), created_at: j.created_at, finished_at: j.finished_at };
     if (j.status === 'done' && kind !== 'zip_export') {
       dto.result = { export_id: j.id, row_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes), expires_at: j.expires_at,
-        download_path: kind === 'master_export' ? `/exports/master/${j.id}/download` : `/${kind === 'audit_export' ? 'audit-log' : 'security-log'}/exports/${j.id}/download` };
+        download_path: kind === 'master_export' ? `/exports/master/${j.id}/download` : kind === 'audit_archive_export' ? `/audit-log/archive/exports/${j.id}/download` : `/${kind === 'audit_export' ? 'audit-log' : 'security-log'}/exports/${j.id}/download` };
     } else if (j.status === 'done') dto.result = { export_id: j.id, file_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes), expires_at: j.expires_at };
     if (j.status === 'failed') dto.error = { title: 'The export failed', status: 500, code: 'internal_error', detail: j.error ?? undefined };
     return dto;
@@ -184,36 +178,27 @@ export class ZipService implements OnApplicationBootstrap {
       tmp = join(tmpdir(), `pmis-zip-${jobId}.zip`);
       const result = await this.inContext(userId, admin, async () => {
         const regions = admin ? null : await this.access.regions(SITE_DOCS, 'download_documents');
-        const rows = await this.db.tx.$queryRaw<{
-          id: string; original_name: string; storage_key: string; ext: string | null; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;
+        // Item 20 (1902): a restricted file goes into a zip only for the System Admin, its uploader or a holder of document_types view in its region; a task holder opens it one by one
+        const clsOk = await this.docs.classificationOkSql();
+        const allRows = await this.db.tx.$queryRaw<{
+          cls_ok: boolean; id: string; original_name: string; storage_key: string; ext: string | null; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;
           site_code: string; task_code: string | null; doc_code: string; candidate_label: string | null; stage_code: string | null; slot_status: string; doc_number: string | null;
         }[]>(Prisma.sql`
-          SELECT f.id::text AS id, f.original_name, f.storage_key, f.ext, f.version, f.is_current, f.sha256, f.size_bytes, f.uploaded_at, f.approved_date::text AS approved_date,
+          SELECT ${clsOk} AS cls_ok,
+            f.id::text AS id, f.original_name, f.storage_key, f.ext, f.version, f.is_current, f.sha256, f.size_bytes, f.uploaded_at, f.approved_date::text AS approved_date,
             coalesce(si.site_code, 'GLOBAL') AS site_code, coalesce(td.code, upper(s.register_key)) AS task_code, dt.code AS doc_code, s.candidate_label, st.code AS stage_code, s.status::text AS slot_status,
             (SELECT g.number FROM library_generated_docs g WHERE s.task_id IS NOT NULL AND g.task_id = s.task_id AND g.doc_type_id = s.doc_type_id AND g.status = 'generated' ORDER BY g.generated_at DESC LIMIT 1) AS doc_number
           ${DocumentsService.LIST_FROM}
           WHERE ${Prisma.join(this.matchFilter(job.scope, regions, await this.docs.registerScopeSql(admin)), ' AND ')} ORDER BY si.site_code, st.code, td.code, dt.code, f.uploaded_at, f.id`);
-        if (rows.length === 0) throw new Error('no files');
+        if (allRows.length === 0) throw new Error('no files');
+        const rows = allRows.filter((r) => r.cls_ok);
+        const restrictedOut = allRows.filter((r) => !r.cls_ok);
         // Q195: a zip carries only uploaded files that passed the virus scan; a file in quarantine (pending_rescan or infected) is left out and listed
         const states = this.storage.meta.scanStates ? await this.storage.meta.scanStates(rows.map((r) => r.storage_key)) : new Map<string, string>();
-        const skipped = rows.filter((r) => { const st = states.get(r.storage_key); return st !== undefined && st !== 'clean' && st !== 'legacy'; });
-        const included = rows.filter((r) => !skipped.includes(r));
-        const out = createWriteStream(tmp as string, { mode: 0o600 });
-        const done = new Promise<void>((res, rej) => {
-          out.on('finish', res);
-          out.on('error', rej);
-        });
-        let zipError: Error | null = null;
-        const zip = new Zip((err, chunk, final) => {
-          if (err) {
-            zipError = err;
-            return;
-          }
-          out.write(Buffer.from(chunk));
-          if (final) out.end();
-        });
+        const { skipped, included } = scanPartition(rows, states, (r) => r.storage_key);
+        const { zip, finish } = openZipFile(tmp as string);
         // 0474: the signed and stamped markers (0555) of each file, as the last two columns of the index
-        const marks = (await this.db.tx.$queryRaw<{ j: Record<string, { signed?: boolean; stamped?: boolean }> }[]>(Prisma.sql`SELECT doc_file_marks(${rows.map((r) => r.id)}::uuid[]) AS j`))[0]?.j ?? {};
+        const marks = (await this.db.tx.$queryRaw<{ j: Record<string, { signed?: boolean; stamped?: boolean }> }[]>(Prisma.sql`SELECT doc_file_marks(${allRows.map((r) => r.id)}::uuid[]) AS j`))[0]?.j ?? {};
         const mk = (id: string): string => `${csvCell(marks[id]?.signed === true ? 'yes' : 'no')},${csvCell(marks[id]?.stamped === true ? 'yes' : 'no')}`;
         const used = new Set<string>();
         const manifest = [['path', 'original_name', 'sha256', 'version', 'is_current', 'slot_status', 'approved_date', 'uploaded_at', 'signed', 'stamped'].map(csvCell).join(',')];
@@ -222,17 +207,14 @@ export class ZipService implements OnApplicationBootstrap {
           const archive = job.scope.naming === 'archive';
           const name = archive ? archiveName({ doc_code: r.doc_code, site_code: r.site_code, doc_number: r.doc_number, version: r.version, ext: r.ext ?? 'bin' }) : displayName({ site_code: r.site_code, task_code: r.task_code, doc_code: r.doc_code, candidate_label: r.candidate_label, approved_date: r.approved_date, uploaded_at: r.uploaded_at, ext: r.ext ?? 'bin', version: r.version, is_current: r.is_current });
           const folder = archive || job.scope.pack ? safePart(r.doc_code) : `${safePart(r.site_code)}/${safePart(r.stage_code ?? 'NA')}`;
-          let path = `${folder}/${name}`;
-          for (let n = 2; used.has(path.toLowerCase()); n++) path = `${folder}/${name.replace(/(\.[a-z0-9]+)$/, `_${n}$1`)}`;
-          used.add(path.toLowerCase());
-          const entry = new ZipPassThrough(path);
-          zip.add(entry);
-          const stream = await this.storage.store.get(r.storage_key);
-          for await (const chunk of stream) entry.push(new Uint8Array(chunk as Buffer));
-          entry.push(new Uint8Array(0), true);
+          const path = uniqueZipPath(used, folder, name);
+          await addZipStream(zip, path, await this.storage.store.get(r.storage_key));
           manifest.push([path, r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id));
           i++;
           if (i % 20 === 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${i / included.length}::numeric, NULL, NULL, NULL, NULL)`);
+        }
+        for (const r of restrictedOut) {
+          manifest.push(['', r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id) + ',' + csvCell('left out: restricted document, open it one by one if you hold its task'));
         }
         for (const r of skipped) {
           manifest.push(['', r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id) + ',' + csvCell('left out: waits for the virus scan'));
@@ -248,16 +230,10 @@ export class ZipService implements OnApplicationBootstrap {
             'Only approved, current files are included. The file list with checksums is in manifest.csv.',
             'تشمل الحزمة الملفات المعتمدة والحالية فقط. قائمة الملفات مع بصمة كل ملف في manifest.csv.',
           ];
-          const ix = new ZipPassThrough('INDEX.txt');
-          zip.add(ix);
-          ix.push(new Uint8Array(Buffer.from('\ufeff' + lines.join('\r\n') + '\r\n', 'utf8')), true);
+          addZipText(zip, 'INDEX.txt', lines);
         }
-        const m = new ZipPassThrough('manifest.csv');
-        zip.add(m);
-        m.push(new Uint8Array(Buffer.from('﻿' + manifest.join('\r\n') + '\r\n', 'utf8')), true);
-        zip.end();
-        await done;
-        if (zipError) throw zipError;
+        addZipText(zip, 'manifest.csv', manifest);
+        await finish();
         const size = (await fs.stat(tmp as string)).size;
         key = newObjectKey('exports');
         await this.storage.store.putFile(key, tmp as string, size);

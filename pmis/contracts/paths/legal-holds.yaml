@@ -1,0 +1,85 @@
+# arc20-order: 1621
+  /legal-holds:
+    get:
+      tags: [documents]
+      operationId: listLegalHolds
+      summary: Legal holds on files and sites
+      description: System Admin or an all-regions delegate of `document_types` edit (403 otherwise). Newest first, at most 200.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [active, released, all], default: active } }
+      responses:
+        '200':
+          description: The holds.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/LegalHold' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [documents]
+      operationId: placeLegalHold
+      x-step-up: true
+      summary: Place a legal hold on a file or on a site
+      description: |
+        Same people as the list. A hold on a file covers all versions of its file group; a hold on a site covers every file in the slots of that site.
+        While it is active the file cannot be withdrawn or moved, and a generated Library document of the site cannot be voided (409 `legal_hold`). A new version can still be uploaded.
+        Audited (`legal_hold_place`). 404 when the file or site does not exist; 409 `duplicate` when it is under a hold already.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, target_id, reason]
+              properties:
+                scope: { type: string, enum: [file, site] }
+                target_id: { type: string, format: uuid, description: The file id or the site id. }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '201':
+          description: The hold.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalHold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1622
+  /legal-holds/{hold_id}/release:
+    parameters:
+      - { name: hold_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [documents]
+      operationId: releaseLegalHold
+      x-step-up: true
+      summary: Release a legal hold
+      description: Same people as the list. The row is kept with the release reason, who and when (audited `legal_hold_release`). 409 `invalid_transition` when it is released already.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The released hold.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalHold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

@@ -1,0 +1,10 @@
+{
+  "siteIdRestore": {
+    "title": "The Site ID is now used by another site",
+    "body": "An active site already holds {{code}}, so this site cannot come back with the same Site ID.",
+    "option_change": "Change the Site ID of the site being restored, then restore it.",
+    "option_leave": "Or leave it cancelled.",
+    "change_button": "Change Site ID",
+    "ask_admin": "Changing a Site ID needs a System Admin with that permission."
+  }
+}

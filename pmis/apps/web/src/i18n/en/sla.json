@@ -1,0 +1,9 @@
+{
+  "sla": {
+    "tentative_date": "Tentative date",
+    "tentative_title": "Counts tentative holidays ({{dates}}); corrected when they are confirmed.",
+    "pending_confirmation": "Pending SLA Confirmation",
+    "not_measured": "SLA not measured",
+    "due_date": "Due date"
+  }
+}

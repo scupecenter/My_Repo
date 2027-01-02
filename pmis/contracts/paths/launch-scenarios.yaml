@@ -1,0 +1,89 @@
+# arc20-order: 2647
+  /launch-scenarios:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenarios
+      summary: Launch (/launch-scenarios)
+      description: "Lists the saved launch scenarios with their current state."
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenarios
+      summary: Launch save (/launch-scenarios)
+      description: "Saves a launch scenario, creating it or updating the existing scenario with the same code."
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2648
+  /launch-scenarios/compare:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenariosCompare
+      summary: Launch compare (/launch-scenarios/compare)
+      description: "Compares the saved launch scenarios side by side so their scope, timing and readiness can be weighed against each other."
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2649
+  /launch-scenarios/wave-readiness:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenariosWaveReadiness
+      summary: Wave (/launch-scenarios/wave-readiness)
+      description: "Returns launch wave readiness: whether each rollout wave is ready to proceed and what is still blocking it."
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2668
+  /launch-scenarios/{code}/approve:
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenariosCodeApprove
+      summary: Launch approve (/launch-scenarios/{code}/approve)
+      description: "Approves one launch scenario by its code, marking it approved for promotion."
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2669
+  /launch-scenarios/{code}/promote:
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenariosCodePromote
+      summary: Launch promote (/launch-scenarios/{code}/promote)
+      description: "Promotes one approved launch scenario by its code, making it the live launch plan."
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
