@@ -1,0 +1,1 @@
+- FR-1 (Fixed): saving an entity kind in Settings works with row security (migration 5111, no contract change): an unknown kind returns 404, not 403.

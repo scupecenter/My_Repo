@@ -1,5 +1,5 @@
-## تنبيهات إلى Slack أو Teams
+## Alerts to Slack or Teams
 
-**إضافة**
-- نوع وجهة جديد في الإعدادات > التنبيهات > الصادر: Slack أو Teams. يرسل عنوان إشعار «اعتماد مستحق» أو «تصعيد اتفاقية مستوى الخدمة» فقط إلى رابط الويب هوك الوارد للقناة (N-094).
-- الرابط يُحفظ مشفّرًا ولا يظهر بعد الحفظ (يظهر اسم الخادم فقط). المفتاح العام وقفل التصدير يعملان كما في الوجهات الأخرى. لا جدول جديد ولا صلاحية جديدة. الرسائل النصية ومزامنة التقويم غير مبنية.
+**Added**
+- A new destination type in Settings > Alerts > Outbound: Slack or Teams. It sends only the title of an "approval due" or "SLA escalation" notification to the channel's incoming webhook URL (N-094).
+- The URL is stored encrypted and does not appear after saving (only the server name appears). The master switch and the export lock work as in the other destinations. No new table and no new permission. Text messages and calendar sync are not built.

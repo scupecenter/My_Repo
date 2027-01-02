@@ -159,7 +159,7 @@ describe('CRUD, validation and versioning', () => {
     const g = await get(d.id);
     const off = await admin.call('patch', `/document-library/${d.id}`, { is_active: false, reason: 'no longer needed' }, ifm(g));
     expect(off.body).toMatchObject({ is_active: false, has_unpublished_changes: true });
-    expect((await admin.call('delete', `/document-library/${d.id}`)).status).toBe(404);
+    expect((await admin.call('delete', `/document-library/${d.id}`)).status).toBe(405); // known path, no delete method
     await publish(admin, d.id, ifm(off), 'new_only', 'retire');
     const inactive = await admin.call('get', `/document-library?placement_ref=F2&limit=200`);
     expect(inactive.body.items.some((i: { code: string }) => i.code === d.code)).toBe(false);
@@ -194,6 +194,9 @@ describe('who may write the library', () => {
     expect((await plain.api.call('post', `/document-library/${target.id}/blank-form`, undefined, ifm(g)).attach('file', PDF, 'f.pdf')).status).toBe(403);
     expect((await plain.api.call('get', '/document-library')).status).toBe(403);
     expect((await plain.api.call('get', `/document-library/${target.id}/blank-form`)).status).toBe(403);
+    // The download gate runs before the id lookup: a nonexistent id is also 403, never an
+    // enumeration oracle distinguishing existing from missing document types.
+    expect((await plain.api.call('get', '/document-library/00000000-0000-4000-8000-0000000000ff/blank-form')).status).toBe(403);
     expect((await plain.api.call('get', `/document-library/${target.id}/versions`)).status).toBe(403);
     expect((await q('SELECT name_en FROM document_types WHERE id = $1', [target.id]))[0]!.name_en).not.toBe('Hacked');
 

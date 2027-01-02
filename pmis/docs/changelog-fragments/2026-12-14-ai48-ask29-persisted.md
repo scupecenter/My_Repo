@@ -1,0 +1,3 @@
+# Ask writing/dialogue/integration persisted completion
+
+PLATREV-08 AI-11.02 AI-13.01 AI-13.02 AI-13.03 AI-13.06 AI-13.07 AI-13.08 AI-13.09 AI-13.10 ASK-01 ASK-02 ASK-03 ASK-04 ASK-05 ASK-06 ASK-07 ASK-08 ASK-09 ASK-10 ASK-11 ASK-12 INT-01 INT-02 INT-03 INT-04 INT-06 INT-07 INT-08: stored hierarchical settings, scoped records with links/events/audit, notification outbox with DLQ, background trigger tick, real permission-grid checks with server-derived scope, typed surface in place (Ask panel link + route), acceptance/integration/RLS tests. No request-body scope or permissions are trusted; drafts/proposals never send or edit source data without approval.

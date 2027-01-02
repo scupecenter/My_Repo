@@ -1,0 +1,13 @@
+{
+  "listErrors": {
+    "critical_closed": "A critical list accepts only its own values.",
+    "no_values": "Add an active value first.",
+    "duplicate": "Another value already uses this code, label or alias.",
+    "last_active_value": "A critical list keeps at least one active value.",
+    "item_in_use": "An active field uses this list.",
+    "field_read_only": "The code never changes.",
+    "invalid": "Not a valid value.",
+    "required": "Required.",
+    "unknown_field": "Unknown field."
+  }
+}

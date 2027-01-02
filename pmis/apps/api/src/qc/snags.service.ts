@@ -1,6 +1,6 @@
-import { GeoService } from '../media/geo.service';
-import { readMediaGeo } from '../media/geo';
-import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
+import { GeoService } from '../documents/geo.service';
+import { readMediaGeo } from '../documents/geo';
+import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -19,7 +19,7 @@ import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
-import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
+import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../documents/task-view.service';
 
 /**
  * QC snags and the photos of their fix (owner answers Q131 / Q132, owner-answers-2026-11-04.md "Documents and QC"), with the P6 follow-up of the owner answers of
@@ -27,9 +27,9 @@ import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/t
  * snag (D230b), all-members L2 (Q231), the EXIF tolerance setting and pending evidence (Q232), and the link with the Quality register record (Q234).
  * Every write is a SECURITY DEFINER function (qc_*); this service only checks the bytes and reads.
  */
-export const QC_MODULE = 'quality';
+const QC_MODULE = 'quality';
 /** Default of the setting qc.exif_tolerance_hours (Q232); the database reads the setting itself. */
-export const EXIF_TOLERANCE_HOURS_DEFAULT = 24;
+const EXIF_TOLERANCE_HOURS_DEFAULT = 24;
 
 const STATE_OUT: Record<string, string> = { open: 'open', fix_uploaded: 'fix_submitted', in_review: 'in_review', closed: 'closed', cancelled: 'cancelled' };
 const STATE_IN: Record<string, string> = { open: 'open', fix_submitted: 'fix_uploaded', in_review: 'in_review', closed: 'closed', cancelled: 'cancelled' };
@@ -603,7 +603,7 @@ export class SnagsService {
   async transition(auth: AuthContext, id: string, action: 'submit' | 'review' | 'approve' | 'reject', ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     await this.snagRow(auth, id);
-    let note: string | null = null;
+    let note: string | null;
     let photos: string | null = null;
     if (action === 'reject') {
       const b = (raw ?? {}) as { note?: unknown };
