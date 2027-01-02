@@ -249,8 +249,6 @@ describe('the side menu with a shared layout', () => {
     expect(r.headings.find((h) => h.id === 'home')!.children).not.toContain('assignment_hub');
   });
 
-
-  it('a saved Site Master heading holding sites and dismantle renders under Projects, never under PMO', async () => {
   it('a saved Site Master heading holding sites and dismantle renders as the Site Master group: All sites then six sub-menus and Dismantle under Registers & Logs', async () => {
     const d = defaultLayout();
     store({ headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h)) });
