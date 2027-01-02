@@ -42,7 +42,7 @@ staff_registry # global staff list; definer writes, no region rows (0142_staff_r
 staff_registry_visibility_entries # visibility config; definer only (0142)
 staff_registry_visibility_fields # visibility config; definer only (0142)
 staff_registry_visibility_state # visibility config; definer only (0142)
-master_columns # stored table behind excel_columns view; global reference, read-only to sham_app (0051)
+excel_columns # physical Excel workbook column catalogue; global reference, read-only to sham_app (0051)
 template_parts # template configuration; read-only to sham_app (0051)
 template_task_fields # template configuration; read-only to sham_app (0051)
 template_task_rules # template configuration; read-only to sham_app (0051)
