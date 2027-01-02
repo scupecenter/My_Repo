@@ -13,7 +13,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isGuardedName } from './check-catalogue-patches.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const CALLER_CHECK = /\b(app_actor|calc_require_admin|definer_door_guard|arc19_caller_check|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\(/i;
+// Caller-check names recognised here must cover the live
+// definer_caller_check_missing() list (99999993) plus app_ctx_legacy: the
+// session_user-based migration-role door (068_session_context; true only for
+// pmis_migrator members, never for a pmis_app login), which tpl_sync_all's
+// 9998 door rule uses. A writing definer naming none of these still fails.
+const CALLER_CHECK = /\b(app_actor|app_ctx_user|app_ctx_legacy|app_is_seeding|app_has_session|calc_require_admin|definer_door_guard|arc19_caller_check|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\(/i;
 
 export function guardedDefinerProblems(migrationsDir) {
   const problems = [];

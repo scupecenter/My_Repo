@@ -11,6 +11,7 @@ on:
     paths:
       - 'pmis/apps/api/prisma/migrations/**'
       - 'pmis/tools/install/**'
+      - 'pmis/tools/checks/migrate-both-ways.sh'
       - 'pmis/docker-compose*.yml'
       - 'docker-compose*.yml'
       - '.github/workflows/mounted-docker-migrate.yml'
@@ -32,7 +33,7 @@ on:
     - cron: '11 3 * * *'
   workflow_dispatch:
     inputs:
-      # checkov:skip=CKV_GHA_7: previous_ref is an intentional, documented input: it only selects which already-merged commit's migrations the ARC-05 upgrade path starts from. The validate step below fails closed unless it is a full 40-hex commit SHA that is an ancestor of HEAD, so it cannot inject shell, flags or foreign content; blank falls back to the push before-SHA or HEAD^. Removing it would remove the previous-release upgrade proof.
+      # checkov:skip=CKV_GHA_7: previous_ref is an intentional, documented input: it only selects which already-merged commit's migrations the ARC-05 upgrade path starts from. The validate step below fails closed unless it is a full 40-hex commit SHA that is an ancestor of HEAD, so it cannot inject shell, flags or foreign content; blank falls back to the pull-request base SHA, then the push before-SHA, then HEAD^. Removing it would remove the previous-release upgrade proof.
       previous_ref:
         description: 'Previous-release ref for migrate-both-ways (default: parent of HEAD)'
         required: false
@@ -106,9 +107,18 @@ jobs:
       - name: Extract previous-release migrations
         env:
           PREVIOUS_REF: ${{ inputs.previous_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
+          # ARC-05: on pull_request the previous release is the base branch
+          # tip (pull_request.base.sha), never github.event.before (the
+          # previous head of the PR branch): comparing against the previous
+          # head flags carrier-only migrations as applied-migration edits
+          # and inverts fresh vs upgrade order after absorbing main.
           ref="${PREVIOUS_REF:-}"
+          if [ -z "$ref" ] && [ -n "${BASE_SHA:-}" ]; then
+            ref="$BASE_SHA"
+          fi
           if [ -z "$ref" ] && [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
             ref="$BEFORE_SHA"
           fi
@@ -122,13 +132,31 @@ jobs:
       - name: Applied-migration checksum guard (CORE-18)
         env:
           PREVIOUS_REF: ${{ inputs.previous_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
+          # Same ARC-05 base rule as above: only migrations already on the
+          # base branch are applied; a carrier-only migration edited before
+          # merge needs no checksum allowlist pair and no exception.
           ref="${PREVIOUS_REF:-}"
+          if [ -z "$ref" ] && [ -n "${BASE_SHA:-}" ]; then
+            ref="$BASE_SHA"
+          fi
           if [ -z "$ref" ] && [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
             ref="$BEFORE_SHA"
           fi
           node pmis/tools/checks/check-applied-migrations.mjs "${ref:-HEAD^}" HEAD
+      # ARC-05 cluster isolation: roles are cluster-global and the history
+      # renames/recreates them mid-replay (8853/9403), so fresh and upgrade
+      # each replay on their own virgin cluster, like two customers.
+      # Deterministic replay (#4658): isolation alone still diverged
+      # intermittently by exactly 2 TPL-MASTER versions (401 vs 399) on an
+      # identical migration list, then converged with no code change, so
+      # both throwaway clusters also run with autovacuum=off (autoanalyze
+      # timing must not change a plan mid-replay); the script pins the
+      # replay sessions to max_parallel_workers_per_gather=0 and jit=off,
+      # and migration 202701011230 removes the ordering ties from the tpl
+      # hash chain itself. The comparison stays exact.
       - name: Start PostgreSQL 16 + pgvector (pinned image, as in ci.yml)
         run: |
           docker run -d --name migrate-both-postgres \
@@ -136,13 +164,25 @@ jobs:
             -e POSTGRES_PASSWORD="$PGPASSWORD" \
             -e POSTGRES_DB=postgres \
             -p 5432:5432 \
-            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
-          for i in $(seq 1 60); do
-            docker exec migrate-both-postgres pg_isready -U postgres && break
-            sleep 2
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30 \
+            -c autovacuum=off
+          docker run -d --name migrate-both-upgrade-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$PGPASSWORD" \
+            -e POSTGRES_DB=postgres \
+            -p 5433:5432 \
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30 \
+            -c autovacuum=off
+          for c in migrate-both-postgres migrate-both-upgrade-postgres; do
+            for i in $(seq 1 60); do
+              docker exec "$c" pg_isready -U postgres && break
+              sleep 2
+            done
+            docker exec "$c" pg_isready -U postgres
           done
-          docker exec migrate-both-postgres pg_isready -U postgres
       - name: Migrate both ways and compare schema + catalogue md5
         env:
           PREVIOUS_MIGRATIONS_DIR: /tmp/previous-migrations
+          UPGRADE_PGHOST: 127.0.0.1
+          UPGRADE_PGPORT: '5433'
         run: bash pmis/tools/checks/migrate-both-ways.sh
