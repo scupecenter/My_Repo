@@ -71,7 +71,7 @@ function SettingsCard({ cur }: { cur: MigrationImportSettings }) {
         </div>
       </fieldset>
       <div className="flex flex-wrap gap-4">
-        {num('max_rows', t('clientSetup.max_rows'), 1, 50000)}
+        {num('max_rows', t('clientSetup.max_rows'), 0, 50000)}
         {num('max_file_mb', t('clientSetup.max_file_mb'), 1, 50)}
         <label className="text-sm">
           <span className="font-semibold">{t('clientSetup.duplicate_policy')}</span>

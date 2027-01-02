@@ -8,12 +8,15 @@
 -- initial-setup only: initial_setup_complete closes it, signed templates are the recurring path.
 
 -- 1. Client setup: initial-setup flag in the config defaults and its admin door.
+--    max_rows 0 = no row cap (owner no-limit ruling 2027-01-02); an admin may still
+--    set a positive cap in Settings, and the Excel-security sheet bound stays a
+--    separate configurable safety guard.
 CREATE OR REPLACE FUNCTION client_setup_mig_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'client.migration_import';
-  RETURN '{"enabled": false, "allowed_entities": ["sites", "users", "companies", "document_types"], "max_rows": 5000, "max_file_mb": 10, "duplicate_policy": "skip", "allow_update_existing": false, "require_reason": true, "allow_undo": true, "default_region_code": null, "notify_on_complete": false, "initial_setup_complete": false}'::jsonb
+  RETURN '{"enabled": false, "allowed_entities": ["sites", "users", "companies", "document_types"], "max_rows": 0, "max_file_mb": 10, "duplicate_policy": "skip", "allow_update_existing": false, "require_reason": true, "allow_undo": true, "default_region_code": null, "notify_on_complete": false, "initial_setup_complete": false}'::jsonb
          || coalesce(v, '{}'::jsonb);
 END $$;
 
@@ -42,8 +45,8 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allowed_entities', 'invalid', 'sites, users, companies or document_types.')));
     END IF;
   END LOOP;
-  IF (p_value ->> 'max_rows') !~ '^[0-9]+$' OR (p_value ->> 'max_rows')::integer NOT BETWEEN 1 AND 50000 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/max_rows', 'invalid', 'Between 1 and 50000.')));
+  IF (p_value ->> 'max_rows') !~ '^[0-9]+$' OR (p_value ->> 'max_rows')::integer NOT BETWEEN 0 AND 50000 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/max_rows', 'invalid', '0 (no cap) to 50000.')));
   END IF;
   IF (p_value ->> 'max_file_mb') !~ '^[0-9]+$' OR (p_value ->> 'max_file_mb')::integer NOT BETWEEN 1 AND 50 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/max_file_mb', 'invalid', 'Between 1 and 50.')));
@@ -208,6 +211,23 @@ BEGIN
     EXECUTE 'DROP FUNCTION IF EXISTS ' || f.sig::text || ' CASCADE';
   END LOOP;
 END $$;
+
+-- 4b. max_rows 0 = no cap in the preview door too (patched in place, idempotent;
+--     the stored seeded 5000 becomes 0, an admin-set positive cap stays adjustable).
+DO $$
+DECLARE def text; a text;
+BEGIN
+  def := pg_get_functiondef('public.client_setup_preview_run(text,text,text,text,jsonb,jsonb,text)'::regprocedure);
+  IF position('max_rows_zero_unlimited_20270102' IN def) = 0 THEN
+    a := 'IF jsonb_array_length(p_rows) > (cfg ->> ''max_rows'')::integer THEN';
+    IF position(a IN def) = 0 THEN RAISE EXCEPTION 'client_setup_preview_run: the max_rows anchor was not found'; END IF;
+    def := replace(def, a,
+      'IF (cfg ->> ''max_rows'')::integer > 0 AND jsonb_array_length(p_rows) > (cfg ->> ''max_rows'')::integer THEN -- max_rows_zero_unlimited_20270102');
+    EXECUTE def;
+  END IF;
+END $$;
+UPDATE public.settings SET value = jsonb_set(value, '{max_rows}', '0'::jsonb)
+ WHERE key = 'client.migration_import' AND value ->> 'max_rows' = '5000';
 
 -- 5. Settings: drop the legacy switches/keys from stored values (defaults no longer carry them).
 UPDATE public.settings SET value = value - 'master_import_enabled'

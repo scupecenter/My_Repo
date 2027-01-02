@@ -22,7 +22,7 @@ const migrationPutSchema = z.object({
   reason,
   enabled: z.boolean(),
   allowed_entities: z.array(entity).max(4),
-  max_rows: z.number().int().min(1).max(50000),
+  max_rows: z.number().int().min(0).max(50000), // 0 = no row cap
   max_file_mb: z.number().int().min(1).max(50),
   duplicate_policy: z.enum(['skip', 'update', 'fail']),
   allow_update_existing: z.boolean(),
@@ -225,7 +225,7 @@ export class ClientSetupOnboardingService {
         errors: [{ path: '/content_base64', code: 'required', message: 'An .xlsx file is sent as content_base64.' }],
       });
     }
-    const maxRows = Number(cfg['max_rows'] ?? 5000);
+    const maxRows = Number(cfg['max_rows'] ?? 0); // 0 = no row cap
     let parsed: ParsedFile;
     if (b.format === 'xlsx') {
       // Items 7+6+9: the migration file passes the same gate and isolated extraction as every Excel surface,
@@ -244,7 +244,7 @@ export class ClientSetupOnboardingService {
       // that extraction, never re-parsed in this process.
       try {
         const extracted = await extractWorkbookInWorker(buf, excelSecuritySettings(), {
-          fileName: b.file_name || 'import.xlsx', reportFormulas: false, maxRow: maxRows + 2,
+          fileName: b.file_name || 'import.xlsx', reportFormulas: false, maxRow: maxRows > 0 ? maxRows + 2 : undefined,
         });
         parsed = parseExtractedXlsxRows(extracted.read, maxRows);
       } catch (e) {

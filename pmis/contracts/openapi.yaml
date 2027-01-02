@@ -91970,7 +91970,7 @@ components:
       properties:
         enabled: { type: boolean }
         allowed_entities: { type: array, items: { type: string, enum: [sites, users, companies, document_types] } }
-        max_rows: { type: integer, minimum: 1, maximum: 50000 }
+        max_rows: { type: integer, minimum: 0, maximum: 50000, description: "0 = no row cap." }
         max_file_mb: { type: integer, minimum: 1, maximum: 50 }
         duplicate_policy: { type: string, enum: [skip, update, fail] }
         allow_update_existing: { type: boolean }
@@ -91989,7 +91989,7 @@ components:
       properties:
         enabled: { type: boolean }
         allowed_entities: { type: array, items: { type: string, enum: [sites, users, companies, document_types] } }
-        max_rows: { type: integer, minimum: 1, maximum: 50000 }
+        max_rows: { type: integer, minimum: 0, maximum: 50000, description: "0 = no row cap." }
         max_file_mb: { type: integer, minimum: 1, maximum: 50 }
         duplicate_policy: { type: string, enum: [skip, update, fail] }
         allow_update_existing: { type: boolean }

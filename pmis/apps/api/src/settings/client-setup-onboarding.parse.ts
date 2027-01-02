@@ -98,7 +98,7 @@ export function parseExtractedXlsxRows(read: ExcelReadWorkbook, maxRows: number)
   const first = read.sheetNames[0];
   if (!first) throw invalid('The workbook has no sheet.');
   const wb = new OoxmlWorkbook(read);
-  const sheet = wb.sheet(first, maxRows + 2);
+  const sheet = wb.sheet(first, maxRows > 0 ? maxRows + 2 : Number.MAX_SAFE_INTEGER); // maxRows 0 = no cap
   if (!sheet) throw invalid('The first sheet could not be read.');
   const headerCells = sheet.rows.get(1) ?? new Map();
   const width = Math.max(0, ...[...headerCells.keys()].map((l) => [...l].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0)));
