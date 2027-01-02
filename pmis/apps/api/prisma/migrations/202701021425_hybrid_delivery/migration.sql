@@ -35,12 +35,14 @@ CREATE TABLE public.agile_delivery_mode_history (
 
 ALTER TABLE public.agile_delivery_modes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agile_delivery_modes FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.agile_delivery_modes FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.agile_delivery_modes FOR SELECT TO sham_app, pmis_app
+  USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.agile_delivery_modes FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 ALTER TABLE public.agile_delivery_mode_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agile_delivery_mode_history FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.agile_delivery_mode_history FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.agile_delivery_mode_history FOR SELECT TO sham_app, pmis_app
+  USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.agile_delivery_mode_history FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 
@@ -171,7 +173,7 @@ BEGIN
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.agile_delivery_modes, public.agile_delivery_mode_history TO sham_definer;
-GRANT SELECT, DELETE ON public.agile_delivery_modes, public.agile_delivery_mode_history TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.agile_delivery_modes, public.agile_delivery_mode_history TO sham_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
@@ -190,15 +192,9 @@ END $$;
 -- Data reset coverage (0152): the new tables are classified delete/sites in data_reset_plan()
 -- and placed in the delete order of data_reset_core() (children before parents, before the sites).
 -- Both patches are idempotent: a table already classified is left alone.
-DO $$
-DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''agile_delivery_mode_history''' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
-    EXECUTE replace(def, anchor, anchor || ', (''agile_delivery_mode_history'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''agile_delivery_modes'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021425_hybrid_delivery).
+SELECT public.cat_reset_table_upsert('agile_delivery_mode_history', 'delete', 'sites', 'ARRAY[''sites'']', 0, NULL, 'ARC-03 catalogue row (202701021425_hybrid_delivery)');
+SELECT public.cat_reset_table_upsert('agile_delivery_modes', 'delete', 'sites', 'ARRAY[''sites'']', 0, NULL, 'ARC-03 catalogue row (202701021425_hybrid_delivery)');
 DO $$
 DECLARE r record; def text; hit int := 0;
 BEGIN

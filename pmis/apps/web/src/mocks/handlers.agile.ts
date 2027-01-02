@@ -13,7 +13,7 @@ type Ev = { item_id: string; at: string; status: Status; points: number; present
 const sprints: Sprint[] = [];
 const items: Item[] = [];
 const events: Ev[] = [];
-export const agileCfg = { enabled: true, default_length_days: 14, max_length_days: 30, allow_scope_change_after_start: true, velocity_window: 6, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string } | null };
+const agileCfg = { enabled: true, default_length_days: 14, max_length_days: 30, allow_scope_change_after_start: true, velocity_window: 6, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string } | null };
 
 type MockTaskRow = { id: string; site_id?: string; site_code: string; region_id: number; task_code: string; name_en: string; state: string; due_date?: string | null };
 const tasks = (): MockTaskRow[] => [...db().tasks, ...db().extra] as unknown as MockTaskRow[];

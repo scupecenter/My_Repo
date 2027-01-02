@@ -7,11 +7,11 @@ export interface Sprint {
   status: 'planned' | 'active' | 'completed' | 'cancelled'; capacity_points: number | null;
   items: number; scope_points: number; done_points: number; version: number;
 }
-export interface SprintItem {
+interface SprintItem {
   id: string; task_id: string; points: number; status: string; site_code: string; site_name: string | null;
   task_code: string; task_name: string; task_state: string; due_date: string | null;
 }
-export interface BacklogItem { task_id: string; site_code: string; site_name: string | null; task_code: string; task_name: string; state: string; due_date: string | null }
+interface BacklogItem { task_id: string; site_code: string; site_name: string | null; task_code: string; task_name: string; state: string; due_date: string | null }
 export interface AgileSettings {
   enabled: boolean; default_length_days: number; max_length_days: number; allow_scope_change_after_start: boolean; velocity_window: number;
   updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;
@@ -21,7 +21,7 @@ export interface SprintDay {
   date: string; scope_points: number; done_points: number; remaining_points: number;
   todo: number; in_progress: number; in_review: number; blocked: number; done: number;
 }
-export interface SprintReport {
+interface SprintReport {
   sprint: Sprint; committed_points: number; scope_points: number; done_points: number; remaining_points: number;
   completion_pct: number; done_items: number; carried_over_items: number;
   scope_added_points: number; scope_removed_points: number;
@@ -86,12 +86,12 @@ export const useRemoveSprintItem = () => {
 };
 
 /** Hybrid delivery settings (9926): explicit waterfall/agile/hybrid mode per scope. Off by default. */
-export interface AgileHybridSettings {
+interface AgileHybridSettings {
   enabled: boolean; default_mode: string; modes: string[]; cadences: string[];
   require_gate_review: boolean; allow_mode_change: boolean;
   hybrid_gate_sprint_mapping: { gate_code: string; sprint_cadence: string }[];
 }
-export interface AgileHybridSettingsState { settings: AgileHybridSettings; version: number; updated_at: string | null }
+interface AgileHybridSettingsState { settings: AgileHybridSettings; version: number; updated_at: string | null }
 export const useAgileHybridSettings = () =>
   useQuery({ queryKey: ['agile-hybrid-settings'], queryFn: () => api.get<AgileHybridSettingsState>('/agile/hybrid/settings') });
 export const useSetAgileHybridSettings = () => {

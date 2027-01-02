@@ -443,16 +443,11 @@ BEGIN
 END $$;
 
 -- Sprint shells survive a data reset; their items cascade away with the deleted tasks (KEEP, like saved views).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('agile_sprints' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''agile_sprints'', ''agile_sprint_items'', ''agile_sprint_events'', ');
-  END IF;
-END $$;
-GRANT SELECT, UPDATE ON public.agile_sprints, public.agile_sprint_items, public.agile_sprint_events TO pmis_reset_owner;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021423_agile_sprints).
+SELECT public.cat_reset_table_upsert('agile_sprints', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021423_agile_sprints)');
+SELECT public.cat_reset_table_upsert('agile_sprint_items', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021423_agile_sprints)');
+SELECT public.cat_reset_table_upsert('agile_sprint_events', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021423_agile_sprints)');
+GRANT SELECT, UPDATE ON public.agile_sprints, public.agile_sprint_items, public.agile_sprint_events TO sham_reset_owner;
 
 ALTER TABLE public.agile_sprints OWNER TO sham_definer;
 ALTER TABLE public.agile_sprint_items OWNER TO sham_definer;
@@ -489,3 +484,14 @@ INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('agile_sprints_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'agile.sprints', 'tables', jsonb_build_array('agile_sprints','agile_sprint_items','agile_sprint_events')),
         'FT-28/FT-29/FT-30: sprints, agile reports and cumulative flow (migration 4285).');
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021423_agile_sprints); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.agile_sprints ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agile_sprints FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.agile_sprints FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.agile_sprint_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agile_sprint_items FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.agile_sprint_items FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.agile_sprint_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agile_sprint_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.agile_sprint_events FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
