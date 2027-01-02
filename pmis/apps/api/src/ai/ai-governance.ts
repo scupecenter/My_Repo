@@ -659,6 +659,7 @@ export const AI_CAPABILITY_REGISTRY = [
   // Fleet/custody: two separate entries, sections 3.20 and 3.21 (the +2 beside the 16).
   { layer: "registers", capability: "car_dispatcher_review", register_key: "car_dispatcher", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "registers", capability: "financial_advances_review", register_key: "financial_advances", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "data_gaps_review", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "mobile_connect", capability: "connect_ask", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "support", capability: "support_draft", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
 ] as const;

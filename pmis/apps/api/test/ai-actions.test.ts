@@ -38,17 +38,18 @@ describe('can_execute stays hard false', () => {
 });
 
 describe('action registry', () => {
-  it('registers exactly the 4 low + 4 medium + 3 proposal-only capabilities', () => {
+  it('registers exactly the 4 low + 4 medium + 4 proposal-only capabilities', () => {
     expect(AI_ACTION_CAPABILITIES).toEqual([
       'ticket.classify', 'record.add_tag', 'draft.save_internal', 'reminder.create_self',
       'task.create_draft', 'change_control.create_draft',
       'meeting.extract_action_items',
       'change_control.impact_evaluation', 'change_control.risk_review',
       'change_control.governance_memo',
+      'data_gaps.review',
       'notification.send_internal_draft',
     ]);
     expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'low')).toHaveLength(4);
-    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'medium')).toHaveLength(7);
+    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'medium')).toHaveLength(8);
     for (const e of AI_ACTION_REGISTRY) {
       expect(e.can_execute, e.capability).toBe(false);
       if (!e.proposal_only) expect(e.reversible, e.capability).toBe(true);

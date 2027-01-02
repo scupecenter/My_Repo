@@ -140,6 +140,24 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
       value: z.string().trim().min(1).max(500),
     }).strict()).max(50).optional(),
   }).strict(),
+  // Proposal-only (hard): data_gaps review. The AI may summarise the weekly
+  // data-completeness gaps a person may already read (ai.view +
+  // ai_read.data_gaps scope, row security decides the rows) and propose
+  // what to complete first. It can never execute, write a site/task, send
+  // a notification or change a rule: a human settles the proposal (HITL).
+  // site_ids is capped per proposal (scope cap); there is no cap on the
+  // number of users, sites or regions in the system.
+  "data_gaps.review": z.object({
+    region_id: uuid.optional(),
+    title: shortText,
+    summary: longText,
+    gap_kinds: z.array(z.enum(["delivery_scenario_missing", "actual_date_missing"])).min(1).max(2),
+    site_ids: z.array(uuid).max(50).optional(),
+    deterministic_inputs: z.array(z.object({
+      source: shortText,
+      value: z.string().trim().min(1).max(500),
+    }).strict()).max(50).optional(),
+  }).strict(),
   "notification.send_internal_draft": z.object({
     title: shortText,
     body: longText,
@@ -187,6 +205,7 @@ export const AI_ACTION_REGISTRY: readonly AiActionRegistryEntry[] = [
   { capability: "change_control.risk_review", label: "Risk Review", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
   { capability: "change_control.governance_memo", label: "Governance Memo", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
   { capability: "meeting.extract_action_items", label: "meeting.extract_action_items", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "registers", registry_capability: "meetings_review", undo: "compensating" },
+  { capability: "data_gaps.review", label: "Data gaps review", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "data_gaps_review", undo: "none" },
   { capability: "notification.send_internal_draft", label: "notification.send_internal_draft", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "mobile_connect", registry_capability: "connect_ask", undo: "compensating" },
 ] as const;
 

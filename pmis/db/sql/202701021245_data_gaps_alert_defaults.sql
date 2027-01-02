@@ -144,3 +144,31 @@ BEGIN
   ALTER TABLE public.alert_rules ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.alert_rules FORCE ROW LEVEL SECURITY;
 END $$;
+
+-- 6. AI read scope for data gaps: ai.view (explicit) + ai_read.data_gaps view
+-- (no role by default; an admin grants it in the permission grid) gate every
+-- AI read of site data gaps, on top of row security. The AI capability
+-- data_gaps.review is proposal-only with can_execute=false hard and HITL:
+-- it never executes, writes, sends or changes a rule. Scope caps are per
+-- proposal only; there is no cap on users, sites or regions.
+CREATE OR REPLACE FUNCTION public.ai_read_scopes() RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce(jsonb_agg(s.scope ORDER BY s.scope), '[]'::jsonb)
+  FROM unnest(ARRAY['companies', 'dashboards', 'data_gaps', 'documents', 'registers', 'reports', 'sites', 'tasks', 'warehouse']) AS s(scope)
+  WHERE (public.ai_cfg() ->> 'access') <> 'off'
+    AND public.app_has_permission(public.app_actor(), 'ai', 'view')
+    AND (public.app_has_permission(public.app_actor(), 'ai_read.' || s.scope, 'view')
+         OR public.app_has_permission(public.app_actor(), 'ai_read', 'view'));
+$$;
+REVOKE ALL ON FUNCTION public.ai_read_scopes() FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.ai_read_scopes() TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.ai_read_scopes() TO sham_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.ai_read_scopes() TO pmis_app;
+  END IF;
+END $$;
