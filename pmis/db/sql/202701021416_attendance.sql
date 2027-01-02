@@ -73,7 +73,7 @@ ALTER TABLE public.attendance_adjustments FORCE ROW LEVEL SECURITY;
 CREATE OR REPLACE FUNCTION attendance_entries_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF TG_OP = 'DELETE' AND current_user = 'pmis_reset_owner' AND public.data_reset_deleting() THEN RETURN OLD; END IF;
+  IF TG_OP = 'DELETE' AND current_user = 'sham_reset_owner' AND public.data_reset_deleting() THEN RETURN OLD; END IF;
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'attendance entries cannot be deleted' USING ERRCODE = 'check_violation'; END IF;
   IF (NEW.user_id, NEW.site_id, NEW.task_id, NEW.shift_code, NEW.local_date, NEW.in_at, NEW.in_lat, NEW.in_lon, NEW.in_accuracy_m, NEW.in_distance_m, NEW.in_radius_m, NEW.in_on_site, NEW.created_at)
      IS DISTINCT FROM (OLD.user_id, OLD.site_id, OLD.task_id, OLD.shift_code, OLD.local_date, OLD.in_at, OLD.in_lat, OLD.in_lon, OLD.in_accuracy_m, OLD.in_distance_m, OLD.in_radius_m, OLD.in_on_site, OLD.created_at) THEN
@@ -431,15 +431,9 @@ END $$;
 -- Data reset coverage (0152 pattern, as task_checklist_items 0887): a punch belongs to a site, so it goes with its site in the sites part (ON DELETE CASCADE from sites; the adjustments cascade
 -- from the entry). The immutable-punch guard lets the running reset through, and nothing else. data_reset_plan() and data_reset_core() are accumulating functions: patch the stored text
 -- once, idempotently, and raise when the anchor is gone.
-DO $$
-DECLARE def text; anchor text := '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''attendance_entries''' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found'; END IF;
-    EXECUTE replace(def, anchor, anchor || ' (''attendance_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''attendance_adjustments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021416_attendance).
+SELECT public.cat_reset_table_upsert('attendance_entries', 'delete', 'sites', 'ARRAY[''sites'']', 0, NULL, 'ARC-03 catalogue row (202701021416_attendance)');
+SELECT public.cat_reset_table_upsert('attendance_adjustments', 'delete', 'sites', 'ARRAY[''sites'']', 0, NULL, 'ARC-03 catalogue row (202701021416_attendance)');
 
 DO $$
 DECLARE def text; anchor text := '''team_scope_checks'', ''comment_mentions'', ';
@@ -460,7 +454,7 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON public.attendance_entries TO sham_definer;
   GRANT SELECT, INSERT ON public.attendance_adjustments TO sham_definer;
   GRANT SELECT ON settings, sites, users, task_instances, task_level_voters, holidays, absences TO sham_definer;
-  GRANT SELECT, DELETE ON public.attendance_entries, public.attendance_adjustments TO pmis_reset_owner;
+  GRANT SELECT, DELETE ON public.attendance_entries, public.attendance_adjustments TO sham_reset_owner;
   FOREACH f IN ARRAY ARRAY['attendance_cfg()', 'attendance_site_radius(uuid)', 'attendance_config_get()', 'attendance_config_set(jsonb,integer,text)', 'attendance_my_sites()',
                            'attendance_entry_json(public.attendance_entries)', 'attendance_clock_in(uuid,numeric,numeric,numeric)', 'attendance_clock_out(numeric,numeric,numeric)',
                            'attendance_today()', 'attendance_read_scope()', 'attendance_decide(uuid,boolean,text)', 'attendance_adjust(uuid,timestamptz,timestamptz,text)', 'attendance_daily(date,uuid)', 'attendance_exceptions(date,date)', 'attendance_payroll(text)'] LOOP
