@@ -23,8 +23,10 @@ CREATE INDEX view_subscriptions_user ON view_subscriptions (user_id);
 
 ALTER TABLE view_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE view_subscriptions FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON view_subscriptions FOR SELECT USING (app_is_seeding() OR user_id = app_actor());
-CREATE POLICY rls_seed_write ON view_subscriptions FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON view_subscriptions FOR SELECT TO sham_app, pmis_app
+  USING (app_is_seeding() OR user_id = app_actor());
+CREATE POLICY rls_seed_write ON view_subscriptions FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION view_subscribe(p_view uuid, p_frequency text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -124,7 +126,7 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT, UPDATE ON public.view_subscriptions TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.view_subscriptions TO sham_reset_owner;
 GRANT SELECT ON users, notifications TO sham_definer;
 GRANT INSERT ON notifications TO sham_definer;
 GRANT SELECT, UPDATE ON view_subscriptions TO sham_definer;
