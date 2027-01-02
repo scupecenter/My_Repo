@@ -2993,7 +2993,7 @@ export interface paths {
         };
         /**
          * The external integrations, their config and on/off
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. CON-05: the response also carries `provider_urls` (server-built provider redirect/webhook URLs from system.public_url under /api/v1, copy only).
          */
         get: operations["getExternalIntegrations"];
         put?: never;

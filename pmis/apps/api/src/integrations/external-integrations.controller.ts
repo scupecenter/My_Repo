@@ -296,9 +296,14 @@ export class ZoomWebhookController {
 
   @Public()
   @Get('oauth/callback')
-  oauthCallback(@Req() req: Request, @Query('code') code: string | undefined,
-    @Query('state') state: string | undefined, @Query('redirect_uri') redirectUri: string | undefined) {
-    return this.svc.zoomOauthCallback({ code, state, redirect_uri: redirectUri }, req.ip ?? null);
+  @Header('Cache-Control', 'no-store')
+  async oauthCallback(@Req() req: Request, @Res() res: Response,
+    @Query('code') code: string | undefined, @Query('state') state: string | undefined) {
+    // CON-05: providers return only code+state; land back on the card.
+    let result = 'zoom-connected';
+    try { await this.svc.zoomOauthCallback({ code, state }, req.ip ?? null); }
+    catch { result = 'zoom-failed'; }
+    res.redirect(303, `/admin/settings/security/integrations?oauth=${result}`);
   }
 }
 
@@ -309,9 +314,13 @@ export class GoogleMeetWebhookController {
 
   @Public()
   @Get('oauth/callback')
-  oauthCallback(@Req() req: Request, @Query('code') code: string | undefined,
-    @Query('state') state: string | undefined, @Query('redirect_uri') redirectUri: string | undefined) {
-    return this.svc.googleMeetOauthCallback({ code, state, redirect_uri: redirectUri }, req.ip ?? null);
+  @Header('Cache-Control', 'no-store')
+  async oauthCallback(@Req() req: Request, @Res() res: Response,
+    @Query('code') code: string | undefined, @Query('state') state: string | undefined) {
+    let result = 'google-meet-connected';
+    try { await this.svc.googleMeetOauthCallback({ code, state }, req.ip ?? null); }
+    catch { result = 'google-meet-failed'; }
+    res.redirect(303, `/admin/settings/security/integrations?oauth=${result}`);
   }
 }
 

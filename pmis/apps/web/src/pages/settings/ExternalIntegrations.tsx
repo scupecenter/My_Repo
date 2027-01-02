@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useProviderUrls, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -1179,6 +1179,8 @@ function SlackActivity({ ar }: { ar: boolean }) {
 
 function ZoomActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
+  const providerUrls = useProviderUrls();
+  const zoomWebhookUrl = providerUrls.data?.urls.zoom?.webhook ?? '';
   const toast = useToast();
   const list = useZoomMeetings();
   const test = useZoomTest();
@@ -1205,9 +1207,9 @@ function ZoomActivity({ ar }: { ar: boolean }) {
         {test.data.checks ? ` · ${test.data.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}` : ''}</p>}
       <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{t('extint.zoom_webhook_url')}:</span>
-        <code data-testid="extint-zoom-webhook-url">{`${window.location.origin}/api/integrations/zoom/webhook`}</code>
-        <button type="button" className="btn text-sm" data-testid="extint-zoom-webhook-copy"
-          onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}/api/integrations/zoom/webhook`)}>{t('extint.copy')}</button>
+        <code data-testid="extint-zoom-webhook-url">{zoomWebhookUrl || t('extint.public_url_missing')}</code>
+        <button type="button" className="btn text-sm" data-testid="extint-zoom-webhook-copy" disabled={!zoomWebhookUrl}
+          onClick={() => void navigator.clipboard?.writeText(zoomWebhookUrl)}>{t('extint.copy')}</button>
       </p>
       <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen('create'); }}>
         <label className="block text-sm">
@@ -1233,7 +1235,7 @@ function ZoomActivity({ ar }: { ar: boolean }) {
       <FormDialog open={reasonOpen !== null} onClose={() => setReasonOpen(null)} title={t('extint.kind_zoom')} testid="extint-zoom-action" onSubmit={async (reason) => {
         if (reasonOpen === 'test') await test.mutateAsync({ reason });
         else if (reasonOpen === 'oauth') {
-          const r = await oauth.mutateAsync({ redirect_uri: `${window.location.origin}/api/integrations/zoom/oauth/callback`, reason });
+          const r = await oauth.mutateAsync({ reason });
           window.open(r.authorize_url, '_blank', 'noopener');
         } else if (reasonOpen === 'queue') await queue.mutateAsync({ reason });
         else await create.mutateAsync({
@@ -1290,7 +1292,7 @@ function GoogleMeetActivity() {
       <div className="mt-3 flex items-center gap-3">
         <button className="btn" disabled={test.isPending} onClick={() => setReasonOpen(true)}>{t('extint.test_connection')}</button>
         <button className="btn" data-testid="extint-google-meet-connect" disabled={oauth.isPending}
-          onClick={() => oauth.mutate({ redirect_uri: `${window.location.origin}/api/integrations/google-meet/oauth/callback`, reason: 'Connect Google Meet account from settings.' },
+          onClick={() => oauth.mutate({ reason: 'Connect Google Meet account from settings.' },
             { onSuccess: (r) => window.location.assign(r.authorize_url), onError: (e) => setResult(errText(e, t)) })}>{t('extint.meet_connect')}</button>
         <button className="btn" data-testid="extint-google-meet-sync" disabled={sync.isPending}
           onClick={() => sync.mutate({ reason: 'Import/sync Google Meet links and attendance from settings.' },
@@ -1401,9 +1403,34 @@ function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
 }
 
 /** External integrations (migrations 4296, 9619, 9625): all kinds, off by default, admin-activated. */
+function ProviderUrlsPanel() {
+  const { t } = useTranslation();
+  const q = useProviderUrls();
+  if (!q.data) return null;
+  const rows = Object.entries(q.data.urls).flatMap(([kind, urls]) =>
+    Object.entries(urls).map(([name, url]) => ({ kind, name, url })));
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-provider-urls">
+      <h3 className="font-semibold">{t('extint.provider_urls')}</h3>
+      {!q.data.configured && <p className="text-sm text-danger">{t('extint.public_url_missing')}</p>}
+      <ul className="mt-2 space-y-1 text-sm">
+        {rows.map((r) => (
+          <li key={`${r.kind}-${r.name}`} className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{r.kind} · {r.name}</span>
+            <code data-testid={`extint-url-${r.kind}-${r.name}`}>{r.url ?? '—'}</code>
+            <button type="button" className="btn text-sm" disabled={!r.url}
+              onClick={() => void navigator.clipboard?.writeText(r.url ?? '')}>{t('extint.copy')}</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ExternalIntegrations() {
   const { t, i18n } = useTranslation();
   const list = useExternalIntegrations();
+  const oauthResult = new URLSearchParams(window.location.search).get('oauth');
   if (!list.data) return <QueryFallback queries={[list]} testid="extint-loading" />;
   const ar = i18n.language === 'ar';
   return (
@@ -1411,7 +1438,14 @@ export function ExternalIntegrations() {
       <div>
         <h2 className="flex items-center gap-2 font-bold"><PlugZap size={16} aria-hidden />{t('extint.title')}</h2>
         <p className="text-sm text-mute">{t('extint.note')}</p>
+        {oauthResult && (
+          <p className={oauthResult.endsWith('connected') ? 'text-sm' : 'text-sm text-danger'}
+            role="status" data-testid="extint-oauth-result">
+            {t(oauthResult.endsWith('connected') ? 'extint.oauth_connected' : 'extint.oauth_failed')}
+          </p>
+        )}
       </div>
+      <ProviderUrlsPanel />
       {list.data.items.map((item) => <IntegrationCard key={item.kind} item={item} />)}
       {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} item={item} />)}
       <IntegrationFramework />
