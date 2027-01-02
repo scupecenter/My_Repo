@@ -1,0 +1,106 @@
+# arc20-order: 1760
+  /custom-fields:
+    get:
+      tags: [custom-fields]
+      operationId: listCustomFields
+      summary: Custom field definitions
+      description: Custom field definitions
+      parameters:
+      - name: entity_type
+        in: query
+        schema: {$ref: '#/components/schemas/CustomFieldEntity'}
+      - name: task_code
+        in: query
+        schema: {type: string}
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Fields.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/CustomFieldDefinition'}
+                  field_set_version: {type: integer, description: Bumps on every change; templates regenerate (ADR 0009 §4).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [custom-fields]
+      operationId: createCustomField
+      x-step-up: true
+      summary: Add a field to a site, task, milestone, gate or register
+      description: A change regenerates the affected templates; old versions are then rejected on upload.
+      x-db-path: admin_save_field
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CustomFieldInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomFieldDefinition'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1761
+  /custom-fields/{field_id}:
+    parameters:
+    - {$ref: '#/components/parameters/FieldId'}
+    get:
+      tags: [custom-fields]
+      operationId: getCustomField
+      summary: One field
+      description: One field
+      responses:
+        '200':
+          description: Field.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomFieldDefinition'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [custom-fields]
+      operationId: updateCustomField
+      x-step-up: true
+      summary: Edit or deactivate (never deleted)
+      description: Edit or deactivate (never deleted)
+      x-db-path: admin_save_field
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CustomFieldPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomFieldDefinition'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

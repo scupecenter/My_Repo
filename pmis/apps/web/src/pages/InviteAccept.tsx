@@ -5,9 +5,10 @@ import { fieldErrors } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useAcceptInvitation, useInvitationPreview } from '@/api/invitations';
 import { ruleKey } from '@/lib/passwordRules';
+import { LoadingSkeleton } from '@/components/States';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
-  <div className="grid min-h-screen place-items-center p-4"><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
+  <div className="grid min-h-dvh place-items-center p-4"><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
 );
 
 /** Public page of the mailed invitation link: shows who is invited, the person chooses a password, the account is created. No session. */
@@ -20,7 +21,7 @@ export function InviteAccept() {
   const [again, setAgain] = useState('');
   const [mismatch, setMismatch] = useState(false);
 
-  if (preview.isLoading) return <Shell testid="invite-loading"><p className="text-mute">{t('common.loading')}</p></Shell>;
+  if (preview.isLoading) return <Shell testid="invite-loading"><LoadingSkeleton rows={3} /></Shell>;
   if (preview.isError || !preview.data) {
     // One answer for every link that does not work: the page never says why.
     const limited = preview.error instanceof ApiError && preview.error.status === 429;
@@ -46,7 +47,7 @@ export function InviteAccept() {
   };
   if (gone) return <Shell testid="invite-invalid"><h1 className="text-xl font-bold">{t('invite.invalid_title')}</h1><p className="text-mute">{t('invite.invalid_text')}</p></Shell>;
   return (
-    <form onSubmit={submit} noValidate className="grid min-h-screen place-items-center p-4" data-testid="invite-form">
+    <form onSubmit={submit} noValidate className="grid min-h-dvh place-items-center p-4" data-testid="invite-form">
       <div className="card w-[min(460px,100%)] space-y-4 p-6">
         <h1 className="text-xl font-bold">{t('invite.title', { name: p.display_name })}</h1>
         <p className="text-mute">{t('invite.intro')}</p>
@@ -57,13 +58,13 @@ export function InviteAccept() {
         </dl>
         <div>
           <label className="block text-sm font-semibold" htmlFor="invite-password">{t('changePw.new')}</label>
-          <input id="invite-password" data-testid="invite-password" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-          {weak.map((c) => <p key={c} role="alert" data-testid="invite-password-error" className="mt-1 text-sm text-lateInk">{t(`changePw.rule_${ruleKey(c)}`)}</p>)}
+          <input id="invite-password" data-testid="invite-password" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={weak.length > 0} aria-describedby={weak.length ? weak.map((_, i) => `invite-password-error-${i}`).join(' ') : undefined} />
+          {weak.map((c, i) => <p key={c} role="alert" id={`invite-password-error-${i}`} data-testid="invite-password-error" className="mt-1 text-sm text-lateInk">{t(`changePw.rule_${ruleKey(c)}`)}</p>)}
         </div>
         <div>
           <label className="block text-sm font-semibold" htmlFor="invite-confirm">{t('changePw.confirm')}</label>
-          <input id="invite-confirm" data-testid="invite-confirm" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-          {mismatch && <p role="alert" data-testid="invite-confirm-error" className="mt-1 text-sm text-lateInk">{t('changePw.err_mismatch')}</p>}
+          <input id="invite-confirm" data-testid="invite-confirm" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={mismatch} aria-describedby={mismatch ? 'invite-confirm-error' : undefined} />
+          {mismatch && <p role="alert" id="invite-confirm-error" data-testid="invite-confirm-error" className="mt-1 text-sm text-lateInk">{t('changePw.err_mismatch')}</p>}
         </div>
         <p className="text-sm text-mute">{t('invite.policy', { min: p.password_policy.min_length, max: p.password_policy.max_length })}</p>
         {conflict && <p role="alert" data-testid="invite-error" className="text-lateInk">{t('invite.conflict')}</p>}

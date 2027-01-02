@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login } from './helpers';
+import { login, saveSettingsBar } from './helpers';
 
 // Goals (contract 0.15.160), against the mock layer: EN/light and AR/dark. Settings, Screens, Goals adds a goal and saves it with a reason; the Dashboard
 // card Goals then shows it with its progress, and links to the sites list and back to the settings.
@@ -10,7 +10,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`goals: add, save and see on the dashboard (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/screens/goals');
     await expect(page.getByTestId('page-goals-settings')).toBeVisible();
@@ -20,6 +20,7 @@ for (const c of CASES) {
     await page.getByTestId('goal-add').click();
     await page.getByTestId('goal-name-en-goal').fill(c.name);
     await page.getByTestId('goal-target-goal').fill('5');
+    await saveSettingsBar(page, 'Quarter plan');
     await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
     await page.getByTestId('settings-save-bar-reason').fill('Quarter plan');
     await page.getByTestId('settings-save-bar-save').click();

@@ -1,0 +1,23 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["Component View: Telecom PMO over PMIS - Connect Mobile Library"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    subgraph 13 ["Telecom PMO over PMIS"]
+      style 13 fill:#ffffff,stroke:#444444,color:#444444
+
+      subgraph 18 ["Connect Mobile Library"]
+        style 18 fill:#ffffff,stroke:#444444,color:#444444
+
+        19["<div style='font-weight: bold'>Offline Sync</div><div style='font-size: 70%; margin-top: 0px'>[Component: TypeScript]</div><div style='font-size: 80%; margin-top:10px'>src/sync.ts, offline.ts,<br />offline-store.ts</div>"]
+        style 19 fill:#ffffff,stroke:#444444,color:#444444
+        20["<div style='font-weight: bold'>Push</div><div style='font-size: 70%; margin-top: 0px'>[Component: TypeScript]</div><div style='font-size: 80%; margin-top:10px'>src/push.ts</div>"]
+        style 20 fill:#ffffff,stroke:#444444,color:#444444
+        21["<div style='font-weight: bold'>Marketplace Client</div><div style='font-size: 70%; margin-top: 0px'>[Component: TypeScript]</div><div style='font-size: 80%; margin-top:10px'>src/marketplace.ts - app file<br />from own App Marketplace</div>"]
+        style 21 fill:#ffffff,stroke:#444444,color:#444444
+      end
+
+    end
+
+  end
