@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -76,6 +77,8 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
   const [counts, setCounts] = useState(true);
   // D53: the closing task of the milestone can be chosen when the task is created (structure: draft versions only)
   const [closes, setCloses] = useState(false);
+  // R-G2: on a published version the new task can go to the open sites at once (the API's add_to_open_sites); on a draft it never applies, so the box is hidden there.
+  const [addToOpen, setAddToOpen] = useState(!c.isDraft);
   const [mn, setMn] = useState(''), [mx, setMx] = useState(''), [from, setFrom] = useState('PRED');
   // 0.15.85: the SLA is an explicit choice, never silently empty: set it, or say that this task has no SLA (with a short reason).
   const [slaChoice, setSlaChoice] = useState<'' | 'set' | 'none'>(''), [noSlaWhy, setNoSlaWhy] = useState('');
@@ -95,7 +98,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
   const pickStage = (s: string) => { setStage(s); const r = c.placements.filter((p) => p.stage_code === s && p.is_active !== false).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)); setAfter(r.length ? r[r.length - 1]!.task_code : ''); setBefore(''); };
   const submit = () => c.askReason({
     title: `${t('studio.add_to_draft')}: ${code}`, hint: t('wfe.insert_hint'),
-    run: (reason, cb) => c.W.insertTask.mutate({ stage_code: stage, code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, after_task_code: after || null, predecessors: preds, successors: succs, remove_direct_links: rewire, add_to_open_sites: false, reason, ...(master ? { confirm_master_impact: master } : {}) }, {
+    run: (reason, cb) => c.W.insertTask.mutate({ stage_code: stage, code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, after_task_code: after || null, predecessors: preds, successors: succs, remove_direct_links: rewire, add_to_open_sites: addToOpen, reason, ...(master ? { confirm_master_impact: master } : {}) }, {
       onError: cb.onError,
       onSuccess: async (r) => {
         const path = `/workflow/versions/${c.v.version}/tasks/${code}`;
@@ -121,7 +124,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
           <label className={lbl}>{t('studio.comes_after')}<select className={field} data-testid="studio-add-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{rows.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
           <label className={lbl}>{t('studio.comes_before')}<select className={field} data-testid="studio-add-before" value={before} onChange={(e) => setBefore(e.target.value)}><option value="">{t('studio.at_end')}</option>{rows.filter((p) => p.task_code !== after).map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} />{t('studio.rewire')}</label>
+        <div className="flex min-h-11 items-center gap-2 text-sm"><Switch data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} label={t('studio.rewire')} /></div>
         <section aria-live="polite" className="rounded-lg border border-line bg-hover p-3 text-sm" data-testid="studio-add-chain">
           <h4 className="font-semibold">{t('wfe.chain')}</h4>
           {!pv && <p className="text-mute">{t('wfe.chain_empty')}</p>}
@@ -135,8 +138,9 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       </Step>
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what">
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add" />
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-counts" checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-closing" disabled={!c.can.struct} title={!c.can.struct ? c.can.why ?? undefined : undefined} checked={closes && c.can.struct} onChange={(e) => setCloses(e.target.checked)} />{t('studio.closes_milestone')}</label>
+        <Switch label={t('studio.counts_toward')} data-testid="studio-add-counts" checked={counts} onChange={(e) => setCounts(e.target.checked)} />
+        <Switch label={t('studio.closes_milestone')} data-testid="studio-add-closing" disabled={!c.can.struct} title={!c.can.struct ? c.can.why ?? undefined : undefined} checked={closes && c.can.struct} onChange={(e) => setCloses(e.target.checked)} />
+        {!c.isDraft && <Switch label={t('studio.add_to_open_sites')} data-testid="studio-add-open-sites" checked={addToOpen} onChange={(e) => setAddToOpen(e.target.checked)} />}
         <fieldset className="space-y-2" data-testid="studio-add-sla-choice">
           <legend className="text-sm font-semibold">{t('studio.sla_choice')}</legend>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-set" checked={slaChoice === 'set'} onChange={() => setSlaChoice('set')} />{t('studio.sla_choice_set')}</label>
@@ -161,7 +165,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       <Step n={4} title={t('studio.step_docs')} testid="studio-step-docs">
         <p className="text-sm text-mute">{t('studio.docs_approval_note')}</p>
         <Link className="inline-flex min-h-11 items-center text-sm text-link underline" to="/admin/matrix" data-testid="studio-add-matrix-link">{t('studio.open_matrix')}</Link>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-weight-on" checked={wOn} onChange={(e) => setWOn(e.target.checked)} />{t('wfe.sla_section.counts')}</label>
+        <div className="flex min-h-11 items-center gap-2 text-sm"><Switch data-testid="studio-add-weight-on" checked={wOn} onChange={(e) => setWOn(e.target.checked)} label={t('wfe.sla_section.counts')} /></div>
         {wOn && <div className="grid gap-3 sm:grid-cols-2">
           <label className={lbl}>{t('wfe.sla_section.weight_value')}<input type="number" min={0} max={100} step={0.001} className={field} dir="ltr" data-testid="studio-add-weight" value={wVal} onChange={(e) => setWVal(e.target.value)} /></label>
           <label className={lbl}>{t('wfe.sla_section.weight_group')}<input className={field} dir="ltr" data-testid="studio-add-weight-group" value={wGroup} onChange={(e) => setWGroup(e.target.value.toUpperCase())} /></label>

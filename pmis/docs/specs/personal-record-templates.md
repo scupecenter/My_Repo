@@ -1,5 +1,7 @@
 # Personal record templates (contract 0.15.621)
 
+Status (checked against main 2026-12-04): appears built, 4 of 4 identifiers and paths it names exist in the code.
+
 A person can save a record as a template and start a new record from a template or from a previous record. Templates belong to the person who saved them.
 
 - **Where:** the record form of every register (`RegisterDrawer`). A new record shows "Start from" (My templates, Previous records). An existing record shows "Save as template".

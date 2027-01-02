@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { batchPath, type ImportBatch, type UploadedBatch } from '@/api/types';
 
 /**
- * What an upload produced: for a TPL-MASTER file the batch of each part, then the warnings (columns and sheets GSDN Workspace does not own, parts that were
+ * What an upload produced: for a TPL-MASTER file the batch of each part, then the warnings (columns and sheets Sham PMIS does not own, parts that were
  * skipped). Shown by the upload dialog (a file staged in the request) and by the batch page once a big file was staged in the background (0.15.3).
  */
 export function UploadResult({ result, onOpen }: { result: UploadedBatch; onOpen?: () => void }) {

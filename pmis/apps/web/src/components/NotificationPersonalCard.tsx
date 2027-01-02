@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useNotificationPersonalSettings, useSetNotificationPersonalSettings, type NotificationPersonalSettings } from '@/api/notificationPersonal';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -29,8 +30,8 @@ function Card({ s }: { s: NotificationPersonalSettings }) {
     <section className="card space-y-3 p-4" data-testid="np-personal">
       <h2 className="font-bold">{t('npp.org_title')}</h2>
       <p className="text-sm text-mute">{t('npp.org_note')}</p>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="npp-org-personal" checked={d.allow_personal} onChange={(e) => setD({ ...d, allow_personal: e.target.checked })} />{t('npp.org_personal')}</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="npp-org-dnd" checked={d.allow_dnd} disabled={!d.allow_personal} onChange={(e) => setD({ ...d, allow_dnd: e.target.checked })} />{t('npp.org_dnd')}</label>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="npp-org-personal" checked={d.allow_personal} onChange={(e) => setD({ ...d, allow_personal: e.target.checked })} label={t('npp.org_personal')} /></div>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="npp-org-dnd" checked={d.allow_dnd} disabled={!d.allow_personal} onChange={(e) => setD({ ...d, allow_dnd: e.target.checked })} label={t('npp.org_dnd')} /></div>
       <div className="flex flex-wrap gap-3">
         <label className="text-sm">{t('npp.org_dedupe')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="npp-org-dedupe" value={d.dedupe} onChange={(e) => setD({ ...d, dedupe: e.target.value })} aria-invalid={dedupe < 0 || dedupe > 1440} /></label>
         <label className="text-sm">{t('npp.org_keep')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="npp-org-keep" value={d.keep} onChange={(e) => setD({ ...d, keep: e.target.value })} aria-invalid={keep < 1 || keep > 365} /></label>

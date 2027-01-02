@@ -563,7 +563,7 @@ describe('the bulk way: the approved template "New sites"', () => {
     const renamed = await fillTemplate(fresh, [row], { edit: (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(1).value = 'Site Code'; } });
     const r2 = await uploadFile(l1.api, renamed, 'refused.xlsx');
     expect(r2.body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
-    // a file that is not a PMIS template (no _tpl sheet)
+    // a file that is not a Sham PMIS template (no _tpl sheet)
     const foreign = await fillTemplate(fresh, [row], { edit: (wb) => { wb.removeWorksheet('_tpl'); } });
     const r3 = await uploadFile(l1.api, foreign, 'refused.xlsx');
     expect(r3.body).toMatchObject({ code: 'template_rejected', reason: 'tpl_missing' });

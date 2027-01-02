@@ -41,5 +41,5 @@ Checked against `apps/api/prisma/schema.prisma` (75 models) and `db/sql/001` to 
 
 ## Outside this checklist (earlier amendments, not checked in detail)
 
-- `users.mfa_exempt` (Amendment 0.2.1; CLAUDE.md MFA exemption): missing.
+- `users.mfa_exempt` (Amendment 0.2.1; owner-answers-2026-11-04.md MFA exemption): missing.
 - `exports` table for `master_export` (Amendments 0.2.2 and 0.2.3, `expires_at`, retention): missing.

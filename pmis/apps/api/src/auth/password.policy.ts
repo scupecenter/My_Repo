@@ -48,7 +48,7 @@ export function passwordPolicyErrors(password: string, ctx: PolicyContext, path:
 }
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; // no 0 O 1 l I
-export const TEMP_PASSWORD_LENGTH = 16;
+const TEMP_PASSWORD_LENGTH = 16;
 
 /** 16 characters from an unambiguous alphabet, crypto-random, with at least one upper case, lower case and digit. */
 export function generateTemporaryPassword(ctx: PolicyContext = {}): string {

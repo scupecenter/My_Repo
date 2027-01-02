@@ -20,7 +20,7 @@ export function FinanceReadersPanel() {
   if (!q.data) return null;
   const cur = q.data;
   const v = draft ?? { enabled: cur.enabled, roles: cur.role_codes };
-  const same = v.enabled === cur.enabled && [...v.roles].sort().join(",") === [...cur.role_codes].sort().join(",");
+  const same = v.enabled === cur.enabled && [...v.roles].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(",") === [...cur.role_codes].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(",");
   const ro = !cur.can_edit;
   const toggle = (code: string) =>
     setDraft({ ...v, roles: v.roles.includes(code) ? v.roles.filter((c) => c !== code) : [...v.roles, code] });

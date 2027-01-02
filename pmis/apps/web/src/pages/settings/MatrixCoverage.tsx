@@ -21,7 +21,7 @@ export function MatrixCoverageScreen() {
   const d = q.data;
   if (!d) return <section className="card p-4" data-testid="page-matrix-coverage"><QueryFallback queries={[q]} testid="mc-loading" /></section>;
   const ar = i18n.language.startsWith('ar');
-  const modules = [...new Set(d.rows.map((r) => r.module))].sort();
+  const modules = [...new Set(d.rows.map((r) => r.module))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const regionName = (id: number) => { const r = d.regions.find((x) => x.id === id); return r ? (ar && r.name_ar ? r.name_ar : r.name_en) : String(id); };
   const rows = d.rows.filter((r) => !mod || r.module === mod).map((r) => ({
     ...r, cells: r.cells.filter((c) => (!region || String(c.region_id) === region) && (!gapsOnly || c.status !== 'ok')),

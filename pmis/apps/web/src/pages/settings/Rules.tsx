@@ -10,8 +10,6 @@ import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
 import { Switch } from '@/components/ui';
 
-export { FREEZE_CONFIRM } from '@/components/FreezePanel';
-
 export function Freeze() {
   return <FreezeCard />;
 }
@@ -38,7 +36,7 @@ export function Dlp() {
         </div>
         <button className="btn btn-accent" data-testid="dlp-publish" disabled={bad} onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>
       </section>
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('rules.versions')}>
+      <section className="card overflow-x-auto p-4" role="region" tabIndex={0} aria-label={t('rules.versions')}>
         <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
         <table className="w-full text-sm"><thead className="text-mute"><tr><th className="p-2 text-start">{t('rules.col_version')}</th><th className="p-2 text-start">CW</th><th className="p-2 text-start">TE</th><th className="p-2 text-start">{t('rules.effective_from')}</th><th className="p-2 text-start">{t('common.reason')}</th></tr></thead>
           <tbody data-testid="dlp-versions">{(q.data?.history ?? []).map((h) => (

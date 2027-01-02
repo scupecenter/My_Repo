@@ -1,6 +1,6 @@
 # Load test (100 users, 1000 sites)
 
-The target is stated in CLAUDE.md and in the sizing tool: 100 people signed in at the same time, 1000 sites, pages under 2 seconds. This page is the
+The target is stated in owner-answers-2026-11-04.md and in the sizing tool: 100 people signed in at the same time, 1000 sites, pages under 2 seconds. This page is the
 repeatable test for it, how to read it, and the result of the first run.
 
 ## Run it

@@ -1,0 +1,24 @@
+{
+  "name": "@sham/quality-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Code quality review tools (Knip, jscpd, Spectral, Structurizr/C4 drift) for the API, web and OpenAPI contract",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "knip": "mkdir -p quality-reports && knip --config knip.json --no-exit-code --reporter json --output-file quality-reports/knip.json",
+    "jscpd": "jscpd --config ../../../.jscpd.json --output quality-reports/jscpd --fail-on-empty ../../../pmis/apps/api/src ../../../pmis/apps/web/src",
+    "spectral": "mkdir -p quality-reports && spectral lint ../../../pmis/contracts/openapi.yaml --ruleset ../../../.spectral.yaml --fail-severity warn --format json --output quality-reports/spectral.json",
+    "summary": "node summarize.mjs",
+    "check:architecture-docs": "node check-architecture-docs.mjs",
+    "check:c4": "node structurizr/check-drift.mjs",
+    "check:medium-architecture": "node check-medium-architecture.mjs",
+    "check:architecture": "node architecture/check-architecture.mjs"
+  },
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1",
+    "jscpd": "5.4.3",
+    "knip": "6.56.0"
+  }
+}

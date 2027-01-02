@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ImportsSettingsService } from './imports-settings.service';
 
@@ -56,5 +58,20 @@ export class ImportsSettingsController {
   @HttpCode(200)
   testMatch(@Body() body: unknown) {
     return this.svc.testMatch(body);
+  }
+
+  /** DI-5 (migration 0935): who may merge duplicate sites. */
+  @Get('imports/merge')
+  async getMerge(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getMerge();
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
+  @Put('imports/merge')
+  async putMerge(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putMerge(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
   }
 }

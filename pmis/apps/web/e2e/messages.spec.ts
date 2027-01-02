@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { answerAnnouncements, login, type DemoAccount, signOutViaMenu } from './helpers';
 
 async function signIn(page: Page, locale: 'en' | 'ar', account: DemoAccount) {
-  await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+  await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
   await login(page, account);
 }
 const signOut = (page: Page) => signOutViaMenu(page);
@@ -69,7 +69,8 @@ for (const locale of ['en', 'ar'] as const) {
       await signIn(page, locale, 'auditor'); // Demo User 03, reports to Demo User 02
       await page.getByTestId('nav-messages').click();
       await page.getByTestId('messages-new').click();
-      await page.getByTestId('new-message-to').selectOption({ index: 1 });
+      await page.getByTestId('new-message-to').click();
+      await page.locator('[data-testid^="new-message-opt-"]').first().click();
       await page.getByTestId('new-message-subject').fill(subject);
       await page.getByTestId('new-message-body').fill('Which site first?\nPlease confirm.');
       await page.getByTestId('new-message-submit').click();

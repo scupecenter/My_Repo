@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -8,16 +8,17 @@ import { StepUpService } from '../auth/step-up.service';
 import { UserStateService } from '../auth/user-state.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ErrorCode, FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
+import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../users/users.repo';
-import { limit } from '../ops/ops-limits';
+import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../me/users.repo';
+import { limit } from '../common/ops-limits';
 
 /** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
 const MAX_COPY_ROWS = 1000;
@@ -78,7 +79,7 @@ interface Scope { allRegions: boolean; regions: number[]; allModules: boolean; m
 interface Held extends Scope { id: string; userId: string; roleId: string; from: Date; to: Date | null }
 
 /** Two scopes overlap when they share at least one region and at least one module ("all" shares everything). */
-export function scopesOverlap(a: Scope, b: Scope): boolean {
+function scopesOverlap(a: Scope, b: Scope): boolean {
   const regions = a.allRegions || b.allRegions || a.regions.some((r) => b.regions.includes(r));
   const modules = a.allModules || b.allModules || a.modules.some((m) => b.modules.includes(m));
   return regions && modules;
@@ -130,6 +131,19 @@ export class AssignmentsService {
     if (userId !== auth.user.id) await this.access.requireModuleView(auth, 'admin.users');
     if (!uuidSchema.safeParse(userId).success || !(await this.users.find(userId))) throw problems.notFound();
     return { items: await this.users.assignmentsOf(userId, boolParam(q, 'include_ended') ?? false) };
+  }
+
+  /** GET /assignments/unknown-modules (gap 33): the module keys of current assignments that name no module, with how many assignments and people hold each. Read only; nothing is changed. */
+  async unknownModules(auth: AuthContext): Promise<{ items: { module_key: string; assignments: number; users: number }[]; total: number }> {
+    await this.access.requireModuleView(auth, 'admin.users');
+    const rows = await this.db.tx.$queryRaw<{ module_key: string; assignments: bigint; users: bigint }[]>(Prisma.sql`
+      SELECT m.module_key, count(DISTINCT a.id) AS assignments, count(DISTINCT a.user_id) AS users
+        FROM user_role_assignment_modules m JOIN user_role_assignments a ON a.id = m.assignment_id JOIN users u ON u.id = a.user_id
+       WHERE u.deleted_at IS NULL AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+       GROUP BY m.module_key ORDER BY m.module_key`);
+    const bad = new Set(await unknownModuleKeys(this.db, rows.map((r) => r.module_key)));
+    const items = rows.filter((r) => bad.has(r.module_key)).map((r) => ({ module_key: r.module_key, assignments: Number(r.assignments), users: Number(r.users) }));
+    return { items, total: items.length };
   }
 
   /** GET /assignments: the by-role view, newest rows of each person first by name. */
@@ -289,6 +303,9 @@ export class AssignmentsService {
 
   /** One idm_assign in a savepoint; returns the new id, or the problem that refused the row. */
   private async tryAssign(r: NewRow, why: string): Promise<{ id: string } | Omit<Issue, 'ref'>> {
+    // Gap 33: one place for every way a row is made (defaults, role defaults, copy): a key that names no module grants nothing, so it is refused, not saved.
+    const unknown = r.allModules ? [] : await unknownModuleKeys(this.db, r.modules);
+    if (unknown.length > 0) return { code: 'unknown_module', message: `Unknown module ${unknown.join(', ')}.` };
     await this.db.tx.$executeRaw`SAVEPOINT bulk_item`;
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT idm_assign(${r.userId}::uuid, ${r.roleId}::uuid, ${r.level}::"PermissionLevel",
@@ -346,6 +363,8 @@ export class AssignmentsService {
   }
 
   private async tryUpdate(a: AssignmentRow, p: Patch, validTo: Date | null, why: string): Promise<Omit<Issue, 'ref'> | null> {
+    const unknown = Array.isArray(p.module_keys) ? await unknownModuleKeys(this.db, p.module_keys) : [];
+    if (unknown.length > 0) return { code: 'unknown_module', message: `Unknown module ${unknown.join(', ')}.` };
     await this.db.tx.$executeRaw`SAVEPOINT bulk_item`;
     try {
       const allRegions = p.region_ids === undefined ? null : p.region_ids === 'all';
@@ -564,7 +583,7 @@ export class AssignmentsService {
   }
 
   /**
-   * A person created in GSDN Workspace or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
+   * A person created in Sham PMIS or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
    * the status becomes `active` through idm_set_user_status (it needs users.edit, which a System Admin holds). Someone who
    * may assign but not edit users leaves the status as it is; the person is then still "pending" and an admin finishes it.
    */

@@ -1,5 +1,7 @@
 # UX-3: design-quality system
 
+Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+
 Built on what exists: `components/States.tsx` (loading, empty, no results, no permission, error, not available, QueryError, QueryFallback), the Toast with an Undo action, logical (start/end) layout classes.
 
 ## What this adds

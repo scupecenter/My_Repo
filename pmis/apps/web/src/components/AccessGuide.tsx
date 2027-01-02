@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Combobox } from '@/components/Combobox';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAssignments, useCatalogue, useProfiles } from '@/api/admin';
@@ -37,9 +38,8 @@ export function AccessGuide() {
           <div data-testid="access-why">
             <p className="mb-2 font-semibold">{t('access_guide.why_title')}</p>
             <div className="flex flex-wrap gap-2">
-              <select className="input w-auto" data-testid="access-why-person" aria-label={t('assign.person')} value={who} onChange={(e) => setWho(e.target.value)}>
-                <option value="">{t('access_guide.pick_person')}</option>{people.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
-              </select>
+              <div className="w-56"><Combobox testid="access-why-person" label={t('assign.person')} placeholder={t('access_guide.pick_person')} emptyText={t('picker.none')} value={who}
+                options={people.map(([id, n]) => ({ id, label: n }))} onChange={setWho} /></div>
               <select className="input w-auto" data-testid="access-why-module" aria-label={t('assign.modules')} value={mod} onChange={(e) => setMod(e.target.value)}>
                 <option value="">{t('access_guide.pick_module')}</option>{(cat.data?.modules ?? []).map((m) => <option key={m.key} value={m.key}>{nm(m)}</option>)}
               </select>

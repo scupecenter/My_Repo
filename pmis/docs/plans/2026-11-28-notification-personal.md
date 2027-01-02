@@ -1,5 +1,7 @@
 # Personal notification settings (items 4 and 7, contract 0.15.531, migration 0583)
 
+Status (checked against main 2026-12-04): appears built, 14 of 14 identifiers and paths it names exist in the code.
+
 This is the third piece of the notification policy. B1 (0530) applies the organization policy in the trigger `z_notifications_policy_gate`. This change adds only what B1 does not have, on the same table and the same trigger chain, and reuses `notif_catalogue()` and the policy time zone. No second mechanism.
 
 ## What a person can do (Profile > Notifications)

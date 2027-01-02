@@ -18,7 +18,7 @@ const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
 const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
 
 /** Item 12 (0.15.241): the region health board — the current-week health of every visible region, with the "missing update" flag. */
-export function RegionHealthBoard() {
+function RegionHealthBoard() {
   const { t, i18n } = useTranslation();
   const q = useRegionHealth();
   const regions = useRegions();

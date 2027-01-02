@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -30,6 +32,7 @@ export function DeriveRulesScreen() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-derive">
       <h2 className="font-bold">{t('deriveRules.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('deriveRules.note')}</p>
       <p className="mono text-xs text-mute" data-testid="derive-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.map((r, i) => (
@@ -62,14 +65,14 @@ export function DeriveRulesScreen() {
             </select>
           </label>
           {r.link_field && (
-            <Switch label={t('deriveRules.site_fallback')} data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />
+            <SwitchRow label={t('deriveRules.site_fallback')} checked={r.site_fallback === true} testid={`derive-fallback-${i}`} onChange={(on) => edit(i, { site_fallback: on })} />
           )}
           <button type="button" className="btn btn-ghost text-sm" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</button>
         </fieldset>
       ))}
       <div className="flex gap-2">
         <button type="button" className="btn" data-testid="derive-add" disabled={cur.length >= 60} onClick={() => setDraft([...cur, blank()])}><Plus size={14} />{t('deriveRules.add')}</button>
-        <button className="btn btn-accent" data-testid="derive-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+        <button className="btn btn-accent" data-testid="derive-save" data-sui-save="" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { rules: cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

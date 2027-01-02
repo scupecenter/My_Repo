@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Switch } from '@/components/ui/Switch';
 import { useCatalogue } from '@/api/admin';
 
 export type Scope = 'all' | string[];
@@ -10,7 +11,7 @@ export function ScopePicker<T extends string | number>({ id, label, options, val
     <fieldset data-testid={id}>
       <legend className="text-sm font-semibold">{label}</legend>
       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-        <label className="flex items-center gap-1"><input type="checkbox" data-testid={`${id}-all`} checked={all} onChange={(e) => onChange(e.target.checked ? 'all' : [])} />{t('common.all')}</label>
+        <div className="flex items-center gap-1"><Switch data-testid={`${id}-all`} checked={all} onChange={(e) => onChange(e.target.checked ? 'all' : [])} label={t('common.all')} /></div>
         {options.map(([v, l]) => (
           <label key={String(v)} className="flex items-center gap-1">
             <input type="checkbox" data-testid={`${id}-${v}`} disabled={all} checked={all || set.has(v)} onChange={(e) => onChange(e.target.checked ? [...set, v] : [...set].filter((x) => x !== v))} />{l}

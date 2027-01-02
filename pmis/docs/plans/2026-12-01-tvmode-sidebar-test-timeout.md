@@ -1,6 +1,6 @@
 # tvMode sidebar test: bootstrap waits for the shell gate
 
-Status: built. Test-only; no migration, no contract change, no permission change.
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
 
 ## The flake
 `src/components/tvMode.test.tsx` renders the full `App` and asks for `sidebar` (or `tv-exit`) with the default
@@ -19,3 +19,7 @@ never appears still fails the test, just without a one-second race. No productio
 
 ## Not done
 Making the shell gate itself faster or less waterfall-shaped is product work and out of scope here.
+
+## Done (verified 2026-12-09)
+
+tvMode.test.tsx uses { timeout: 10_000 } on the bootstrap finds

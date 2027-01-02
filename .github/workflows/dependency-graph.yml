@@ -1,0 +1,70 @@
+# Dependency graph of the API and web source trees.
+# dependency-cruiser draws the module relations (Mermaid + full JSON) and
+# Madge reports circular chains and orphan modules. Existing findings are
+# a shrink-only baseline; a new finding above it fails the run. The generated folder is uploaded as an artifact and
+# summarised on the run page; regenerate locally with
+# pmis/tools/depgraph (npm ci && npm run graph), which writes the same
+# files into pmis/docs/dev/dependency-graph/.
+name: Dependency graph
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'pmis/apps/api/src/**'
+      - 'pmis/apps/web/src/**'
+      - 'pmis/tools/depgraph/**'
+      - 'pmis/contracts/openapi.yaml'
+      - '.github/workflows/dependency-graph.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'pmis/apps/api/src/**'
+      - 'pmis/apps/web/src/**'
+      - 'pmis/tools/depgraph/**'
+      - 'pmis/contracts/openapi.yaml'
+      - '.github/workflows/dependency-graph.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-graph-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-graph:
+    name: Dependency graph (dependency-cruiser + Madge)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pmis/tools/depgraph/package-lock.json
+
+      - name: Install dependency graph tools
+        working-directory: pmis/tools/depgraph
+        run: npm ci
+
+      - name: Draw the dependency graph
+        working-directory: pmis/tools/depgraph
+        run: npm run graph
+
+      - name: Publish the summary on the run page
+        if: always()
+        run: cat pmis/docs/dev/dependency-graph/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the generated graph
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: dependency-graph
+          path: pmis/docs/dev/dependency-graph/
+          retention-days: 30

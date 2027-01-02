@@ -1,20 +1,21 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
+import { RefreshingSettingService } from '../platform/refreshing-setting.service';
 import { parse } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { applyLimits } from './ops-limits';
+import { applyLimits } from '../common/ops-limits';
 
 const putBody = z.object({
   values: z.record(z.string(), z.number()),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
-export interface OpsLimitItem {
+interface OpsLimitItem {
   key: string;
   group: 'sessions' | 'rows' | 'exports' | 'media';
   unit: 'hours' | 'seconds' | 'rows' | 'sites' | 'entries' | 'attempts' | 'per_minute';
@@ -33,27 +34,14 @@ export interface OpsLimitsDto {
   can_edit: boolean;
 }
 
-const REFRESH_MS = 30_000;
-
 /**
  * Operational limits (migration 0402, setting ops.limits). Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and If-Match,
  * and the database audits it (ops_limits_update). The code reads the numbers through `limit()` in ./ops-limits, kept fresh here.
  */
 @Injectable()
-export class OpsLimitsService implements OnModuleInit, OnModuleDestroy {
-  private readonly log = new Logger('OpsLimits');
-  private timer: NodeJS.Timeout | undefined;
-
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
-
-  onModuleInit(): void {
-    void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), REFRESH_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+export class OpsLimitsService extends RefreshingSettingService {
+  constructor(db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {
+    super(db, 'OpsLimits');
   }
 
   /** Reads the effective limits outside any request. A failure keeps the previous values. */
@@ -63,7 +51,7 @@ export class OpsLimitsService implements OnModuleInit, OnModuleDestroy {
       const r = rows[0]?.r;
       if (r) applyLimits(r.values, r.explicit);
     } catch (e) {
-      this.log.warn(`could not read the limits, keeping the last values: ${(e as Error).message}`);
+      this.warnKeep(e, 'the limits');
     }
   }
 

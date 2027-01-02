@@ -1,5 +1,7 @@
 # N-058: find and replace with preview and undo
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/FindReplaceDialog.tsx`.
+
 No migration, no new API, no new table. Web only.
 
 - What: a "Find and replace" button in the selection bar of a register list. A dialog picks one text field, the text to find and the replacement (match case, whole value only), shows every change before it is made, applies them and offers Undo.

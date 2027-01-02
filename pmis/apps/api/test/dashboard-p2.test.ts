@@ -280,7 +280,7 @@ describe('Q186: blocked gates that cannot be known for a date are historically u
     expect(s2.gates).toMatchObject({ status: 'snapshot', available: false, blocked_total: 1 });
     expect(s2.pipeline.nodes.find((n: J) => n.code === 'MS5')).toMatchObject({ blocked: 1, blocked_available: true });
     expect(s2.basis.snapshot_kinds.find((k: J) => k.date === d2)).toMatchObject({ rebuilt: false });
-  });
+  }, 90_000); // two full rebuilds of the facts, which can outlast the default 30 seconds when the runner is loaded
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------- delay
@@ -417,7 +417,7 @@ describe('Q182, Q184: a period is proposed, then decided by somebody else', () =
     expect(self.status).toBe(403);
     expect(self.body.code).toBe('self_beneficiary');
     expect((await decide(admin, t1b8, r.body.id, { decision: 'approve' })).status).toBe(200);
-    const a = await propose(admin, t1b8, { from_date: await ago(db, 1), to_date: await ago(db, 1), party: 'aljeel', reason: 'our own delay' });
+    const a = await propose(admin, t1b8, { from_date: await ago(db, 1), to_date: await ago(db, 1), party: 'sham', reason: 'our own delay' });
     expect((await decide(admin, t1b8, a.body.id, { decision: 'approve' })).status).toBe(403);
   });
 

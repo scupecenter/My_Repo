@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# check-secrets.sh — verify that the secret files of a GSDN Workspace server keep their restrictive permissions and
+# check-secrets.sh — verify that the secret files of a Sham PMIS server keep their restrictive permissions and
 # that every generated key is present and well formed. Prints one line per check; exits 1 when any check fails.
-# Run after install and after any change to /etc/gsdn-pmis:  sudo bash pmis/tools/install/check-secrets.sh
+# Run after install and after any change to /etc/sham:  sudo bash pmis/tools/install/check-secrets.sh
 set -euo pipefail
 
-CONF_DIR=/etc/gsdn-pmis
-SERVICE_USER=gsdn-pmis
+CONF_DIR=/etc/sham
+SERVICE_USER=sham
 PG_SECRET=/etc/pgbackrest/conf.d/secret.conf
 fails=0
 
@@ -22,20 +22,23 @@ check_file() {
   else bad "$path is $actual, expected $mode $owner $group"; fi
 }
 
-# check_hex_key <name>: the key exists in pmis.env and is 64 hex characters (openssl rand -hex 32).
+# check_hex_key <name>: the key exists in sham.env and is 64 hex characters (openssl rand -hex 32).
 check_hex_key() {
   local name=$1 value
-  value=$(sed -n "s/^$name=//p" "$CONF_DIR/pmis.env" 2>/dev/null | head -1)
-  if [[ -z $value ]]; then bad "$name is missing from $CONF_DIR/pmis.env"
+  value=$(sed -n "s/^$name=//p" "$CONF_DIR/sham.env" 2>/dev/null | head -1)
+  if [[ -z $value && $name == SHAM_CONTEXT_KEY ]]; then
+    value=$(sed -n "s/^PMIS_CONTEXT_KEY=//p" "$CONF_DIR/sham.env" 2>/dev/null | head -1)
+  fi
+  if [[ -z $value ]]; then bad "$name is missing from $CONF_DIR/sham.env"
   elif [[ $value =~ ^[0-9a-fA-F]{64}$ ]]; then ok "$name present (64 hex)"
-  else bad "$name in $CONF_DIR/pmis.env is not 64 hex characters"; fi
+  else bad "$name in $CONF_DIR/sham.env is not 64 hex characters"; fi
 }
 
-check_file "$CONF_DIR/pmis.env" 640 root "$SERVICE_USER"
-for key in DB_PASSWORD FILE_ENC_KEY LOG_HMAC_KEY TOTP_ENC_KEY PMIS_CONTEXT_KEY; do
+check_file "$CONF_DIR/sham.env" 640 root "$SERVICE_USER"
+for key in DB_PASSWORD FILE_ENC_KEY LOG_HMAC_KEY TOTP_ENC_KEY SHAM_CONTEXT_KEY; do
   if [[ $key == DB_PASSWORD ]]; then
-    if grep -q '^DB_PASSWORD=.\+' "$CONF_DIR/pmis.env" 2>/dev/null; then ok "DB_PASSWORD present"
-    else bad "DB_PASSWORD is missing from $CONF_DIR/pmis.env"; fi
+    if grep -q '^DB_PASSWORD=.\+' "$CONF_DIR/sham.env" 2>/dev/null; then ok "DB_PASSWORD present"
+    else bad "DB_PASSWORD is missing from $CONF_DIR/sham.env"; fi
   else
     check_hex_key "$key"
   fi
@@ -50,7 +53,7 @@ else
 fi
 
 # Optional files, checked only when the feature was installed.
-if [[ -e $CONF_DIR/minio.env ]]; then check_file "$CONF_DIR/minio.env" 640 root gsdn-minio; fi
+if [[ -e $CONF_DIR/minio.env ]]; then check_file "$CONF_DIR/minio.env" 640 root sham-minio; fi
 if [[ -e $PG_SECRET ]]; then
   actual=$(stat -c '%a' "$PG_SECRET")
   if [[ $actual == 640 || $actual == 600 ]]; then ok "$PG_SECRET (mode $actual)"

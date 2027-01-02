@@ -1,3 +1,4 @@
+import { PANEL_W } from '@/lib/popoverWidth';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,13 +15,14 @@ import { anchorFromPoint, anchorFromKey, ANCHOR_CLASS, type InboxAnchor } from '
 import { useUiFeatures } from '@/api/uiFeatures';
 import { inTab, isPriority } from '@/lib/inboxPriority';
 import { notificationTarget } from '@/lib/x';
+import { BUNDLE_DEFAULTS, bundleNotifications, type Bundle } from '@/lib/notifyBundle';
 
 /** Item 8: the bell opens the small popover (as before) or a panel that slides in from the inline-end edge (ui.features panel). The panel mirrors in RTL. */
 type PanelTab = 'all' | 'unread' | 'priority';
 const TABS: PanelTab[] = ['all', 'unread', 'priority'];
 const WIDTH: Record<string, string> = { narrow: 'w-80', medium: 'w-[26rem]', wide: 'w-[34rem]' };
 
-type Row = { id: string; title: string; kind: string; read_at?: string | null; link?: string | null; entity_type?: string | null; entity_id?: string | null };
+type Row = { id: string; title: string; kind: string; read_at?: string | null; created_at?: string; link?: string | null; entity_type?: string | null; entity_id?: string | null };
 
 export function NotificationBell({ count }: { count: number }) {
   const { t, i18n } = useTranslation();
@@ -85,9 +87,11 @@ export function NotificationBell({ count }: { count: number }) {
     if (next !== anchor) { setMoved(next); persist({ inbox_anchor: next }); setLive(t(`panel.anchor_${next}`)); }
   };
   const readAll = () => api.post<void>('/notifications/read-all').then(() => qc.invalidateQueries({ queryKey: ['notifications'] }));
-  const go = (x: Row) => {
+  const bcfg = { ...BUNDLE_DEFAULTS, ...ui.notify_bundle };
+  const go = (x: Row, b?: Bundle<Row>) => {
     setOpen(false);
-    if (!x.read_at) void api.post(`/notifications/${x.id}/read`).then(() => qc.invalidateQueries({ queryKey: ['notifications'] }), () => {});
+    const toRead = b && b.count > 1 && bcfg.mark_all_on_open ? b.members.filter((m) => !m.read_at) : x.read_at ? [] : [x];
+    if (toRead.length) void Promise.all(toRead.map((m) => api.post(`/notifications/${m.id}/read`))).then(() => qc.invalidateQueries({ queryKey: ['notifications'] }), () => {});
     const to = notificationTarget(x);
     if (to) nav(to);
   };
@@ -95,7 +99,7 @@ export function NotificationBell({ count }: { count: number }) {
   const shown = side && ui.panel.show_tabs
     ? all.filter((x) => (tab === 'all' ? true : tab === 'unread' ? !x.read_at : inTab('priority', x.kind, ui.inbox.priority_kinds)))
     : all;
-  const rows = shown.slice(0, side ? 30 : 8);
+  const rows = bundleNotifications(shown, bcfg).slice(0, side ? 30 : 8);
   const trigger = (
     <button ref={bellRef} className="btn relative" data-testid="topbar-bell" aria-label={count > 0 ? `${t('top.notifications')}: ${count}` : t('top.notifications')} aria-haspopup="dialog" aria-expanded={pmode !== 'overlay' ? open : undefined} onClick={side ? () => setOpen(pmode === 'overlay' ? true : !open) : undefined}>
       <Bell size={16} />
@@ -105,13 +109,14 @@ export function NotificationBell({ count }: { count: number }) {
   const list = (
     <>
       {rows.length === 0 && <p className="p-2 text-mute" data-testid="bell-empty">{t('top.no_notifications')}</p>}
-      {rows.map((x) => (
-        <button key={x.id} data-testid={`bell-item-${x.id}`} onClick={() => go(x)} className={`flex w-full items-center gap-2 rounded-md p-2 text-start text-sm hover:bg-hover ${x.read_at ? 'text-mute' : 'font-semibold'}`}>
+      {rows.map((b) => { const x = b.head; return (
+        <button key={x.id} data-testid={`bell-item-${x.id}`} onClick={() => go(x, b)} className={`flex w-full items-center gap-2 rounded-md p-2 text-start text-sm hover:bg-hover ${x.read_at ? 'text-mute' : 'font-semibold'}`}>
           {!x.read_at && <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />}
           <span className="min-w-0 flex-1">{notificationTitle(x.title, i18n.language, t)}</span>
+          {b.count > 1 && <span className="chip px-1.5 py-0 text-[10px]" data-testid={`bell-bundle-${x.id}`} title={t('notifyBundle.tip', { count: b.count, unread: b.unread })}>{t('notifyBundle.count', { count: b.count })}</span>}
           {isPriority(x.kind, ui.inbox.priority_kinds) && <span className="chip px-1.5 py-0 text-[10px]" data-testid={`bell-priority-${x.id}`}>{t('inbox.tab_priority')}</span>}
         </button>
-      ))}
+      ); })}
     </>
   );
   if (!side) {
@@ -119,7 +124,7 @@ export function NotificationBell({ count }: { count: number }) {
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger asChild>{trigger}</Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content align="end" sideOffset={6} data-testid="bell-panel" className="card z-50 w-80 p-2">
+          <Popover.Content align="end" sideOffset={6} data-testid="bell-panel" className={`card z-50 ${PANEL_W} p-2`}>
             <button className="btn mb-2 w-full" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
             {list}
             <Link to="/inbox" data-testid="bell-open-inbox" onClick={() => setOpen(false)} className="mt-1 block rounded-md p-2 text-center text-sm font-semibold text-link hover:bg-hover">{t('top.open_inbox')}</Link>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useRemoveSlaRule, useSaveSlaRule, useSetEstimate, useSetWeight, type SlaRuleInput, type WeightTotal } from '../../../api/workflowEditor';
 import { groupWarnings, type WeightState } from './slaWeightModel';
@@ -47,7 +48,7 @@ export function SlaWeightSection(p: Props) {
         <label>{t('wfe.sla_section.warning')}<input className="input" dir="ltr" type="number" min={0} max={100} data-testid="wfe-sla-warning" disabled={disabled} value={sla.warning_pct ?? ''} onChange={(e) => setSla({ ...sla, warning_pct: e.target.value === '' ? null : Number(e.target.value) })} /></label>
         <label>{t('wfe.sla_section.owner')}<input className="input" data-testid="wfe-sla-owner" disabled={disabled} value={sla.breach_owner_role ?? ''} onChange={(e) => setSla({ ...sla, breach_owner_role: e.target.value })} /></label>
         <label>{t('wfe.sla_section.escalation')}<input className="input" data-testid="wfe-sla-escalation" disabled={disabled} value={sla.escalation_role ?? ''} onChange={(e) => setSla({ ...sla, escalation_role: e.target.value })} /></label>
-        <label className="flex items-center gap-2"><input type="checkbox" data-testid="wfe-sla-pause" disabled={disabled} checked={sla.pause_on_client_wait} onChange={(e) => setSla({ ...sla, pause_on_client_wait: e.target.checked })} />{t('wfe.sla_section.pause')}</label>
+        <div className="flex items-center gap-2"><Switch data-testid="wfe-sla-pause" disabled={disabled} checked={sla.pause_on_client_wait} onChange={(e) => setSla({ ...sla, pause_on_client_wait: e.target.checked })} label={t('wfe.sla_section.pause')} /></div>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="wfe-sla-save" disabled={disabled || !valid || sla.min_working_days > sla.max_working_days}
@@ -56,7 +57,7 @@ export function SlaWeightSection(p: Props) {
       </div>
       <p className="text-sm font-semibold pt-2">{t('wfe.sla_section.weight_title')}</p>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <label className="flex items-center gap-2 col-span-2"><input type="checkbox" data-testid="wfe-weight-counts" disabled={disabled} checked={w.counts} onChange={(e) => setW({ ...w, counts: e.target.checked })} />{t('wfe.sla_section.counts')}</label>
+        <div className="flex items-center gap-2 col-span-2"><Switch data-testid="wfe-weight-counts" disabled={disabled} checked={w.counts} onChange={(e) => setW({ ...w, counts: e.target.checked })} label={t('wfe.sla_section.counts')} /></div>
         <label>{t('wfe.sla_section.weight_value')}<input className="input" dir="ltr" type="number" min={0} max={100} step={0.001} data-testid="wfe-weight-value" disabled={disabled || !w.counts} value={w.value} onChange={(e) => setW({ ...w, value: Number(e.target.value) })} />{was('weight', p.weight.counts ? p.weight.value : undefined, p.base?.weight)}</label>
         <label>{t('wfe.sla_section.weight_group')}<input className="input" data-testid="wfe-weight-group" disabled={disabled || !w.counts} value={w.group ?? ''} onChange={(e) => setW({ ...w, group: e.target.value.toUpperCase() })} /></label>
       </div>

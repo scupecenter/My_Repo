@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req } fro
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import type { AssignmentDto } from '../users/users.repo';
+import type { AssignmentDto } from '../me/users.repo';
 import { AssignmentsService, BulkResultDto } from './assignments.service';
 
 @Controller()
@@ -12,6 +12,11 @@ export class AssignmentsController {
   @Get('users/:id/assignments')
   forUser(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>): Promise<{ items: AssignmentDto[] }> {
     return this.assignments.listForUser(auth, id, query);
+  }
+
+  @Get('assignments/unknown-modules')
+  unknownModules(@Auth() auth: AuthContext) {
+    return this.assignments.unknownModules(auth);
   }
 
   @Get('assignments')
