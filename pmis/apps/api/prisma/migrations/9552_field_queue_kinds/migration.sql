@@ -19,8 +19,8 @@ DECLARE
   block_marker text := E'      IF jsonb_typeof(s -> ''enabled'') IS DISTINCT FROM ''boolean'' THEN\n        errs := errs || public.reg_err_item(''/sections/field_pwa/enabled'', ''invalid'', ''true or false.''); END IF;';
   block_add text := $blk$      IF (s -> 'queue_kinds') IS NOT NULL AND (jsonb_typeof(s -> 'queue_kinds') <> 'array'
          OR jsonb_array_length(s -> 'queue_kinds') > 20
-         OR EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'queue_kinds') k
-                    WHERE jsonb_typeof(k) <> 'string' OR (k #>> '{}') !~ '^[a-z][a-z_]{1,39}$')) THEN
+         OR EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'queue_kinds') qk
+                    WHERE jsonb_typeof(qk) <> 'string' OR (qk #>> '{}') !~ '^[a-z][a-z_]{1,39}$')) THEN
         errs := errs || public.reg_err_item('/sections/field_pwa/queue_kinds', 'invalid', 'A list of up to 20 kind names (lowercase letters and _).'); END IF;
 $blk$;
 BEGIN
