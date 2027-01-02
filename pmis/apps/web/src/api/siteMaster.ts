@@ -60,13 +60,6 @@ export const useSiteMasterRowsAll = (menu: string | undefined, query: SiteMaster
     },
   });
 
-export const useSiteMasterRows = (menu: string | undefined, query: SiteMasterRowsQuery) =>
-  useQuery({
-    queryKey: ['site-master-rows', menu, query],
-    enabled: !!menu,
-    queryFn: () => api.get<SiteMasterRows>(`/site-master/${menu}/rows`, { query: { ...query } }),
-  });
-
 /** The source of one Master cell (contract 0.15.35): kind, origin and the ids to open the source record. */
 export type SiteMasterCellSource = components['schemas']['SiteMasterCellSource'];
 type SiteMasterSiteSources = components['schemas']['SiteMasterSiteSources'];
