@@ -1,0 +1,27 @@
+{
+  "mediaGeo": {
+    "title": "Photo location and panoramas",
+    "note": "Reads where a photo was taken from the file, flags a photo far from its site, and finds 360 degree panoramas and drone files. The file is never changed.",
+    "enabled": "Read the location of photos",
+    "enabled_note": "On upload, and for older files with the scan below. Off: no location is shown or used.",
+    "distance": "Far from the site (metres)",
+    "distance_note": "A photo farther than this from its site is flagged.",
+    "ratio": "Panorama shape (width over height)",
+    "ratio_note": "Used when the file has no panorama tag.",
+    "width": "Panorama minimum width (px)",
+    "width_note": "Smaller images are never taken as panoramas by shape.",
+    "missing": "Flag photos with no location",
+    "missing_note": "Shows a note in the viewer. The filter Location: no location in the file always works.",
+    "panorama": "Find panoramas",
+    "panorama_note": "By the panorama tag in the file, or by its shape.",
+    "makes": "Drone makers",
+    "makes_note": "Photos from these camera makers are marked as drone files. Separate with commas.",
+    "readonly": "Only a System Admin changes these settings.",
+    "confirm": "Save these geotag settings? The change is recorded with your reason.",
+    "scan_title": "Scan older images",
+    "scan_note": "Reads the location of images stored before this was switched on, a batch at a time.",
+    "status": "Scanned {{scanned}}, with a location {{located}}, panoramas {{panorama}}, drone {{drone}}, waiting {{pending}}.",
+    "scan": "Scan a batch",
+    "scan_done": "Scanned {{done}} images, {{pending}} waiting."
+  }
+}

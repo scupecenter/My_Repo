@@ -1,6 +1,6 @@
 # Generic region names (RN-1)
 
-Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## What already exists
 `regions` (ids 1 to 7, seeded with names by migration 0013) and `region_aliases` (0059), the one table imports and site creation resolve a region through, edited in Settings > Template mapping with a reason and an audit row.
