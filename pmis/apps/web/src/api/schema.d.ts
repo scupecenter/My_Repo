@@ -58118,7 +58118,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance-hub/payment-guard/exceptions/{id}/approve": {
+    "/finance-hub/payment-guard/exceptions/{id}/approval": {
         parameters: {
             query?: never;
             header?: never;
@@ -58155,7 +58155,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance-hub/payment-guard/exceptions/{id}/revoke": {
+    "/finance-hub/payment-guard/exceptions/{id}/revocation": {
         parameters: {
             query?: never;
             header?: never;

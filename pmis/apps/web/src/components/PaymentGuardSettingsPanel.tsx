@@ -12,7 +12,7 @@ import { SwitchRow } from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 import { fieldAria, fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { FieldErr } from './Calendar';
+import { FieldErr } from '../pages/settings/Calendar';
 
 const BOOLS = [
   'block_payment', 'require_order_or_contract', 'require_receipt',

@@ -91,7 +91,7 @@ describe('Finance hub', () => {
     expect(exc.status).toBe(201);
     for (const approver of [await plainAdmin(app, db), await plainAdmin(app, db)]) {
       const ok = await approver.api.call('post',
-        `/finance-hub/payment-guard/exceptions/${exc.body.id}/approve`,
+        `/finance-hub/payment-guard/exceptions/${exc.body.id}/approval`,
         { reason: 'Independent approval for the summary fixture.' });
       expect(ok.status).toBe(200);
     }

@@ -16,7 +16,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'IntegrationFramework.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx', 'KnowledgeBaseSettings.tsx',
   'LinkFills.tsx', 'LoginPage.tsx', 'MailKinds.tsx', 'MailPolicy.tsx', 'MediaGeoSettings.tsx',
   'MediaSettings.tsx', 'MeetingCarrySettings.tsx', 'NewDeviceCode.tsx', 'Notifications.tsx',
-  'OpsLimits.tsx', 'PartyTypeMap.tsx', 'Passkeys.tsx', 'PaymentGuardSettings.tsx', 'PmSchedulesSettings.tsx',
+  'OpsLimits.tsx', 'PartyTypeMap.tsx', 'Passkeys.tsx', 'PmSchedulesSettings.tsx',
   'ReadyNotifyRules.tsx', 'SchedulesSettings.tsx', 'ScopeFlags.tsx',
   'EmailChannelSettings.tsx', 'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SiteHealthWeights.tsx', 'SlaE2eBounds.tsx', 'SsoSettings.tsx',  'SlaRules.tsx', 'StaffVisibility.tsx', 'SupportAccess.tsx',
   'StateKindColours.tsx', 'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',

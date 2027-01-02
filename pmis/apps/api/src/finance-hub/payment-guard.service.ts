@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import { checkIfMatch, parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { Prisma } from '../generated/prisma/client';
 import {
   PAYMENT_GUARD_DEFAULTS, paymentGuardSettings, paymentGuardSettingsErrors,
@@ -46,11 +46,11 @@ export interface PaymentGuardSettingsDto {
  */
 @Injectable()
 export class PaymentGuardService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbCallService, private readonly access: AccessService) {}
 
   async getSettings(): Promise<PaymentGuardSettingsDto> {
     await this.access.requireAdmin('admin.settings', 'view');
-    const rows = await this.db.tx.$queryRaw<{ s: unknown; version: number | null }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ s: unknown; version: number | null }>(Prisma.sql`
       SELECT public.payment_guard_settings() AS s,
              (SELECT version FROM public.settings WHERE key = 'finance.payment_guard') AS version`);
     return {
@@ -68,7 +68,7 @@ export class PaymentGuardService {
     const errs = paymentGuardSettingsErrors(b.settings);
     if (errs.length) throw problems.validation(errs);
     const settings = paymentGuardSettings(b.settings);
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.rows(Prisma.sql`
       SELECT public.admin_save_setting('finance.payment_guard'::text, 'global'::text, NULL::text,
         NULL::uuid, NULL::text, ${JSON.stringify(settings)}::jsonb, ${b.reason}::text,
         ${version}::int) AS j`);
@@ -78,7 +78,7 @@ export class PaymentGuardService {
   /** Diff preview before restoring defaults: current value against the registry default. */
   async restorePreview(): Promise<unknown> {
     await this.access.requireAdmin('admin.settings', 'view');
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ j: unknown }>(Prisma.sql`
       SELECT public.settings_restore_preview('finance.payment_guard'::text) AS j`);
     return rows[0]?.j;
   }
@@ -89,21 +89,21 @@ export class PaymentGuardService {
     const b = parse(reasonSchema, raw);
     const current = await this.getSettings();
     checkIfMatch(ifMatch, current.version);
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.rows(Prisma.sql`
       SELECT public.admin_restore_setting_default('finance.payment_guard'::text,
         ${b.reason}::text) AS j`);
     return this.getSettings();
   }
 
   async listExceptions(): Promise<unknown> {
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+    const rows = await this.door.rows<{ j: unknown }>(
       Prisma.sql`SELECT public.payment_guard_exceptions_json() AS j`);
     return rows[0]?.j ?? { can_approve: false, items: [] };
   }
 
   async requestException(raw: unknown): Promise<unknown> {
     const b = parse(exceptionSchema, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ j: unknown }>(Prisma.sql`
       SELECT public.payment_guard_exception_request(${b.invoice_entity_id}::uuid,
         ${b.amount}::numeric, ${b.currency}::text, ${b.reason}::text) AS j`);
     return rows[0]?.j;
@@ -111,14 +111,14 @@ export class PaymentGuardService {
 
   async approveException(id: string, raw: unknown): Promise<unknown> {
     const b = parse(reasonSchema, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ j: unknown }>(Prisma.sql`
       SELECT public.payment_guard_exception_approve(${id}::uuid, ${b.reason}::text) AS j`);
     return rows[0]?.j;
   }
 
   async revokeException(id: string, raw: unknown): Promise<unknown> {
     const b = parse(reasonSchema, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ j: unknown }>(Prisma.sql`
       SELECT public.payment_guard_exception_revoke(${id}::uuid, ${b.reason}::text) AS j`);
     return rows[0]?.j;
   }
