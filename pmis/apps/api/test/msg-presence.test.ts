@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Presence (migration 8072, contract 0.15.9875; design docs/spec/connect-presence.md): the guarded master door
 // connect.features.presence (OFF by default: nothing collected, nothing carried), the heartbeat (touch; a held Busy/DND
@@ -13,12 +13,10 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CPRE as string });
+  db = await superDbFor('CPRE');
 });
 afterAll(async () => {
-  // Leave the switch as the seed left it: files that assume the closed default (messages.test.ts) run after this one.
-  await msgOff().catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -33,7 +31,6 @@ async function pair(): Promise<Pair> {
 const FEATURES_ON = { enabled: true, allow_edit: true, allow_delete: true, allow_forward: true, show_read_state: true };
 const PRES_ON = { enabled: true, away_after_minutes: 10, offline_grace_seconds: 60, default_visibility: 'organization', show_last_seen: false };
 const msgOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
-const msgOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'messaging.features'`);
 const presOn = (over: Record<string, unknown> = {}) =>
   db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`, [JSON.stringify({ ...PRES_ON, ...over })]);
 const presOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`);

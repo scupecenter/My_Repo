@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Message drafts (migration 8077, contract 0.15.9878; design docs/spec/connect-external-drafts.md): the guarded master
 // door connect.features.drafts (OFF by default: no draft saves, no payload carries one), one draft per thread per author
@@ -14,13 +14,10 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CDRF as string });
+  db = await superDbFor('CDRF');
 });
 afterAll(async () => {
-  // Leave the switches as the seed left them: files that assume the closed defaults (messages.test.ts) run after this one.
-  await msgOff().catch(() => undefined);
-  await drOff().catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -35,7 +32,6 @@ async function pair(): Promise<Pair> {
 const FEATURES_ON = { enabled: true, allow_edit: true, allow_delete: true, allow_forward: true, show_read_state: true };
 const DR_ON = { enabled: true, max_draft_chars: 10000, save_debounce_ms: 1500 };
 const msgOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
-const msgOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'messaging.features'`);
 const drOn = (over: Record<string, unknown> = {}) =>
   db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.drafts'`, [JSON.stringify({ ...DR_ON, ...over })]);
 const drOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.drafts'`);

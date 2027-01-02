@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Chat search (migration 8068, contract 0.15.9863; design docs/spec/connect-search.md): one door over my threads and channels,
 // exact pass first then a marked fuzzy pass, filters, keyset paging, and the guarded settings door. OFF by default.
@@ -11,13 +11,10 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CSRC as string });
+  db = await superDbFor('CSRC');
 });
 afterAll(async () => {
-  // Leave both switches as the seed left them: files that assume the closed defaults (messages.test.ts) run after this one.
-  await msgOff().catch(() => undefined);
-  await searchOff().catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -34,7 +31,6 @@ async function quad(): Promise<Quad> {
 const FEATURES_ON = { enabled: true, allow_edit: true, allow_delete: true, allow_forward: true, show_read_state: true };
 const SEARCH_ON = { enabled: true, fuzzy: true, max_results: 25, min_query_length: 2, search_archived_channels: false };
 const msgOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
-const msgOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'messaging.features'`);
 const searchOn = (over: Record<string, unknown> = {}) =>
   db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.search'`, [JSON.stringify({ ...SEARCH_ON, ...over })]);
 const searchOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.search'`);

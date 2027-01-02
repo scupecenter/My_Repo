@@ -1,0 +1,6 @@
+{
+  "chart": {
+    "png": "Download chart as PNG",
+    "png_failed": "Could not make the image"
+  }
+}
