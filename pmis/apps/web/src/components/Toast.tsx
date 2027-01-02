@@ -5,7 +5,7 @@ import { showConfirmations } from '@/lib/confirmPrefs';
 
 type Action = { label: string; onClick: () => void };
 /** ok and err are the original tones. enabled (green), disabled (gray) and locked (yellow) are the Settings tones; err and locked always show. */
-export type ToastKind = 'ok' | 'err' | 'enabled' | 'disabled' | 'locked';
+type ToastKind = 'ok' | 'err' | 'enabled' | 'disabled' | 'locked';
 type T = { id: number; text: string; kind: ToastKind; action?: Action; mergeKey?: string; count: number };
 type Opts = {
   action?: Action; ms?: number;
