@@ -1,6 +1,6 @@
--- 4296_external_integrations_releases (FT-27 SCIM, FT-39 e-signature via integration, FT-34 ERP two-way sync,
+-- 202701021636_external_integrations_releases (FT-27 SCIM, FT-39 e-signature via integration, FT-34 ERP two-way sync,
 -- FT-42 two-way tracker sync, FT-43 release management).
--- Mirror: db/sql/4296_external_integrations_releases.sql (kept identical).
+-- Mirror: db/sql/202701021636_external_integrations_releases.sql (kept identical).
 --
 -- External integrations are OFF by default: ext_integration_settings has no row until a System Admin saves one in
 -- Settings, and every door below refuses while its kind is disabled. Secrets are stored only as the AES-256-GCM
@@ -127,7 +127,7 @@ BEGIN
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
     EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
   END LOOP;
 END $$;
@@ -756,9 +756,9 @@ BEGIN
       'sync_event_mark(uuid,text,text)',
       'release_json(releases)', 'releases_json()', 'release_hub_json()',
       'release_save(jsonb,text)', 'release_item_save(jsonb,text)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
   -- SCIM writes users, so its doors belong to the identity owner (the only writer the users guard allows).
   FOREACH f IN ARRAY ARRAY['scim_identity_json(scim_identities)', 'scim_upsert(jsonb)', 'scim_get(text)',
@@ -772,8 +772,8 @@ BEGIN
     wf_err(text, jsonb) TO pmis_identity_owner;
   GRANT EXECUTE ON FUNCTION app_has_permission(uuid, text, "PermissionAction"),
     app_actor_is_admin(text, "PermissionAction", integer[]), calc_require_admin(text, boolean),
-    calc_require_reason(text), wf_err(text, jsonb) TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    calc_require_reason(text), wf_err(text, jsonb) TO sham_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION ext_settings_json(),
       ext_setting_save(text, boolean, jsonb, text, boolean, text), ext_setting_for(text),
       scim_upsert(jsonb), scim_get(text), scim_list(text), scim_deactivate(text), scim_groups_json(),
@@ -781,7 +781,7 @@ BEGIN
       esign_callback(jsonb), sync_link_save(jsonb, text), sync_links_json(text), sync_event_inbound(jsonb),
       sync_event_outbound(uuid, text, jsonb, text), sync_event_mark(uuid, text, text),
       releases_json(), release_hub_json(), release_save(jsonb, text), release_item_save(jsonb, text)
-      TO pmis_app;
+      TO sham_app;
   END IF;
 END $$;
 

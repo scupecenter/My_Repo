@@ -1,4 +1,4 @@
--- 8109_m365_sso_scim: Microsoft 365 / Entra ID preset (OFF) and session revocation on deprovisioning.
+-- 202701021637_m365_sso_scim: Microsoft 365 / Entra ID preset (OFF) and session revocation on deprovisioning.
 --   1. Setting security.m365_sso holds the Entra preset for the existing carriers: OIDC sign-in (0906),
 --      SAML sign-in (4264) and SCIM provisioning (4296). Seeded disabled with an empty tenant id; the
 --      Entra app-registration data (tenant id, client id, secret/certificate, SCIM token) is still
@@ -6,7 +6,7 @@
 --   2. Deprovisioning ends live sessions: when an account moves into the disabled state (SCIM
 --      deprovision, PATCH active=false, DELETE, or an admin disable), its sessions are revoked.
 --      Rows are never deleted; revoked_at is stamped like a manual revoke.
--- Mirror: apps/api/prisma/migrations/8109_m365_sso_scim/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021637_m365_sso_scim/migration.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -25,11 +25,11 @@ BEGIN
    WHERE user_id = NEW.id AND revoked_at IS NULL;
   RETURN NEW;
 END $$;
-ALTER FUNCTION public.revoke_sessions_on_disable() OWNER TO pmis_definer;
+ALTER FUNCTION public.revoke_sessions_on_disable() OWNER TO sham_definer;
 REVOKE ALL ON FUNCTION public.revoke_sessions_on_disable() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.revoke_sessions_on_disable() TO pmis_definer;
--- The trigger runs as pmis_definer: it needs the two columns it stamps, nothing else.
-GRANT UPDATE (revoked_at, revoke_reason) ON public.user_sessions TO pmis_definer;
+GRANT EXECUTE ON FUNCTION public.revoke_sessions_on_disable() TO sham_definer;
+-- The trigger runs as sham_definer: it needs the two columns it stamps, nothing else.
+GRANT UPDATE (revoked_at, revoke_reason) ON public.user_sessions TO sham_definer;
 
 DROP TRIGGER IF EXISTS z_revoke_sessions_on_disable ON public.users;
 CREATE TRIGGER z_revoke_sessions_on_disable

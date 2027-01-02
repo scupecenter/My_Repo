@@ -1,4 +1,4 @@
--- 9485: notify() proves its caller in the database. It stays granted to pmis_app (CREATE OR REPLACE keeps the grants), but a bare
+-- 9485: notify() proves its caller in the database. It stays granted to sham_app (CREATE OR REPLACE keeps the grants), but a bare
 -- application session can no longer send a notification to any recipient list: the caller must be a signed-in person (app_actor())
 -- or a signed job (any job; app_ctx_get('job_name') is signed-only). Tighten-only: same validation, same rows, same signature as 4919.
 -- No SQL or application caller of notify() exists on main (the producers call notify_emit / notify_one); notify_admins (3911) runs under an actor.
