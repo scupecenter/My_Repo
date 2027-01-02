@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 30 files changed, 2895 insertions(+), 11 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 9596_plan_markup.sql
+- Migration: 202701021538_plan_markup.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -67,7 +67,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/9596_plan_markup/migration.sql`
+- `apps/api/prisma/migrations/202701021538_plan_markup/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/plans/plans.controller.ts`
 - `apps/api/src/plans/plans.service.ts`
@@ -90,7 +90,7 @@ Code:
 - `apps/web/src/pages/settings/PlanMarkupSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/9596_plan_markup.sql`
+- `db/sql/202701021538_plan_markup.sql`
 Tests:
 - `apps/api/test/global-setup.ts`
 - `apps/api/test/plan-markup.test.ts`

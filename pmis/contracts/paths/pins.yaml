@@ -1,0 +1,64 @@
+# arc20-order: 2686
+  /pins/{pin_id}:
+    parameters:
+    - name: pin_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    patch:
+      tags: [plans]
+      operationId: movePlanPin
+      summary: Move a pin
+      x-db-path: pm_pin_move
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [x, y]
+              properties:
+                x: {type: number, minimum: 0, maximum: 1}
+                y: {type: number, minimum: 0, maximum: 1}
+                page_no: {type: integer, minimum: 1, default: 1}
+                reason: {type: string}
+      responses:
+        '200':
+          description: Moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [plans]
+      operationId: removePlanPin
+      summary: Remove a pin (it stays on record)
+      x-db-path: pm_pin_remove
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  archived: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

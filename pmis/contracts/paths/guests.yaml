@@ -1,0 +1,117 @@
+# arc20-order: 1164
+  /guests:
+    get:
+      tags: [users]
+      operationId: listGuests
+      summary: The guest accounts, newest first, with their state (System Admin only) (0.15.730)
+      description: '`state` is active, expired (by itself at `expires_at`) or ended (an admin ended it). At most 200.'
+      x-db-path: guest_access_list
+      responses:
+        '200':
+          description: Guests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Guest' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [users]
+      operationId: createGuest
+      summary: Create a view-only guest account with an end date (System Admin, step-up, reason, rate limited) (0.15.730)
+      description: |
+        Creates a local account (like `POST /users`) and makes it a guest in the same transaction; a refused request creates no account. The temporary password is returned once and the guest must change it at the first sign-in.
+        Needs the switch on (409 `invalid_transition` while it is off), at least one region and one module from the setting's list (422), an end date that is at least one hour away and at most `max_days` from now (`expires_at`, or `days`; omitted = `default_days`), and a new email. At most 10 a minute (429 `rate_limited`).
+        The guest holds the role GUEST at level view with the profile guest_view, for the chosen regions and modules, ending at `expires_at`. Audited `guest_created`.
+      x-step-up: true
+      x-db-path: admin_create_guest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GuestInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guest, temporary_password]
+                properties:
+                  guest: { $ref: '#/components/schemas/Guest' }
+                  temporary_password: { type: string, description: Shown once. }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1165
+  /guests/{user_id}/expiry:
+    post:
+      tags: [users]
+      operationId: extendGuest
+      summary: Change the end date of a guest (System Admin, step-up, reason) (0.15.730)
+      description: The new date is at least one hour away and at most `max_days` from now (422). An ended guest is not reopened (409 `invalid_transition`). Audited `guest_extended`.
+      x-step-up: true
+      x-db-path: admin_extend_guest
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WithReason'
+                - type: object
+                  required: [expires_at]
+                  properties:
+                    expires_at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Guest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1166
+  /guests/{user_id}/end:
+    post:
+      tags: [users]
+      operationId: endGuest
+      summary: End a guest account now (System Admin, step-up, reason) (0.15.730)
+      description: The guest is signed out at once and cannot sign in again. The account and its history stay. 409 `invalid_transition` when it is already ended. Audited `guest_ended`.
+      x-step-up: true
+      x-db-path: admin_end_guest
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Ended.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Guest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -1,0 +1,19 @@
+# Duplicate migration numbers and names (MRG-04), shrink-only ratchet read
+# by check-migration-reservations.mjs. One line per duplicated key:
+#   number <number> <claimant count>
+#   name <suffix after the number> <claimant count>
+# Measured on main 2cbcc43baa7ad94fadf4e7378119dd08c33bcff4 (2026-12-28):
+# 1132 migrations, 3 colliding numbers, 6 repeated names. These are applied
+# history and are never renamed. Never add a line or raise a count to make
+# a run pass: a new duplicate fails until the new migration is renumbered
+# or renamed. When a duplicate below disappears, lower or delete its line
+# in the same change; a stale line fails the gate.
+number 8040 2
+number 9669 2
+number 9943 3
+name external_integrations_slack 2
+name msg_open 2
+name pmo14_persisted 2
+name pmo_settings_registry_keys 2
+name portfolio_rollup 2
+name settings_registry_ai_reader 2

@@ -9,7 +9,7 @@ import { SiteDismantle } from './SiteDismantle';
 const page = (items: unknown[]) => HttpResponse.json({ items, page: { limit: 100, next_cursor: null, total: items.length }, counts: { total: items.length, filtered: items.length } });
 
 describe('Site page > Dismantle tab', () => {
-  it('lists the Dismantle records of the site, with a link to the register', async () => {
+  it('lists the Dismantle records of the site, with a link to the Site Hub Dismantle scope', async () => {
     await signIn('reviewer');
     let asked = '';
     server.use(http.get(`${API_BASE}/registers/dismantle/records`, ({ request }) => {
@@ -20,7 +20,8 @@ describe('Site page > Dismantle tab', () => {
     expect(await screen.findAllByTestId('site-dismantle-row')).toHaveLength(1);
     expect(screen.getByText('Eng A')).toBeInTheDocument();
     expect(asked).toBe('site-1');
-    expect(screen.getByTestId('site-dismantle-open')).toHaveAttribute('href', '/registers/dismantle');
+    expect(screen.getByTestId('site-dismantle-open')).toHaveAttribute('href', '/sites?layout=hub&scope=dismantle');
+    expect(screen.getByTestId('site-dismantle-new')).toHaveAttribute('href', '/registers/dismantle?record=new'); // creation form preserved, reached from the site
   });
 
   it('says so when the site has none, and when the register is not open to the caller', async () => {

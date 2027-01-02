@@ -1,6 +1,6 @@
 # Plan markup pins (PM-1, snag pinning)
 
-Status: built (draft PR #1923). Contract 0.15.9596, migration 9596 (mirror `apps/api/prisma/migrations/9596_plan_markup/migration.sql`, kept byte-identical to `db/sql/9596_plan_markup.sql`).
+Status: built (draft PR #1923). Contract 0.15.9596, migration 9596 (mirror `apps/api/prisma/migrations/202701021538_plan_markup/migration.sql`, kept byte-identical to `db/sql/202701021538_plan_markup.sql`).
 
 Opens a site plan in the app and lets teams point at exact spots on it: pins linked to existing QC snags, and simple drawing on top of the sheet. Works on a phone.
 

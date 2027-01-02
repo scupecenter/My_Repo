@@ -1,0 +1,156 @@
+# arc20-order: 2682
+  /plans/{sheet_id}:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [plans]
+      operationId: getPlanSheet
+      summary: One sheet with its pins and markups
+      x-db-path: pm_plan_get
+      description: 'Everything the viewer draws in one read: the sheet, the pins (each with the title, status and severity of its snag) and the markups.'
+      responses:
+        '200':
+          description: The sheet, pins and markups.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanSheetDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [plans]
+      operationId: archivePlanSheet
+      summary: Archive a plan sheet (it stays on record)
+      x-db-path: pm_plan_archive
+      description: 'Hide, never delete. Needs the site edit right and a reason of 3+ characters.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string}
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  archived: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /plans/{sheet_id}/file:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [plans]
+      operationId: getPlanSheetFile
+      summary: The plan bytes (inline, region-checked)
+      description: 'The stored PDF or image for the viewer. 404 while the switch is off or the caller lacks the region.'
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/pdf: {}
+            image/png: {}
+            image/jpeg: {}
+            image/webp: {}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2684
+  /plans/{sheet_id}/pins:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [plans]
+      operationId: setPlanPin
+      summary: Pin an existing snag to a spot on the sheet
+      x-db-path: pm_pin_set
+      description: 'The snag must belong to the same site as the sheet. x and y are 0-1 relative coordinates of the page.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [snag_id, x, y]
+              properties:
+                snag_id: {type: string, format: uuid}
+                x: {type: number, minimum: 0, maximum: 1}
+                y: {type: number, minimum: 0, maximum: 1}
+                page_no: {type: integer, minimum: 1, default: 1}
+                note: {type: string, maxLength: 500}
+                reason: {type: string}
+      responses:
+        '200':
+          description: Placed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /plans/{sheet_id}/markups:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [plans]
+      operationId: addPlanMarkup
+      summary: Add a drawing to the sheet
+      x-db-path: pm_markup_add
+      description: 'A freehand takes 2 to 500 spots; an arrow, rectangle or ellipse takes exactly 2. Every spot is {x, y} in 0-1 coordinates.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, points]
+              properties:
+                kind: {type: string, enum: [freehand, arrow, rect, ellipse]}
+                points: {type: array, items: {$ref: '#/components/schemas/PlanPoint'}}
+                color: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
+                page_no: {type: integer, minimum: 1, default: 1}
+                reason: {type: string}
+      responses:
+        '200':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
