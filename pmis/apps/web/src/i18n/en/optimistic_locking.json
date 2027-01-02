@@ -1,0 +1,10 @@
+{
+  "optimistic_locking": {
+    "conflict_title": "This record changed since you read it",
+    "conflict_note": "Someone else saved a newer copy. Your draft is kept — reload the current copy or merge by hand. Nothing is overwritten silently.",
+    "show_current": "Current copy",
+    "show_draft": "Your draft",
+    "reload": "Reload the current copy",
+    "keep_draft": "Keep my draft"
+  }
+}

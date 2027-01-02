@@ -13620,6 +13620,14 @@
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
     "in_force": "Changed"
   },
+  "optimistic_locking": {
+    "conflict_title": "This record changed since you read it",
+    "conflict_note": "Someone else saved a newer copy. Your draft is kept — reload the current copy or merge by hand. Nothing is overwritten silently.",
+    "show_current": "Current copy",
+    "show_draft": "Your draft",
+    "reload": "Reload the current copy",
+    "keep_draft": "Keep my draft"
+  },
   "orchHistorySet": {
     "title": "Run history and dead letter",
     "note": "Latest engine scheduler runs; failed runs are the dead-letter list. Replay goes through the owning engine door with its dedupe key.",

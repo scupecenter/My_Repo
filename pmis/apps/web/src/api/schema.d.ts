@@ -37663,10 +37663,7 @@ export interface paths {
          */
         get: operations["listWarehouseItems"];
         put?: never;
-        /**
-         * Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
-         * @description Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
-         */
+        /** Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`) */
         post: operations["createWarehouseItem"];
         delete?: never;
         options?: never;
