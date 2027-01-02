@@ -2445,7 +2445,8 @@
     "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
     "outside_libya": "These coordinates are outside Libya. Check them.",
     "list_other": "This value is not in the list; the list allows another value.",
-    "historical_no_documents": "Missing documents: the task will be accepted without them under the historical load (its actual date is on or before the cutoff date) and flagged \"Admin override\"."
+    "historical_no_documents": "Missing documents: the task will be accepted without them under the historical load (its actual date is on or before the cutoff date) and flagged \"Admin override\".",
+    "duplicate_cancelled": "A cancelled site with this Site ID exists. The row is still added."
   },
   "batchedit": {
     "title": "Batch edit",
@@ -2807,6 +2808,15 @@
     "field": "Date field",
     "no_columns": "No date field is defined for this screen."
   },
+  "cancelImpact": {
+    "title": "Open work of this site",
+    "lead": "The site will leave the execution scope. This is the work still open on it.",
+    "lead_site": "{{code}} will leave the execution scope. This is the work still open on it.",
+    "none": "No open tasks, issues or register records.",
+    "tasks": "open tasks",
+    "issues": "open issues and snags",
+    "note": "For information. Nothing is blocked or unlinked."
+  },
   "capacity": {
     "title": "Capacity planning",
     "subtitle": "Crew days against the open tasks, per region and skill, week by week.",
@@ -2942,6 +2952,17 @@
     "rule_common_password": "This password is too common. Choose another.",
     "rule_weak": "This password is too weak. Choose another.",
     "weak": "This password is too weak. Choose another."
+  },
+  "changeSiteCode": {
+    "title": "Change the Site ID of {{code}}",
+    "new_code": "New Site ID",
+    "note": "The links of the site (tasks, records, documents) stay with it. The change is audited with your reason. A code held only by cancelled sites is allowed.",
+    "saved": "Site ID changed to {{code}}.",
+    "clash": "An active site already holds this Site ID ({{code}}).",
+    "stale": "The site changed meanwhile. Reload and try again.",
+    "invalid": "This Site ID is not valid.",
+    "required": "Enter the new Site ID.",
+    "forbidden": "You cannot change a Site ID."
   },
   "channels": {
     "new": "New channel",
@@ -13223,7 +13244,8 @@
       "close_coordinates": "These coordinates are within 100 metres of another site.",
       "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
       "outside_libya": "These coordinates are outside Libya. Check them.",
-      "list_other": "This value is not in the list; the list allows another value."
+      "list_other": "This value is not in the list; the list allows another value.",
+      "duplicate_cancelled": "A cancelled site with this Site ID exists. The new site is still added."
     }
   },
   "newUser": {
@@ -18356,7 +18378,8 @@
     "warehouse.items.edit": "Edit warehouse items",
     "users.two_factor": "Turn two-factor on or off for users",
     "views.share": "Share saved views",
-    "views.manage": "Manage everyone's shared views"
+    "views.manage": "Manage everyone's shared views",
+    "sites.edit_site_code": "Change the Site ID of a site (with a System Admin)"
   },
   "riskmx": {
     "title": "Risk matrix",
@@ -20008,6 +20031,14 @@
     "reverted": "Site edit reverted",
     "badge_title": "This site has an active direct admin edit."
   },
+  "siteChangeCode": {
+    "title": "Change Site ID",
+    "open": "Change Site ID",
+    "new_code": "New Site ID",
+    "apply": "Change",
+    "applied": "The Site ID was changed.",
+    "note": "The Site ID changes at once, with your reason and a password confirmation, and is recorded as an admin override. Records, tasks and documents keep pointing to the site. To reverse it, change it back the same way."
+  },
   "siteCompare": {
     "title": "Compare with another site",
     "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",
@@ -20070,6 +20101,14 @@
     "custom_empty": "This menu has no section of its own, so it shows no columns.",
     "edit": "Edit the original task value",
     "save_failed": "The save was refused by the source; nothing was written."
+  },
+  "siteIdRestore": {
+    "title": "The Site ID is now used by another site",
+    "body": "An active site already holds {{code}}, so this site cannot come back with the same Site ID.",
+    "option_change": "Change the Site ID of the site being restored, then restore it.",
+    "option_leave": "Or leave it cancelled.",
+    "change_button": "Change Site ID",
+    "ask_admin": "Changing a Site ID needs a System Admin with that permission."
   },
   "siteIdentity": {
     "navigate": "Navigate to the site",
@@ -22050,7 +22089,9 @@
     "already_claimed_by": "{{name}} has already claimed this level.",
     "not_eligible_holder": "You do not hold this level of the task, so you cannot act on it.",
     "invalid_transition": "This does not fit the task's current state or level. Reload and check.",
-    "duplicate": "The task was listed twice."
+    "duplicate": "The task was listed twice.",
+    "duplicate_active_site": "An active site has this Site ID.",
+    "duplicate_active_site_at": "An active site has this Site ID: {{code}}."
   },
   "taskSrc": {
     "title": "Task source rules",
@@ -22174,7 +22215,9 @@
     "sort_": "Default order",
     "sort_held": "Held longest",
     "sort_overrun": "Most overdue",
-    "filters": "Timing filters"
+    "filters": "Timing filters",
+    "site_cancelled": "Site cancelled",
+    "site_cancelled_title": "The site of this task is cancelled. The task returns to the lists if the cancellation is withdrawn."
   },
   "tis": {
     "tab": "Time",

@@ -18,6 +18,8 @@
     "sort_": "Default order",
     "sort_held": "Held longest",
     "sort_overrun": "Most overdue",
-    "filters": "Timing filters"
+    "filters": "Timing filters",
+    "site_cancelled": "Site cancelled",
+    "site_cancelled_title": "The site of this task is cancelled. The task returns to the lists if the cancellation is withdrawn."
   }
 }

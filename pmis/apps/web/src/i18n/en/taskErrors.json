@@ -10,6 +10,8 @@
     "already_claimed_by": "{{name}} has already claimed this level.",
     "not_eligible_holder": "You do not hold this level of the task, so you cannot act on it.",
     "invalid_transition": "This does not fit the task's current state or level. Reload and check.",
-    "duplicate": "The task was listed twice."
+    "duplicate": "The task was listed twice.",
+    "duplicate_active_site": "An active site has this Site ID.",
+    "duplicate_active_site_at": "An active site has this Site ID: {{code}}."
   }
 }

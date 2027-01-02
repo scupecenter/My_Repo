@@ -121,7 +121,8 @@
       "close_coordinates": "These coordinates are within 100 metres of another site.",
       "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
       "outside_libya": "These coordinates are outside Libya. Check them.",
-      "list_other": "This value is not in the list; the list allows another value."
+      "list_other": "This value is not in the list; the list allows another value.",
+      "duplicate_cancelled": "A cancelled site with this Site ID exists. The new site is still added."
     }
   }
 }
