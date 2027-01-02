@@ -32,6 +32,17 @@
     "contacts_allowed_types": "File types that may be attached",
     "contacts_max_kb": "Largest file in KB (100 to 10240)",
     "contacts_kb_range": "The size must be a whole number from 100 to 10240.",
-    "contacts_save": "Save the options"
+    "contacts_save": "Save the options",
+    "share_title": "Public report links",
+    "share_note": "Off by default. While off, nobody can make a link and every link stops working. When on, a person can make a link to the saved figures of a report. The link needs no sign-in, shows a read-only copy as of the moment it was made, and expires. Every change is audited.",
+    "share_on": "Switched ON: new links last {{days}} days.",
+    "share_off": "Switched OFF: no report link works.",
+    "share_days": "Life of a new link, in days (1 to 14)",
+    "share_turn_on": "Switch on",
+    "share_turn_off": "Switch off",
+    "share_save": "Save the days",
+    "share_confirm_on": "This lets people make links that anyone who holds the link can open without signing in, for {{days}} days. Confirm only if you intend that.",
+    "share_confirm_off": "Every existing link stops working at once, and no new link can be made.",
+    "share_confirm_days": "New links will last {{days}} days. Existing links keep their own expiry."
   }
 }

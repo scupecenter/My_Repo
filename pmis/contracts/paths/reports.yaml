@@ -362,8 +362,8 @@
     get:
       tags: [reports]
       operationId: listReportDesigns
-      summary: The saved designs of a report (0.15.10810)
-      description: 0.15.10810. The caller's own designs and the shared ones of other people. Options only, no figures. Unknown report key is 404.
+      summary: Saved report designs (0.15.609)
+      description: 0.15.609. The caller's own designs and the shared ones of other people, for one report (`report_key`) or all. A design holds options only, never figures.
       parameters:
       - {name: report_key, in: query, required: false, schema: {type: string, maxLength: 60}}
       responses:
@@ -377,8 +377,8 @@
     put:
       tags: [reports]
       operationId: saveReportDesign
-      summary: Save a report design (0.15.10810)
-      description: 0.15.10810. Creates a design or changes one of the caller's own (id). At most 30 per owner; options are validated by the run schema. A design of another person answers 404.
+      summary: Create or change a saved report design (0.15.609)
+      description: 0.15.609. With `id` it changes one of the caller's own designs (404 for anyone else's). At most 30 per person. `shared` makes it visible, read only, to every signed-in user; opening a shared design never widens what its reader sees, because a run reads under the reader's own access.
       requestBody:
         required: true
         content:
@@ -386,7 +386,7 @@
             schema: {$ref: '#/components/schemas/ReportDesignInput'}
       responses:
         '200':
-          description: The design.
+          description: The saved design.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportDesign'}
@@ -421,12 +421,12 @@
     delete:
       tags: [reports]
       operationId: removeReportDesign
-      summary: Hide a saved report design (0.15.10810)
-      description: 0.15.10810. Only the owner hides a design; the row stays (removed_at). A design of another person answers 404.
+      summary: Remove (hide) a saved report design (0.15.609)
+      description: 0.15.609. Owner only. The row stays, hidden, and is no longer shared.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        '204': {description: Hidden.}
+        '204': {description: Removed.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
 # arc20-order: 113
@@ -2673,3 +2673,129 @@
         '204': {description: Removed.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2694
+  /reports/shares:
+    get:
+      tags: [reports]
+      operationId: listReportShares
+      summary: The caller's report links (0.15.614)
+      description: 0.15.614. The caller's own links of the last 60 days, newest first (a System Admin with Settings view sees all). Never the secret and never the figures.
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportShareList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2695
+  /reports/shares/{id}:
+    delete:
+      tags: [reports]
+      operationId: revokeReportShare
+      summary: Revoke a report link (0.15.614)
+      description: 0.15.614. Its maker, or a System Admin with Settings view. The link answers 404 from then on. Audited as report_share_revoke.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2697
+  /reports/{key}/xlsx:
+    post:
+      tags: [reports]
+      operationId: getReportXlsx
+      summary: A ready report as an Excel workbook (Rows and Groups sheets) (0.15.606)
+      description: 0.15.606. Runs the report as `POST /reports/{key}/run` does and answers it as an Excel workbook (Rows and Groups sheets); follows the csv format setting. A file out of the system, so the admin export lock applies (403 `export_locked`).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host (png only).}
+# arc20-order: 2698
+  /reports/{key}/docx:
+    post:
+      tags: [reports]
+      operationId: getReportDoc
+      summary: A ready report as a Word document (HTML that Word opens) (0.15.606)
+      description: 0.15.606. Runs the report as `POST /reports/{key}/run` does and answers it as a Word document (HTML that Word opens); follows the pdf format setting. A file out of the system, so the admin export lock applies (403 `export_locked`).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/msword:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host (png only).}
+# arc20-order: 2699
+  /reports/{key}/png:
+    post:
+      tags: [reports]
+      operationId: getReportPng
+      summary: A ready report as a PNG picture made by the PDF engine (0.15.606)
+      description: 0.15.606. Runs the report as `POST /reports/{key}/run` does and answers it as a PNG picture made by the PDF engine; follows the pdf format setting; 503 without the engine. A file out of the system, so the admin export lock applies (403 `export_locked`).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The file.
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host (png only).}
+# arc20-order: 2700
+  /reports/{key}/share:
+    post:
+      tags: [reports]
+      operationId: shareReport
+      summary: Make an expiring read-only link to the saved figures of a run (0.15.614)
+      description: 0.15.614. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF) and the e-mail format for the caller's role. Runs the report as the caller (grants, regions and row rules apply), saves the figures and returns the secret path once; only its hash is stored. The link lives the days set in Settings (1 to 14, default 3). A file-out action, so the export lock applies. At most 20 live links per person (422 `invalid_transition`).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '201':
+          description: The link. `path` is relative to the API base; it is shown once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportShareResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

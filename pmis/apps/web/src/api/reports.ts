@@ -164,13 +164,11 @@ interface ReportCustomPreview {
   qc: { ok: boolean; issues: { code: string; severity: string; detail: string }[] };
   mobile: { columns: ReportColumn[]; rows: Record<string, unknown>[]; pinned_first_column: string | null; total_rows: number; truncated: boolean };
   export_appendix: string | null;
-}
 interface AskPresence {
   visible: boolean; reason: string; placement: string; panel: string; entry: string;
   contextual: boolean; size: 'compact' | 'standard' | 'large'; shortcut: string;
   non_blocking: boolean;
   label_en: string; label_ar: string; surface: string; permissions: string[];
-}
 export const useAskPresence = (surface = 'report_center', formFactor: 'wide' | 'mobile' | 'connect' | 'field' = 'wide') =>
   useQuery({ queryKey: ['ask-presence', surface, formFactor],
     queryFn: () => api.get<AskPresence>('/reports/ask-presence', { query: { surface, form_factor: formFactor } }) });
@@ -188,7 +186,6 @@ interface ReportCustomDrill {
   group_key: string | null; count: number; rows: Record<string, unknown>[];
   sums: Record<string, number>; reconciles: boolean | null;
   citation: ReportCitation | null;
-}
 export const useCustomDrill = () => useMutation<ReportCustomDrill, ApiError,
   { definition: Record<string, unknown>; group_key: string | null; column?: string; lang?: 'ar' | 'en' }>({
   mutationFn: (input) => api.post<ReportCustomDrill>('/reports/custom/drill', { body: input }),
@@ -199,9 +196,30 @@ export interface BoardPackSettings {
   enabled: boolean; max_sections: number;
   require_decisions_section: boolean; require_exceptions_section: boolean;
   version: number; can_edit: boolean;
-}
 export const useBoardPackSettings = () => useQuery({ queryKey: ['report-board-pack-settings'], retry: false, queryFn: () => api.get<BoardPackSettings>('/reports/board-pack/settings') });
 export function useSaveBoardPackSettings() {
+export type ReportDesigns = S['ReportDesigns'];
+export type ReportDesign = S['ReportDesign'];
+export type ReportDesignInput = S['ReportDesignInput'];
+export const useReportDesigns = (reportKey: string) => useQuery({ queryKey: ['report-designs', reportKey], enabled: !!reportKey, queryFn: () => api.get<ReportDesigns>('/reports/designs', { query: { report_key: reportKey } }) });
+export function useSaveReportDesign() {
+  const qc = useQueryClient();
+  return useMutation<ReportDesign, ApiError, ReportDesignInput>({
+    mutationFn: (input) => api.put<ReportDesign>('/reports/designs', { body: input }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-designs'] }),
+  });
+export function useRemoveReportDesign() {
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/reports/designs/${id}`),
+/** 0.15.8404 and 0.15.8405: a notice (text, the report as PDF, or an uploaded file) to saved company contacts, behind a switch that is OFF by default (Settings > Data > Reports). */
+export type ReportsCompanyContacts = S['ReportsCompanyContacts'];
+export type ReportSendContactsInput = S['ReportSendContactsInput'];
+export type ReportSendContactsResult = S['ReportSendContactsResult'];
+export type ReportContactOptions = S['ReportContactOptions'];
+export type ReportContactPreview = S['ReportContactPreview'];
+export type ReportContactsOptionsInput = { enabled: boolean; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number };
+export const useReportContactsSetting = () => useQuery({ queryKey: ['reports-company-contacts'], queryFn: () => api.get<ReportsCompanyContacts>('/settings/reports/company-contacts') });
+export function useSetReportContacts() {
   const qc = useQueryClient();
   return useMutation<BoardPackSettings, ApiError, { version: number; reason: string; settings: Omit<BoardPackSettings, 'version' | 'can_edit'> }>({
     mutationFn: ({ version, reason, settings }) => api.put<BoardPackSettings>('/reports/board-pack/settings', { version, body: { ...settings, reason } }),
@@ -250,6 +268,30 @@ type PmiReportingSettings = Record<PmiBoolKey, boolean> & Record<PmiNumKey, numb
 };
 export const usePmiReportingSettings = () => useQuery({ queryKey: ['report-pmi-settings'], retry: false, queryFn: () => api.get<PmiReportingSettings>('/reports/pmi/settings') });
 export function useSavePmiReportingSettings() {
+/** 0.15.614 (R2-12): an expiring read-only link to a saved report, behind a switch that is OFF by default (Settings > Data > Reports). */
+export type ReportsPublicShare = S['ReportsPublicShare'];
+export type ReportShareResult = S['ReportShareResult'];
+export type ReportShareItem = S['ReportShareList']['items'][number];
+export const usePublicShareSwitch = () => useQuery({ queryKey: ['reports-public-share'], queryFn: () => api.get<ReportsPublicShare>('/settings/reports/public-share') });
+export function useSetPublicShareSwitch() {
+  const qc = useQueryClient();
+  return useMutation<ReportsPublicShare, ApiError, { version: number; enabled: boolean; days: number; reason: string }>({
+    mutationFn: ({ version, enabled, days, reason }) => api.put<ReportsPublicShare>('/settings/reports/public-share', { version, body: { enabled, days, reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['reports-public-share'] }); void qc.invalidateQueries({ queryKey: ['report-shares'] }); },
+  });
+export const useReportShares = (enabled: boolean) => useQuery({ queryKey: ['report-shares'], enabled, queryFn: () => api.get<S['ReportShareList']>('/reports/shares') });
+export function useShareReport() {
+  return useMutation<ReportShareResult, ApiError, { key: string; input: ReportRunInput }>({
+    mutationFn: ({ key, input }) => api.post<ReportShareResult>(`/reports/${key}/share`, { body: input }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-shares'] }),
+export function useRevokeReportShare() {
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/reports/shares/${id}`),
+
+export type ReportsSettings = S['ReportsSettings'];
+export type ReportsSettingsInput = S['ReportsSettingsInput'];
+export const useReportsSettings = () => useQuery({ queryKey: ['reports-settings'], queryFn: () => api.get<ReportsSettings>('/settings/reports') });
+export function useSetReportsSettings() {
   const qc = useQueryClient();
   return useMutation<PmiReportingSettings, ApiError, { version: number; reason: string; settings: Omit<PmiReportingSettings, 'version' | 'can_edit' | 'templates'> }>({
     mutationFn: ({ version, reason, settings }) => api.put<PmiReportingSettings>('/reports/pmi/settings', { version, body: { ...settings, reason } }),

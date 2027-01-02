@@ -2,8 +2,8 @@
 
 Status: built, draft. Contract 0.15.8404, db/sql 8404 (prisma 8404). Depends on the company contacts (K3) and the Report Center chain.
 
-## Decision
-Owner request (relayed): reports may reach company contacts, but nothing external is sent unless the switch is on. The switch is OFF by default.
+## Behaviour
+Reports can also reach saved company contacts. Nothing external is sent unless the switch is on. The switch is OFF by default.
 
 ## Design
 - Setting `reports.company_contacts` {enabled}. Changed by `admin_set_reports_company_contacts` with a reason and version (audited, guarded key).

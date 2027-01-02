@@ -17,6 +17,14 @@ import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calcul
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
 const MAX_ROWS = 5000;
+import { joinRuns, joinSchema } from './report-join';
+import { applyCanvas, applyLayout, layoutShape } from './report-layout';
+import { sortRunRows } from './report-sort';
+import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
+import { reportHtml } from './report-html';
+
+/** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
+export const MAX_ROWS = 5000;
 const PAGE = 200;
 
 const catalogueBody = z.object({
@@ -52,11 +60,40 @@ const runBody = z.object({
   // Board pack only: the narrative slots (executive summary, exceptions and
   // decisions asked, outlook) the caller fills for this assembly.
   narratives: z.record(z.string().max(60), z.string().max(4000)).optional(),
+  /** Sort the rows by one column of the report (0.15.1742). */
+  sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+  sort_dir: z.enum(['asc', 'desc']).optional(),
+  ...layoutShape,
+};
+const runBody = z.object(runShape).strict();
+const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
+
+/** 8404: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
+const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional(), format: z.enum(['text', 'pdf', 'upload']).default('text') }).strict();
+/** 8405: the switch and the file options in one save (System Admin, a reason, step-up). A key that is not sent keeps its value. */
+const companySwitchBody = z.object({
+  reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), text_enabled: z.boolean().optional(), attachments_enabled: z.boolean().optional(), allowed_types: z.array(z.string().max(10)).max(30).optional(),
+  allow_upload: z.boolean().optional(), allow_executables: z.boolean().optional(), max_attachment_kb: z.number().int().min(100).max(10240).optional(),
 }).strict();
 
-type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
+type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date'; width?: 'narrow' | 'normal' | 'wide' };
 type Item = Record<string, unknown>;
 export type { ReportRun } from './report-join';
+export interface ReportRun {
+  key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
+  /** The register the rows come from, so a row opens its record (drill-down); null when the rows are not register records. */
+  register?: string | null;
+  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
+  columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
+  groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
+  totals: { count: number; sums: Record<string, number> };
+  chart: { type: 'bar'; series: { label: string; value: number }[] };
+  /** Cells painted by the colour rules of the run (R4): row index into `rows`, column code, colour. Absent when no rule matched or none was given. */
+  /** The full column list when a canvas hides or reorders columns (R3), so the page can offer the ones left out. */
+  available_columns?: Col[];
+  cell_colours?: { row: number; column: string; colour: 'red' | 'amber' | 'green' }[];
+  brand: { logo: boolean; header_en: string; header_ar: string };
+}
 
 const BUILT_IN: Col[] = [
   { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' },
@@ -74,6 +111,56 @@ const BUILT_IN: Col[] = [
 @Injectable()
 export class ReportsService {
   constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly mail: MailService, private readonly score: CompanyScoreService, private readonly stepUp: StepUpService, private readonly pdf: PdfService) {}
+
+  private async configJson(): Promise<ConfigJson> {
+    const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`SELECT reports_config_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** The formats the caller may use: a System Admin all of them; otherwise the union over the caller's active roles, where a role that is not listed keeps all formats. */
+  async allowedFormats(cfg?: ReportsConfig): Promise<ReportFormat[]> {
+    const c = cfg ?? (await this.configJson()).config;
+    const all: ReportFormat[] = ['csv', 'pdf', 'email'];
+    const admin = await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT app_actor_is_system_admin() AS a`);
+    if (admin[0]?.a || Object.keys(c.formats).length === 0) return all;
+    const roles = await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`
+      SELECT DISTINCT r.code FROM user_role_assignments a JOIN roles r ON r.id = a.role_id
+      WHERE a.user_id = app_actor() AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())`);
+    if (roles.length === 0 || roles.some((r) => !(r.code in c.formats))) return all;
+    return all.filter((f) => roles.some((r) => c.formats[r.code]?.includes(f)));
+
+  /** 403 unless the caller's roles allow this format (Settings > Reports). */
+  async requireFormat(f: ReportFormat): Promise<void> {
+    if (!(await this.allowedFormats()).includes(f)) throw problems.forbidden('action_forbidden', 'This format is not allowed for your role (Settings > Reports).');
+
+  /** The workspace logo (Settings > Identity) as a data URI for the PDF header, only when Settings > Reports switches it on and an enabled logo exists. */
+  async logoDataUri(run: ReportRun): Promise<string | null> {
+    if (!run.brand.logo) return null;
+    const r = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer }[]>(Prisma.sql`SELECT mime, bytes FROM ui_asset_get('logo')`);
+    const row = r[0];
+    if (!row || !/^image\/(png|jpeg|webp|svg\+xml)$/.test(row.mime)) return null;
+    return `data:${row.mime};base64,${Buffer.from(row.bytes).toString('base64')}`;
+
+  /** GET /settings/reports: everyone signed in reads it (the page needs the header and the formats); the System Admin or an all-regions settings delegate changes it. */
+  async getConfig() {
+    const j = await this.configJson();
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    const roles = await this.db.tx.$queryRaw<{ code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`SELECT code, name_en, name_ar FROM roles ORDER BY sort, code`);
+    return { ...j.config, roles, reports: REPORTS.map((r) => ({ key: r.key, title_en: r.title_en, title_ar: r.title_ar })), allowed_formats: await this.allowedFormats(j.config), updated_at: j.updated_at, updated_by, version: j.version, can_edit: j.can_edit };
+
+  async putConfig(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const { reason, ...config } = parse(configBody, raw);
+    const unknown = config.hidden.filter((k) => !reportByKey(k) && !isSourceKey(k));
+    if (unknown.length) throw problems.validation(unknown.map((k) => ({ path: '/hidden', code: 'unknown_report', message: `Not a ready report: ${k.slice(0, 40)}.` })));
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_config(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int)`);
+    return this.getConfig();
 
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
   async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string; definition_version: number })[] }> {
@@ -103,6 +190,14 @@ export class ReportsService {
       const { register: _r, enabled: _e, sort_order: _s, version: _v, ...pub } = e;
       void _r; void _e; void _s;
       items.push({ ...pub, definition_kind: 'ready', source_kind: 'register', definition_version: _v ?? 1 });
+    }
+    const taken = new Set(REPORTS.filter((r) => !r.source).map((r) => r.register));
+    for (const d of await this.sourceDefs()) {
+      if (cfg.hidden.includes(d.key) || taken.has(d.register)) continue;
+      const mod = d.module;
+      const regs = await this.access.regions(mod, 'view');
+      if (regs !== null && regs.length === 0) continue;
+      items.push({ key: d.key, group: 'sources', title_en: d.title_en, title_ar: d.title_ar, group_by: d.group_by, default_view: 'table' });
     }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
     return { groups, items };
@@ -464,29 +559,49 @@ export class ReportsService {
 
   /** Keep the run quality as history and alert the owner once a day (8425). Never breaks a run. */
   private async recordQuality(key: string, quality: RunQuality): Promise<void> {
-    try {
       await this.door.execute(Prisma.sql`
         SELECT report_quality_record(${key}::text, ${quality.score}::int, ${JSON.stringify(quality.alerts)}::jsonb,
           ${quality.row_count}::int, ${quality.baseline_rows}::int, ${JSON.stringify(quality.null_columns)}::jsonb)`);
     } catch { /* quality monitoring never breaks a report run */ }
-  }
 
   /** Advanced settings (11710); defaults stand until the migration has landed. */
   async advancedCfg(): Promise<AdvancedSettings> {
-    try {
       const rows = await this.door.queryRows<{ r: AdvancedSettings }[]>(Prisma.sql`SELECT reports_advanced_state() AS r`);
       return { ...ADVANCED_DEFAULTS, ...rows[0]!.r };
     } catch { return ADVANCED_DEFAULTS; }
-  }
 
   /** Performance telemetry: counts and durations only, never row values; never breaks a run. */
   private async recordTelemetry(key: string, ms: number, rows: number, truncated: boolean, status: 'ok' | 'failed', cacheHit = false, budgetExceeded = false): Promise<void> {
-    try {
       await this.door.execute(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text, ${cacheHit}::boolean, ${budgetExceeded}::boolean)`);
     } catch { /* analytics never break a report run */ }
-  }
 
   private async runInner(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>): Promise<ReportRun> {
+  async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
+    const p = parse(runBody, raw ?? {});
+    let base = await this.runBase(auth, key, raw);
+    if (p.join) base = await this.joinRun(auth, key, base, p);
+    const out = applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
+    // m076 (0.15.1742): the sort applies last, so a joined (r_) or calculated column can be sorted on too; groups, totals and the chart do not depend on the row order
+    const sorted = sortRunRows(out, p.sort_by, p.sort_dir);
+    if (!sorted) throw problems.validation([{ path: '/sort_by', code: 'invalid', message: 'The report has no such column.' }]);
+    return sorted;
+
+  /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
+  private async joinRun(auth: AuthContext, key: string, left: ReportRun, p: z.infer<typeof runBody>): Promise<ReportRun> {
+    const j = p.join!;
+    const ld = await this.defOf(key);
+    const rd = await this.defOf(j.source);
+    if (!ld || !rd || ld.source || rd.source || j.source === key) throw problems.validation([{ path: '/join/source', code: 'invalid', message: 'Pick another source that is a register (not the ranking).' }]);
+    const right = await this.runBase(auth, j.source, { ...(p.region_id !== undefined ? { region_id: p.region_id } : {}), ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}) });
+    const out = joinRuns(left, right, j, (await this.configJson()).config.row_limit);
+    if (!out) throw problems.validation([{ path: '/join', code: 'invalid', message: 'A key column is not in its source.' }]);
+    return out;
+
+  private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
+    const def = await this.defOf(key);
+    const cfg = (await this.configJson()).config;
+    if (!def || cfg.hidden.includes(key)) throw problems.notFound();
+    if (def.source === 'company_score') return this.rankingRun(auth, def, cfg, p.group_by ?? def.group_by);
     const by: ReportBy = p.group_by ?? def.group_by;
     let base: ReportRun;
     if (def.source) {
@@ -547,6 +662,8 @@ export class ReportsService {
         const day = created.slice(0, 10);
         if (p.from && day && day < p.from) continue;
         if (p.to && day && day > p.to) continue;
+        // m076: the company option of the Report Center narrows the run to the records that name the company (record column external_party_id)
+        if (p.company_id && String(it.external_party_id ?? '') !== p.company_id) continue;
         if (it.state === 'voided') continue;
         if (rows.length >= MAX_ROWS) { truncated = true; break; }
         rows.push(this.flat(it, created, columns));
@@ -583,7 +700,7 @@ export class ReportsService {
 
   private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
     return {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', register: def.register,
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
@@ -814,8 +931,30 @@ export class ReportsService {
       else out[c.code] = data[c.code] ?? null;
     }
     out.record_type = it.record_type ?? null;
+    out.external_party_id = it.external_party_id ?? null;
     out.id = it.id ?? it.entity_id ?? null;
     return out;
+  }
+
+  /** The source definitions (R2): every enabled, active register with a view module, as a report keyed src_<register>. Grants are applied by the caller (library) or by the list service (run). */
+  private async sourceDefs(only?: string): Promise<(ReportDef & { module: string })[]> {
+    const rows = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
+      SELECT register_key, name_en, name_ar, module_key FROM register_definitions
+      WHERE is_active AND enabled AND kind = 'register' ${only ? Prisma.sql`AND register_key = ${only}` : Prisma.empty} ORDER BY sort_order, register_key`);
+    return rows.map((r) => ({ key: `${SOURCE_PREFIX}${r.register_key}`, register: r.register_key, module: r.module_key, group: 'sources' as const, title_en: r.name_en, title_ar: r.name_ar ?? r.name_en, group_by: 'state' as const, default_view: 'table' as const }));
+  }
+
+  /** A ready report of the catalogue, or a data source report (src_<register>) when that register is enabled; undefined otherwise. */
+  async defOf(key: string): Promise<ReportDef | undefined> {
+    const ready = reportByKey(key);
+    if (ready) return ready;
+    const reg = sourceRegisterOf(key);
+    if (!reg) return undefined;
+    const d = (await this.sourceDefs(reg))[0];
+    if (!d) return undefined;
+    const { module: _m, ...def } = d;
+    void _m;
+    return def;
   }
 
   private async moduleOf(keys: string[]): Promise<Map<string, string>> {

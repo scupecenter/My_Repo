@@ -161,3 +161,30 @@ A design is a named set of options for one report: the display (table, cards, gr
 
 ## Data source catalogue (R2, contract 0.15.610, no migration)
 Besides the ready reports, the library lists every enabled, active register (kind register) the caller may view in at least one region as a source report with the key `src_<register_key>`, in the group Data sources, that has no ready report of its own. A source report shows the register's list columns after the four built-in ones, groups by state (the caller can change it) and opens as a table. It runs through the same register list service as a ready report, so grants, regions and row rules are the register screen's own; it works with the period and grouping options, the formats (CSV, PDF, Excel, Word, picture), send, schedules, alerts, calculated columns, colour rules, saved designs and drill-down. An unknown, disabled or unreadable register is 404 or absent. Not included: choosing columns outside the list columns, and joining two sources (the Report Builder at `/reports` covers column choice for a register).
+
+
+
+## Alert me (R9, migration 1849, contract 0.15.607)
+
+
+## Saved designs (R3, migration 1870, contract 0.15.609)
+
+
+## Join between two sources (contract 0.15.611, no migration)
+Run option `join` = `{source, left, right, type}`. `source` is another report key that reads a register (a `src_<register>` source or a ready report; not the ranking, not the same report). The right side is read exactly like a report run, under the caller's own grants, regions and row rules, with the same region and period; the left side likewise. Rows are matched in memory on the `left` column of this report and the `right` column of the source (equal text ignoring case and surrounding spaces; an empty key never matches). `type` `left` (default) keeps every row of this report, `inner` keeps matches only; a row with several matches repeats. Right columns are added after the left ones as `r_<code>` with the label `<source title>: <column label>`; the row limit of Settings > Reports caps the result and `truncated` says so. Groups, totals and the chart are computed again from the joined rows, then calculated columns and colour rules apply. A missing key column, the same source or the ranking is 422. The join is also accepted in schedule params and saved design options, so a schedule, a send, the PDF, Word, Excel and picture files and a saved design all carry it. Nothing is joined in the database, so no row the caller could not see on a register screen can appear. Not included: more than one join, joins on several columns.
+
+## Canvas layout (contract 0.15.612, no migration)
+Run option `canvas` = up to 40 `{code, width}` (`narrow`, `normal`, `wide`). It is applied last, after the join, calculated columns and colour rules, so any of those columns can be placed. It only chooses which columns are shown, their order and their width: rows keep every value, so a row still opens its record and groups and totals do not change. `ReportRun.columns` holds the placed columns and `available_columns` the full list, which the page uses for the pool. A code the report does not have is skipped and a repeated code counts once; if no listed code exists the columns stay as they are. The page, CSV, PDF, Word, Excel and picture show the same placement (widths are applied to the PDF and Word table headers and to the Excel sheet). The option is also accepted in schedule params and saved design options, so a schedule, a send and a saved design carry the layout. Web: the Page layout panel has a pool of available columns and the report page; columns are dragged between them (native drag and drop), and arrow, size and remove buttons do the same by keyboard. The working copy is kept per browser like calculated columns; a saved design stores it on the server and can be shared read only. Not included: free positioning of blocks on a page, several sections per report.
+
+## Notice to company contacts (contract 0.15.613, migration 1871)
+A send or a schedule can also name saved contacts of a company (K3). The mail is a text notice only (report name, as-of time, the sender's note): no figures, no file, no link. It is sent only while the setting `reports.company_contacts` is ON (Settings > Data > Reports, default OFF, changed with a reason, audited); the database gate `report_company_require_on` refuses otherwise, so a direct call cannot bypass the screen. The route is an export action, so the export lock applies, and the caller needs view on Companies. A schedule run sends the notice in a savepoint: a failure or OFF is written to `last_error` and the system users still get their mail. Each contact is logged with the address used in `report_delivery_contacts`. Details: `2026-11-28-report-company-contacts.md`.
+
+## m076: sort option and region/company pickers (contract 0.15.1741, no migration)
+
+- The page gains a region picker and a company picker (contractor companies register). Both ride on the run body that step 1 already accepts; `company_id` was accepted but never applied and now filters the rows (`external_party_id`). Empty means all.
+- The same options feed download, print, send and schedule, and the print names them in its filter line.
+- Sort: any shown column, ascending or descending, client side over the returned rows of the table and cards views; default keeps the server order. Grouped and chart views keep their own order.
+- No new table, role, permission key or endpoint.
+
+### Server-side sort (contract 0.15.1742, no migration)
+`sort_by` (a column code of the report) and `sort_dir` (`asc` default, `desc`) are options of `POST /reports/{key}/run`, of the send body and of a schedule's params. The rows are sorted on the server before groups and totals are built (numbers as numbers, text with numeric collation, empty values last, stable); groups, totals and the chart do not depend on the row order. A column the report does not have answers 422. The page sends the picked sort with the run, the PDF, the send and the schedule, so those follow the order on screen. Unit test: `apps/api/test/report-sort.test.ts`.
