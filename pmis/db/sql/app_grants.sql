@@ -711,3 +711,12 @@ DO $$ DECLARE t text; f text; BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- CORE-14 (202612312350): re-assert the RLS closure after grants on every
+-- deployment; lexicographic order runs the timestamp before some legacy
+-- folders that create former allow-list tables, this call closes those.
+DO $$ BEGIN
+  IF to_regprocedure('public.core14_rls_sweep()') IS NOT NULL THEN
+    PERFORM public.core14_rls_sweep();
+  END IF;
+END $$;

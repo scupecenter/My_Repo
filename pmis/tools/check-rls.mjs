@@ -149,6 +149,28 @@ for (const dir of dirs) {
   }
 }
 
+// CORE-14 deploy-time closure: db/sql/app_grants.sql re-runs
+// core14_rls_sweep() after grants on every deployment, so a former
+// allow-list table created by a legacy folder sorting after the
+// timestamp migration (4084 inbound_*) is still closed before the app
+// serves. Model it here: tables the sweep migration names with explicit
+// ENABLE + FORCE ALTERs count as closed when app_grants calls the sweep.
+{
+  let grants = '';
+  try { grants = readFileSync(join(root, 'db/sql/app_grants.sql'), 'utf8'); } catch { /* no grants file */ }
+  if (/core14_rls_sweep\s*\(\s*\)/.test(grants)) {
+    for (const dir of dirs) {
+      let sql;
+      try { sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8')); } catch { continue; }
+      if (!/FUNCTION public\.core14_rls_sweep/.test(sql)) continue;
+      for (const m of sql.matchAll(/ALTER TABLE (?:public\.)?"?([a-z_][a-z0-9_]*)"?\s+ENABLE ROW LEVEL SECURITY/gi)) {
+        const t = tables.get(m[1]);
+        if (t) { t.rls = true; t.force = true; }
+      }
+    }
+  }
+}
+
 // Classification (isolated test 2026-12-12, F-13): every table is exactly one of
 //   policy      RLS enabled with at least one CREATE POLICY (region/user scoped reads)
 //   deny-all    RLS enabled, no policy: closed to every non-owner role (definer doors only)
