@@ -50,12 +50,12 @@ ALTER TABLE m365_gap_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE m365_gap_items FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS m365_gap_items_read ON m365_gap_items;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
     EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO sham_definer, pmis_reset_owner '
-      || 'USING (current_user IN (''sham_definer'', ''sham_definer'', ''pmis_reset_owner'', ''sham_reset_owner'') OR app_is_seeding())';
+      || 'USING (current_user IN (''sham_definer'', ''sham_definer'', ''sham_reset_owner'', ''sham_reset_owner'') OR app_is_seeding())';
   ELSE
     EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO sham_definer '
-      || 'USING (current_user IN (''sham_definer'', ''sham_definer'', ''pmis_reset_owner'', ''sham_reset_owner'') OR app_is_seeding())';
+      || 'USING (current_user IN (''sham_definer'', ''sham_definer'', ''sham_reset_owner'', ''sham_reset_owner'') OR app_is_seeding())';
   END IF;
 END $$;
 DROP POLICY IF EXISTS rls_seed_write ON m365_gap_items;
@@ -63,14 +63,15 @@ DO $$
 DECLARE roles text;
 BEGIN
   SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
-    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'pmis_migrator',
-                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'sham_definer',
-                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'sham_migrator',
+                      'sham_reset_owner', 'sham_reset_owner', 'sham_definer', 'sham_definer',
+                      'sham_identity_owner', 'sham_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN
     RAISE EXCEPTION '10601: no application role exists; refusing to create a PUBLIC seed policy';
   END IF;
-  EXECUTE format('CREATE POLICY rls_seed_write ON m365_gap_items FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', roles);
+  EXECUTE format('CREATE POLICY rls_seed_write ON m365_gap_items FOR ALL TO %s TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding())', roles);
 END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON m365_gap_items TO sham_definer;
 
@@ -257,7 +258,7 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT, UPDATE ON public.m365_gap_items TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.m365_gap_items TO sham_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('m365_gap_report_applied', 'setting', 'm365.gap_report',

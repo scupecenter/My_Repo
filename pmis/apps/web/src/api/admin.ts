@@ -327,11 +327,15 @@ interface RoleImpact { role: { id: string; code: string; name_en: string; is_act
 export const useRoleImpact = (id: string | null) => useQuery({ queryKey: key('role-impact', id), enabled: !!id, queryFn: () => api.get<RoleImpact>(`/roles/${id}/impact`) });
 /** 12311: safe delete — the server refuses while the position/profile is still referenced. */
 export function useDeleteRole() {
+  const qc = useQueryClient();
   return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/roles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'roles', 'users', 'assignments') });
+}
 interface ProfileImpact { profile: { id: string; code: string; name_en: string; is_active: boolean }; grants: number; roles_default: number; active_assignments: number; users: number; field_rules: number; can_delete: boolean }
 export const useProfileImpact = (id: string | null) => useQuery({ queryKey: key('profile-impact', id), enabled: !!id, queryFn: () => api.get<ProfileImpact>(`/permission-profiles/${id}/impact`) });
 export function useDeleteProfile() {
+  const qc = useQueryClient();
   return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/permission-profiles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'profiles', 'roles', 'users', 'assignments') });
+}
 
 export interface CommitteePolicyLink { steering_committee_route: string; key: string; policy_en: string; policy_ar: string; carrier_en: string; carrier_ar: string; evidence: string; carrier_status: 'on_main' | 'open_pr' | 'excluded'; carrier_ref: string; owner_path: string; review_status: 'current' | 'needs_review' | 'superseded'; status_note: string | null; updated_at: string | null }
 interface SteeringDecisionRef { decision_ref: string; outcome: string; status: string; effect_status: string; binding: boolean; submission_id: string; project_id: string | null; project_display_code: string | null; evidence_pack_sha256: string; quorum_votes_recorded: number; quorum_pct: number | null; quorum_min: number | null; actions_total: number; actions_closed: number; actions_open: number; closure_evidence_count: number; decided_at: string; route: string }
@@ -340,17 +344,23 @@ export interface CommitteePolicyReport { steering_decision_count: number; steeri
 export const useCommitteePolicyReport = (enabled: boolean) => useQuery({ queryKey: ['committee-policy-report'], enabled, queryFn: () => api.get<CommitteePolicyReport>('/reports/committee-policy') });
 /** Moves one policy through the review workflow (reason, step-up, audited; a change notifies the System Admins). */
 export function useSetCommitteePolicyLink() {
+  const qc = useQueryClient();
   return useMutation<CommitteePolicyReport, ApiError, { key: string; review_status: 'current' | 'needs_review' | 'superseded'; note: string; version: number; reason: string }>({
     mutationFn: ({ key, ...body }) => api.patch(`/reports/committee-policy/${key}`, { body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['committee-policy-report'] }),
+  });
+}
 
 export interface CommitteePolicySettings { enabled: boolean; review_cadence_days: number; notify_on_change: boolean; show_on_mobile: boolean; show_steering_link: boolean; version: number }
 /** m209: the report settings (review cadence, change notice, mobile). System Admin only. */
 export const useCommitteePolicySettings = (enabled: boolean) => useQuery({ queryKey: ['committee-policy-settings'], enabled, queryFn: () => api.get<CommitteePolicySettings>('/settings/committee-policy-links') });
 export function useSaveCommitteePolicySettings() {
+  const qc = useQueryClient();
   return useMutation<CommitteePolicySettings, ApiError, { version: number; body: Omit<CommitteePolicySettings, 'version'> & { reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/settings/committee-policy-links', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['committee-policy-settings'] }),
+  });
+}
 
 interface ProjectRegisterLink { id: string; project_id: string; project_display_code: string; record_entity_id: string; register_key: string; record_id: string; note: string | null; created_at: string; record_state: string | null; record_is_current: boolean | null; register_name_en: string; register_name_ar: string }
 interface ProjectRegisterLinks { project_id: string; project_display_code: string | null; enabled: boolean; show_on_mobile: boolean; total: number; links: ProjectRegisterLink[] }
@@ -358,13 +368,20 @@ interface ProjectRegisterLinks { project_id: string; project_display_code: strin
 export const useProjectRegisterLinks = (projectId: string, enabled: boolean) => useQuery({ queryKey: ['project-register-links', projectId], enabled: !!projectId && enabled, queryFn: () => api.get<ProjectRegisterLinks>(`/projects/${encodeURIComponent(projectId)}/register-links`) });
 /** Links one current register record to the project (reason, step-up, audited; adding notifies the System Admins). */
 export function useAddProjectRegisterLink() {
+  const qc = useQueryClient();
   return useMutation<ProjectRegisterLinks, ApiError, { project_id: string; register_key: string; record_id: string; note?: string; reason: string }>({
     mutationFn: ({ project_id, ...body }) => api.post(`/projects/${encodeURIComponent(project_id)}/register-links`, { body }),
     onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['project-register-links', v.project_id] }),
+  });
+}
 /** Unlinks one record from the project (reason, step-up, audited). */
 export function useRemoveProjectRegisterLink() {
+  const qc = useQueryClient();
   return useMutation<ProjectRegisterLinks, ApiError, { project_id: string; id: string; reason: string }>({
     mutationFn: ({ project_id, id, reason }) => api.del(`/projects/${encodeURIComponent(project_id)}/register-links/${id}`, { body: { reason } }),
+    onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['project-register-links', v.project_id] }),
+  });
+}
 /** m205 reverse view: the projects one register record is linked to (shown on the record page). */
 export const useRecordProjects = (registerKey: string, recordId: string, enabled: boolean) => useQuery({ queryKey: ['record-projects', registerKey, recordId], enabled: !!registerKey && !!recordId && enabled, queryFn: () => api.get<{ register_key: string; record_id: string; projects: { project_id: string; project_display_code: string }[] }>(`/registers/${encodeURIComponent(registerKey)}/records/${encodeURIComponent(recordId)}/projects`) });
 
@@ -372,9 +389,12 @@ export interface ProjectRegisterLinkSettings { enabled: boolean; show_on_mobile:
 /** m205: the layer settings (mobile, link notice). System Admin only. */
 export const useProjectRegisterLinkSettings = (enabled: boolean) => useQuery({ queryKey: ['project-register-link-settings'], enabled, queryFn: () => api.get<ProjectRegisterLinkSettings>('/settings/project-register-links') });
 export function useSaveProjectRegisterLinkSettings() {
+  const qc = useQueryClient();
   return useMutation<ProjectRegisterLinkSettings, ApiError, { version: number; body: Omit<ProjectRegisterLinkSettings, 'version'> & { reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/settings/project-register-links', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['project-register-link-settings'] }),
+  });
+}
 
 export interface M365GapItem { key: string; area: 'sso' | 'scim' | 'integration' | 'report'; title_en: string; title_ar: string; detail_en: string; detail_ar: string; severity: 'low' | 'medium' | 'high' | 'critical'; detection: 'setting' | 'manual'; detected: boolean; setting_field: string | null; carrier_ref: string | null; status: 'open' | 'investigating' | 'resolved'; status_note: string | null; updated_by: string | null; updated_at: string | null }
 export interface M365GapSso { enabled: boolean; tenant_set: boolean; oidc_enabled: boolean; saml_enabled: boolean; scim_enabled: boolean; jit_provision: boolean; allowed_domains: string[] }
@@ -383,14 +403,20 @@ export interface M365GapReport { version: number; generated_at: string; sso: M36
 export const useM365GapReport = (enabled: boolean) => useQuery({ queryKey: ['m365-gap-report'], enabled, queryFn: () => api.get<M365GapReport>('/reports/m365-gap') });
 /** Moves one gap through the status workflow (reason, step-up, audited in the database). */
 export function useSetM365GapItem() {
+  const qc = useQueryClient();
   return useMutation<M365GapReport, ApiError, { key: string; status: 'open' | 'investigating' | 'resolved'; note: string; version: number; reason: string }>({
     mutationFn: ({ key, ...body }) => api.patch(`/reports/m365-gap/${key}`, { body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['m365-gap-report'] }),
+  });
+}
 
 export interface M365GapReportSettings { enabled: boolean; review_cadence_days: number; notify_on_new_gap: boolean; version: number }
 /** REP2-F1: the report settings (review cadence, reopen notice). System Admin only. */
 export const useM365GapReportSettings = (enabled: boolean) => useQuery({ queryKey: ['m365-gap-report-settings'], enabled, queryFn: () => api.get<M365GapReportSettings>('/settings/m365-gap-report') });
 export function useSaveM365GapReportSettings() {
+  const qc = useQueryClient();
   return useMutation<M365GapReportSettings, ApiError, { version: number; body: Omit<M365GapReportSettings, 'version'> & { reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/settings/m365-gap-report', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['m365-gap-report-settings'] }),
+  });
+}
