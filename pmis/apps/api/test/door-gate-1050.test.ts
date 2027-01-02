@@ -2,7 +2,7 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { beginAs, makeAdmin, superDb } from "./helpers";
 
-/** Door rule: a signed-in person or the allowed signed background job may call; a bare session or a wrong/unnamed job is refused. */
+/** Door rule: only a signed-in person may call; a bare session or any job is refused. */
 let db: PgClient;
 let adminId: string;
 beforeAll(async () => {
@@ -31,7 +31,7 @@ const codeOf = async (
 };
 
 describe("door gate: dash index texts reader (3818)", () => {
-  it("dash_index_texts_json needs a person or a signed job needs a person or the allowed signed job", async () => {
+  it("dash_index_texts_json needs a signed-in person; a job or a bare session is refused", async () => {
     const sql = "SELECT dash_index_texts_json()";
     expect(await codeOf(null, {}, sql)).toBe("42501");
     expect(await codeOf(null, { via: "job" }, sql)).toBe("42501");
@@ -40,7 +40,7 @@ describe("door gate: dash index texts reader (3818)", () => {
     );
     expect(
       await codeOf(null, { via: "job", jobName: "door_gate_test" }, sql),
-    ).not.toBe("42501");
+    ).toBe("42501");
     expect(await codeOf(adminId, {}, sql)).not.toBe("42501");
   });
 });
