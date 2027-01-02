@@ -58056,6 +58056,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/custom-links/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The label and page of a link custom field value
+         * @description 0.15.4580. `link` is null when the target is gone or the caller may not read it.
+         */
+        get: operations["getCustomLinkLabel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/custom-links/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a link target by Site ID, SITE:TASK or record number
+         * @description 0.15.4580. An id is accepted as it is. `link` is null when nothing, or more than one item, matches, or the caller may not read it.
+         */
+        get: operations["findCustomLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -64932,6 +64972,13 @@ export interface components {
             };
             /** @description The site custom fields the caller may see (Q130: near_airport), with can_edit. */
             custom_fields?: components["schemas"]["SiteCustomField"][];
+            /** @description 0.15.4580: for each `link` custom field with a value the caller may read: the label and the page of the target. Absent when the target is not readable. */
+            custom_links?: {
+                [key: string]: {
+                    label: string;
+                    href: string;
+                };
+            };
             version: number;
         };
         /**
@@ -73020,7 +73067,14 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item";
+            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item" | "link";
+            /** @description 0.15.4580. Only for a custom `link` field: what it points at. */
+            link?: {
+                /** @enum {string|null} */
+                target?: "site" | "task" | "record" | null;
+                register_key?: string | null;
+                number_field?: string | null;
+            };
             /** @description A `scan` column (0.15.957): the form shows the scan button next to the text input. */
             scan?: boolean;
             /** @description Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes. */
@@ -73038,10 +73092,6 @@ export interface components {
             prefill_from_last?: boolean;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
-            /** @description 0.15.999711. The record types this field belongs to (absent = every type). */
-            record_types?: string[];
-            /** @description 0.15.999711. The single source replacing this duplicated field; value kept, form hides it. */
-            deprecated_by?: string;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -73055,11 +73105,6 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
-                /**
-                 * @description 0.15.1382 (FR-4), widened by 0.15.99995. The state kind of the list value; drives the shared state chip. Display only.
-                 * @enum {string}
-                 */
-                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -81523,7 +81568,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "list" | "multi_list" | "bool" | "user" | "external_party" | "file";
+            type: "text" | "number" | "date" | "list" | "multi_list" | "bool" | "user" | "external_party" | "file" | "link";
             section?: string | null;
             required?: boolean;
             can_edit: boolean;
@@ -81630,6 +81675,15 @@ export interface components {
                 max?: number;
                 min_length?: number;
                 max_length?: number;
+                /**
+                 * @description 0.15.4580: required for a `link` field. The value is the id of the site, the task, or the logical record (`entity_id`).
+                 * @enum {string}
+                 */
+                link_target?: "site" | "task" | "record";
+                /** @description 0.15.4580: the register of a `record` link. */
+                register_key?: string;
+                /** @description 0.15.4580: optional, record link: the code of the register field that holds the record number. An import file and the form may then name the record by number. */
+                number_field?: string;
                 /** @description Validated as a safe regular expression and matched with a linear-time engine (RE2) with a time limit, in the API and in the import parser (no ReDoS). */
                 pattern?: string;
             };
@@ -81662,7 +81716,7 @@ export interface components {
             task_code?: string | null;
             code: string;
             /** @enum {string} */
-            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
+            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "link";
             /** @description A field holding values cannot be re-typed or re-keyed. */
             has_values?: boolean;
             version: number;
@@ -81672,7 +81726,7 @@ export interface components {
             task_code?: string;
             code: string;
             /** @enum {string} */
-            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
+            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "link";
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
@@ -90017,6 +90071,20 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        CustomLinkLabel: {
+            link: {
+                label: string;
+                href: string;
+            } | null;
+        };
+        CustomLinkFound: {
+            link: {
+                /** Format: uuid */
+                id: string;
+                label: string;
+                href: string;
+            } | null;
         };
     };
     responses: {
@@ -189617,6 +189685,59 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCustomLinkLabel: {
+        parameters: {
+            query: {
+                target: "site" | "task" | "record";
+                register_key?: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomLinkLabel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    findCustomLink: {
+        parameters: {
+            query: {
+                target: "site" | "task" | "record";
+                register_key?: string;
+                number_field?: string;
+                text: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomLinkFound"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

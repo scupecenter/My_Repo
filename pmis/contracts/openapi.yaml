@@ -76728,6 +76728,43 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /custom-links/label:
+    get:
+      tags: [custom-fields]
+      operationId: getCustomLinkLabel
+      summary: The label and page of a link custom field value
+      description: 0.15.4580. `link` is null when the target is gone or the caller may not read it.
+      parameters:
+        - {name: target, in: query, required: true, schema: {type: string, enum: [site, task, record]}}
+        - {name: register_key, in: query, required: false, schema: {type: string}}
+        - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The label.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomLinkLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /custom-links/find:
+    get:
+      tags: [custom-fields]
+      operationId: findCustomLink
+      summary: Find a link target by Site ID, SITE:TASK or record number
+      description: 0.15.4580. An id is accepted as it is. `link` is null when nothing, or more than one item, matches, or the caller may not read it.
+      parameters:
+        - {name: target, in: query, required: true, schema: {type: string, enum: [site, task, record]}}
+        - {name: register_key, in: query, required: false, schema: {type: string}}
+        - {name: number_field, in: query, required: false, schema: {type: string}}
+        - {name: text, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+      responses:
+        '200':
+          description: The match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomLinkFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -83797,6 +83834,7 @@ components:
                 open_issues: { type: integer }
                 documents_missing: { type: integer }
             custom_fields: { type: array, items: { $ref: '#/components/schemas/SiteCustomField' }, description: 'The site custom fields the caller may see (Q130: near_airport), with can_edit.' }
+            custom_links: { type: object, additionalProperties: { type: object, required: [label, href], properties: { label: { type: string }, href: { type: string } } }, description: '0.15.4580: for each `link` custom field with a value the caller may read: the label and the page of the target. Absent when the target is not readable.' }
             version: { type: integer }
 
     # ---------------------------------------------------------- tasks
@@ -91674,7 +91712,14 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, multi_user, multi_site, child_list, warehouse_item] }
+        type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, multi_user, multi_site, child_list, warehouse_item, link] }
+        link:
+          type: object
+          description: '0.15.4580. Only for a custom `link` field: what it points at.'
+          properties:
+            target: { type: [string, 'null'], enum: [site, task, record, null] }
+            register_key: { type: [string, 'null'] }
+            number_field: { type: [string, 'null'] }
         scan: { type: boolean, description: 'A `scan` column (0.15.957): the form shows the scan button next to the text input.' }
         locked: { type: boolean, description: 'Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes.' }
         required: { type: boolean }
@@ -91688,8 +91733,6 @@ components:
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
-        record_types: { type: array, items: { type: string }, description: '0.15.999711. The record types this field belongs to (absent = every type).' }
-        deprecated_by: { type: string, description: '0.15.999711. The single source replacing this duplicated field; value kept, form hides it.' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }
         section_ar: { type: [string, 'null'], description: '0.15.156. The Arabic name of the field section (register_sections.name_ar, migration 0422); the web falls back to `section`. Absent when the section has no Arabic name yet.' }
@@ -91704,7 +91747,6 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
-              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock], description: '0.15.1382 (FR-4), widened by 0.15.99995. The state kind of the list value; drives the shared state chip. Display only.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
@@ -100387,7 +100429,7 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, list, multi_list, bool, user, external_party, file] }
+        type: { type: string, enum: [text, number, date, list, multi_list, bool, user, external_party, file, link] }
         section: { type: [string, 'null'] }
         required: { type: boolean }
         can_edit: { type: boolean }
@@ -100497,6 +100539,9 @@ components:
             max: { type: number }
             min_length: { type: integer }
             max_length: { type: integer }
+            link_target: { type: string, enum: [site, task, record], description: '0.15.4580: required for a `link` field. The value is the id of the site, the task, or the logical record (`entity_id`).' }
+            register_key: { type: string, description: '0.15.4580: the register of a `record` link.' }
+            number_field: { type: string, description: '0.15.4580: optional, record link: the code of the register field that holds the record number. An import file and the form may then name the record by number.' }
             pattern:
               type: string
               maxLength: 200
@@ -100532,7 +100577,7 @@ components:
             entity_type: { $ref: '#/components/schemas/CustomFieldEntity' }
             task_code: { type: [string, 'null'], description: 'Set for task-scoped fields.' }
             code: { type: string }
-            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file] }
+            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, link] }
             has_values: { type: boolean, description: 'A field holding values cannot be re-typed or re-keyed.' }
             version: { type: integer }
     CustomFieldInput:
@@ -100545,7 +100590,7 @@ components:
             entity_type: { $ref: '#/components/schemas/CustomFieldEntity' }
             task_code: { type: string }
             code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
-            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file] }
+            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, link] }
     CustomFieldPatch:
       allOf:
         - $ref: '#/components/schemas/CustomFieldFields'
@@ -112352,3 +112397,15 @@ components:
         recipe:
           type: array
           items: {type: string}
+    CustomLinkLabel:
+      type: object
+      additionalProperties: false
+      required: [link]
+      properties:
+        link: { type: [object, 'null'], required: [label, href], properties: { label: { type: string }, href: { type: string } } }
+    CustomLinkFound:
+      type: object
+      additionalProperties: false
+      required: [link]
+      properties:
+        link: { type: [object, 'null'], required: [id, label, href], properties: { id: { type: string, format: uuid }, label: { type: string }, href: { type: string } } }

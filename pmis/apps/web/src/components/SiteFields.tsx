@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useProposeSiteChange, useUpdateSite, type SiteCustomField } from '@/api/qc';
 import type { SiteDetail } from '@/api/types';
@@ -21,6 +22,7 @@ export function SiteFields({ site }: { site: SiteDetail }) {
   const fields = (site.custom_fields ?? []) as SiteCustomField[];
   if (!fields.length) return null;
   const values = (site.custom ?? {}) as Record<string, unknown>;
+  const links = (((site as { custom_links?: Record<string, { label: string; href: string }> }).custom_links) ?? {});
   const label = (f: SiteCustomField) => (i18n.language === 'ar' && f.label_ar) || f.label_en;
   const show = (v: unknown) => (v === true ? t('common.yes') : v === false ? t('common.no') : v === undefined || v === null || v === '' ? '—' : String(v));
   const send = () => {
@@ -59,6 +61,10 @@ export function SiteFields({ site }: { site: SiteDetail }) {
                 {label(f)}
               </label>
             );
+          }
+          if (f.type === 'link' && v) {
+            const l = links[f.code];
+            return <span key={f.code} data-testid={`site-field-${f.code}`}><span className="text-mute">{label(f)}:</span> {l ? <Link className="font-bold underline" to={l.href} title={t('siteFields.link_hint')} data-testid={`site-field-link-${f.code}`}>{l.label}</Link> : <b title={t('siteFields.link_gone')}>{String(v)}</b>}</span>;
           }
           return <span key={f.code} data-testid={`site-field-${f.code}`}><span className="text-mute">{label(f)}:</span> <b>{show(v)}</b></span>;
         })}

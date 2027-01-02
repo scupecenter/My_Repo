@@ -416,6 +416,8 @@ import { MaintenanceService } from './settings/maintenance.service';
 import { SiteMasterController } from './site-master/site-master.controller';
 import { CustomFieldsController } from './custom-fields/custom-fields.controller';
 import { CustomFieldsService } from './custom-fields/custom-fields.service';
+import { CustomLinksController } from './custom-fields/custom-links.controller';
+import { CustomLinksService } from './custom-fields/custom-links.service';
 import { SiteMasterColumnsController } from './site-master/site-master-columns.controller';
 import { SiteMasterColumnsService } from './site-master/site-master-columns.service';
 import { SiteMasterService } from './site-master/site-master.service';
@@ -612,6 +614,8 @@ GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
       PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController,
+      CapacityController,
+      CustomLinksController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -764,6 +768,10 @@ StartChecklistService,
 LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
+LinkTriggersService, 
+GuestAccessService,
+      CapacityService, HealthChecks,
+      CustomLinksService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)

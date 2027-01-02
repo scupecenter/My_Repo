@@ -4378,6 +4378,16 @@
     "tasks": "Task data",
     "tasks_reports": "Task data and daily reports"
   },
+  "customLink": {
+    "open": "Open the linked item",
+    "gone": "The linked item is no longer there or you may not open it.",
+    "find": "Find the item to link",
+    "not_found": "No single item matches. Check the text and try again.",
+    "hint_site": "Type a Site ID.",
+    "hint_task": "Type the Site ID and the task code, like SITE-001:TASK-CODE.",
+    "hint_record": "Paste the id of the record.",
+    "hint_record_number": "Type the record number."
+  },
   "customWidgets": {
     "kind_label": "Widget kind (library)",
     "kind_hint": "A ready-made pairing of measure and chart. You can still change both below.",
@@ -20051,7 +20061,9 @@
     "reason": "Reason for the change",
     "propose": "Propose the change",
     "proposed": "Proposal {{id}} created in Change Control. Submit it there for L2 approval.",
-    "propose_failed": "The proposal could not be created."
+    "propose_failed": "The proposal could not be created.",
+    "link_hint": "Open the linked item",
+    "link_gone": "The linked item is no longer there or you may not open it."
   },
   "siteHealthWeights": {
     "title": "Site health weights",

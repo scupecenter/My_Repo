@@ -613,7 +613,19 @@ export class SitesService {
     detail.admin_override_active = edits.active_count > 0;
     detail.can_admin_edit = (await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT coalesce(app_user_is_system_admin(${auth.user.id}::uuid), false) AS a`))[0]?.a === true;
     detail.custom_fields = await this.customFields(auth, site.region_id);
+    detail.custom_links = await this.customLinks(site.id);
     return detail;
+  }
+
+  /** LNK-20 (migration 4580): the label and page of each link custom field's target, for the values the caller may read. */
+  private async customLinks(siteId: string): Promise<Record<string, { label: string; href: string }>> {
+    const rows = await this.db.tx.$queryRaw<{ code: string; j: { label: string; href: string } | null }[]>(Prisma.sql`
+      SELECT fd.code, custom_link_json(fd.validation ->> 'link_target', fd.validation ->> 'register_key', (s.custom ->> fd.code)::uuid) AS j
+        FROM sites s JOIN field_definitions fd ON fd.entity_type = 'site' AND fd.data_type::text = 'link' AND fd.task_code IS NULL
+       WHERE s.id = ${siteId}::uuid AND s.custom ? fd.code AND (s.custom ->> fd.code) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'`);
+    const out: Record<string, { label: string; href: string }> = {};
+    for (const r of rows) if (r.j) out[r.code] = r.j;
+    return out;
   }
 
   /** The site's custom fields the caller may see (Q130: near_airport), with whether the caller may edit each one (sites edit in the region and the field rule). */
