@@ -309,9 +309,11 @@ describe('0129: a Site RFI the site moved past is approved directly with its pre
           await db.query('GRANT SELECT, UPDATE ON task_instances TO hmm_forger');
           await db.query(`SELECT set_config('pmis.hmm_task', $1, true)`, [ms4]);
         }
+        // P0 PUBLIC EXECUTE closure (#4659): a non-system role is now refused at the
+        // grant boundary (data_reset_deleting) before the guard message; both are refusals.
         await db.query(`SET LOCAL ROLE ${role}`);
         await expect(db.query(`UPDATE task_instances SET state = 'approved', historical_manual_ms = true, historical_manual_ms_at = now() WHERE id = '${ms4}'`))
-          .rejects.toThrow(/written only through wf_\* functions|written only by GSDN Workspace/);
+          .rejects.toThrow(/written only through wf_\* functions|written only by GSDN Workspace|permission denied for function data_reset_deleting/);
       } finally {
         await db.query('ROLLBACK');
       }

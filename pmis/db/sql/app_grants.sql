@@ -711,3 +711,20 @@ DO $$ DECLARE t text; f text; BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- 202701011401 (P0 broad grants): no SECURITY DEFINER function (and neither
+-- data_reset_deleting nor system_user_id) stays EXECUTE-able by PUBLIC. The
+-- sweep revokes PUBLIC and grants the named sham_*/pmis_* system roles, so a
+-- carrier merged after the migration that reopens a door is closed again on
+-- every deployment. Idempotent; a no-op before the migration exists.
+DO $$ DECLARE attempt int; BEGIN
+  FOR attempt IN 1..5 LOOP
+    BEGIN
+      IF to_regprocedure('public.p0_public_execute_sweep()') IS NOT NULL THEN PERFORM public.p0_public_execute_sweep(); END IF;
+      EXIT;
+    EXCEPTION WHEN deadlock_detected OR lock_not_available THEN
+      IF attempt = 5 THEN RAISE; END IF;
+      PERFORM pg_sleep(attempt * 0.5);
+    END;
+  END LOOP;
+END $$;

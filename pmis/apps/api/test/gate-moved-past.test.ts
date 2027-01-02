@@ -313,8 +313,10 @@ describe('0134: a gate the site moved past is open, MW alignment is N/A without 
             await db.query('GRANT SELECT, UPDATE ON task_instances, site_gate_state TO gmp_forger');
             await db.query(`SELECT set_config('pmis.nmw_task', $1, true), set_config('pmis.hgd_gate', $2, true)`, [d8, `${s.id}:G5`]);
           }
+          // P0 PUBLIC EXECUTE closure (#4659): a non-system role is now refused at the
+          // grant boundary (data_reset_deleting/hgd_marked) before the guard message; all are refusals.
           await db.query(`SET LOCAL ROLE ${role}`);
-          await expect(db.query(sql)).rejects.toThrow(/written only through wf_\* functions|written only by GSDN Workspace/);
+          await expect(db.query(sql)).rejects.toThrow(/written only through wf_\* functions|written only by GSDN Workspace|permission denied for function (data_reset_deleting|hgd_marked)/);
         } finally {
           await db.query('ROLLBACK');
         }

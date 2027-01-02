@@ -350,9 +350,12 @@ describe('0127: gates the site moved past are open, milestones with no date take
             await db.query('GRANT SELECT, UPDATE ON task_instances, site_gate_state TO hgd_forger');
             await db.query(`SELECT set_config('pmis.hgd_task', $1, true), set_config('pmis.hgd_gate', $2, true)`, [ms2, `${stuck.id}:G3`]);
           }
+          // P0 PUBLIC EXECUTE closure (#4659): a non-system role is now refused at the
+          // grant boundary (data_reset_deleting/hgd_marked) before the guard message; all are refusals.
           await db.query(`SET LOCAL ROLE ${role}`);
           await expect(db.query(sql)).rejects.toThrow(role === 'hgd_forger' && sql.startsWith('UPDATE task_instances')
-            ? /written only through wf_\* functions|written only by GSDN Workspace/ : /written only by GSDN Workspace/);
+            ? /written only through wf_\* functions|written only by GSDN Workspace|permission denied for function (data_reset_deleting|hgd_marked)/
+            : /written only by GSDN Workspace|permission denied for function (data_reset_deleting|hgd_marked)/);
         } finally {
           await db.query('ROLLBACK');
         }

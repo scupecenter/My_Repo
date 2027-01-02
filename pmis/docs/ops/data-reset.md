@@ -718,7 +718,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
-| security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |
+| security_log | KEEP | Sign-in and security log. Counted by mark, not by a global count: it grows by one `session_ended` row per session the reset ends, plus the session-ending rows of the accounts the identity parts deactivate (8109); no kept row is lost (202701020917). |
 | security_log_chain | KEEP | Its hash chain. |
 | log_chain_heads | KEEP | Heads of both chains (they move forward). |
 | log_integrity_runs | KEEP | Integrity check runs. |
@@ -805,7 +805,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
-| site_gate_events | Gate events per site. |
+| site_gate_events | Gate events per site. Deleted explicitly before the sites: its foreign key is RESTRICT since REL-20 (999627), so it no longer cascades (202701020917). The same holds for `register_level_voters`, deleted explicitly before `register_records`. |
 | gate_passed_events | Stored gate_passed emit events, one per site, gate and gate date (migration 8108); rederived from the gates after a reset. |
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
