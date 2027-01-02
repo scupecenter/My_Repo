@@ -1,0 +1,18 @@
+{
+  "legacy": {
+    "title": "Old text (to convert)",
+    "note": "This meeting was entered with free text, which cannot be followed up. Convert it into people, sites and actions after a review.",
+    "converted": "Converted on {{date}}. The old text stays for reference.",
+    "convert": "Review and convert",
+    "review": "Keep or drop each proposed item. Nothing is saved until you confirm.",
+    "attendees": "Attendees",
+    "sites": "Linked sites",
+    "actions": "Actions",
+    "unmatched": "Not matched (add them by hand): {{list}}",
+    "actions_note": "An action already in the list is not added again. Nothing becomes a task by itself.",
+    "owner": "Owner of the converted actions",
+    "due": "Due date",
+    "minutes": "Old minutes reference: \"{{ref}}\". A reference is not an upload: attach the minutes file in the Documents tab.",
+    "done": "The old text was converted."
+  }
+}

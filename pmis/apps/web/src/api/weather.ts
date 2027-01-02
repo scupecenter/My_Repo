@@ -5,7 +5,7 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 /** 0.15.2770 (N-136): the weather overlay. The setting is `weather.config` (off by default); the forecast is the cache the server job fills from a free source. */
-export type WeatherConfig = S["WeatherConfig"];
+type WeatherConfig = S["WeatherConfig"];
 export type WeatherConfigInput = S["WeatherConfigInput"];
 export type WeatherForecast = S["WeatherForecast"];
 export type WeatherDay = S["WeatherDay"];

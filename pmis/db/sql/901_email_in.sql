@@ -156,6 +156,7 @@ END $$;
 CREATE OR REPLACE FUNCTION email_in_receive(p_token text, p_from text, p_to text, p_subject text, p_body text, p_spf text, p_dkim text, p_message_id text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: gateway door; caller authenticated by shared token, sender allowlist and SPF/DKIM below (no session exists)
 DECLARE cfg jsonb := public.email_in_cfg(); sender text := lower(btrim(coalesce(p_from, ''))); nid uuid; dup boolean := false;
 BEGIN
   IF NOT (cfg ->> 'enabled')::boolean THEN

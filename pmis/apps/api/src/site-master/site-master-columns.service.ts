@@ -69,7 +69,7 @@ export class SiteMasterColumnsService {
 
   private ord(raw: unknown): number {
     const s = typeof raw === 'string' ? raw : '';
-    const n = /^[0-9]{1,4}$/.test(s) ? Number(s) : NaN;
+    const n = /^[0-9]{1,4}$/.test(s) ? Number(s) : Number.NaN;
     if (!Number.isInteger(n) || n < 1 || n > 1000)
       throw problems.validation([
         {

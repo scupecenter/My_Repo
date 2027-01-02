@@ -5,7 +5,7 @@ import { login } from './helpers';
 for (const [l, t] of [['ar', 'dark'], ['en', 'light']] as const) {
   test(`ui phase 2 preview (${l}/${t})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.addInitScript(([a, b]) => { localStorage.setItem('sham.locale', a); localStorage.setItem('sham.theme', b); }, [l, t]);
+    await page.addInitScript(([a, b]) => { localStorage.setItem('workspace.locale', a); localStorage.setItem('workspace.theme', b); }, [l, t]);
     await login(page, 'pm');
     await page.getByTestId('nav-sites').click();
     await expect(page.getByTestId('page-sites')).toBeVisible();

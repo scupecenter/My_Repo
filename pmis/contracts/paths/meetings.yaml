@@ -1,0 +1,338 @@
+# arc20-order: 504
+  /meetings:
+    get:
+      tags: [meetings]
+      operationId: listMeetings
+      summary: My meetings, most recent start first
+      description: '0.15.8059. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).'
+      parameters:
+        - { name: past, in: query, schema: { type: boolean } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Meetings.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MeetingSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [meetings]
+      operationId: createMeeting
+      summary: Create a meeting and invite the participants
+      description: '0.15.8059. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.'
+      x-db-path: meeting_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, starts_at, ends_at, participants]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, maxLength: 5000 }
+                site_id: { type: [string, 'null'], format: uuid, description: 'Meetings may be linked to a site; the minutes and the join stay with it.' }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                provider: { type: string, enum: [none, zoom, google_meet, teams, other] }
+                join_url: { type: [string, 'null'], format: uri, maxLength: 500, description: 'https only; while `allow_join_links`.' }
+                location: { type: [string, 'null'], maxLength: 200 }
+                participants:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [user_id]
+                    properties:
+                      user_id: { type: string, format: uuid }
+                      role: { type: string, enum: [required, optional], description: 'Default required.' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 505
+  /meetings/features:
+    get:
+      tags: [meetings]
+      operationId: getMeetingsFeatures
+      summary: The meetings switch and its options
+      description: '0.15.8059. Any signed-in user reads it.'
+      x-db-path: meetings_features
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 506
+  /meetings/presence:
+    get:
+      tags: [meetings]
+      operationId: getPresenceOf
+      summary: The availability status of the given users
+      description: '0.15.8059 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
+      x-db-path: presence_of
+      parameters:
+        - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, at most 200.' }
+      responses:
+        '200':
+          description: Status by user id.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { $ref: '#/components/schemas/PresenceEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 507
+  /meetings/site/{site_id}/minutes:
+    get:
+      tags: [meetings]
+      operationId: listSiteMinutes
+      summary: The meetings of a site for any site viewer
+      description: '0.15.8063 (owner decision 2026-12-03). Any caller whose session regions cover the site''s region reads the headers of every meeting of the site (`mine` flags the caller''s own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.'
+      x-db-path: meeting_site_minutes_list
+      parameters:
+        - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The meetings of the site, most recent start first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SiteMeetingSummary' } }
+                required: [items]
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 508
+  /meetings/{meeting_id}:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [meetings]
+      operationId: getMeeting
+      summary: One meeting with participants, minutes and decisions
+      description: '0.15.8059. Participants and the organizer; 404 for anyone else (RLS).'
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [meetings]
+      operationId: updateMeeting
+      summary: Change a meeting
+      description: '0.15.8059. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.'
+      x-db-path: meeting_update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, starts_at, ends_at]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, maxLength: 5000 }
+                site_id: { type: [string, 'null'], format: uuid, description: 'Meetings may be linked to a site; the minutes and the join stay with it.' }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                provider: { type: string, enum: [none, zoom, google_meet, teams, other] }
+                join_url: { type: [string, 'null'], format: uri, maxLength: 500, description: 'https only; while `allow_join_links`.' }
+                location: { type: [string, 'null'], maxLength: 200 }
+      responses:
+        '200':
+          description: The meeting after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 509
+  /meetings/{meeting_id}/site-view:
+    get:
+      tags: [meetings]
+      operationId: getSiteMeetingView
+      summary: One meeting of a site with its minutes, for any site viewer
+      description: '0.15.8063 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.'
+      x-db-path: meeting_site_minutes_read
+      parameters:
+        - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The meeting header and its minutes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMeetingView' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 510
+  /meetings/{meeting_id}/cancel:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: cancelMeeting
+      summary: Cancel a meeting
+      description: '0.15.8059. The organizer. Invitees are notified `meeting_invite` with the cancellation.'
+      x-db-path: meeting_cancel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: The cancelled meeting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 511
+  /meetings/{meeting_id}/respond:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: respondMeeting
+      summary: Answer an invitation (RSVP)
+      description: '0.15.8059. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.'
+      x-db-path: meeting_respond
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rsvp]
+              properties:
+                rsvp: { type: string, enum: [yes, no, maybe] }
+      responses:
+        '200':
+          description: The meeting with my answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 512
+  /meetings/{meeting_id}/minutes:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [meetings]
+      operationId: setMeetingMinutes
+      summary: Write the minutes
+      description: '0.15.8059. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.'
+      x-db-path: meeting_minutes_set
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [minutes]
+              properties:
+                minutes: { type: string, maxLength: 20000 }
+      responses:
+        '200':
+          description: The meeting with the minutes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+# arc20-order: 513
+  /meetings/{meeting_id}/decisions:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: addMeetingDecision
+      summary: Record a decision of the meeting
+      description: '0.15.8059. A participant records a decision; it can then be linked to an existing task.'
+      x-db-path: meeting_decision_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '201':
+          description: The meeting with the decision.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 514
+  /meetings/decisions/{decision_id}/task:
+    parameters:
+      - { name: decision_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: linkMeetingDecisionTask
+      summary: Link a decision to an existing task
+      description: '0.15.8059. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.'
+      x-db-path: meeting_decision_link_task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_id]
+              properties:
+                task_id: { type: string, format: uuid }
+      responses:
+        '204': { description: Linked. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

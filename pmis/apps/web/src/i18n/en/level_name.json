@@ -1,0 +1,9 @@
+{
+  "level_name": {
+    "view": "View",
+    "entry": "Entry",
+    "review": "Review",
+    "approve": "Approve",
+    "admin": "Admin"
+  }
+}
