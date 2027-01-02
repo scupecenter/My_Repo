@@ -91,15 +91,23 @@ export class MailboxController {
     return this.svc.sharedPost(id, body);
   }
 
-  @Post('shared/items/:id/claim')
+  /** Claim or finish a shared-inbox item: one transition door (engines
+   *  guard 10 unification; body {action: 'claim' | 'done'}). */
+  @Post('shared/items/:id/transition')
   @HttpCode(204)
-  sharedClaim(@Param('id') id: string) {
-    return this.svc.sharedClaim(id);
+  sharedTransition(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.sharedTransition(id, body);
   }
 
-  @Post('shared/items/:id/done')
-  @HttpCode(204)
-  sharedDone(@Param('id') id: string, @Body() body: unknown) {
-    return this.svc.sharedDone(id, body);
+  /** CON-10 mailbox connect callback: the one new door. It must stay a
+   *  signed-in same-user door (mail_oauth_state_consume requires
+   *  app_actor()), so it cannot ride the public integrations OAuth
+   *  callback. The other five CON-10 operations ride existing doors:
+   *  app read/save on GET/PUT module, start + alert-ack on PUT account,
+   *  alerts on GET account. */
+  @ExternalCall()
+  @Get('oauth/callback')
+  oauthCallback(@Query() q: Record<string, unknown>) {
+    return this.svc.oauthCallback(q);
   }
 }

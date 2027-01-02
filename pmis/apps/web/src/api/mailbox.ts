@@ -78,14 +78,14 @@ export const useMailSharedItems = (inbox: string | null, state?: string) =>
 export const useMailSharedClaim = () => {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, string>({
-    mutationFn: (id) => api.post(`/mailbox/shared/items/${id}/claim`),
+    mutationFn: (id) => api.post(`/mailbox/shared/items/${id}/transition`, { body: { action: 'claim' } }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
   });
 };
 export const useMailSharedDone = () => {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { id: string; note: string }>({
-    mutationFn: ({ id, note }) => api.post(`/mailbox/shared/items/${id}/done`, { body: { note } }),
+    mutationFn: ({ id, note }) => api.post(`/mailbox/shared/items/${id}/transition`, { body: { action: 'done', note } }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
   });
 };

@@ -56382,7 +56382,7 @@ paths:
       operationId: getMailModule
       summary: The Mail section switch of the company
       description: |
-        0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+        0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403. The response also carries `oauth_apps`: the masked CON-10 Microsoft/Google mail apps (no secrets).
       x-db-path: mail_module_json
       responses:
         '200':
@@ -56397,7 +56397,7 @@ paths:
       operationId: setMailModule
       summary: Switch the Mail section on or off (System Admin)
       description: |
-        0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+        0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default. A body of `{oauth_app: {provider, tenant_id?, client_id, client_secret?, sync_interval_minutes, enabled, reason}}` instead saves one CON-10 mail app (admin, sealed secret, OFF by default) and answers the masked app state.
       x-db-path: admin_set_mail_module
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -56423,7 +56423,7 @@ paths:
       operationId: getMailAccount
       summary: The caller's own mailbox (null when none is connected)
       description: |
-        0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
+        0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key. The response also carries `oauth_alerts`: the caller's own unacknowledged CON-10 connect alerts.
       x-db-path: mail_my_account
       responses:
         '200':
@@ -56442,7 +56442,7 @@ paths:
       operationId: connectMailAccount
       summary: Connect or replace the caller's mailbox
       description: |
-        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail. A body of `{connect_via: 'oauth', provider, redirect_uri}` instead starts the CON-10 two-click connect (authorization code + PKCE) and answers `{authorize_url}`; a body of `{ack_alert_id}` acknowledges one own CON-10 alert.
       x-db-path: mail_account_save
       requestBody:
         required: true
@@ -56749,32 +56749,13 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/shared/items/{id}/claim:
+  /mailbox/shared/items/{id}/transition:
     post:
       tags: [mailbox]
-      operationId: claimMailSharedItem
-      summary: Claim one queue item
+      operationId: transitionMailSharedItem
+      summary: Claim or close one queue item (action claim or done)
       description: |
-        0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
-      x-db-path: mail_shared_claim
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: Claimed (no body).
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/shared/items/{id}/done:
-    post:
-      tags: [mailbox]
-      operationId: doneMailSharedItem
-      summary: Close one queue item with a note
-      description: |
-        0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
-      x-db-path: mail_shared_done
+        0.15.2200 (migration 2200). Body `{action: 'claim'}` claims an open item for the caller (one claimant; an item already claimed by someone else is a 422). Body `{action: 'done', note}` marks the caller's claimed item done with a closing note.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -56783,12 +56764,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [note]
+              required: [action]
               properties:
+                action: {type: string, enum: [claim, done]}
                 note: {type: string, minLength: 1, maxLength: 2000}
       responses:
-        '200':
-          description: Done (no body).
+        '204':
+          description: Transition applied (no body).
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -76728,6 +76710,12 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /mailbox/oauth/callback:
+    get:
+      tags: [mailbox]
+      operationId: mailboxOauthCallback
+      summary: Mailbox connect callback; seals the refresh token per account
+      responses: { '200': { description: Connected mailbox } }
 components:
   securitySchemes:
     cookieAuth:

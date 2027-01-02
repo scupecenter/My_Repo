@@ -16,7 +16,7 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress } from '../integrations/pinned-https';
+import { isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
 
 export interface MailboxAccountShape {
@@ -108,16 +108,23 @@ async function readCapped(res: Response): Promise<string> {
 }
 
 async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(MAIL_TIMEOUT_MS), headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
-  const text = await readCapped(res);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+  // Pinned HTTPS only (SSRF/rebinding guard), never bare fetch to a provider.
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new Error('mail provider endpoint refused');
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: init.method ?? 'GET', timeoutMs: MAIL_TIMEOUT_MS, maxResponseBytes: MAX_RESPONSE_BYTES,
+    headers: { ...((init.headers ?? {}) as Record<string, string>), 'User-Agent': UA },
+    body: typeof init.body === 'string' ? init.body : undefined,
+  });
+  const text = res.body.toString('utf8');
+  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
   return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
 }
 
 /** graph: exchange the refresh token for an access token, then call the Graph v1.0 endpoints. */
 class GraphProvider implements MailProvider {
   private token: string | null = null;
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly clientSecret: string | null = null) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -133,6 +140,7 @@ class GraphProvider implements MailProvider {
       grant_type: 'refresh_token',
       refresh_token: this.secret,
       scope: 'https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Mail.Send offline_access',
+      ...(this.clientSecret ? { client_secret: this.clientSecret } : {}),
     });
     const r = await httpJson(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
       method: 'POST',
@@ -296,6 +304,46 @@ class EwsProvider implements MailProvider {
   }
 }
 
+/**
+ * Parse an IMAP FETCH response into provider messages. The message id is the
+ * server UID (`imap:<uid>`, stable across sessions); when a server omits UID
+ * the sequence number from the untagged `* <seq> FETCH` line is used. The
+ * sequence number must be captured from that line: splitting it away made
+ * every id fall back to the mailbox total (`imap:<total>` for all rows).
+ */
+export function parseImapFetch(raw: string): ProviderMessage[] {
+  const messages: ProviderMessage[] = [];
+  const chunks = raw.split(/(?:^|\r?\n)\* (\d+) FETCH /m);
+  // chunks: [prelude, seq1, part1, seq2, part2, ...]
+  for (let i = 1; i + 1 < chunks.length; i += 2) {
+    const seq = chunks[i]!;
+    const p = chunks[i + 1]!;
+    const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
+    const fields: string[] = [];
+    const re = /"((?:[^"\\]|\\.)*)"|NIL/g;
+    let mm: RegExpExecArray | null;
+    while ((mm = re.exec(env)) !== null) fields.push(mm[1] ?? '');
+    const body = /BODY\[TEXT\]<0>\s*\{?\d*\}?\r?\n([\s\S]*)/i.exec(p)?.[1] ?? '';
+    const flags = /FLAGS \(([^)]*)\)/i.exec(p)?.[1] ?? '';
+    const uid = /\bUID (\d+)\b/i.exec(p)?.[1];
+    messages.push({
+      id: `imap:${uid ?? seq}`,
+      folder: 'inbox',
+      subject: fields[1] ?? '',
+      from: fields[2] ?? '',
+      to: (fields[3] ?? '') === '' ? [] : [fields[3] ?? ''],
+      cc: (fields[4] ?? '') === '' ? [] : [fields[4] ?? ''],
+      snippet: body.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+      body_text: body.slice(0, 100000),
+      body_html: null,
+      received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
+      is_read: flags.includes('\\Seen'),
+      has_attachments: false,
+    });
+  }
+  return messages;
+}
+
 /** imap: a minimal IMAP4rev1 client over TLS (LOGIN, SELECT, FETCH, APPEND-less send is left to the relay). */
 class ImapProvider implements MailProvider {
   constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null) {}
@@ -378,32 +426,8 @@ class ImapProvider implements MailProvider {
       if (total === 0) return { messages, cursor: null };
       const n = Math.min(Math.max(limit, 1), 50);
       const from = Math.max(1, total - n + 1);
-      const raw = await talk(`FETCH ${from}:${total} (FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
-      const parts = raw.split(/\n\* \d+ FETCH /).filter((x) => x.trim() !== '');
-      for (const p of parts) {
-        const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
-        const fields: string[] = [];
-        const re = /"((?:[^"\\]|\\.)*)"|NIL/g;
-        let mm: RegExpExecArray | null;
-        while ((mm = re.exec(env)) !== null) fields.push(mm[1] ?? '');
-        const body = /BODY\[TEXT\]<0>\s*\{?\d*\}?\r?\n([\s\S]*)/i.exec(p)?.[1] ?? '';
-        const flags = /FLAGS \(([^)]*)\)/i.exec(p)?.[1] ?? '';
-        const seq = /^\s*\d+/.exec(p)?.[0] ?? `${total}`;
-        messages.push({
-          id: `imap:${seq}`,
-          folder: 'inbox',
-          subject: fields[1] ?? '',
-          from: fields[2] ?? '',
-          to: (fields[3] ?? '') === '' ? [] : [fields[3] ?? ''],
-          cc: (fields[4] ?? '') === '' ? [] : [fields[4] ?? ''],
-          snippet: body.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
-          body_text: body.slice(0, 100000),
-          body_html: null,
-          received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
-          is_read: flags.includes('\\Seen'),
-          has_attachments: false,
-        });
-      }
+      const raw = await talk(`FETCH ${from}:${total} (UID FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
+      messages.push(...parseImapFetch(raw));
       return { messages, cursor: null };
     });
   }
@@ -518,10 +542,93 @@ class ImapProvider implements MailProvider {
   }
 }
 
+
+/** gmail: CON-10 Google connect. Refresh-token exchange (client secret from the sealed envelope), Gmail API list/get/send. */
+class GmailProvider implements MailProvider {
+  private token: string | null = null;
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly clientSecret: string | null = null) {}
+
+  private async accessToken(): Promise<string> {
+    if (this.token) return this.token;
+    const clientId = this.acc.config.client_id;
+    if (typeof clientId !== 'string' || clientId === '') throw new Error('gmail config is missing client_id');
+    const body = new URLSearchParams({
+      client_id: clientId, grant_type: 'refresh_token', refresh_token: this.secret,
+      ...(this.clientSecret ? { client_secret: this.clientSecret } : {}),
+    });
+    const r = await httpJson('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(),
+    });
+    if (typeof r.access_token !== 'string') throw new Error('gmail: no access token in the answer');
+    this.token = r.access_token;
+    return this.token;
+  }
+
+  private async api(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
+    const t = await this.accessToken();
+    return httpJson(`https://gmail.googleapis.com/gmail/v1${path}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${t}` } });
+  }
+
+  async check(): Promise<void> {
+    await this.api('/users/me/profile');
+  }
+
+  async fetch(_cursor: string | null, limit: number): Promise<ProviderFetch> {
+    const n = Math.min(Math.max(limit, 1), 50);
+    const list = await this.api(`/users/me/messages?maxResults=${n}&labelIds=INBOX`);
+    const ids = (Array.isArray(list.messages) ? list.messages as Record<string, unknown>[] : [])
+      .map((m) => String(m.id ?? '')).filter((x) => x !== '');
+    const messages: ProviderMessage[] = [];
+    for (const id of ids) {
+      const m = await this.api(`/users/me/messages/${encodeURIComponent(id)}?format=full`);
+      const payload = (m.payload ?? {}) as Record<string, unknown>;
+      const headers = new Map<string, string>();
+      for (const h of (Array.isArray(payload.headers) ? payload.headers as Record<string, unknown>[] : [])) {
+        headers.set(String(h.name ?? '').toLowerCase(), String(h.value ?? ''));
+      }
+      const decode = (v: unknown): string => typeof v === 'string' ? Buffer.from(v, 'base64url').toString('utf8') : '';
+      let text = '';
+      let html: string | null = null;
+      const walk = (part: Record<string, unknown>): void => {
+        const data = (part.body as Record<string, unknown> | undefined)?.data;
+        if (part.mimeType === 'text/plain' && text === '') text = decode(data);
+        if (part.mimeType === 'text/html' && html === null) html = decode(data);
+        for (const p of (Array.isArray(part.parts) ? part.parts as Record<string, unknown>[] : [])) walk(p);
+      };
+      walk(payload);
+      const internal = typeof m.internalDate === 'string' ? Number(m.internalDate) : NaN;
+      messages.push({
+        id: `gmail:${id}`, folder: 'inbox',
+        subject: headers.get('subject') ?? '', from: headers.get('from') ?? '',
+        to: (headers.get('to') ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+        cc: (headers.get('cc') ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+        snippet: typeof m.snippet === 'string' ? m.snippet.slice(0, 500) : '',
+        body_text: text, body_html: html,
+        received_at: Number.isFinite(internal) ? new Date(internal).toISOString() : undefined,
+        is_read: !(Array.isArray(m.labelIds) && (m.labelIds as string[]).includes('UNREAD')),
+        has_attachments: false,
+      });
+    }
+    return { messages, cursor: null };
+  }
+
+  async send(to: string, subject: string, bodyText: string): Promise<string> {
+    const raw = Buffer.from(
+      `To: ${to}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${bodyText}`, 'utf8',
+    ).toString('base64url');
+    await this.api('/users/me/messages/send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw }),
+    });
+    return 'queued by gmail';
+  }
+}
+
 export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null): MailProvider {
   switch (acc.provider) {
     case 'graph':
-      return new GraphProvider(acc, secret);
+      return new GraphProvider(acc, secret, smtpSecret);
+    case 'gmail':
+      return new GmailProvider(acc, secret, smtpSecret);
     case 'ews':
       return new EwsProvider(acc, secret);
     case 'imap':

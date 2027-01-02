@@ -82,16 +82,19 @@ export const mailboxHandlers = [
     return HttpResponse.json(shared);
   }),
   http.get(`${B}/mailbox/shared/:id/items`, () => HttpResponse.json(sharedItems)),
-  http.post(`${B}/mailbox/shared/items/:id/claim`, ({ params }) => {
+  http.post(`${B}/mailbox/shared/items/:id/transition`, async ({ params, request }) => {
+    const b = (await request.json().catch(() => ({}))) as { action?: string };
     const it = sharedItems.find((x) => x.id === params.id);
-    if (!it || it.state !== 'open') return problem(412, 'precondition_failed', 'The task changed since you read it. Reload and try again.');
-    it.state = 'claimed';
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.post(`${B}/mailbox/shared/items/:id/done`, ({ params }) => {
-    const it = sharedItems.find((x) => x.id === params.id);
-    if (!it || it.state === 'done') return problem(412, 'precondition_failed', 'The task changed since you read it. Reload and try again.');
-    it.state = 'done';
-    return new HttpResponse(null, { status: 204 });
+    if (b.action === 'claim') {
+      if (!it || it.state !== 'open') return problem(412, 'precondition_failed', 'The task changed since you read it. Reload and try again.');
+      it.state = 'claimed';
+      return new HttpResponse(null, { status: 204 });
+    }
+    if (b.action === 'done') {
+      if (!it || it.state === 'done') return problem(412, 'precondition_failed', 'The task changed since you read it. Reload and try again.');
+      it.state = 'done';
+      return new HttpResponse(null, { status: 204 });
+    }
+    return problem(422, 'validation_failed', 'The request is not valid.', { errors: [{ path: '/action', code: 'invalid', message: 'action is claim or done.' }] });
   }),
 ];

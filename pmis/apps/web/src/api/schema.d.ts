@@ -41996,12 +41996,12 @@ export interface paths {
         };
         /**
          * The Mail section switch of the company
-         * @description 0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+         * @description 0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403. The response also carries `oauth_apps`: the masked CON-10 Microsoft/Google mail apps (no secrets).
          */
         get: operations["getMailModule"];
         /**
          * Switch the Mail section on or off (System Admin)
-         * @description 0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+         * @description 0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default. A body of `{oauth_app: {provider, tenant_id?, client_id, client_secret?, sync_interval_minutes, enabled, reason}}` instead saves one CON-10 mail app (admin, sealed secret, OFF by default) and answers the masked app state.
          */
         put: operations["setMailModule"];
         post?: never;
@@ -42020,12 +42020,12 @@ export interface paths {
         };
         /**
          * The caller's own mailbox (null when none is connected)
-         * @description 0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
+         * @description 0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key. The response also carries `oauth_alerts`: the caller's own unacknowledged CON-10 connect alerts.
          */
         get: operations["getMailAccount"];
         /**
          * Connect or replace the caller's mailbox
-         * @description 0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+         * @description 0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail. A body of `{connect_via: 'oauth', provider, redirect_uri}` instead starts the CON-10 two-click connect (authorization code + PKCE) and answers `{authorize_url}`; a body of `{ack_alert_id}` acknowledges one own CON-10 alert.
          */
         put: operations["connectMailAccount"];
         post?: never;
@@ -42267,7 +42267,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/mailbox/shared/items/{id}/claim": {
+    "/mailbox/shared/items/{id}/transition": {
         parameters: {
             query?: never;
             header?: never;
@@ -42277,30 +42277,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Claim one queue item
-         * @description 0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
+         * Claim or close one queue item (action claim or done)
+         * @description 0.15.2200 (migration 2200). Body `{action: 'claim'}` claims an open item for the caller (one claimant; an item already claimed by someone else is a 422). Body `{action: 'done', note}` marks the caller's claimed item done with a closing note.
          */
-        post: operations["claimMailSharedItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/mailbox/shared/items/{id}/done": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Close one queue item with a note
-         * @description 0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
-         */
-        post: operations["doneMailSharedItem"];
+        post: operations["transitionMailSharedItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -58048,6 +58028,23 @@ export interface paths {
          * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
          */
         get: operations["getCiGates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mailbox connect callback; seals the refresh token per account */
+        get: operations["mailboxOauthCallback"];
         put?: never;
         post?: never;
         delete?: never;
@@ -162660,32 +162657,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    claimMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Claimed (no body). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    doneMailSharedItem: {
+    transitionMailSharedItem: {
         parameters: {
             query?: never;
             header?: never;
@@ -162697,13 +162669,15 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    note: string;
+                    /** @enum {string} */
+                    action: "claim" | "done";
+                    note?: string;
                 };
             };
         };
         responses: {
-            /** @description Done (no body). */
-            200: {
+            /** @description Transition applied (no body). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -189617,6 +189591,24 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    mailboxOauthCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected mailbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import {
   useConnectMail, useDisconnectMail, useMailAccount, useMailModule, useMailShared, useMailSharedSave, useMailSyncLog, useSetMailModule,
 } from '@/api/mailbox';
+import { startMailboxConnect, useAckMailOAuthAlert, useMailOAuthAlerts, useMailOAuthApps, useSaveMailOAuthApp } from '@/api/mailboxConnect';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
@@ -16,6 +17,12 @@ export function MailModuleSettings() {
   const q = useMailModule();
   const set = useSetMailModule();
   const [reason, setReason] = useState('');
+  const apps = useMailOAuthApps();
+  const saveApp = useSaveMailOAuthApp();
+  const [appProvider, setAppProvider] = useState('microsoft');
+  const [appForm, setAppForm] = useState<Record<string, string>>({});
+  const setApp = (k: string, v: string) => setAppForm({ ...appForm, [k]: v });
+  const curApp = apps.data?.apps.find((a) => a.provider === appProvider);
   if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
   if (!q.data) return <QueryFallback queries={[q]} testid="mail-module-loading" />;
   const cur = q.data;
@@ -31,6 +38,31 @@ export function MailModuleSettings() {
         onClick={() => set.mutate({ enabled: !cur.enabled, reason, version: cur.version }, { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => setReason('') })}>
         {t(cur.enabled ? 'mailbox.moduleTurnOff' : 'mailbox.moduleTurnOn')}
       </button>
+      <div className="space-y-2 border-t pt-3" data-testid="mail-oauth-app">
+        <h3 className="font-bold">{t('con10.app_title')}</h3>
+        <p className="text-sm text-mute">{t('con10.app_note')}</p>
+        <Select className="input" data-testid="mail-app-provider" value={appProvider} onChange={(e) => { setAppProvider(e.target.value); setAppForm({}); }}>
+          <option value="microsoft">{t('con10.provider_microsoft')}</option>
+          <option value="google">{t('con10.provider_google')}</option>
+        </Select>
+        {appProvider === 'microsoft' && <input className="input w-full" data-testid="mail-app-tenant" placeholder={t('con10.tenant_id')} value={appForm.tenant_id ?? curApp?.tenant_id ?? ''} onChange={(e) => setApp('tenant_id', e.target.value)} />}
+        <input className="input w-full" data-testid="mail-app-client" placeholder={t('con10.client_id')} value={appForm.client_id ?? curApp?.client_id ?? ''} onChange={(e) => setApp('client_id', e.target.value)} />
+        <input className="input w-full" data-testid="mail-app-secret" type="password" autoComplete="new-password" placeholder={t('con10.client_secret')} value={appForm.client_secret ?? ''} onChange={(e) => setApp('client_secret', e.target.value)} />
+        <label className="block text-sm">{t('con10.sync_interval')}
+          <input className="input ms-2 w-24" data-testid="mail-app-interval" inputMode="numeric" value={appForm.sync_interval_minutes ?? String(curApp?.sync_interval_minutes ?? 15)} onChange={(e) => setApp('sync_interval_minutes', e.target.value)} />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="mail-app-enabled" checked={(appForm.enabled ?? String(curApp?.enabled ?? false)) === 'true'} onChange={(e) => setApp('enabled', String(e.target.checked))} />{t('con10.enabled')}
+        </label>
+        <button className="btn btn-accent" data-testid="mail-app-save" disabled={saveApp.isPending || reason.trim().length < 3}
+          onClick={() => saveApp.mutate({
+            provider: appProvider, tenant_id: appForm.tenant_id ?? curApp?.tenant_id ?? undefined,
+            client_id: appForm.client_id ?? curApp?.client_id ?? '',
+            client_secret: appForm.client_secret ? appForm.client_secret : undefined,
+            sync_interval_minutes: Number(appForm.sync_interval_minutes ?? curApp?.sync_interval_minutes ?? 15),
+            enabled: (appForm.enabled ?? String(curApp?.enabled ?? false)) === 'true', reason,
+          }, { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => setAppForm({}) })}>{t('con10.save_app')}</button>
+      </div>
     </section>
   );
 }
@@ -42,6 +74,8 @@ export function MailAccountSettings() {
   const connect = useConnectMail();
   const disconnect = useDisconnectMail();
   const log = useMailSyncLog();
+  const alerts = useMailOAuthAlerts();
+  const ack = useAckMailOAuthAlert();
   const [provider, setProvider] = useState('graph');
   const [address, setAddress] = useState('');
   const [secret, setSecret] = useState('');
@@ -78,6 +112,19 @@ export function MailAccountSettings() {
             onClick={() => disconnect.mutate(undefined, { onError: (e) => toast(e.problem.detail ?? e.problem.code) })}>{t('mailbox.disconnect')}</button>
         </div>
       )}
+      {(alerts.data?.items ?? []).map((a) => (
+        <div key={a.id} className="flex items-center justify-between gap-2 rounded border p-2 text-sm" data-testid={`mail-oauth-alert-${a.id}`}>
+          <span>{t(a.kind === 'revoked' ? 'con10.alert_revoked' : a.kind === 'connected' ? 'con10.alert_connected' : 'con10.alert_sync_failed')}</span>
+          <button className="btn" data-testid={`mail-oauth-ack-${a.id}`} onClick={() => ack.mutate(a.id)}>{t('con10.ack')}</button>
+        </div>
+      ))}
+      <div className="space-y-2" data-testid="mail-oauth-connect">
+        <p className="text-sm text-mute">{t('con10.connect_note')}</p>
+        <div className="flex gap-2">
+          <button className="btn btn-accent" data-testid="mail-connect-microsoft" onClick={() => { void startMailboxConnect('microsoft').catch((e: unknown) => toast(e instanceof ApiError ? (e.problem.detail ?? e.problem.code) : 'connect failed')); }}>{t('con10.connect_microsoft')}</button>
+          <button className="btn btn-accent" data-testid="mail-connect-google" onClick={() => { void startMailboxConnect('google').catch((e: unknown) => toast(e instanceof ApiError ? (e.problem.detail ?? e.problem.code) : 'connect failed')); }}>{t('con10.connect_google')}</button>
+        </div>
+      </div>
       <form className="space-y-2" data-testid="mail-connect-form" onSubmit={(e) => {
         e.preventDefault();
         const smtp_secret = provider === 'imap' && smtpSecret.trim() !== '' ? smtpSecret.trim() : undefined;
