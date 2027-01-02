@@ -32,6 +32,10 @@ export function MotionSettings() {
     if (which === "swipe") { setSwipe(on); setSw(on); } else { setCelebrate(on); setCel(on); }
     toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), "ok");
   };
+  const flip = (which: "swipe" | "celebrate", on: boolean) => {
+    if (which === "swipe") { setSwipe(on); setSw(on); } else { setCelebrate(on); setCel(on); }
+    toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), on ? "enabled" : "disabled");
+  };
   return (
     <section className="card space-y-4 p-4" data-testid="page-motion-settings">
       <h2 className="font-bold">{t("motion.title")}</h2>

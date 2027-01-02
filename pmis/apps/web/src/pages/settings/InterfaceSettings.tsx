@@ -5,6 +5,7 @@ import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
 import { Link } from 'react-router-dom';
+import { ConfirmationsCard } from '@/components/ConfirmationsCard';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -366,6 +367,7 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/charts/tones" />
         </fieldset>
       </section>
+      <ConfirmationsCard />
       <HomeScreenCard />
       <DisplayExtrasCard />
       <ConfirmationsCard />
