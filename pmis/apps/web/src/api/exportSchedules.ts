@@ -34,7 +34,7 @@ export const useTransferExportSchedule = () => {
 };
 
 /** 0.15.584: the system switch that lets schedules marked unattended run without their owner (default OFF; System Admin, reason, If-Match). */
-export type ExportUnattended = S['ExportUnattended'];
+type ExportUnattended = S['ExportUnattended'];
 export const useExportUnattended = () => useQuery({ queryKey: ['exportUnattended'], queryFn: () => api.get<ExportUnattended>('/exports/unattended') });
 export const useSetExportUnattended = () => {
   const qc = useQueryClient();

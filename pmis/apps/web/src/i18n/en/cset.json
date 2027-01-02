@@ -1,0 +1,19 @@
+{
+  "cset": {
+    "title": "Channels",
+    "note": "Group channels in Connect. Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. Changes are audited with your reason.",
+    "enabled": "Channels on",
+    "enabled_note": "People can start channels and manage them from the Chat tab.",
+    "membership": "Membership",
+    "max_members": "Most members per channel (including the creator)",
+    "member_add": "Who may add members",
+    "member_add_creator": "The creator and channels administrators",
+    "member_add_any": "Every member",
+    "lifecycle": "Rename and archive",
+    "rename": "Allow renaming",
+    "rename_note": "The creator and channels administrators rename a channel.",
+    "archive": "Allow archiving",
+    "archive_note": "An archived channel is read only and can be brought back.",
+    "confirm": "Save the channel settings? The change applies at once and is audited with your reason."
+  }
+}

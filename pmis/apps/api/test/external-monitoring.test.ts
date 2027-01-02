@@ -192,8 +192,8 @@ describe('external monitoring completion (item 13): retry, dead-letter, zero-sec
     expect(svc).toContain('no_target');
     expect(svc).not.toContain('catch(() => undefined)');
     expect(svc).not.toMatch(/log\.(warn|error)\([^)]*url/i);
-    const migration = readFileSync(join(__dirname, '../prisma/migrations/12621_external_monitoring/migration.sql'), 'utf8');
-    const mirror = readFileSync(join(__dirname, '../../../db/sql/12621_external_monitoring.sql'), 'utf8');
+    const migration = readFileSync(join(__dirname, '../prisma/migrations/202701021411_external_monitoring/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '../../../db/sql/202701021411_external_monitoring.sql'), 'utf8');
     expect(mirror).toBe(migration);
     expect(migration).toContain("delivery_state IN ('delivered', 'retry_pending', 'dead_letter', 'not_configured')");
     expect(migration).toContain('external_monitor_test_audit');

@@ -56,7 +56,7 @@ function applyClientDefaultTheme(theme: ClientDefaultTheme | undefined): void {
   const root = document.documentElement;
   let personal: string | null = null;
   let followsDevice = false;
-  try { personal = localStorage.getItem('sham.theme'); followsDevice = localStorage.getItem('sham.theme.system') === '1'; } catch { /* storage blocked: treat as no personal choice */ }
+  try { personal = localStorage.getItem('workspace.theme'); followsDevice = localStorage.getItem('workspace.theme.system') === '1'; } catch { /* storage blocked: treat as no personal choice */ }
   if (!theme || theme === 'user' || personal !== null || followsDevice) {
     if (root.getAttribute('data-client-theme') !== null) {
       root.removeAttribute('data-client-theme');

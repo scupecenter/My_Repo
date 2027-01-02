@@ -13,7 +13,7 @@ export interface RagThresholds {
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
 }
 
-export interface RagThresholdsInput {
+interface RagThresholdsInput {
   items: Record<string, { enabled: boolean; green: number; amber: number }>;
 }
 

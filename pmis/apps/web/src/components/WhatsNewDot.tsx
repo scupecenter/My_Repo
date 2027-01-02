@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { WHATS_NEW } from '@/content/whatsNew';
 import { loadPref } from '@/lib/localPref';
 
-export const WHATS_NEW_SEEN_KEY = 'sham.whatsnew.seen';
+export const WHATS_NEW_SEEN_KEY = 'workspace.whatsnew.seen';
 /** True when the newest note is newer than the one this browser last opened (a view preference kept locally, no data and no setting). */
 const hasUnseenWhatsNew = () => WHATS_NEW.length > 0 && loadPref<string>(WHATS_NEW_SEEN_KEY, '') < WHATS_NEW[0]!.date;
 

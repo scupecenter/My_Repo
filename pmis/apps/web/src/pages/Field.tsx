@@ -44,7 +44,7 @@ const EDITABLE_FIELD_TYPES = ['text', 'number', 'date', 'list', 'yes_no'];
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
 
-export type MyTasks = { items: TaskSummary[]; capped: boolean };
+type MyTasks = { items: TaskSummary[]; capped: boolean };
 
 /** Snapshots kept by earlier builds hold a bare TaskSummary[] under the same 'my-tasks' key; normalise both shapes so an old kept copy renders instead of crashing on .items. */
 export function normaliseMyTasks(data: unknown): MyTasks {

@@ -153,3 +153,25 @@ export function useAckApiPerfAlert() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['api-perf'] }),
   });
 }
+
+/** ARC-21 release signing (Master decisions 804/806/808): public state only.
+ * REPLACE stays a temporary unsigned draft until the first production release,
+ * conditional on complete signing, offline-vault custody and tests; the private
+ * key never enters this system. */
+export interface ReleaseSigningSettings {
+  mode: 'unsigned_draft' | 'signed'; key_custody: 'offline_vault'; rotation_days: number;
+  public_key_fingerprint: string | null; embedded_public_key: 'REPLACE' | 'embedded';
+  trust_bundle_version: number; active_key_id: string | null;
+  verdict: { ok: boolean; reason: string };
+  generation: string; rotation: string; signing: string; trust_bundle: string; verification: string;
+}
+export const useReleaseSigningSettings = () =>
+  useQuery({ queryKey: ['release-signing-settings'], retry: false, queryFn: () => api.get<ReleaseSigningSettings>('/settings/release-signing') });
+export function useSaveReleaseSigningSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Omit<ReleaseSigningSettings, 'verdict' | 'generation' | 'rotation' | 'signing' | 'trust_bundle' | 'verification'> & { reason: string }) =>
+      api.put<ReleaseSigningSettings>('/settings/release-signing', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['release-signing-settings'] }),
+  });
+}

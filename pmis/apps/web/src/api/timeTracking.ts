@@ -56,13 +56,13 @@ export const useSaveTimeEntry = (start: string) =>
 export const useSubmitTimeWeek = (start: string) => useWeekMutation(start, () => api.post<TimeWeek>('/time/week/submit', { body: { week_start: start } }));
 
 /** The timer lives on the server (one running timer per person, migration 1452): the week payload carries it, start/stop are these mutations. */
-export interface RunningTimer { task_id: string; started_at: string }
+interface RunningTimer { task_id: string; started_at: string }
 export const useStartTimer = (start: string) => useWeekMutation(start, (v: { task_id: string; note?: string }) => api.post('/time/timer/start', { body: v }));
 export const useStopTimer = (start: string) => useWeekMutation(start, () => api.post('/time/timer/stop', { body: {} }));
 /** Whole minutes since the timer started, at least 1. */
 export const timerMinutes = (t: RunningTimer, now = Date.now()): number => Math.max(1, Math.round((now - Date.parse(t.started_at)) / 60_000));
 
-export interface TeamWeek { person_id: string; display_name: string; week_start: string; state: 'submitted' | 'approved' | 'returned'; minutes: number }
+interface TeamWeek { person_id: string; display_name: string; week_start: string; state: 'submitted' | 'approved' | 'returned'; minutes: number }
 export const useTimeTeam = (enabled = true) => useQuery({ queryKey: ['time-team'], enabled, retry: false, queryFn: () => api.get<{ items: TeamWeek[] }>('/time/team') });
 export function useDecideTimeWeek() {
   const qc = useQueryClient();

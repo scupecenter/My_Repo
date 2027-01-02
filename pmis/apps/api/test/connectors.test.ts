@@ -38,9 +38,10 @@ describe('sms_connectors and calendar_connectors registers', () => {
     expect(parts.rowCount).toBe(2);
   });
 
-  it('seeds the master switches connector_sms and connector_calendar, OFF by default, and no grant', async () => {
-    const rows = await db.query(`SELECT key, value FROM settings WHERE key IN ('connector_sms', 'connector_calendar')`);
-    expect(rows.rowCount).toBe(2);
-    for (const r of rows.rows as { key: string; value: { enabled?: boolean } }[]) expect(r.value.enabled).toBe(false);
+  it('the dead master switches connector_sms and connector_calendar are retired (999600, SET-12)', async () => {
+    const rows = await db.query(`SELECT key FROM settings WHERE key IN ('connector_sms', 'connector_calendar')`);
+    expect(rows.rowCount).toBe(0);
+    const reg = await db.query(`SELECT key FROM settings_registry WHERE key IN ('connector_sms', 'connector_calendar')`);
+    expect(reg.rowCount).toBe(0);
   });
 });
