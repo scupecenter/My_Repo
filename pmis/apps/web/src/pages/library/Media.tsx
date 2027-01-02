@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, downloadFile } from '@/api/client';
-import { EMPTY_MEDIA_FILTER, mediaLinkTo, useMediaExportJob, useMediaFacets, useMediaItems, useMediaThumb, useStartMediaExport, type MediaFilter, type MediaItem, type MediaSite } from '@/api/media';
+import { EMPTY_MEDIA_FILTER, mediaLinkTo, useCancelMediaExport, useMediaExportJob, useMediaFacets, useMediaItems, useMediaThumb, useStartMediaExport, type MediaFilter, type MediaItem, type MediaSite } from '@/api/media';
 import { DateInput } from '@/components/DateInput';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { MediaGeoMap, type GeoPoint, type GeoSite } from '@/components/MediaGeoMap';
@@ -176,6 +176,7 @@ export function LibraryMedia() {
   // a link from the "export ready" notice (?export=<job id>) picks the finished job up and downloads it once
   const [jobId, setJobId] = useState<string | null>(() => { const e = sp.get('export'); return e && /^[0-9a-f-]{36}$/i.test(e) ? e : null; });
   const start = useStartMediaExport();
+  const cancelExport = useCancelMediaExport();
   const job = useMediaExportJob(jobId).data;
   const pick: Pick = { picked, toggle: (it) => setPicked((p) => { const n = new Set(p); if (!n.delete(pickKey(it))) n.add(pickKey(it)); return n; }) };
   const chosen = items.filter((it) => picked.has(pickKey(it)));
@@ -186,12 +187,13 @@ export function LibraryMedia() {
     onError: (e) => { if (e instanceof ApiError && e.code === 'step_up_required') return; const c = e instanceof ApiError ? e.problem.errors?.[0]?.code : undefined; toast(c === 'export_too_large' ? t('media.export_too_large') : c === 'not_visible' ? t('media.export_not_visible') : e instanceof ApiError && e.code === 'export_locked' ? t('errors.export_locked') : t('errors.generic'), 'err'); },
   });
   const handled = useRef<string | null>(null);
-  const finished = !!job && ['done', 'failed'].includes(job.status);
+  const finished = !!job && ['done', 'failed', 'cancelled'].includes(job.status);
   const busy = !!jobId && !finished;
   useEffect(() => {
     if (!job || !jobId || handled.current === jobId) return;
     if (job.status === 'done' && job.result) { handled.current = jobId; void downloadFile(job.result.download_path).then(() => { toast(t('media.export_ready')); if (sp.has('export')) { const n = new URLSearchParams(sp); n.delete('export'); setSp(n, { replace: true }); } }).catch(() => toast(t('errors.generic'), 'err')); }
     else if (job.status === 'failed') { handled.current = jobId; toast(t('media.export_failed'), 'err'); }
+    else if (job.status === 'cancelled') { handled.current = jobId; toast(t('media.export_cancelled')); }
     // the download starts once per finished job
     // eslint-disable-next-line react-hooks/exhaustive-deps -- poll/refresh keyed by job status and id; the refetch callback must not retrigger it
   }, [job?.status, jobId]);
@@ -234,6 +236,11 @@ export function LibraryMedia() {
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="media-pick-all" disabled={!items.length} onClick={() => setPicked(chosen.length === items.length ? new Set() : new Set(items.map(pickKey)))}>{chosen.length === items.length && items.length > 0 ? t('media.pick_none') : t('media.pick_all')}</button>
           <Tip text={t('media.compare_hint_pick')}><button type="button" className="btn px-2 py-1 text-xs" data-testid="media-compare" disabled={!canCompare} onClick={() => setComparing(true)}><Columns2 size={14} aria-hidden />{t('media.compare')}</button></Tip>
           <Tip text={t('media.export_hint')}><button type="button" className="btn px-2 py-1 text-xs" data-testid="media-export" disabled={!chosen.length || start.isPending || busy} onClick={runExport}><PackageOpen size={14} aria-hidden />{busy ? t('media.exporting') : t('media.export', { count: chosen.length })}</button></Tip>
+          {busy && jobId && (
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="media-export-cancel" disabled={cancelExport.isPending}
+              onClick={() => cancelExport.mutate(jobId, { onError: () => toast(t('errors.generic'), 'err') })}>
+              {t('media.export_cancel')}</button>
+          )}
         </span>}
         layout={<LayoutPanel testid="media-view" views={{ value: mode, options: viewOptions, onChange: pickView }} />}
         count={<span className="text-sm text-mute" data-testid="media-count">{t('media.count', { count: items.length })}{active > 0 && <button type="button" className="btn ms-2 px-2 py-0.5 text-xs" data-testid="media-clear" onClick={() => setSp(new URLSearchParams(), { replace: true })}>{t('media.clear')}</button>}</span>} />

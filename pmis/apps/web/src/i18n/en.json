@@ -11905,6 +11905,8 @@
     "export_started": "The export is being prepared. The download starts when it is ready.",
     "export_ready": "The export is ready.",
     "export_failed": "The export failed. Try again.",
+    "export_cancel": "Cancel export",
+    "export_cancelled": "The export was cancelled.",
     "view_grid": "Grid",
     "view_grid_hint": "Cards with a thumbnail",
     "view_list": "List",

@@ -11905,6 +11905,8 @@
     "export_started": "جارٍ تحضير التصدير. يبدأ التنزيل عند الجاهزية.",
     "export_ready": "التصدير جاهز.",
     "export_failed": "فشل التصدير. حاول مرة أخرى.",
+    "export_cancel": "إلغاء التصدير",
+    "export_cancelled": "أُلغي التصدير.",
     "view_grid": "شبكة",
     "view_grid_hint": "بطاقات مع صورة مصغّرة",
     "view_list": "قائمة",

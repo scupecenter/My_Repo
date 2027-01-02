@@ -48,9 +48,17 @@ export const useScanMediaGeo = () => {
 type MediaExportJob = S['MediaExportJob'];
 type MediaRef = { kind: 'document_file' | 'snag_photo'; id: string };
 export const useStartMediaExport = () => useMutation<MediaExportJob, ApiError, MediaRef[]>({ mutationFn: (items) => api.post<MediaExportJob>('/media/exports', { idempotencyKey: crypto.randomUUID(), body: { items } }) });
-/** The state of one export, read every 2 s until it is done or failed. */
+/** The state of one export, read every 2 s until it is done, failed or cancelled. */
 export const useMediaExportJob = (id: string | null) =>
-  useQuery({ queryKey: ['media-export', id], enabled: !!id, queryFn: () => api.get<MediaExportJob>(`/media/exports/${id}`), refetchInterval: (q) => (q.state.data && ['done', 'failed'].includes(q.state.data.status) ? false : 2000) });
+  useQuery({ queryKey: ['media-export', id], enabled: !!id, queryFn: () => api.get<MediaExportJob>(`/media/exports/${id}`), refetchInterval: (q) => (q.state.data && ['done', 'failed', 'cancelled'].includes(q.state.data.status) ? false : 2000) });
+/** Cancel the requester's own queued/running export (terminal cancelled, audited server-side). */
+export const useCancelMediaExport = () => {
+  const qc = useQueryClient();
+  return useMutation<MediaExportJob, ApiError, string>({
+    mutationFn: (id) => api.post<MediaExportJob>(`/media/exports/${id}/cancel`, { body: {} }),
+    onSettled: (_d, _e, id) => { void qc.invalidateQueries({ queryKey: ['media-export', id] }); },
+  });
+};
 
 export const useMediaFacets = () => useQuery({ queryKey: ['media-facets'], queryFn: () => api.get<MediaFacets>('/media/facets') });
 
