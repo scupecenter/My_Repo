@@ -19,6 +19,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/PerfSettings.tsx': 'performance settings draft saved explicitly with a reason and step-up; defaults are one click away and nothing typed is long-lived',
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
+  'pages/plans/PlanViewer.tsx': 'the draft is the in-progress drawing gesture between pointer-down and pointer-up only; pointer-up hands the points to a FormDialog, which guards its own typed input (same class as AnnotatePhoto)',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
   'components/SiteHub.tsx': 'single cell edit, commits on blur or change',
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',

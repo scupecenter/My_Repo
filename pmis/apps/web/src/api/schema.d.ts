@@ -58056,6 +58056,163 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Plan sheets of the site (0.15.9596)
+         * @description Newest first, each with its live pin and markup counts. Needs the site view right; 422 `feature_disabled` while the ui.features section `plan_markup` is off (seeded off).
+         */
+        get: operations["listPlanSheets"];
+        put?: never;
+        /**
+         * Upload a plan sheet (PDF or image)
+         * @description Needs the site edit right and the plan_markup switch. The bytes are sniffed: PDF, PNG, JPEG or WebP up to 50 MB, 413 above that. `page_count` comes from the viewer (pdfjs); the database checks 1 to 200.
+         */
+        post: operations["createPlanSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{sheet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One sheet with its pins and markups
+         * @description Everything the viewer draws in one read: the sheet, the pins (each with the title, status and severity of its snag) and the markups.
+         */
+        get: operations["getPlanSheet"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive a plan sheet (it stays on record)
+         * @description Hide, never delete. Needs the site edit right and a reason of 3+ characters.
+         */
+        delete: operations["archivePlanSheet"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{sheet_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The plan bytes (inline, region-checked)
+         * @description The stored PDF or image for the viewer. 404 while the switch is off or the caller lacks the region.
+         */
+        get: operations["getPlanSheetFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{sheet_id}/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin an existing snag to a spot on the sheet
+         * @description The snag must belong to the same site as the sheet. x and y are 0-1 relative coordinates of the page.
+         */
+        post: operations["setPlanPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{sheet_id}/markups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a drawing to the sheet
+         * @description A freehand takes 2 to 500 spots; an arrow, rectangle or ellipse takes exactly 2. Every spot is {x, y} in 0-1 coordinates.
+         */
+        post: operations["addPlanMarkup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pins/{pin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a pin (it stays on record) */
+        delete: operations["removePlanPin"];
+        options?: never;
+        head?: never;
+        /** Move a pin */
+        patch: operations["movePlanPin"];
+        trace?: never;
+    };
+    "/markups/{markup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                markup_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a markup (it stays on record) */
+        delete: operations["removePlanMarkup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -63047,7 +63204,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "external_forbidden" | "portal_only" | "last_admin" | "not_found" | "method_not_allowed" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "feature_disabled" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -71260,30 +71417,22 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
-            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
-            due_dates?: components["schemas"]["UiDueDates"];
             field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
+            plan_markup?: components["schemas"]["UiPlanMarkup"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
-            view_pills: components["schemas"]["UiViewPills"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
-            site_hub?: components["schemas"]["UiSiteHub"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
-            notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
-            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
-            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
-            whatif?: components["schemas"]["UiWhatIf"];
             field_first: components["schemas"]["UiFieldFirst"];
-            pmo_wbs: components["schemas"]["UiPmoWbs"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -71299,30 +71448,22 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
-            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
-            due_dates?: components["schemas"]["UiDueDates"];
             field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
+            plan_markup?: components["schemas"]["UiPlanMarkup"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
-            view_pills?: components["schemas"]["UiViewPills"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
-            site_hub?: components["schemas"]["UiSiteHub"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
-            notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
-            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
-            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
-            whatif?: components["schemas"]["UiWhatIf"];
             field_first?: components["schemas"]["UiFieldFirst"];
-            pmo_wbs?: components["schemas"]["UiPmoWbs"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -90017,6 +90158,82 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        /** @description 0.15.9596 (PM-1). Pins and markups on site plan sheets; `enabled` is the switch (seeded off, Settings > Screens > Interface). */
+        UiPlanMarkup: {
+            enabled: boolean;
+        };
+        PlanPoint: {
+            x: number;
+            y: number;
+        };
+        PlanSheetListItem: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            page_count: number;
+            mime_type: string;
+            ext?: string;
+            size_bytes?: number;
+            uploaded_by?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at?: string;
+            pin_count: number;
+            markup_count: number;
+        };
+        PlanPin: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            snag_id: string;
+            snag_title?: string;
+            snag_status?: string;
+            snag_severity?: string;
+            page_no: number;
+            x: number;
+            y: number;
+            note?: string | null;
+            created_by?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at?: string;
+        };
+        PlanMarkup: {
+            /** Format: uuid */
+            id: string;
+            page_no: number;
+            /** @enum {string} */
+            kind: "freehand" | "arrow" | "rect" | "ellipse";
+            points: components["schemas"]["PlanPoint"][];
+            color: string;
+            created_by?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at?: string;
+        };
+        PlanSheetDetail: {
+            sheet: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                site_id: string;
+                title: string;
+                page_count: number;
+                mime_type: string;
+                ext?: string;
+                size_bytes?: number;
+                uploaded_by?: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                created_at?: string;
+            };
+            pins: components["schemas"]["PlanPin"][];
+            markups: components["schemas"]["PlanMarkup"][];
         };
     };
     responses: {
@@ -189617,6 +189834,358 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listPlanSheets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sheets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PlanSheetListItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createPlanSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    title: string;
+                    /** @default 1 */
+                    page_count?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPlanSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sheet, pins and markups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanSheetDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archivePlanSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Archived. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        archived?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPlanSheetFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "image/png": unknown;
+                    "image/jpeg": unknown;
+                    "image/webp": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPlanPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    snag_id: string;
+                    x: number;
+                    y: number;
+                    /** @default 1 */
+                    page_no?: number;
+                    note?: string;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Placed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addPlanMarkup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "freehand" | "arrow" | "rect" | "ellipse";
+                    points: components["schemas"]["PlanPoint"][];
+                    color?: string;
+                    /** @default 1 */
+                    page_no?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePlanPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Archived. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        archived?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    movePlanPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    x: number;
+                    y: number;
+                    /** @default 1 */
+                    page_no?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePlanMarkup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                markup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Archived. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        archived?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

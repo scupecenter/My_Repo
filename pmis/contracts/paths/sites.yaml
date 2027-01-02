@@ -799,7 +799,7 @@
       responses:
         '200': { description: Hidden acknowledgement. }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2507 blank-after: 1
+# arc20-order: 2507
   /sites/what-if/completion:
     get:
       tags: [sites]
@@ -817,3 +817,58 @@
       responses:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2681
+  /sites/{site_id}/plans:
+    parameters:
+    - {$ref: '#/components/parameters/SiteId'}
+    get:
+      tags: [plans]
+      operationId: listPlanSheets
+      summary: Plan sheets of the site (0.15.9596)
+      description: 'Newest first, each with its live pin and markup counts. Needs the site view right; 422 `feature_disabled` while the ui.features section `plan_markup` is off (seeded off).'
+      responses:
+        '200':
+          description: The sheets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/PlanSheetListItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [plans]
+      operationId: createPlanSheet
+      summary: Upload a plan sheet (PDF or image)
+      x-db-path: pm_plan_create
+      description: 'Needs the site edit right and the plan_markup switch. The bytes are sniffed: PDF, PNG, JPEG or WebP up to 50 MB, 413 above that. `page_count` comes from the viewer (pdfjs); the database checks 1 to 200.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, title]
+              properties:
+                file: {type: string, format: binary}
+                title: {type: string, maxLength: 200}
+                page_count: {type: integer, minimum: 1, maximum: 200, default: 1}
+      responses:
+        '200':
+          description: Registered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

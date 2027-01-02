@@ -1,0 +1,7 @@
+{
+  "pmk": {
+    "title": "Plan markup",
+    "note": "Pins and simple drawing on site plans (PDF or image), each pin linked to a snag. Off by default.",
+    "enabled": "Plan markup on plans"
+  }
+}

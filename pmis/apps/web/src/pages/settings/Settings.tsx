@@ -184,6 +184,7 @@ import { FinanceHubSettings } from './FinanceHubSettings';
 import { ContractLifecycleSettings } from './ContractLifecycleSettings';
 import { PmoIntegrationSettings } from './PmoIntegrationSettings';
 import { InterfaceSettings } from './InterfaceSettings';
+import { PlanMarkupSettings } from './PlanMarkupSettings';
 import { ExpiryRadar } from './ExpiryRadar';
 import { AlertsOverview } from './AlertsOverview';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';
@@ -663,6 +664,7 @@ export function SettingsRoutes() {
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
           <Route path="pmo-risk" element={<PmoRiskSettings />} />
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
+          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /><PlanMarkupSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="attendance" element={<AttendanceSettings />} />

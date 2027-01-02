@@ -3063,6 +3063,22 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/integrations/jira/status'],
   ['get', '/integrations/jira/issues'],
   ['post', '/integrations/jira/run'],
+  // Contract 0.15.9596 (PM-1; apps/api: plans): site plans, pins and markups.
+  ['get', '/sites/:id/plans'],
+  ['post', '/sites/:id/plans'],
+  ['get', '/plans/:id'],
+  ['get', '/plans/:id/file'],
+  ['delete', '/plans/:id'],
+  ['post', '/plans/:id/pins'],
+  ['patch', '/pins/:id'],
+  ['delete', '/pins/:id'],
+  ['post', '/plans/:id/markups'],
+  ['delete', '/markups/:id'],
+  // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
+  ['get', '/bi/datasets'],
+  ['get', '/bi/datasets/:x'],
+  ['get', '/settings/bi-feed'],
+  ['put', '/settings/bi-feed'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

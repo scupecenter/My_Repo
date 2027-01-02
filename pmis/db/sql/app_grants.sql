@@ -293,6 +293,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sha
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 2120: only through presence_set
 REVOKE ALL ON attendance_entries, attendance_adjustments FROM sham_app, pmis_app;  -- 9417: the attendance tables are reached only through their definer doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON plan_sheets, plan_pins, plan_markups FROM sham_app, pmis_app;  -- 9596: plan sheets, pins and markups are written only through the pm_* doors; reads stay row-scoped
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON report_folders, report_tags, report_folder_assignments, report_tag_links FROM sham_app, pmis_app;  -- 10260: report library folders and tags only through the report_* definer doors
 REVOKE ALL ON report_templates, report_template_versions, report_template_uses, report_template_defaults FROM sham_app, pmis_app;  -- 10261: report definition templates only through the report_template_* definer doors

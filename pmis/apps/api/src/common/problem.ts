@@ -16,6 +16,8 @@ export type ErrorCode =
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
   | 'unknown_module'
   | 'gone' | 'conflict'
+  | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
+  | 'gone' | 'conflict' | 'feature_disabled'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
@@ -74,6 +76,7 @@ const TITLES: Record<string, string> = {
   scope_scenario_conflict: 'The scenario and the scope flags disagree',
   override_not_revertible: 'This override can no longer be reverted',
   week_locked: 'This week is submitted and locked.',
+  feature_disabled: 'This feature is off',
   timer_running: 'A timer is already running',
   timer_not_running: 'No timer is running',
   self_approval_forbidden: 'You may not approve this yourself',
