@@ -859,9 +859,15 @@ export function SettingsRoutes() {
         </Route>
         <Route path="om" element={<TabFrame tab="om" />}>
           <Route index element={<Navigate to="master" replace />} />
-          {['master', 'operations-sla', 'handover-dlp', 'permits-ptw', 'windows', 'connectors', 'telemetry-energy', 'metrics-tco', 'workspace'].map((s) => (
-            <Route key={s} path={s} element={<OmSettings section={s} />} />
-          ))}
+          <Route path="master" element={<OmSettings section="master" />} />
+          <Route path="operations-sla" element={<OmSettings section="operations-sla" />} />
+          <Route path="handover-dlp" element={<OmSettings section="handover-dlp" />} />
+          <Route path="permits-ptw" element={<OmSettings section="permits-ptw" />} />
+          <Route path="windows" element={<OmSettings section="windows" />} />
+          <Route path="connectors" element={<OmSettings section="connectors" />} />
+          <Route path="telemetry-energy" element={<OmSettings section="telemetry-energy" />} />
+          <Route path="metrics-tco" element={<OmSettings section="metrics-tco" />} />
+          <Route path="workspace" element={<OmSettings section="workspace" />} />
         </Route>
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
       </Route>
