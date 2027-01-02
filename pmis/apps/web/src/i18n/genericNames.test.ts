@@ -14,6 +14,8 @@ const ALLOW = new Set([
   'bifeed.guide_excel_t',
   'bifeed.guide_excel',
   'mailbox.provider_graph',
+  // Mailbox connect (CON-10): provider labels for the external mail providers; they keep their own names, not our product naming.
+  'con10.connect_google', 'con10.connect_microsoft', 'con10.provider_google', 'con10.provider_microsoft', 'con10.tenant_id',
   // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
   'cmset.f.connect.whatsappEnabled',
   'cmset.f.notifications.googleServices.configured', 'cmset.f.notifications.googleServices.projectId',

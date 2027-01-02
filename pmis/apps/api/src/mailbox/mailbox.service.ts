@@ -189,6 +189,23 @@ export class MailboxService extends TickingJobService {
     };
   }
 
+  /** Provider JSON call over the pinned-HTTPS door (SSRF-safe, no bare fetch); errors surface, never swallowed. */
+  private async pinnedJson(url: string, opts: { method: string; headers: Record<string, string>; body?: string }): Promise<J> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw problems.validation([{ path: '/', code: 'mail_connect_failed', message: `The provider address was refused: ${resolved.error}` }]);
+    }
+    const res = await requestPinnedHttpsBody(resolved.target, { ...opts, timeoutMs: 30_000, maxResponseBytes: 1_048_576 });
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(res.body.toString('utf8')) as unknown;
+    } catch (e: unknown) {
+      this.log.error(`mailbox provider answer was not JSON (status ${res.status}): ${e instanceof Error ? e.message : 'error'}`);
+      throw problems.validation([{ path: '/', code: 'mail_connect_failed', message: 'The provider answer was not readable.' }]);
+    }
+    return (parsed && typeof parsed === 'object' ? parsed : {}) as J;
+  }
+
   /** CON-10 step 1: Connect button -> consent URL (authorization code + PKCE, single-use state). */
   async oauthStart(raw: unknown) {
     const b = body(raw);

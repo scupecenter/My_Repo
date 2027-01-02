@@ -1,18 +1,18 @@
 {
  "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
  "summary": {
-  "tables": 872,
+  "tables": 875,
   "staticForeignKeys": 1383,
-  "closureForeignKeys": 164,
+  "closureForeignKeys": 166,
   "static": {
-   "components": 206,
+   "components": 209,
    "largest": 641,
-   "singletons": 186
+   "singletons": 189
   },
   "runtime": {
-   "components": 176,
-   "largest": 683,
-   "singletons": 163
+   "components": 177,
+   "largest": 685,
+   "singletons": 164
   }
  },
  "mergedByClosure": [
@@ -341,6 +341,26 @@
    "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
    "linkedBy": [
     "om_connector_sources.region_id -> regions"
+   ]
+  },
+  {
+   "tables": [
+    "mail_oauth_alerts"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "mail_oauth_alerts.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "mail_oauth_states"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "mail_oauth_states.user_id -> users"
    ]
   }
  ],
@@ -1583,6 +1603,13 @@
    ],
    "disposition": "intentional-standalone-domain",
    "reason": "ITSM webhook replay-nonce log keyed by connection (INT-06); append-only, no FK parent"
+  },
+  {
+   "tables": [
+    "mail_oauth_app"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "mailbox connect app config; one provider-keyed row per external mail provider, admin-managed through its Settings door, no typed *_id to a confirmed parent"
   }
  ]
 }
