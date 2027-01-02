@@ -106,9 +106,6 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
       <fieldset className="sm:col-span-2">
         <legend className="text-sm font-semibold">{t('docs.lib.placements')}</legend>
         {d.placements.map((p, i) => (
-          <div key={placementIds.ids[i]} className="mt-1 flex gap-2">
-            <Select className="input w-32" aria-label={t('docs.lib.target')} data-testid={`doc-placement-target-${i}`} value={p.target} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: e.target.value as 'task' | 'qc' | 'register', ref: '' } : x)))} {...fieldAria(errs, '/placements')}>
-              {(['task', 'qc', 'register'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.target_${k}`)}</option>)}</Select>
           <div key={i} className="mt-1 flex gap-2">
             <select className="input w-32" aria-label={t('docs.lib.target')} data-testid={`doc-placement-target-${i}`} value={p.target} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: e.target.value as 'task' | 'qc' | 'register', ref: '', level: '', point: '' } : x)))}>
               {(['task', 'qc', 'register'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.target_${k}`)}</option>)}</select>
@@ -120,6 +117,7 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
               </select>
               <select className="input w-32" aria-label={t('docs.lib.point')} data-testid={`doc-placement-point-${i}`} value={p.point} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, point: e.target.value } : x)))}>
                 <option value="">{t('docs.lib.any_point')}</option>{(['entry', 'submit', 'review', 'approve', 'close'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.point_${k}`)}</option>)}
+              </select>
             </>)}
             <button type="button" className="btn px-2" aria-label={t('common.remove')} disabled={d.placements.length === 1} onClick={() => up('placements', d.placements.filter((_, j) => j !== i))}>×</button>
           </div>

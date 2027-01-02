@@ -395,6 +395,7 @@ import {
   setAskState,
 } from './handlers.settings.state';
 export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, outboundRecipientChannels, resetMarketplaceApprovalsMock, resetRegItems, resolveSpec, validateContractorRules, validatePolicy, validateScopeMatch, whLotsEnabled } from './handlers.settings.state';
+import { FILE_PROTECTION_DEFAULTS, FILE_PROTECTION_FIELDS } from '@/api/fileProtection';
 
 /** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
 const ssoView = () => ({ ...sso, saml_available: true,
@@ -3540,9 +3541,40 @@ export const settingsHandlers = [
     setFlState({ ...settingsState.flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: settingsState.flState.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json({ ...settingsState.flState, ranges: FL_RANGES, environment: flEnv }, tag(settingsState.flState.version));
   }),
-  // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)
-  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.enginesState, tag(settingsState.enginesState.version)); }),
-  http.put(`${B}/engines/settings`, async ({ request }) => {
+  // ------------------------------------------------------------------ file protection settings (migration 12241)
+  http.get(`${B}/settings/file-protection`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(structuredClone(fpState), tag(fpState.version)); }),
+  http.put(`${B}/settings/file-protection`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, fpState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    for (const k of Object.keys(b)) if (!['reason', 'sanitize', 'quarantine'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if (b.sanitize === undefined && b.quarantine === undefined) errs.push({ path: '/', code: 'invalid' });
+    for (const sec of ['sanitize', 'quarantine'] as const) {
+      const patch = b[sec];
+      if (patch === undefined) continue;
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) { errs.push({ path: `/${sec}`, code: 'invalid' }); continue; }
+      for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+        const f = FILE_PROTECTION_FIELDS.find((x) => x.section === sec && x.key === k);
+        if (!f) errs.push({ path: `/${sec}/${k}`, code: 'unknown_key' });
+        else if (f.kind === 'boolean' && typeof v !== 'boolean') errs.push({ path: `/${sec}/${k}`, code: 'invalid' });
+        else if (f.kind === 'integer' && !int(v, f.min ?? 0, f.max ?? 0)) errs.push({ path: `/${sec}/${k}`, code: 'out_of_range' });
+        else if (f.kind === 'enum' && !(f.values ?? []).includes(String(v))) errs.push({ path: `/${sec}/${k}`, code: 'invalid' });
+      }
+    }
+    if (errs.length) return fields(...errs);
+    fpState = {
+      sanitize: { ...fpState.sanitize, ...((b.sanitize as object) ?? {}) },
+      quarantine: { ...fpState.quarantine, ...((b.quarantine as object) ?? {}) },
+      version: fpState.version + 1,
+    };
+    return HttpResponse.json(structuredClone(fpState), tag(fpState.version));
+  }),
+  // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
+  http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
+  http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, settingsState.enginesState.version); if (p) return p;

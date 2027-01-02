@@ -180,6 +180,7 @@ CREATE OR REPLACE FUNCTION doc_apply_spec(p_id uuid, p_spec jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE pl jsonb; tdid uuid; sid uuid;
 BEGIN
+  PERFORM public.arc19_caller_check('doc_apply_spec');
   PERFORM public.doc_validate_placement_levels(p_spec);
   UPDATE public.document_types SET
     kind=(CASE WHEN p_spec->>'kind'='generated_form' THEN 'scanned_document' ELSE p_spec->>'kind' END)::public."DocKind",
@@ -218,6 +219,7 @@ CREATE OR REPLACE FUNCTION doc_sync_task_slots_core(p_task uuid, p_true uuid[] D
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE t public.task_instances%ROWTYPE; tcode text; d record; made int:=0; ex record; nfiles int; snap_at timestamptz;
 BEGIN
+  PERFORM public.arc19_caller_check('doc_sync_task_slots_core');
   SELECT * INTO t FROM public.task_instances WHERE id=p_task;
   IF NOT FOUND OR t.state NOT IN ('open','entry') THEN RETURN 0; END IF;
   SELECT taken_at INTO snap_at FROM public.document_task_snapshots WHERE task_id=p_task;

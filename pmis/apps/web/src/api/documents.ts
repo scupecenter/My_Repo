@@ -136,7 +136,7 @@ export function usePublishDoc() {
   });
 }
 export type DocDeleteSettings = { enabled: boolean; require_inactive_first: boolean; require_step_up: boolean; require_typed_code: boolean; deactivate_when_used: boolean; version: number };
-export type DocDeleteImpact = { id: string; code: string; is_active: boolean; version: number; placements: number; drafts: number; published_versions: number; slots: number; files: number; blank_forms: number; can_final_delete: boolean; settings: DocDeleteSettings };
+type DocDeleteImpact = { id: string; code: string; is_active: boolean; version: number; placements: number; drafts: number; published_versions: number; slots: number; files: number; blank_forms: number; can_final_delete: boolean; settings: DocDeleteSettings };
 export const useDeleteSettings = () => useQuery({ queryKey: ['doc-delete-settings'], queryFn: () => api.get<DocDeleteSettings>('/document-library/delete-settings') });
 export function useSaveDeleteSettings() {
   const qc = useQueryClient();

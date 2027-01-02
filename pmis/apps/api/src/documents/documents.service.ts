@@ -781,6 +781,7 @@ export class DocumentsService {
     } catch (e) {
       if (e instanceof SanitizeError) throw new ProblemException(422, 'file_rejected', { detail: e.message, extra: { reason: e.code }, errors: [{ path: '/file', code: e.code, message: e.message }] });
       throw e;
+    }
     if (stored.length > limit) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than the ${slot.max_size_mb} MB this document allows.`, extra: { max_size_mb: slot.max_size_mb } });
     const sha256 = createHash('sha256').update(stored).digest('hex');
     const key = newObjectKey('docs');
