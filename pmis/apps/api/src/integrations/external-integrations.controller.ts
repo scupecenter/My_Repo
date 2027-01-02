@@ -7,6 +7,25 @@ import { SlackService } from './slack.service';
 
 type RawRequest = Request & { rawBody?: Buffer };
 
+/** SCIM etag (package 14): meta.version is also the ETag response header;
+ * If-None-Match on a read answers 304, If-Match on a write is enforced in the service. */
+function scimEtagOf(body: unknown): string | null {
+  const meta = (body as { meta?: { version?: unknown } } | null)?.meta;
+  return typeof meta?.version === 'string' ? meta.version : null;
+}
+function scimWithEtag<T>(res: Response, body: T, ifNoneMatch?: string): T | undefined {
+  const etag = scimEtagOf(body);
+  if (etag) {
+    res.setHeader('ETag', etag);
+    const norm = (v: string): string => v.trim().replace(/^W\//, '');
+    if (ifNoneMatch && ifNoneMatch.split(',').some((v) => norm(v) === '*' || norm(v) === norm(etag))) {
+      res.status(304);
+      return undefined;
+    }
+  }
+  return body;
+}
+
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations (off by default) and releases. */
 
 /** SCIM 2.0 provisioning (no session; the bearer token is the configured secret). */
@@ -16,42 +35,63 @@ export class ScimController {
 
   @Public()
   @Post('Users')
-  create(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
-    return this.svc.scimUpsert(auth, req.ip ?? null, body);
+  async create(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res, await this.svc.scimUpsert(auth, req.ip ?? null, body));
   }
 
   @Public()
   @Put('Users/:id')
-  replace(@Req() req: Request, @Headers('authorization') auth: string | undefined,
-    @Param('id') id: string, @Body() body: unknown) {
-    return this.svc.scimUpsert(auth, req.ip ?? null, { ...(body as Record<string, unknown>), externalId: id });
+  async replace(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Param('id') id: string, @Body() body: unknown,
+    @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res, await this.svc.scimUpsert(auth, req.ip ?? null,
+      { ...(body as Record<string, unknown>), externalId: id }, undefined, ifMatch));
   }
 
   @Public()
   @Patch('Users/:id')
-  patch(@Req() req: Request, @Headers('authorization') auth: string | undefined,
-    @Param('id') id: string, @Body() body: unknown) {
-    return this.svc.scimPatch(auth, req.ip ?? null, id, body);
+  async patch(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Param('id') id: string, @Body() body: unknown,
+    @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res, await this.svc.scimPatch(auth, req.ip ?? null, id, body, undefined, ifMatch));
   }
 
   @Public()
   @Get('Users/:id')
-  get(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string) {
-    return this.svc.scimGet(auth, req.ip ?? null, id);
+  async get(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string,
+    @Query('attributes') attributes: string | undefined,
+    @Query('excludedAttributes') excludedAttributes: string | undefined,
+    @Headers('if-none-match') ifNoneMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res,
+      await this.svc.scimGet(auth, req.ip ?? null, id, { attributes, excludedAttributes }), ifNoneMatch);
   }
 
   @Public()
   @Get('Users')
   list(@Req() req: Request, @Headers('authorization') auth: string | undefined,
-    @Query('filter') filter: string | undefined) {
-    return this.svc.scimList(auth, req.ip ?? null, filter);
+    @Query('filter') filter: string | undefined, @Query('startIndex') startIndex: string | undefined,
+    @Query('count') count: string | undefined, @Query('sortBy') sortBy: string | undefined,
+    @Query('sortOrder') sortOrder: string | undefined, @Query('attributes') attributes: string | undefined,
+    @Query('excludedAttributes') excludedAttributes: string | undefined) {
+    return this.svc.scimList(auth, req.ip ?? null, { filter, startIndex, count, sortBy, sortOrder, attributes, excludedAttributes });
   }
 
+  /** SCIM Bulk (package 14): POST /scim/v2/Bulk, per-operation status. */
+  @Public()
+  @Post('Bulk')
+  @HttpCode(200)
+  bulk(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    return this.svc.scimBulk(auth, req.ip ?? null, body);
+  }
+
+  /** Actual delete (package 14): removes the SCIM identity link and disables the account. */
   @Public()
   @Delete('Users/:id')
-  @HttpCode(200)
-  deactivate(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string) {
-    return this.svc.scimDeactivate(auth, req.ip ?? null, id);
+  @HttpCode(204)
+  async deleteUser(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string,
+    @Headers('if-match') ifMatch: string | undefined) {
+    await this.svc.scimDelete(auth, req.ip ?? null, id, undefined, ifMatch);
   }
 
   @Public()
@@ -74,35 +114,57 @@ export class ScimController {
 
   @Public()
   @Get('Groups')
-  groups(@Req() req: Request, @Headers('authorization') auth: string | undefined) {
-    return this.svc.scimGroups(auth, req.ip ?? null);
+  groups(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Query('filter') filter: string | undefined, @Query('startIndex') startIndex: string | undefined,
+    @Query('count') count: string | undefined, @Query('sortBy') sortBy: string | undefined,
+    @Query('sortOrder') sortOrder: string | undefined,
+    @Query('attributes') attributes: string | undefined,
+    @Query('excludedAttributes') excludedAttributes: string | undefined) {
+    return this.svc.scimGroups(auth, req.ip ?? null,
+      { filter, startIndex, count, sortBy, sortOrder, attributes, excludedAttributes });
   }
 
   /** SCIM 2.0 group provisioning (9632): create, read, patch and deactivate a provisioned group. */
   @Public()
   @Post('Groups')
-  createGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
-    return this.svc.scimGroupUpsert(auth, req.ip ?? null, body);
+  async createGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res, await this.svc.scimGroupUpsert(auth, req.ip ?? null, body));
+  }
+
+  @Public()
+  @Put('Groups/:id')
+  async replaceGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res, await this.svc.scimGroupUpsert(auth, req.ip ?? null,
+      { ...(body as Record<string, unknown>), externalId: id }));
   }
 
   @Public()
   @Get('Groups/:id')
-  getGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string) {
-    return this.svc.scimGroupGet(auth, req.ip ?? null, id);
+  async getGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string,
+    @Query('attributes') attributes: string | undefined,
+    @Query('excludedAttributes') excludedAttributes: string | undefined,
+    @Headers('if-none-match') ifNoneMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res,
+      await this.svc.scimGroupGet(auth, req.ip ?? null, id, { attributes, excludedAttributes }), ifNoneMatch);
   }
 
   @Public()
   @Patch('Groups/:id')
-  patchGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined,
-    @Param('id') id: string, @Body() body: unknown) {
-    return this.svc.scimGroupPatch(auth, req.ip ?? null, id, body);
+  async patchGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Param('id') id: string, @Body() body: unknown,
+    @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return scimWithEtag(res, await this.svc.scimGroupPatch(auth, req.ip ?? null, id, body, undefined, ifMatch));
   }
 
+  /** Actual delete (package 14): removes the SCIM group link + memberships, deactivates the group. */
   @Public()
   @Delete('Groups/:id')
-  @HttpCode(200)
-  deactivateGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string) {
-    return this.svc.scimGroupDeactivate(auth, req.ip ?? null, id);
+  @HttpCode(204)
+  async deleteGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string,
+    @Headers('if-match') ifMatch: string | undefined) {
+    await this.svc.scimGroupDelete(auth, req.ip ?? null, id, undefined, ifMatch);
   }
 }
 

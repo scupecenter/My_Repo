@@ -138,13 +138,14 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'scim', provider: 'scim', display_name: 'SCIM provisioning', auth_type: 'api_key',
     deployment_modes: ['embedded'],
-    config_defaults: {},
+    config_defaults: { conflict_policy: 'external_wins', field_mapping: {} },
     required_config: ['issuer'],
     secret_fields: ['secret'],
-    scopes: [],
+    scopes: [{ name: 'scim:users', purpose: 'Provision and deprovision users from the identity provider.' },
+      { name: 'scim:groups', purpose: 'Provision groups and memberships from the identity provider.' }],
     webhook_events: [],
     expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete'],
+    smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
     key: 'esign', provider: 'esign', display_name: 'E-signature', auth_type: 'api_key',

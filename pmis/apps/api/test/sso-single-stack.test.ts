@@ -68,11 +68,11 @@ describe('single SSO stack (item 23)', () => {
     expect(read('sso/saml.ts')).toContain("from '@node-saml/node-saml'");
     // The SCIM filter parser sits in common/ (platform layer) so neither
     // SCIM door imports the sso module; it is still the one scimmy stack.
-    expect(read('common/scim-filter.ts')).toContain("from 'scimmy'");
+    expect(read('common/scim-resource.ts')).toContain("from 'scimmy'");
     expect(read('sso/ldap.ts')).toContain("from 'ldapts'");
     // The replaced hand-rolled pieces must not return: JWT verification by
     // hand, XML canonicalization, BER encoding, regex SCIM filters.
-    const all = ['sso/oidc.ts', 'sso/saml.ts', 'common/scim-filter.ts', 'sso/ldap.ts']
+    const all = ['sso/oidc.ts', 'sso/saml.ts', 'common/scim-resource.ts', 'sso/ldap.ts']
       .map((rel) => read(rel)).join('\n');
     expect(all).not.toContain('createVerify');
     expect(all).not.toContain('canonicalizeExclusive');

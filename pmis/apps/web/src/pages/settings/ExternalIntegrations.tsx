@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useTestScim, useDeleteScim, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -65,6 +65,10 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   scim: [
     { key: 'issuer', label: 'extint.issuer', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'field_mapping', label: 'extint.scim_field_mapping', type: 'map' },
+    { key: 'secret_fingerprint', label: 'extint.scim_secret_fingerprint', type: 'text' },
+    { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
   ],
   esign: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
@@ -282,6 +286,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const jiraTest = useJiraTestConnection();
+  const scimTest = useTestScim();
+  const scimDelete = useDeleteScim();
   const jiraDelete = useDeleteJiraConnection();
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -396,6 +402,15 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
           </>
         )}
+        {item.kind === 'scim' && (
+          <>
+            <button className="btn btn-secondary" data-testid="extint-scim-test" disabled={scimTest.isPending} onClick={async () => {
+              const r = await scimTest.mutateAsync({});
+              setTestResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')} · ${r.message}${r.fingerprint ? ` · ${t('extint.scim_secret_fingerprint')}: ${r.fingerprint}` : ''}`);
+            }}>{t('extint.test_connection')}</button>
+            <button className="btn btn-secondary" data-testid="extint-scim-delete" disabled={scimDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
+          </>
+        )}
         {partKeys.length > 0 && item.kind !== 'jira' && (
           <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
             onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
@@ -412,6 +427,12 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
         setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
         setTestOpen(false);
+      }} />
+      <FormDialog open={deleteOpen && item.kind === 'scim'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_connection')} testid="extint-scim-delete-dialog" onSubmit={async (reason) => {
+        await scimDelete.mutateAsync({ reason });
+        setEnabled(false); setConfig({}); setSecret(''); setClearSecret(false); setTestResult(null);
+        toast(t('extint.deleted'));
+        setDeleteOpen(false);
       }} />
       <FormDialog open={deleteOpen && item.kind === 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_connection')} testid="extint-jira-delete" onSubmit={async (reason) => {
         await jiraDelete.mutateAsync({ reason });

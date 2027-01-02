@@ -30,6 +30,12 @@
       security: []
       parameters:
       - {name: filter, in: query, required: false, schema: {type: string}}
+      - {name: startIndex, in: query, required: false, schema: {type: string}}
+      - {name: count, in: query, required: false, schema: {type: string}}
+      - {name: sortBy, in: query, required: false, schema: {type: string}}
+      - {name: sortOrder, in: query, required: false, schema: {type: string, enum: [ascending, descending]}}
+      - {name: attributes, in: query, required: false, schema: {type: string}}
+      - {name: excludedAttributes, in: query, required: false, schema: {type: string}}
       responses:
         '200':
           description: The users.
@@ -46,6 +52,14 @@
       description: |
         0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
       security: []
+      parameters:
+      - {name: filter, in: query, required: false, schema: {type: string}}
+      - {name: startIndex, in: query, required: false, schema: {type: string}}
+      - {name: count, in: query, required: false, schema: {type: string}}
+      - {name: sortBy, in: query, required: false, schema: {type: string}}
+      - {name: sortOrder, in: query, required: false, schema: {type: string, enum: [ascending, descending]}}
+      - {name: attributes, in: query, required: false, schema: {type: string}}
+      - {name: excludedAttributes, in: query, required: false, schema: {type: string}}
       responses:
         '200':
           description: The groups.
@@ -101,14 +115,32 @@
     delete:
       tags: [integrations]
       operationId: scimDeleteGroup
-      summary: SCIM 2.0 - deactivate a group (bearer <redacted>, public, migration 9632)
+      summary: SCIM 2.0 - delete a group (bearer token, public, package 14)
       description: |
-        Deactivates, never deletes; membership is emptied and the row stays for audit.
+        Actual delete: the SCIM group link and memberships are removed and the local group
+        deactivated in one audited door; history stays. Answers 204.
       security: []
       responses:
-        '200': {description: The deactivated group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '204': {description: Deleted.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [integrations]
+      operationId: scimReplaceGroup
+      summary: SCIM 2.0 - replace a group (bearer token, public, package 14)
+      description: |
+        Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        Replaces the group whose `externalId` is the id; membership is Entra-owned when present.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 249
   /scim/v2/ServiceProviderConfig:
     get:
@@ -186,20 +218,17 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
     delete:
       tags: [integrations]
-      operationId: scimDeactivateUser
-      summary: SCIM 2.0 - deactivate a user (bearer token, public; never deletes)
+      operationId: scimDeleteUser
+      summary: SCIM 2.0 - delete a user (bearer token, public, package 14)
       description: |
-        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Deactivates the user, never deletes.
-        404 `not_found` for an unknown id.
+        Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        Actual delete: the SCIM identity link is removed and the local account disabled in one
+        audited door; history stays. Answers 204. 404 `not_found` for an unknown id.
       security: []
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        '200':
-          description: Deactivated.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
+        '204': {description: Deleted.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
     patch:
@@ -284,3 +313,23 @@
                       lastModified: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2687
+  /scim/v2/Bulk:
+    post:
+      tags: [integrations]
+      operationId: scimBulk
+      summary: SCIM 2.0 - bulk operations (bearer token, public, package 14)
+      description: |
+        Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        Each operation runs through the same Users/Groups doors with per-operation status;
+        `failOnErrors` is honoured and `bulkId` references resolve to the created resource id.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The bulk response., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

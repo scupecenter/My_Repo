@@ -495,6 +495,7 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'scim_provider') base = await this.scimProviderRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -588,6 +589,33 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+
+  /** SCIM provisioning usage/delivery (package 14): one row from the
+   * scim_delivery_log_json + scim_test_counts doors (admin-gated in the
+   * database, fail-closed); emit rides scim_event_emit on the outbox. */
+  private async scimProviderRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'users', label_en: 'Users', label_ar: 'المستخدمون', kind: 'number' },
+      { code: 'groups', label_en: 'Groups', label_ar: 'المجموعات', kind: 'number' },
+      { code: 'pending', label_en: 'Pending', label_ar: 'قيد الانتظار', kind: 'number' },
+      { code: 'delivered', label_en: 'Delivered', label_ar: 'تم التسليم', kind: 'number' },
+      { code: 'dlq', label_en: 'Dead letter', label_ar: 'الرسائل الميتة', kind: 'number' },
+    ];
+    const log = await this.door.queryRows<{ r: Item }[]>(
+      Prisma.sql`SELECT scim_delivery_log_json() AS r`);
+    const counts = await this.door.queryRows<{ r: Item }[]>(
+      Prisma.sql`SELECT scim_test_counts() AS r`);
+    const l = log[0]?.r ?? {}; const c = counts[0]?.r ?? {};
+    const rows = [{
+      provider: 'scim', users: c.users ?? 0, groups: c.groups ?? 0,
+      pending: l.pending ?? 0, delivered: l.done ?? 0, dlq: l.dead_letter ?? 0,
+      state: Number(l.dead_letter ?? 0) > 0 ? 'dlq' : 'delivered',
+    }];
+    return this.finish(def, p, by, columns, rows, false);
   }
 
   /**

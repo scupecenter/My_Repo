@@ -7565,6 +7565,12 @@ paths:
       security: []
       parameters:
       - {name: filter, in: query, required: false, schema: {type: string}}
+      - {name: startIndex, in: query, required: false, schema: {type: string}}
+      - {name: count, in: query, required: false, schema: {type: string}}
+      - {name: sortBy, in: query, required: false, schema: {type: string}}
+      - {name: sortOrder, in: query, required: false, schema: {type: string, enum: [ascending, descending]}}
+      - {name: attributes, in: query, required: false, schema: {type: string}}
+      - {name: excludedAttributes, in: query, required: false, schema: {type: string}}
       responses:
         '200':
           description: The users.
@@ -7580,6 +7586,14 @@ paths:
       description: |
         0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
       security: []
+      parameters:
+      - {name: filter, in: query, required: false, schema: {type: string}}
+      - {name: startIndex, in: query, required: false, schema: {type: string}}
+      - {name: count, in: query, required: false, schema: {type: string}}
+      - {name: sortBy, in: query, required: false, schema: {type: string}}
+      - {name: sortOrder, in: query, required: false, schema: {type: string, enum: [ascending, descending]}}
+      - {name: attributes, in: query, required: false, schema: {type: string}}
+      - {name: excludedAttributes, in: query, required: false, schema: {type: string}}
       responses:
         '200':
           description: The groups.
@@ -7634,14 +7648,32 @@ paths:
     delete:
       tags: [integrations]
       operationId: scimDeleteGroup
-      summary: SCIM 2.0 - deactivate a group (bearer <redacted>, public, migration 9632)
+      summary: SCIM 2.0 - delete a group (bearer token, public, package 14)
       description: |
-        Deactivates, never deletes; membership is emptied and the row stays for audit.
+        Actual delete: the SCIM group link and memberships are removed and the local group
+        deactivated in one audited door; history stays. Answers 204.
       security: []
       responses:
-        '200': {description: The deactivated group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '204': {description: Deleted.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [integrations]
+      operationId: scimReplaceGroup
+      summary: SCIM 2.0 - replace a group (bearer token, public, package 14)
+      description: |
+        Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        Replaces the group whose `externalId` is the id; membership is Entra-owned when present.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /scim/v2/ServiceProviderConfig:
     get:
       tags: [integrations]
@@ -11157,7 +11189,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -17487,20 +17518,17 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
     delete:
       tags: [integrations]
-      operationId: scimDeactivateUser
-      summary: SCIM 2.0 - deactivate a user (bearer token, public; never deletes)
+      operationId: scimDeleteUser
+      summary: SCIM 2.0 - delete a user (bearer token, public, package 14)
       description: |
-        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Deactivates the user, never deletes.
-        404 `not_found` for an unknown id.
+        Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        Actual delete: the SCIM identity link is removed and the local account disabled in one
+        audited door; history stays. Answers 204. 404 `not_found` for an unknown id.
       security: []
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        '200':
-          description: Deactivated.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
+        '204': {description: Deleted.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
     patch:
@@ -25620,7 +25648,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25659,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25676,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25710,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25747,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25764,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25783,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25800,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25819,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25838,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25855,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25874,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25893,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25910,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25927,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25944,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25957,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28986,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45751,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73657,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76660,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76732,97 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/integrations/external/scim/catalog:
+    get:
+      tags: [Settings]
+      summary: SCIM catalog (package 14, tab 3, OFF default, outbox log)
+      operationId: scimCatalog
+      responses:
+        '200': { description: SCIM catalog surface (no secret values). }
+  /settings/integrations/external/scim/report-center:
+    get:
+      tags: [Settings]
+      summary: SCIM Report Center row
+      operationId: scimReportCenter
+      responses:
+        '200': { description: SCIM report-center surface (no secret values). }
+  /settings/integrations/external/scim/mobile-summary:
+    get:
+      tags: [Settings]
+      summary: SCIM mobile summary
+      operationId: scimMobileSummary
+      responses:
+        '200': { description: SCIM mobile-summary surface (no secret values). }
+  /settings/integrations/external/scim/relations:
+    get:
+      tags: [Settings]
+      summary: SCIM relations map
+      operationId: scimRelations
+      responses:
+        '200': { description: SCIM relations surface (no secret values). }
+  /settings/integrations/external/scim/test:
+    post:
+      tags: [settings]
+      operationId: testScim
+      summary: Test SCIM before enabling (OFF draft, sealed token, imposed fingerprint, activation proof)
+      description: |
+        Package 14. System Admin (403 `action_forbidden` otherwise). Writes nothing, never returns the token.
+        Always 200 (except 401/403) with `ok`, `code` (`ok`/`scim_disabled`/`secret_missing`/`fingerprint_mismatch`/`token_invalid`),
+        per-check flags, the secret `fingerprint` (sha256, 16 hex chars), provisioned-user count and `checked_at`.
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/scim:
+    delete:
+      tags: [settings]
+      operationId: deleteScim
+      summary: Delete the SCIM connection completely (setting, sealed secret, identity links)
+      description: |
+        Package 14. System Admin (403 `action_forbidden` otherwise), `reason` required and audited.
+        Provisioned accounts are disabled; audit/history stay. SCIM returns OFF and unconfigured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /scim/v2/Bulk:
+    post:
+      tags: [integrations]
+      operationId: scimBulk
+      summary: SCIM 2.0 - bulk operations (bearer token, public, package 14)
+      description: |
+        Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        Each operation runs through the same Users/Groups doors with per-operation status;
+        `failOnErrors` is honoured and `bulkId` references resolve to the created resource id.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The bulk response., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:

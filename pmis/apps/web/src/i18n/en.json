@@ -7908,7 +7908,9 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "scim_field_mapping": "Field mapping (local attribute → provider attribute)",
+    "scim_secret_fingerprint": "Imposed secret fingerprint"
   },
   "fbudget": {
     "no_category": "No category",

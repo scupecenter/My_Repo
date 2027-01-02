@@ -73,4 +73,4 @@ contrary to the approved-library activation-only stack and are not carried.
 a second stack reappears, a door disappears, a provider loses its
 settings/test door, or the replaced hand-rolled code creeps back. Door
 tests: oidc-id-token, saml-sso, sso-settings, sso-identity-completion,
-ldap-signin, scim-filter, scim-patch.
+ldap-signin, scim-complete, scim-patch.
