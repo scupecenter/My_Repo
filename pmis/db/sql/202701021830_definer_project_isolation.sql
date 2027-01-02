@@ -2,7 +2,7 @@
 -- Mirror: db/sql/202701021830_definer_project_isolation.sql (byte-identical to the prisma migration).
 --
 -- GAP CLOSED. Migration 9432 isolated direct table access only and stated that SECURITY DEFINER
--- doors (owner sham_definer/pmis_definer, BYPASSRLS) are not isolated; its policy loop also ran
+-- doors (owner sham_definer, BYPASSRLS) are not isolated; its policy loop also ran
 -- once, so tables created later with a uuid site_id got no project_isolation policy unless their
 -- own migration repeated it, and tables bound to a project by a uuid project_id with no site_id
 -- were never covered at all.
@@ -37,7 +37,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 BEGIN
   IF NOT public.app_project_isolation_on() THEN RETURN; END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = session_user AND r.rolsuper) THEN RETURN; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('sham_migrator', 'pmis_migrator') AND pg_has_role(session_user, r.oid, 'member')) THEN RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = 'sham_migrator' AND pg_has_role(session_user, r.oid, 'member')) THEN RETURN; END IF;
   IF public.app_project_visible(p_project) THEN RETURN; END IF;
   RAISE EXCEPTION 'project isolation: caller is not a member of this project' USING ERRCODE = 'insufficient_privilege';
 END $$;
@@ -47,7 +47,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 BEGIN
   IF NOT public.app_project_isolation_on() THEN RETURN; END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = session_user AND r.rolsuper) THEN RETURN; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('sham_migrator', 'pmis_migrator') AND pg_has_role(session_user, r.oid, 'member')) THEN RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = 'sham_migrator' AND pg_has_role(session_user, r.oid, 'member')) THEN RETURN; END IF;
   IF public.app_site_project_visible(p_site) THEN RETURN; END IF;
   RAISE EXCEPTION 'project isolation: caller is not a member of this site project' USING ERRCODE = 'insufficient_privilege';
 END $$;
@@ -61,9 +61,8 @@ DECLARE
   n integer := 0;
 BEGIN
   SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
-    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
-                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
-                      'sham_identity_owner', 'pmis_identity_owner'])
+    FROM unnest(ARRAY['sham_app', 'sham_migrator', 'sham_reset_owner',
+                      'sham_definer', 'sham_identity_owner'])
          WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN
@@ -134,19 +133,16 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
-    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-      EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
-      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
     END IF;
   END LOOP;
   -- The door guards run inside application-called definer doors: app roles may execute them.
-  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+  FOREACH f IN ARRAY ARRAY['sham_app'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.app_project_isolation_require_project(uuid), public.app_project_isolation_require_site(uuid) TO %I', f);
     END IF;
   END LOOP;
   -- The sweep and the inventory are operator tools: migrator roles only, never the app role.
-  FOREACH f IN ARRAY ARRAY['sham_migrator', 'pmis_migrator'] LOOP
+  FOREACH f IN ARRAY ARRAY['sham_migrator'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.project_isolation_sweep(), public.definer_project_isolation_report() TO %I', f);
     END IF;
