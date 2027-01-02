@@ -58056,6 +58056,270 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/calendar/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calendar links and sync log
+         * @description 0.15.9993. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listCalendarLinks"];
+        put?: never;
+        /**
+         * Link a local row to a calendar event (reason, audited)
+         * @description 0.15.9993. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, record -> register_records, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+         */
+        post: operations["saveCalendarLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/links/{id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push a linked row to the calendar now (reason, audited)
+         * @description 0.15.9993. System Admin (403 `action_forbidden` otherwise). `reason` 3 to 1000 characters.
+         */
+        post: operations["pushCalendarLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pull calendar changes (reason, audited)
+         * @description 0.15.9993. System Admin (403 `action_forbidden` otherwise). Date divergence is a conflict, never silently applied. `reason` 3 to 1000 characters.
+         */
+        post: operations["pullCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/freebusy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Busy times for a period
+         * @description 0.15.9993. System Admin (403 `action_forbidden` otherwise). Busy blocks only. `Cache-Control: no-store`.
+         */
+        get: operations["calendarFreeBusy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the calendar connection now (reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). Runs before activation (configured but still off: no 403) and after it; a missing config field or credential part is 422 naming what to save first. The server acquires a fresh access token from the sealed credential part (pinned outbound, no redirects) and reads the configured calendar back; every attempt is recorded as a `connection_test` sync-log row. Push/pull/links/freebusy keep refusing while off. The secret and token are never returned. `reason` 3 to 1000 characters.
+         */
+        post: operations["calendarTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the whole calendar system (reason, audited)
+         * @description System Admin. Full delete in one audited transaction: config, sealed secret, shared links and sync log, per-person connections and tokens, OAuth states and pending outbox rows. Nothing revives; the kind returns unconfigured and off.
+         */
+        delete: operations["calendarDeleteAll"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own calendar connections (Google, Outlook)
+         * @description 0.15.4252 (FT-17). Only the caller's own connections. Tokens are never returned.
+         */
+        get: operations["listMyCalendarSync"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/auth/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting the caller's calendar
+         * @description 0.15.4252 (FT-17). Answers the provider's own consent page address; the browser is sent there and the provider returns to the callback. 409 `calendar_not_configured` while the server has no client for the provider.
+         */
+        post: operations["startMyCalendarSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The provider returns here after consent (no session; the single-use state names the person)
+         * @description 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. The state is random, single use and good for 10 minutes, and must arrive with the cookie `sham_calstate` set when the flow started (0.15.9156). A state that is not valid answers 401 `unauthorized`; more than 20 calls a minute from one address answer 429.
+         */
+        get: operations["callbackMyCalendarSync"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own provider events (read only overlay)
+         * @description 0.15.9993 (FT-17). Only the caller's own upcoming events (the next `pull_days` days), read live from the connected calendars and never stored; events of our own copies are left out. Empty while the sync or the pull switch is off.
+         */
+        get: operations["listMyCalendarSyncEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect one of the caller's calendars
+         * @description 0.15.4252 (FT-17). The task links go with the connection; copies already made stay in the provider calendar.
+         */
+        delete: operations["disconnectMyCalendarSync"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/connections/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync one of the caller's connections now
+         * @description 0.15.4252 (FT-17). 409 `invalid_transition` while the connection is disabled. The workspace wins a conflict; the SLA due date is never written.
+         */
+        post: operations["syncMyCalendarNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/calendar/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calendar provider push notification (public, channel-token verified)
+         * @description 0.15.999810 (package 37). Google watch-channel deliveries carry X-Goog-Channel-Id/-Token/-Resource-State headers; Microsoft Graph deliveries carry subscriptionId + clientState, and the subscription handshake echoes `validationToken` as plain text. The channel token is verified against its stored SHA-256 hash; unknown channel, bad token and disabled kind answer 401 alike. A verified notification is deduped in the calendar event log and triggers the existing inbound pull (field mapping + conflict policy) for the shared calendar or the owning person's connection. 202 with accepted/duplicates counts.
+         */
+        post: operations["calendarProviderWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -90017,6 +90281,30 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        CalendarConnection: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            provider: "google" | "outlook";
+            calendar_id: string;
+            display_name: string;
+            enabled: boolean;
+            /** Format: date-time */
+            last_sync_at: string | null;
+            last_error: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExternalEvent: {
+            id: string;
+            title: string;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            /** @enum {string} */
+            provider: "google" | "outlook";
         };
     };
     responses: {
@@ -189617,6 +189905,462 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listCalendarLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar links and sync events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveCalendarLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity_type: "task" | "record" | "site";
+                    local_id: string;
+                    external_event_id?: string;
+                    title?: string;
+                    /** Format: date-time */
+                    start?: string;
+                    /** Format: date-time */
+                    end?: string;
+                    /** @enum {string} */
+                    direction?: "two_way" | "inbound" | "outbound";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pushCalendarLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pushed (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pullCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    time_min?: string;
+                    /** Format: date-time */
+                    time_max?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pulled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    calendarFreeBusy: {
+        parameters: {
+            query?: {
+                time_min?: string;
+                time_max?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The busy blocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    calendarTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Draft (unsaved) config merged over the stored config; tested, never persisted. */
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description Draft sealed-envelope parts as JSON, merged over the stored envelope; never returned. */
+                    secret?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok, enabled, provider, calendar_id, summary, checks). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    calendarDeleteAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description False until an administrator turns the sync on (0.15.9993). */
+                        enabled: boolean;
+                        providers: {
+                            /** @enum {string} */
+                            provider: "google" | "outlook";
+                            configured: boolean;
+                        }[];
+                        items: components["schemas"]["CalendarConnection"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    startMyCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "outlook";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The consent address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        /** @enum {string} */
+                        provider: "google" | "outlook";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    callbackMyCalendarSync: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        provider: "google" | "outlook";
+                        calendar_id: string;
+                        enabled: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMyCalendarSyncEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalEvent"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    disconnectMyCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remaining connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CalendarConnection"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    syncMyCalendarNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result of this run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pushed: number;
+                        pulled: number;
+                        conflicts: number;
+                        error: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    calendarProviderWebhook: {
+        parameters: {
+            query?: {
+                validationToken?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted (or the Graph validation echo). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: number;
+                        duplicates: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

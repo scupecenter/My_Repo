@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useCalendarFreeBusy, useCalendarLinks, useCalendarTestConnection, useDeleteCalendar, usePullCalendar, usePushCalendarLink, useSaveCalendarLink, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -172,6 +172,24 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   onedrive: m365Fields([
     { key: 'user_principal_name', label: 'extint.user_principal_name', type: 'text' },
   ]),
+  calendar: [
+    { key: 'calendar_provider', label: 'extint.calendar_provider', type: 'select', options: [{ value: 'google', label: 'extint.provider_google' }, { value: 'outlook', label: 'extint.provider_outlook' }] },
+    { key: 'calendar_id', label: 'extint.calendar_id', type: 'text' },
+    { key: 'client_id', label: 'extint.client_id', type: 'text' },
+    { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+    { key: 'outlook_user_id', label: 'extint.outlook_user_id', type: 'text' },
+    { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'per_user_enabled', label: 'extint.per_user_enabled', type: 'boolean' },
+    { key: 'google_client_id', label: 'extint.google_client_id', type: 'text' },
+    { key: 'outlook_client_id', label: 'extint.outlook_client_id', type: 'text' },
+    { key: 'pull_days', label: 'extint.pull_days', type: 'number' },
+    { key: 'field_map_title', label: 'extint.field_map_title', type: 'text' },
+    { key: 'field_map_start', label: 'extint.field_map_start', type: 'text' },
+    { key: 'field_map_end', label: 'extint.field_map_end', type: 'text' },
+  ],
   // __MORE_KIND_FIELDS__
   slack: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
@@ -220,6 +238,7 @@ const SECRET_PARTS: Record<string, string[]> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
+  calendar: ['google_service_account_key', 'outlook_client_secret', 'google_oauth_client_secret', 'outlook_oauth_client_secret'],
 };
 
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
@@ -282,6 +301,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const jiraTest = useJiraTestConnection();
+  const calendarTest = useCalendarTestConnection();
+  const deleteCalendar = useDeleteCalendar();
   const jiraDelete = useDeleteJiraConnection();
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -309,6 +330,18 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   }, [testProof]);
   const jiraTestFresh = testProof !== null && testProof.snapshot === jiraSnapshot;
   const jiraBlocked = jiraNeedsTest && !jiraTestFresh;
+  // Calendar activation gate (the server enforces it too): enabling, or changing the
+  // provider/calendar/app ids/credential while on, needs a successful draft test of
+  // exactly this snapshot, still fresh; any change invalidates the proof at once.
+  const calendarSnapshot = JSON.stringify([config.calendar_provider ?? '', config.calendar_id ?? '',
+    config.client_id ?? '', config.tenant_id ?? '', config.outlook_user_id ?? '',
+    config.google_client_id ?? '', config.outlook_client_id ?? '', partsSecret, clearSecret]);
+  const calendarConnectionChanged = ['calendar_provider', 'calendar_id', 'client_id', 'tenant_id',
+    'outlook_user_id', 'google_client_id', 'outlook_client_id']
+    .some((k) => (config[k] ?? '') !== (item.config[k] ?? '')) || partsSecret !== '' || clearSecret;
+  const calendarNeedsTest = item.kind === 'calendar' && enabled && (!item.enabled || calendarConnectionChanged);
+  const calendarTestFresh = testProof !== null && testProof.snapshot === calendarSnapshot;
+  const calendarBlocked = calendarNeedsTest && !calendarTestFresh;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
     <div className="rounded border border-border p-3" data-testid={`extint-card-${item.kind}`}>
@@ -396,13 +429,24 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
           </>
         )}
+        {item.kind === 'calendar' && (
+          <button type="button" className="btn text-sm" data-testid="extint-calendar-test-draft" disabled={calendarTest.isPending}
+            onClick={() => calendarTest.mutate({ config: pruneConfig(config), secret: partsSecret || undefined, reason: 'Calendar draft connection test from settings.' }, {
+              onSuccess: (r) => {
+                setTestProof(r.ok && r.activation_proof_expires_at
+                  ? { snapshot: calendarSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
+                setTestResult(`${t('extint.test_ok')}: ${r.summary ?? r.calendar_id}`);
+              },
+              onError: (e) => { setTestProof(null); setTestResult(errText(e, t)); },
+            })}>{t('extint.test_connection')}</button>
+        )}
         {partKeys.length > 0 && item.kind !== 'jira' && (
           <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
-            onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
+            onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : item.kind === 'calendar' ? 'extint.delete_confirm_calendar' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
         )}
-        <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
+        <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked || calendarBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
-      {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
+      {(jiraBlocked || calendarBlocked) && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
@@ -436,7 +480,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         <FormDialog open={deleteOpen && item.kind !== 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
           // Delete = wipe config and the sealed secret and switch off, in one audited save:
           // the kind returns unconfigured and nothing can send or receive until re-entered.
-          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          if (item.kind === 'calendar') await deleteCalendar.mutateAsync({ reason });
+          else await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
           toast(t('settings.audited'));
           setEnabled(false); setConfig({}); setSecret(''); setSecretParts({});
           setClearSecret(false);
@@ -1177,6 +1222,153 @@ function SlackActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function CalendarActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const links = useCalendarLinks();
+  const saveLink = useSaveCalendarLink();
+  const push = usePushCalendarLink();
+  const pull = usePullCalendar();
+  const testConnection = useCalendarTestConnection();
+  const [testResult, setTestResult] = useState('');
+  const [entity, setEntity] = useState('task');
+  const [localId, setLocalId] = useState('');
+  const [extId, setExtId] = useState('');
+  const [title, setTitle] = useState('');
+  const [direction, setDirection] = useState('two_way');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [pushId, setPushId] = useState<string | null>(null);
+  const [pullOpen, setPullOpen] = useState(false);
+  const [timeMin, setTimeMin] = useState('');
+  const [timeMax, setTimeMax] = useState('');
+  const [fbMin, setFbMin] = useState('');
+  const [fbMax, setFbMax] = useState('');
+  const [fbGo, setFbGo] = useState(false);
+  const fb = useCalendarFreeBusy(fbGo ? fbMin : '', fbGo ? fbMax : '');
+  if (!links.data) return <QueryFallback queries={[links]} testid="calendar-links-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-calendar">
+      <h3 className="font-semibold">{t('extint.kind_calendar')}</h3>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn text-sm" data-testid="extint-calendar-test" disabled={testConnection.isPending}
+          onClick={() => testConnection.mutate({ reason: 'Calendar connection test from settings.' }, {
+            onSuccess: (r) => setTestResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}: ${r.summary ?? r.calendar_id}`),
+            onError: (e) => setTestResult(errText(e, t)),
+          })}>{t('extint.test_connection')}</button>
+        {testResult && <span className="text-sm text-mute" data-testid="extint-calendar-test-result">{testResult}</span>}
+      </div>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <Select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+            <option value="task">{t('extint.ent_task')}</option>
+            <option value="record">{t('extint.ent_record')}</option>
+            <option value="site">{t('extint.ent_site')}</option>
+          </Select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.external_event_id')}</span>
+          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
+          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.direction')}</span>
+          <Select className="input w-full" value={direction} onChange={(e) => setDirection(e.target.value)}>
+            <option value="two_way">{t('extint.dir_two_way')}</option>
+            <option value="inbound">{t('extint.dir_inbound')}</option>
+            <option value="outbound">{t('extint.dir_outbound')}</option>
+          </Select>
+        </label>
+        <div className="flex items-end justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!localId || saveLink.isPending}>{t('extint.new_link')}</button>
+        </div>
+      </form>
+      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} testid="extint-calendar-link" onSubmit={async (reason) => {
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_event_id: extId || undefined, title: title || undefined, direction, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {links.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.items.map((l) => (
+            <li key={l.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span><span className="font-medium">{l.title || l.local_id}</span><span className="text-mute"> · {l.entity_type} · {l.direction} · {l.status}</span></span>
+              <button className="btn btn-secondary" disabled={push.isPending} onClick={() => setPushId(l.id)}>{t('extint.push')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} testid="extint-calendar-push" onSubmit={async (reason) => {
+        if (pushId) await push.mutateAsync({ id: pushId, reason });
+        toast(t('settings.audited'));
+        setPushId(null);
+      }} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn btn-secondary" onClick={() => setPullOpen(true)}>{t('extint.pull')}</button>
+      </div>
+      <FormDialog open={pullOpen} onClose={() => setPullOpen(false)} title={t('extint.pull')} testid="extint-calendar-pull" onSubmit={async (reason) => {
+        await pull.mutateAsync({ time_min: timeMin || undefined, time_max: timeMax || undefined, reason });
+        toast(t('settings.audited'));
+        setPullOpen(false);
+      }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_min')}</span>
+          <input className="input w-full" type="datetime-local" value={timeMin} onChange={(e) => setTimeMin(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_max')}</span>
+          <input className="input w-full" type="datetime-local" value={timeMax} onChange={(e) => setTimeMax(e.target.value)} />
+        </label>
+      </FormDialog>
+      <h4 className="mt-4 font-semibold">{t('extint.freebusy')}</h4>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_min')}</span>
+          <input className="input w-full" type="datetime-local" value={fbMin} onChange={(e) => setFbMin(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_max')}</span>
+          <input className="input w-full" type="datetime-local" value={fbMax} onChange={(e) => setFbMax(e.target.value)} />
+        </label>
+        <div className="flex items-end">
+          <button className="btn btn-secondary" disabled={!fbMin || !fbMax} onClick={() => setFbGo(true)}>{t('extint.check')}</button>
+        </div>
+      </div>
+      {fb.data && (
+        <ul className="mt-2 divide-y divide-border">
+          {fb.data.busy.map((b, i) => (
+            <li key={i} className="py-1 text-sm">{JSON.stringify(b)}</li>
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.events')}</h4>
+      {links.data.events.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.events.map((e) => (
+            <li key={e.id} className="py-2 text-sm">
+              <span className="font-medium">{e.event_type}</span>
+              <span className="text-mute"> · {e.direction} · {e.status} · {fmtDateTime(e.received_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function ZoomActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -1392,6 +1584,7 @@ function ErpActivity() {
 function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {  if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
+  if (kind === 'calendar') return <CalendarActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;

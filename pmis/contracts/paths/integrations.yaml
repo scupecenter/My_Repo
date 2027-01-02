@@ -647,3 +647,26 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2693
+  /integrations/calendar/webhook:
+    post:
+      tags: [notifications]
+      operationId: calendarProviderWebhook
+      summary: Calendar provider push notification (public, channel-token verified)
+      description: 0.15.999810 (package 37). Google watch-channel deliveries carry X-Goog-Channel-Id/-Token/-Resource-State headers; Microsoft Graph deliveries carry subscriptionId + clientState, and the subscription handshake echoes `validationToken` as plain text. The channel token is verified against its stored SHA-256 hash; unknown channel, bad token and disabled kind answer 401 alike. A verified notification is deduped in the calendar event log and triggers the existing inbound pull (field mapping + conflict policy) for the shared calendar or the owning person's connection. 202 with accepted/duplicates counts.
+      security: []
+      parameters:
+        - { name: validationToken, in: query, required: false, schema: { type: string } }
+      responses:
+        '202':
+          description: Accepted (or the Graph validation echo).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted, duplicates]
+                properties:
+                  accepted: { type: integer }
+                  duplicates: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}

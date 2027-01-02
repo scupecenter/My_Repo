@@ -84,6 +84,7 @@ import { SlackAdminController } from './slack-admin.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
 import { JiraSettingsController } from './jira-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
+import { CalendarSettingsController } from './calendar-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
 import { IntegrationFrameworkController } from './integration-framework.controller';
 import { SelfHealingController } from './self-healing.controller'; // 12702 (own line)
@@ -155,7 +156,7 @@ export const SETTINGS_CONTROLLERS = [
   HubController, SnapshotWeekdayController, DashboardTabActivitiesController, DashboardSiteComplexityController,
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
   OutboundController, GithubAdminController, InboundAdminController, ErpAdminController,
-  ExternalSettingsController, SlackSettingsController, TeamsSettingsController, JiraSettingsController, ZoomSettingsController,
+  ExternalSettingsController, SlackSettingsController, TeamsSettingsController, JiraSettingsController, ZoomSettingsController, CalendarSettingsController,
   GoogleMeetSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
   DashboardFlowSettingsController, ForecastWindowController, WarrantyDefaultMonthsSettingsController, FieldFormsSettingsController,
   PasskeySettingController, SecurityPagesController, ClientErrorsSettingsController, ApiPerfController,

@@ -1,4 +1,5 @@
 import { hideAlerts } from './optimistic';
+import { CALENDAR_SYNC_ENDPOINTS, buildCalendarDeleteRequest, buildCalendarPullRequest } from '../../../connectmobile/src/calendar-sync';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
@@ -1557,5 +1558,49 @@ export const useSetPmiCommunications = () => {
   return useMutation<PmiCommunicationsState, ApiError, { version: number; reason: string } & Omit<PmiCommunicationsState, 'version' | 'can_edit'>>({
     mutationFn: ({ version, ...body }) => api.put('/settings/pmi-communications', { version, body }),
     onSettled: () => refresh(qc, 'pmi-communications'),
+  });
+};
+
+/** Calendar sync (migration 9993): links, push, pull, busy times. */
+type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
+type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
+export const useCalendarLinks = () => useQuery({ queryKey: ['calendar-links'], queryFn: () => api.get<{ items: CalendarLink[]; events: CalendarEventRow[] }>(CALENDAR_SYNC_ENDPOINTS.links) });
+export const useSaveCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<CalendarLink, ApiError, { entity_type: string; local_id: string; external_event_id?: string; title?: string; start?: string; end?: string; direction?: string; reason: string }>({
+    mutationFn: (body) => api.post(CALENDAR_SYNC_ENDPOINTS.links, { body }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePushCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ event_id: string; status: string; note: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/settings/integrations/external/calendar/links/${id}/push`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePullCalendar = () => {
+  const qc = useQueryClient();
+  return useMutation<{ received: number; applied: number; duplicates: number; conflicts: number; unlinked: number }, ApiError, { time_min?: string; time_max?: string; reason: string }>({
+    mutationFn: (body) => { const req = buildCalendarPullRequest(body.reason); return api.post(req.path, { body: { ...body, reason: req.body?.reason } }); },
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuery({
+  queryKey: ['calendar-freebusy', timeMin, timeMax],
+  queryFn: () => api.get<{ busy: unknown[] }>(CALENDAR_SYNC_ENDPOINTS.freeBusy, { query: { time_min: timeMin, time_max: timeMax } }),
+  enabled: timeMin !== '' && timeMax !== '',
+});
+interface CalendarConnectionTest { ok: boolean; enabled: boolean; provider: string; calendar_id: string; summary: string | null; draft?: boolean; activation_proof_expires_at?: string; checks: { name: string; ok: boolean; detail: string }[] }
+export const useCalendarTestConnection = () => useMutation<CalendarConnectionTest, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
+  mutationFn: (body) => api.post(CALENDAR_SYNC_ENDPOINTS.testConnection, { body }),
+});
+
+/** Full delete of the one calendar system (config, secret, links, connections, outbox). */
+export const useDeleteCalendar = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => { const req = buildCalendarDeleteRequest(body.reason); return api.del(req.path, { body: req.body }) as Promise<{ deleted: boolean }>; },
+    onSettled: () => refresh(qc, 'calendar-links', 'external-integrations'),
   });
 };

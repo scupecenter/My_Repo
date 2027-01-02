@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  CALENDAR_SYNC_ENDPOINTS,
+  buildCalendarConnectRequest, buildCalendarDeleteRequest,
+  buildCalendarDisconnectRequest, buildCalendarEventsRequest,
+  buildCalendarPullRequest,
+  buildCalendarSyncRequest,
+  type CalendarSyncState,
+} from './calendar-sync.js';
+
+const ON: CalendarSyncState = {
+  enabled: true,
+  providers: [{ provider: 'google', configured: true }, { provider: 'outlook', configured: false }],
+  items: [{ id: 'c1', provider: 'google', calendar_id: 'primary', enabled: true }],
+};
+const OFF: CalendarSyncState = { ...ON, enabled: false };
+
+test('calendar mobile: OFF by default and unknown state fail closed', () => {
+  assert.throws(() => buildCalendarConnectRequest(null, 'google'), /calendar_off/);
+  assert.throws(() => buildCalendarConnectRequest(OFF, 'google'), /calendar_off/);
+  assert.equal(buildCalendarConnectRequest(ON, 'google').path, '/me/calendar-sync/auth/google');
+  assert.throws(() => buildCalendarConnectRequest(ON, 'outlook'), /provider_not_configured/);
+  assert.throws(() => buildCalendarSyncRequest(OFF, 'c1'), /calendar_off/);
+});
+
+test('calendar mobile: request builders carry no secret', () => {
+  const connect = buildCalendarConnectRequest(ON, 'google');
+  assert.equal(connect.path, '/me/calendar-sync/auth/google');
+  assert.equal(buildCalendarSyncRequest(ON, 'c1').path, '/me/calendar-sync/connections/c1/sync');
+  assert.equal(buildCalendarPullRequest('pull the shared calendar').body?.reason, 'pull the shared calendar');
+  assert.equal(buildCalendarDeleteRequest('remove it all').method, 'DELETE');
+  assert.throws(() => buildCalendarDeleteRequest('x'), /reason_required/);
+  for (const req of [connect, buildCalendarPullRequest('reason here')]) {
+    assert.equal(JSON.stringify(req).includes('secret'), false);
+  }
+  assert.equal(buildCalendarDisconnectRequest('c1').method, 'DELETE');
+  assert.equal(buildCalendarDisconnectRequest('c1').path, '/me/calendar-sync/connections/c1');
+  assert.equal(buildCalendarEventsRequest().path, '/me/calendar-sync/events');
+  assert.equal(CALENDAR_SYNC_ENDPOINTS.webhook, '/integrations/calendar/webhook');
+});

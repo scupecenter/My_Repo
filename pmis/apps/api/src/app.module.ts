@@ -247,6 +247,9 @@ import { FeedbackController } from './integrations/self-healing/feedback.control
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
 import { SamlProvidersController, SsoAuthController } from './sso/sso.controller'; // 9632 SSO (OIDC/SAML/SCIM) + 9633 identity completion
 import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
+import { CalendarSyncController } from './calendar/calendar-sync.controller';
+import { CalendarSyncService } from './calendar/calendar-sync.service';
+import { CalendarWebhookController } from './calendar/calendar-webhook.controller'; // 999810
 import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
@@ -649,6 +652,8 @@ GuestAccessController,
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, // 4296 (own line)
       SlackEventsController, // slack (own line)
+      CalendarSyncController, // calendar per-person sync (own line)
+      CalendarWebhookController, // 999810 calendar provider webhooks (own line)
       TeamsWebhookController, // teams (own line)
       ZoomWebhookController, // zoom (own line)
       GoogleMeetWebhookController, // google meet oauth (99979)
@@ -796,7 +801,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ...ERP_SYNC_PROVIDERS, // 0.15.12316 (own line)
       ...JIRA_SYNC_PROVIDERS, // 7230 Jira mirror (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
-      ExternalIntegrationsService, SlackService, // 4296 (own line)
+      ExternalIntegrationsService, SlackService, CalendarSyncService, // 4296 + calendar (own line)
       M365FilesService, // 99966 sharepoint/onedrive (own line)
       IntegrationFrameworkService, // 9991 (own line)
       MarketplaceService, UpdaterMarketplaceRemoteService,

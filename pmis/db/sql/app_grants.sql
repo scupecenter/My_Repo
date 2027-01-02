@@ -597,6 +597,9 @@ DO $$ DECLARE t text; BEGIN
     END IF;
   END LOOP;
 END $$;
+REVOKE ALL ON calendar_connections FROM sham_app, pmis_app;  -- 4252: calendar OAuth tokens only through calendar_* definer functions; links/log are sync_links/sync_events (system 'calendar'), revoked above with the external integrations
+REVOKE ALL ON calendar_oauth_states FROM sham_app, pmis_app;  -- 9993: calendar OAuth states (hashes) only through calendar_oauth_state_start / calendar_oauth_state_take
+REVOKE ALL ON calendar_webhook_channels FROM sham_app, pmis_app;  -- 999810: calendar webhook channels (token hashes) only through calendar_webhook_* definer functions
 
 -- ARC-03/08/19 (99999991-99999993): catalogue rows are migration-written only, the 13
 -- directly-writable ARC-08 tables write through their definer doors, and the RLS /

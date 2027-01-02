@@ -170,6 +170,15 @@ export interface WebPushConfig {
 
 type ProcessRole = 'api' | 'worker' | 'all';
 
+/** One OAuth app registration for calendar sync: entered by a System Admin in the one
+ *  Calendar catalog card; the secret lives only in its sealed envelope, never in env. */
+export interface CalendarOAuthClient {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   databaseUrl: string;

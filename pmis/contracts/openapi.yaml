@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -11157,7 +11156,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25618,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25629,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25646,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25663,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25680,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25717,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25734,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25753,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25770,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25789,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25808,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25825,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25844,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25863,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25880,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25897,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25914,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25927,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28956,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45721,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73627,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76630,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76692,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76702,350 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/integrations/external/calendar/links:
+    post:
+      tags: [settings]
+      operationId: saveCalendarLink
+      summary: Link a local row to a calendar event (reason, audited)
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, record -> register_records, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, reason]
+              properties:
+                entity_type: {type: string, enum: [task, record, site]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                external_event_id: {type: string, maxLength: 512}
+                title: {type: string, maxLength: 300}
+                start: {type: string, format: date-time}
+                end: {type: string, format: date-time}
+                direction: {type: string, enum: [two_way, inbound, outbound]}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: listCalendarLinks
+      summary: The calendar links and sync log
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The calendar links and sync events.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/calendar/links/{id}/push:
+    post:
+      tags: [settings]
+      operationId: pushCalendarLink
+      summary: Push a linked row to the calendar now (reason, audited)
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Pushed (or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {description: The calendar provider cannot be reached.}
+  /settings/integrations/external/calendar/pull:
+    post:
+      tags: [settings]
+      operationId: pullCalendar
+      summary: Pull calendar changes (reason, audited)
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). Date divergence is a conflict, never silently applied. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                time_min: {type: string, format: date-time}
+                time_max: {type: string, format: date-time}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Pulled.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {description: The calendar provider cannot be reached.}
+  /settings/integrations/external/calendar/freebusy:
+    get:
+      tags: [settings]
+      operationId: calendarFreeBusy
+      summary: Busy times for a period
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). Busy blocks only. `Cache-Control: no-store`.
+      parameters:
+      - {name: time_min, in: query, required: false, schema: {type: string, format: date-time}}
+      - {name: time_max, in: query, required: false, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The busy blocks.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '502': {description: The calendar provider cannot be reached.}
+  /settings/integrations/external/calendar/test-connection:
+    post:
+      tags: [settings]
+      operationId: calendarTestConnection
+      summary: Test the calendar connection now (reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). Runs before activation (configured but still off: no 403) and after it; a missing config field or credential part is 422 naming what to save first. The server acquires a fresh access token from the sealed credential part (pinned outbound, no redirects) and reads the configured calendar back; every attempt is recorded as a `connection_test` sync-log row. Push/pull/links/freebusy keep refusing while off. The secret and token are never returned. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                config: {type: object, additionalProperties: true, description: 'Draft (unsaved) config merged over the stored config; tested, never persisted.'}
+                secret: {type: string, maxLength: 8000, description: 'Draft sealed-envelope parts as JSON, merged over the stored envelope; never returned.'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok, enabled, provider, calendar_id, summary, checks).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {description: The calendar provider cannot be reached.}
+  /settings/integrations/external/calendar:
+    delete:
+      tags: [settings]
+      operationId: calendarDeleteAll
+      summary: Delete the whole calendar system (reason, audited)
+      description: |
+        System Admin. Full delete in one audited transaction: config, sealed secret, shared links and sync log, per-person connections and tokens, OAuth states and pending outbox rows. Nothing revives; the kind returns unconfigured and off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSync
+      summary: The caller's own calendar connections (Google, Outlook)
+      description: 0.15.4252 (FT-17). Only the caller's own connections. Tokens are never returned.
+      responses:
+        '200':
+          description: The connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, enabled, providers]
+                properties:
+                  enabled: { type: boolean, description: 'False until an administrator turns the sync on (0.15.9993).' }
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      required: [provider, configured]
+                      properties:
+                        provider: { type: string, enum: [google, outlook] }
+                        configured: { type: boolean }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-sync/auth/{provider}:
+    post:
+      tags: [notifications]
+      operationId: startMyCalendarSync
+      summary: Start connecting the caller's calendar
+      description: 0.15.4252 (FT-17). Answers the provider's own consent page address; the browser is sent there and the provider returns to the callback. 409 `calendar_not_configured` while the server has no client for the provider.
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [google, outlook] } }
+      responses:
+        '200':
+          description: The consent address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, provider]
+                properties:
+                  url: { type: string }
+                  provider: { type: string, enum: [google, outlook] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/callback:
+    get:
+      tags: [notifications]
+      operationId: callbackMyCalendarSync
+      summary: The provider returns here after consent (no session; the single-use state names the person)
+      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. The state is random, single use and good for 10 minutes, and must arrive with the cookie `sham_calstate` set when the flow started (0.15.9156). A state that is not valid answers 401 `unauthorized`; more than 20 calls a minute from one address answer 429.
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, calendar_id, enabled]
+                properties:
+                  provider: { type: string, enum: [google, outlook] }
+                  calendar_id: { type: string }
+                  enabled: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/events:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSyncEvents
+      summary: The caller's own provider events (read only overlay)
+      description: 0.15.9993 (FT-17). Only the caller's own upcoming events (the next `pull_days` days), read live from the connected calendars and never stored; events of our own copies are left out. Empty while the sync or the pull switch is off.
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExternalEvent' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-sync/connections/{id}:
+    delete:
+      tags: [notifications]
+      operationId: disconnectMyCalendarSync
+      summary: Disconnect one of the caller's calendars
+      description: 0.15.4252 (FT-17). The task links go with the connection; copies already made stay in the provider calendar.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The remaining connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /me/calendar-sync/connections/{id}/sync:
+    post:
+      tags: [notifications]
+      operationId: syncMyCalendarNow
+      summary: Sync one of the caller's connections now
+      description: 0.15.4252 (FT-17). 409 `invalid_transition` while the connection is disabled. The workspace wins a conflict; the SLA due date is never written.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The result of this run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pushed, pulled, conflicts, error]
+                properties:
+                  pushed: { type: integer }
+                  pulled: { type: integer }
+                  conflicts: { type: integer }
+                  error: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /integrations/calendar/webhook:
+    post:
+      tags: [notifications]
+      operationId: calendarProviderWebhook
+      summary: Calendar provider push notification (public, channel-token verified)
+      description: 0.15.999810 (package 37). Google watch-channel deliveries carry X-Goog-Channel-Id/-Token/-Resource-State headers; Microsoft Graph deliveries carry subscriptionId + clientState, and the subscription handshake echoes `validationToken` as plain text. The channel token is verified against its stored SHA-256 hash; unknown channel, bad token and disabled kind answer 401 alike. A verified notification is deduped in the calendar event log and triggers the existing inbound pull (field mapping + conflict policy) for the shared calendar or the owning person's connection. 202 with accepted/duplicates counts.
+      security: []
+      parameters:
+        - { name: validationToken, in: query, required: false, schema: { type: string } }
+      responses:
+        '202':
+          description: Accepted (or the Graph validation echo).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted, duplicates]
+                properties:
+                  accepted: { type: integer }
+                  duplicates: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112670,24 @@ components:
         recipe:
           type: array
           items: {type: string}
+    CalendarConnection:
+      type: object
+      required: [id, provider, calendar_id, display_name, enabled, last_sync_at, last_error, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        provider: { type: string, enum: [google, outlook] }
+        calendar_id: { type: string }
+        display_name: { type: string }
+        enabled: { type: boolean }
+        last_sync_at: { type: [string, 'null'], format: date-time }
+        last_error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    ExternalEvent:
+      type: object
+      required: [id, title, starts_on, ends_on, provider]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        provider: { type: string, enum: [google, outlook] }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -73,6 +73,8 @@ const BUILT_IN: Col[] = [
  */
 @Injectable()
 export class ReportsService {
+  private readonly log = new Logger('Reports');
+
   constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
 
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
@@ -83,6 +85,10 @@ export class ReportsService {
     const boardPack = await this.boardPackCfg();
     for (const r of REPORTS) {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
+      // Calendar sync figures sit behind the same admin.settings right as its
+      // doors; a dashboard viewer never sees the report offered.
+      if (r.source === 'calendar' && !(await this.access.isAdmin('admin.settings', 'view').catch((e: unknown) => { this.log.warn(`calendar report admin.settings view check failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return false; }))
+        && !(await this.access.isAdmin('admin.settings', 'edit').catch((e: unknown) => { this.log.warn(`calendar report admin.settings edit check failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return false; }))) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
@@ -338,6 +344,14 @@ export class ReportsService {
       if (!cfg.enabled) throw new ProblemException(403, 'action_forbidden', {
         detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
+    if (def.source === 'calendar') {
+      if (!(await this.access.isAdmin('admin.settings', 'view'))
+        && !(await this.access.isAdmin('admin.settings', 'edit'))) {
+        throw new ProblemException(403, 'action_forbidden', {
+          detail: 'The Calendar sync report needs admin.settings view.' });
+      }
+      return p.region_id ?? null;
+    }
     const module = def.source === 'company_score' ? 'contractors'
       : def.source ? 'dashboard'
       : (await this.moduleOf([def.register])).get(def.register);
@@ -495,6 +509,7 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'calendar') base = await this.calendarRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -677,6 +692,30 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /** Calendar sync: the Report Center reads the one calendar_report() aggregate
+   *  (admin.settings, repeated in the database) and flattens it to metric
+   *  rows; no secrets and no second query path. */
+  private async calendarRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const rows0 = await this.door.queryRows<{ r: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT calendar_report() AS r`);
+    const r = rows0[0]?.r ?? {};
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'Metric', label_ar: 'المقياس', kind: 'text' },
+      { code: 'state', label_en: 'Group', label_ar: 'المجموعة', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'number' },
+    ];
+    const rows: Item[] = [];
+    for (const [metric, value] of Object.entries(r)) {
+      if (typeof value === 'number') rows.push({ metric, state: 'total', value });
+      else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+          if (typeof v === 'number') rows.push({ metric: `${metric}:${k}`, state: metric, value: v });
+        }
+      }
+    }
+    return this.finish(def, p, by, columns, rows, false);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

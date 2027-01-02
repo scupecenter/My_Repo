@@ -176,6 +176,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   pmo_control_tower: 'hourly PMO control tower scan tick owns its runs',
   asset_decommission: 'runs inside the daily pass, seeded OFF until assets.decommission is enabled',
   material_replenishment: 'daily shortage-to-PR tick owns its drafts, setting-gated',
+  calendar_sync: 'scheduled calendar pull/push is continuous, outbox retry owns its backoff',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */

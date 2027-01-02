@@ -49,6 +49,12 @@ const ALLOW = new Set([
   // Support Centre (9704): the company contact channel label; the external
   // messenger keeps its own name, this is not our product naming.
   'supportcentre.whatsapp', 'supportcentre.set_company_whatsapp',
+  // Calendar (9993): provider labels for the external calendars; they keep their own names.
+  'calSync.title', 'calSync.note', 'calSync.me_note', 'calSync.p_google', 'calSync.p_outlook',
+  'extint.outlook_user_id', 'extint.google_service_account_key', 'extint.outlook_client_secret',
+  'extint.per_user_enabled', 'extint.google_client_id', 'extint.outlook_client_id',
+  'extint.google_oauth_client_secret', 'extint.outlook_oauth_client_secret',
+  'extint.provider_google', 'extint.provider_outlook',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
