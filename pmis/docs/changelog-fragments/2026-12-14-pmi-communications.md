@@ -1,0 +1,1 @@
+- PMI/PRINCE2 communications & stakeholder engagement (12112): quadrant cadence, ack, fatigue and dedupe over the centralized notifications unit; off by default.

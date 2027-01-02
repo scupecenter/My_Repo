@@ -1,0 +1,11 @@
+{
+  "noGrants": {
+    "title_one": "A module nobody can open yet:",
+    "title_other": "{{count}} modules nobody can open yet:",
+    "hint": "No permission profile grants anything on it. Grant it in the permission profiles; nothing is granted automatically.",
+    "title_zero": "No modules without permissions",
+    "title_two": "{{count}} modules nobody can open yet:",
+    "title_few": "{{count}} modules nobody can open yet:",
+    "title_many": "{{count}} modules nobody can open yet:"
+  }
+}

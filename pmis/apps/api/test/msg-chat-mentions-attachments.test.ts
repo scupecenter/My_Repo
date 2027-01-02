@@ -2,14 +2,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CMEN as string });
+  db = await superDbFor('CMEN');
   // Attachments link only while the messaging switch is on (the 8056 union-door check); the 4256-era flow predates it.
   await db.query(`UPDATE settings SET value = jsonb_build_object('enabled', true), updated_at = now() WHERE key = 'messaging.features'`);
 });

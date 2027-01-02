@@ -5,7 +5,7 @@ import { diffVersions, type G, type M, type P } from '../wf/model';
 export type StudioSel = { kind: 'task' | 'gate' | 'milestone'; code: string } | null;
 export type Struct = { milestones: M[]; gates: G[]; placements: P[] };
 
-export type ChangeKey =
+type ChangeKey =
   | 'ms_added' | 'ms_removed' | 'ms_renamed' | 'ms_reordered' | 'g_added' | 'g_removed' | 'g_changed'
   | 't_added' | 't_deactivated' | 't_moved' | 't_renamed' | 't_relinked' | 't_closing' | 't_pool' | 'sla_changed' | 'weight_changed';
 /** `detail` is the text of the change ("old -> new"); `from` and `to` are its two ends when it has two, and `ltr` says they are codes or numbers (kept left to right) rather than names. */
@@ -58,7 +58,7 @@ export const editedCodes = (changes: Change[]): Set<string> => new Set(changes.m
 /** The Site Master column a milestone or a gate writes (null when the version carries none). */
 export const masterCol = (x: object | undefined): string | null => (x as { master_export_column?: string | null } | undefined)?.master_export_column ?? null;
 
-export type TreeRow = { m: M; tasks: P[]; gate: G | undefined; open: boolean };
+type TreeRow = { m: M; tasks: P[]; gate: G | undefined; open: boolean };
 
 /** The tree of the shown version, filtered by a search on code, name (EN or AR) or Master column. A hit opens its milestone; a milestone that matches shows all its tasks. */
 export function buildTree(s: Struct, query: string, expanded: ReadonlySet<string>): TreeRow[] {
@@ -91,7 +91,7 @@ export type UndoOp =
   | { door: 'removeItem'; body: { kind: 'task' | 'milestone' | 'gate'; code: string } }
   | { door: 'replace'; body: Omit<StructureInput, 'reason'> };
 /** Why an undo cannot be done through the API: a translation key under `studioPanel.undo_no_*`. */
-export type UndoPlan = { ok: true; op: UndoOp; needsStruct: boolean; hint: string } | { ok: false; why: 'removed' | 'gate_ends' | 'clear_sla' | 'link_gone' | 'stage_gone' };
+type UndoPlan = { ok: true; op: UndoOp; needsStruct: boolean; hint: string } | { ok: false; why: 'removed' | 'gate_ends' | 'clear_sla' | 'link_gone' | 'stage_gone' };
 
 type Sw = SlaWeightItem | undefined;
 /** The write that undoes one change of the draft, worked out from the parent version and the draft. `hint` is the translation key of what will be put back. */

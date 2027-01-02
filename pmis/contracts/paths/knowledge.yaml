@@ -1,0 +1,21 @@
+# arc20-order: 1795
+  /knowledge/lessons:
+    get:
+      tags: [insights]
+      operationId: listKnowledgeLessons
+      summary: The knowledge base, the lessons of the project (0.15.8603)
+      description: 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, required: false, description: 'A code of the list LessonCategory.', schema: { type: string, maxLength: 60 } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5000, default: 0 } }
+        - { name: limit, in: query, required: false, description: 'Default: the page size of Settings.', schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200':
+          description: One page of lessons.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeLessons'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

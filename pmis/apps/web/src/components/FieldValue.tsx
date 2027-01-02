@@ -15,7 +15,7 @@ const DAY = 86_400_000;
 function inkOn(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return 'var(--ink)';
-  const n = parseInt(m[1]!, 16);
+  const n = Number.parseInt(m[1]!, 16);
   const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
   return lum > 0.6 ? '#1f2937' : '#ffffff';
 }

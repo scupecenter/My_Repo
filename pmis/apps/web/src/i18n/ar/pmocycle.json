@@ -1,0 +1,16 @@
+{
+  "pmocycle.approver_role": "رمز دور معتمِد PMO",
+  "pmocycle.assignee": "المكلَّف المسمّى (معرف المستخدم)",
+  "pmocycle.assignee_hint": "اختياري",
+  "pmocycle.enabled": "تفعيل دورة PMO",
+  "pmocycle.kind_advance": "عهدة",
+  "pmocycle.kind_assignment": "تكليف",
+  "pmocycle.kind_vehicle": "سيارة",
+  "pmocycle.note": "اعتماد الخطة اليومية يولّد طلب PMO الموحد ويوجّه كل احتياج معلَن إلى مختصه داخل PMO. المكلَّف المسمّى يتقدّم على الدور لذلك النوع؛ ومعتمِد PMO وحده يعتمد التكليف ويصدره ويقفله. إدخال البيانات والتفعيل من هنا فقط.",
+  "pmocycle.reason": "السبب (يُسجل مع كل تغيير)",
+  "pmocycle.role": "رمز دور المختص",
+  "pmocycle.routing": "توجيه المختصين",
+  "pmocycle.save": "حفظ التوجيه",
+  "pmocycle.saved": "حُفظت إعدادات دورة PMO.",
+  "pmocycle.title": "توجيه دورة PMO"
+}
