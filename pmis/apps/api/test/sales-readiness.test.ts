@@ -152,17 +152,17 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(svc).toContain('createHash("sha256")');
     expect(svc).toContain("license_activate(");
     expect(svc).toContain('createHash("sha256").update(b.key, "utf8")');
-    expect(schema).toContain("SHAM-");
+    expect(schema).toContain("WORKSPACE-");
     const parsed = activateLicenseSchema.safeParse({
-      key: "sham-ab12-cd34-ef56-gh78",
+      key: "workspace-ab12-cd34-ef56-gh78",
       issued_to: "Acme",
       expires_at: null,
       reason: "Activation at install.",
     });
     expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.key).toBe("SHAM-AB12-CD34-EF56-GH78");
+    if (parsed.success) expect(parsed.data.key).toBe("WORKSPACE-AB12-CD34-EF56-GH78");
     expect(activateLicenseSchema.safeParse({ key: "not-a-key", issued_to: "Acme", reason: "x".repeat(10) }).success).toBe(false);
-    const key = "SHAM-AB12-CD34-EF56-GH78";
+    const key = "WORKSPACE-AB12-CD34-EF56-GH78";
     const fp = createHash("sha256").update(key, "utf8").digest("hex");
     expect(fp).toHaveLength(64);
     expect(fp).not.toContain("SHAM");
@@ -654,10 +654,10 @@ describe("sales readiness audit fixes (live database)", () => {
       const body = svc.slice(svc.indexOf(`async ${fn}(`));
       expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
     }
-    // Revoke, restore, signed-license import and the entitlements save keep theirs:
-    // seven step-up doors in the service.
-    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(7);
-    for (const fn of ["importSignedLicense", "saveEntitlements"]) {
+    // Revoke, restore, signed-license import, the entitlements save and the
+    // licence-evaluation start (999601) keep theirs: eight step-up doors.
+    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(8);
+    for (const fn of ["importSignedLicense", "saveEntitlements", "startLicenseEvaluation"]) {
       const body = svc.slice(svc.indexOf(`async ${fn}(`));
       expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
     }

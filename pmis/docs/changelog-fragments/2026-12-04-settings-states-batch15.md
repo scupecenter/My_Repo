@@ -1,5 +1,1 @@
----
-ar_only: true
----
-
-- حالات الإعدادات، الدفعة 15: قسم الإصدارات القديمة لم يعد يخلط بين فشل القراءة أو انتظارها وبين "لا يوجد قديم": يعرض حالة الاستعلام المشتركة (جارٍ التحميل أو خطأ مع إعادة المحاولة) ما دامت القراءة غير محسومة، ولا يخفي نفسه إلا بعد نجاح القراءتين دون ما يُعرض.
+- Settings states, batch 15: the old-versions section no longer confuses a read failure or a pending read with "there is no old version": it shows the shared query state (loading, or an error with retry) while the read is undecided, and hides itself only after both reads succeed with nothing to show.

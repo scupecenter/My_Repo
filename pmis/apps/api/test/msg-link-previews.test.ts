@@ -242,7 +242,7 @@ describe('the fetch worker', () => {
     await sendThread(q, `trigger ${u}`);
     // The worker fetches in the background: the .invalid DNS lookup fails and the cache gains a failed row.
     let row: { state: string } | undefined;
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 120; i += 1) {
       const r = await db.query(`SELECT state FROM link_previews WHERE url_hash = $1`, [urlHash(normalizeUrl(u))]);
       row = r.rows[0] as { state: string } | undefined;
       if (row) break;

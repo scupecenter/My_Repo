@@ -165,7 +165,7 @@ interface ReportCustomPreview {
   mobile: { columns: ReportColumn[]; rows: Record<string, unknown>[]; pinned_first_column: string | null; total_rows: number; truncated: boolean };
   export_appendix: string | null;
 }
-export interface AskPresence {
+interface AskPresence {
   visible: boolean; reason: string; placement: string; panel: string; entry: string;
   contextual: boolean; size: 'compact' | 'standard' | 'large'; shortcut: string;
   non_blocking: boolean;

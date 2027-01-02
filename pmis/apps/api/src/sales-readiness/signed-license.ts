@@ -1,14 +1,16 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { trustAnchors } from "../common/trust-anchors";
 
 /**
  * Vendor-signed license (migration 9968, protection item 1). The license document is
  * { payload, signature } where signature is base64 Ed25519 over the canonical JSON of payload,
- * verified offline against the vendor public key — the same key infrastructure as signed updates
- * (9967): SHAM_VENDOR_PUBLIC_KEY_PEM / SHAM_VENDOR_PUBLIC_KEY_PATH, else the embedded
- * tools/install/trusted-update-key.pub. The private key stays offline with the vendor and never
- * reaches an installation. While the placeholder key is in place every import is refused (fail
+ * verified offline against the vendor public key entered on the Trust settings
+ * screen (configureVendorPublicKeys, sealed server-side), else the embedded
+ * tools/install/trusted-update-key.pub shipped with the release. No environment
+ * variable is read. The private key stays offline with the vendor and never
+ * reaches an installation. While no vendor key is entered every import is refused (fail
  * closed for new entitlements, never a kill-switch for existing use). Forged or unsigned
  * documents are refused here before anything reaches the database.
  */
@@ -55,12 +57,32 @@ const KEY_CANDIDATES = [
   "../../../tools/install/trusted-update-key.pub",
 ];
 
-/** The vendor public key PEM, or null when only the release-packaging placeholder is present. */
-export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  const inline = env.SHAM_VENDOR_PUBLIC_KEY_PEM?.trim();
+/**
+ * The vendor public key PEM, or null when only the release-packaging
+ * placeholder is present. Operator trust anchors installed from loadConfig
+ * at bootstrap win first (a settings writer must not move the trust root
+ * past an operator anchor); with no operator anchor, the key entered on
+ * Settings > Security > Trust (sealed server-side) applies, then the
+ * shipped key file. An explicit env object is honoured for tests.
+ */
+let configuredVendorPem: string | undefined;
+let configuredLicensePem: string | undefined;
+
+/** Public keys entered on Settings > Security > Trust (sealed server-side,
+ * presence flags only on read). Passing undefined clears both. */
+export function configureVendorPublicKeys(keys: { vendor_pem?: string; license_pem?: string } | undefined): void {
+  const clean = (v?: string) => (v && v.includes("BEGIN PUBLIC KEY") ? v.trim() : undefined);
+  configuredVendorPem = clean(keys?.vendor_pem);
+  configuredLicensePem = clean(keys?.license_pem);
+}
+
+export function loadVendorPublicKey(env?: NodeJS.ProcessEnv): string | null {
+  const inline = (env ? env.SHAM_VENDOR_PUBLIC_KEY_PEM : trustAnchors().vendorPublicKeyPem)?.trim();
   if (inline) return inline.includes("BEGIN PUBLIC KEY") ? inline : null;
-  const paths = env.SHAM_VENDOR_PUBLIC_KEY_PATH
-    ? [env.SHAM_VENDOR_PUBLIC_KEY_PATH]
+  if (configuredVendorPem) return configuredVendorPem;
+  const configuredPath = env ? env.SHAM_VENDOR_PUBLIC_KEY_PATH : trustAnchors().vendorPublicKeyPath;
+  const paths = configuredPath
+    ? [configuredPath]
     : KEY_CANDIDATES.map((p) => join(process.cwd(), p));
   for (const path of paths) {
     if (!existsSync(path)) continue;
@@ -69,6 +91,15 @@ export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): strin
     if (match) return match[0];
   }
   return null;
+}
+
+/**
+ * Trust item 16: the licence key is its own purpose — the licence PEM entered in
+ * Trust settings first, the shared vendor key only as the packaging fallback. The update key
+ * (trusted-update-key.pub) never has to be the licence key. */
+export function loadLicensePublicKey(): string | null {
+  if (configuredLicensePem) return configuredLicensePem;
+  return loadVendorPublicKey();
 }
 
 function parsePayload(raw: unknown): SignedLicensePayload {
@@ -127,7 +158,7 @@ export function verifySignedLicense(
   if (!publicKeyPem)
     throw new SignedLicenseError(
       "no_vendor_key",
-      "No vendor public key is installed yet (the release placeholder is still in place), so a signed license cannot be verified. Existing use keeps working.",
+      "No vendor public key is entered yet, so a signed license cannot be verified. Existing use keeps working.",
     );
   let keyFingerprint: string;
   try {
@@ -141,6 +172,9 @@ export function verifySignedLicense(
       "key_mismatch",
       "The installed vendor public key does not match the trusted key fingerprint in the signed-update trust settings.",
     );
+  const purpose = (doc.payload as Record<string, unknown>).purpose;
+  if (purpose !== undefined && purpose !== "license")
+    throw new SignedLicenseError("forged", "This signed document is not a license (purpose mismatch) and was refused.");
   const payload = parsePayload(doc.payload);
   let signatureBytes: Buffer;
   try {
@@ -181,10 +215,11 @@ const MANIFEST_CANDIDATES = [
  * caller falls back to the integrity status field in the protection settings.
  */
 export function integrityManifestStatus(
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): { status: string; detail: string; checked_at: string | null; source: string } | null {
-  const paths = env.SHAM_INTEGRITY_MANIFEST_PATH
-    ? [env.SHAM_INTEGRITY_MANIFEST_PATH]
+  const configuredPath = env ? env.SHAM_INTEGRITY_MANIFEST_PATH : trustAnchors().integrityManifestStatusPath;
+  const paths = configuredPath
+    ? [configuredPath]
     : MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p));
   for (const path of paths) {
     if (!existsSync(path)) continue;

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -25,6 +25,13 @@ export class GroupsController {
   @Get(':id')
   async get(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<GroupDetailDto> {
     const g = await this.groups.get(auth, id);
+    res.setHeader('ETag', etagHeader(g.version));
+    return g;
+  }
+
+  @Patch(':id')
+  async update(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<GroupDetailDto> {
+    const g = await this.groups.update(auth, id, ifMatch, body);
     res.setHeader('ETag', etagHeader(g.version));
     return g;
   }

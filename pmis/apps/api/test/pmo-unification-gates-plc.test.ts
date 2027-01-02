@@ -52,9 +52,9 @@ describe('PMO unification gates-plc (9797)', () => {
   });
   it('keeps the 9797 prisma migration and its db/sql mirror byte-identical', () => {
     const mig = readFileSync(
-      join(__dirname, '..', 'prisma', 'migrations', '9797_pmo_unification_gates_plc', 'migration.sql'), 'utf8');
+      join(__dirname, '..', 'prisma', 'migrations', '202701021626_pmo_unification_gates_plc', 'migration.sql'), 'utf8');
     const mirror = readFileSync(
-      join(__dirname, '..', '..', '..', 'db', 'sql', '9797_pmo_unification_gates_plc.sql'), 'utf8');
+      join(__dirname, '..', '..', '..', 'db', 'sql', '202701021626_pmo_unification_gates_plc.sql'), 'utf8');
     expect(mig).toBe(mirror);
   });
 

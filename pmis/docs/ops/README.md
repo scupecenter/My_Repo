@@ -9,7 +9,8 @@ For the person who runs the server. Nobody deploys without the owner's permissio
 | Update a server, recover from a failed migration | [`deploy-and-migrations.md`](deploy-and-migrations.md) |
 | Check the merge queue in batches | [`merge-batching.md`](merge-batching.md) |
 | Protect files, backups, restore drill, key rotation | [`../../infra/RUNBOOK.md`](../../infra/RUNBOOK.md), [`../../infra/restore-drill.md`](../../infra/restore-drill.md), [`key-rotation.md`](key-rotation.md) |
-| Install a new server | [`../../tools/install/README.md`](../../tools/install/README.md) |
+| Install a new server | [`../../tools/install/README.md`](../../tools/install/README.md), [`install-upgrade-rollback.md`](install-upgrade-rollback.md) |
+| First-run settings and activation | [`first-run-checklist.md`](first-run-checklist.md), [`connectors.md`](connectors.md) |
 | HTTPS headers on the proxy | [`https-headers.md`](https-headers.md) |
 | Reset project data (the contract and the steps) | [`data-reset.md`](data-reset.md) |
 | Move the Site Master to production | [`site-master-migration.md`](site-master-migration.md) |
@@ -21,8 +22,7 @@ For the person who runs the server. Nobody deploys without the owner's permissio
 
 ## Feature notes (what an operator needs to know)
 
-[`custom-registers.md`](custom-registers.md), [`integration-delivery.md`](integration-delivery.md), [`daily-delay.md`](daily-delay.md), [`data-quality.md`](data-quality.md), [`map-tiles.md`](map-tiles.md), [`notification-policy.md`](notification-policy.md), [`photo-fields.md`](photo-fields.md), [`register-rules.md`](register-rules.md), [`signed-stamped-copies.md`](signed-stamped-copies.md), [`site-pack.md`](site-pack.md), [`structure-by-template.md`](structure-by-template.md), [`thumbnail-limit.md`](thumbnail-limit.md), [`tools-equipment.md`](tools-equipment.md), [`walkthrough.md`](walkthrough.md).
-[`custom-registers.md`](custom-registers.md), [`daily-delay.md`](daily-delay.md), [`data-quality.md`](data-quality.md), [`map-tiles.md`](map-tiles.md), [`notification-policy.md`](notification-policy.md), [`photo-fields.md`](photo-fields.md), [`register-rules.md`](register-rules.md), [`signed-stamped-copies.md`](signed-stamped-copies.md), [`site-pack.md`](site-pack.md), [`structure-by-template.md`](structure-by-template.md), [`thumbnail-limit.md`](thumbnail-limit.md), [`tools-equipment.md`](tools-equipment.md), [`walkthrough.md`](walkthrough.md).
+[`connectors.md`](connectors.md), [`custom-registers.md`](custom-registers.md), [`integration-delivery.md`](integration-delivery.md), [`daily-delay.md`](daily-delay.md), [`data-quality.md`](data-quality.md), [`map-tiles.md`](map-tiles.md), [`notification-policy.md`](notification-policy.md), [`photo-fields.md`](photo-fields.md), [`register-rules.md`](register-rules.md), [`signed-stamped-copies.md`](signed-stamped-copies.md), [`site-pack.md`](site-pack.md), [`structure-by-template.md`](structure-by-template.md), [`thumbnail-limit.md`](thumbnail-limit.md), [`tools-equipment.md`](tools-equipment.md), [`walkthrough.md`](walkthrough.md).
 
 ## Non-functional requirements
 

@@ -27,7 +27,12 @@ export const PMO_EXPORT_FORMAT_DEFS: Record<PmoExportFormat, PmoExportFormatDef>
  * A section is one part of the site (tasks, or one register): its columns are the exportable columns of that part, its rows are the
  * records the register list shows the caller for this site, voided records left out.
  */
-export interface PmoPackageColumn { code: string; label_en: string; label_ar: string }
+/**
+ * One output column of a section. `width` is the requester's resolved print
+ * width in pixels (40..600) when their saved print layout applies to this
+ * section; absent means the format's own default, exactly as before.
+ */
+export interface PmoPackageColumn { code: string; label_en: string; label_ar: string; width?: number }
 export interface PmoPackageSection {
   key: string;
   label_en: string;

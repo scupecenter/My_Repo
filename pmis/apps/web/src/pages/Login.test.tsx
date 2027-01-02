@@ -41,7 +41,7 @@ describe('Login page', () => {
     await u.type(screen.getByTestId('login-password'), DEMO_PASSWORDS.pm);
     await u.click(screen.getByTestId('login-submit'));
     expect(await screen.findByTestId('post-login')).toBeInTheDocument();
-    expect(screen.getByTestId('post-login-version')).toHaveTextContent('0.15.12230');
+    expect(await screen.findByTestId('post-login-version')).toHaveTextContent('0.15.12230');
     await waitFor(() => expect(screen.queryByTestId('post-login')).not.toBeInTheDocument(), { timeout: 4000 });
   }, 10_000);
 

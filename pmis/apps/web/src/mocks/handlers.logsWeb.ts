@@ -24,11 +24,55 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (path: string, code: string) => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code }] });
 const JOB_CODES = ['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts'];
 type JobRegistryRow = { code: string; label_en: string; label_ar: string; cadence: string; is_active: boolean; updated_at: string | null; updated_by_name: string | null };
+type LoopActivationRow = { code: string; label_en: string; label_ar: string; cadence: string; is_active: boolean; checks: { key: string; ok: boolean }[]; missing: string[]; last_test: { ok: boolean; tested_at: string; tested_by_name: string | null } | null; can_activate: boolean };
+const loopActivation = (): { version: number; can_edit: boolean; items: LoopActivationRow[] } => {
+  const d = db() as Db & { loopActivation?: LoopActivationRow[] };
+  if (!d.loopActivation) {
+    const mk = (code: string, keys: string[]): LoopActivationRow => ({
+      code, label_en: code.replaceAll('_', ' '), label_ar: code.replaceAll('_', ' '), cadence: 'hourly', is_active: false,
+      checks: keys.map((key) => ({ key, ok: code === 'sales_readiness' })), missing: code === 'sales_readiness' ? [] : keys,
+      last_test: null, can_activate: false,
+    });
+    d.loopActivation = [
+      mk('sales_readiness', ['protection_enabled', 'license_not_blocked', 'seal_and_retention_valid']),
+      mk('ext_sync', ['integration_enabled', 'base_url_https', 'secret_present', 'company_code_present']),
+      mk('jira_sync', ['integration_enabled', 'base_url_https', 'secret_present', 'project_key_present']),
+      mk('approval_escalation', ['approval_engine_enabled', 'escalate_workdays_valid', 'approval_areas_present']),
+    ];
+  }
+  return { version: S().registryVersion, can_edit: isAdmin(), items: d.loopActivation };
+};
 const jobRegistry = (): JobRegistryRow[] => {
   const d = db() as Db & { jobRegistry?: JobRegistryRow[] };
   if (!d.jobRegistry) d.jobRegistry = JOB_CODES.map((code) => ({ code, label_en: code.replaceAll('_', ' '), label_ar: code.replaceAll('_', ' '), cadence: 'daily', is_active: true, updated_at: null, updated_by_name: null }));
   return d.jobRegistry;
 };
+
+// Durable job engine (99981/99982) mock state: settings, circuits and the dead letter.
+type DurableSettings = {
+  enabled: boolean; concurrency: number; poll_ms: number; lease_seconds: number;
+  retention_days: number; default_max_attempts: number;
+  backoff_base_seconds: number; backoff_cap_seconds: number;
+  circuit: { enabled: boolean; failure_threshold: number; open_seconds: number; half_open_probes: number; success_threshold: number; alert: boolean };
+  version: number;
+};
+const durableDefaults = (): DurableSettings => ({
+  enabled: true, concurrency: 4, poll_ms: 1000, lease_seconds: 60, retention_days: 30,
+  default_max_attempts: 5, backoff_base_seconds: 5, backoff_cap_seconds: 3600,
+  circuit: { enabled: true, failure_threshold: 5, open_seconds: 60, half_open_probes: 1, success_threshold: 1, alert: true },
+  version: 0,
+});
+type DurableState = {
+  settings: DurableSettings;
+  circuits: { queue: string; kind: string; state: string; consecutive_failures: number; half_open_successes: number; opened_at: string | null; last_error: string | null; updated_at: string }[];
+  dead: { id: string; queue: string; kind: string; attempts: number; max_attempts: number; last_error: string | null; created_at: string; dead_at: string }[];
+};
+const durable = (): DurableState => {
+  const d = db() as Db & { durableJobs?: DurableState };
+  if (!d.durableJobs) d.durableJobs = { settings: durableDefaults(), circuits: [], dead: [] };
+  return d.durableJobs;
+};
+
 const PAGE = 25;
 
 /** Offset cursor over an already filtered, newest-first list. */
@@ -120,6 +164,73 @@ export const logsWebHandlers = [
     const map = new Map(jobRegistry().map((r) => [r.code, r]));
     for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Demo Admin'; }
     return HttpResponse.json({ version: s.registryVersion, can_edit: true, items: jobRegistry().map((r) => ({ ...r })) });
+  }),
+  // Durable job engine monitor, settings, dead letter and circuits (99982).
+  http.get(`${B}/settings/durable-jobs`, () => {
+    const g = needAdmin(); if (g) return g;
+    const d = durable();
+    return HttpResponse.json({
+      settings: d.settings, version: d.settings.version, loop_on: true, can_edit: true,
+      stats: [{ queue: 'default', status: 'pending', count: 0, oldest_due_at: null }],
+      circuits: d.circuits, dead: d.dead, generated_at: new Date().toISOString(),
+    });
+  }),
+  http.put(`${B}/settings/durable-jobs/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { settings?: Omit<DurableSettings, 'version'>; reason?: string; version?: number };
+    if (!b.settings || typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const d = durable();
+    if (typeof b.version === 'number' && b.version !== d.settings.version) return problem(412, 'precondition_failed', 'Settings changed');
+    d.settings = { ...b.settings, version: d.settings.version + 1 };
+    return HttpResponse.json({ ...d.settings, loop_on: true });
+  }),
+  http.post(`${B}/settings/durable-jobs/dead/:id/requeue`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const d = durable();
+    const i = d.dead.findIndex((x) => x.id === params.id);
+    if (i < 0) return HttpResponse.json({ applied: false });
+    d.dead.splice(i, 1);
+    return HttpResponse.json({ applied: true, id: params.id, status: 'pending' });
+  }),
+  http.post(`${B}/settings/durable-jobs/circuits/reset`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { queue?: string; kind?: string; reason?: string };
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const c = durable().circuits.find((x) => x.queue === b.queue && x.kind === b.kind);
+    if (!c) return HttpResponse.json({ applied: false });
+    Object.assign(c, { state: 'closed', consecutive_failures: 0, half_open_successes: 0, opened_at: null, last_error: null });
+    return HttpResponse.json({ applied: true, queue: b.queue, kind: b.kind, state: 'closed' });
+  }),
+  // 99984: the four fail-closed loops — prerequisites, recorded test, guarded activation (mock mirrors the refusal).
+  http.get(`${B}/settings/loop-activation`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(loopActivation());
+  }),
+  http.post(`${B}/settings/loop-activation/:code/tests`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const item = loopActivation().items.find((r) => r.code === params.code);
+    if (!item) return fields('/code', 'invalid');
+    item.last_test = { ok: item.missing.length === 0, tested_at: '2026-11-30T08:00:00Z', tested_by_name: 'Demo Admin' };
+    item.can_activate = !item.is_active && item.missing.length === 0 && item.last_test.ok;
+    return HttpResponse.json({ ...loopActivation(), tested: { code: item.code, ok: item.last_test.ok } });
+  }),
+  http.put(`${B}/settings/loop-activation/:code`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { is_active?: boolean; reason?: string };
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const item = loopActivation().items.find((r) => r.code === params.code);
+    if (!item || typeof b.is_active !== 'boolean') return fields('/code', 'invalid');
+    if (b.is_active && !item.can_activate) return problem(422, 'validation_failed', 'Loop activation refused: prerequisites or test missing. The loop stays off.');
+    item.is_active = b.is_active;
+    item.can_activate = false;
+    const reg = jobRegistry().find((r) => r.code === item.code);
+    if (reg) reg.is_active = b.is_active;
+    S().registryVersion += 1;
+    return HttpResponse.json(loopActivation());
   }),
   // GET /settings/registry is owned by handlers.settings (the central registry superset of the old catalogue).
   http.get(`${B}/admin/deployments`, ({ request }) => { const g = needAdmin(); if (g) return g; return paged(S().deps, new URL(request.url).searchParams); }),

@@ -1,7 +1,7 @@
 # Report center: intelligence core (R1-6, #837, #828)
 
 - **Items:** #837, #828; must-haves P1-1 (portfolio intelligence), P1-2 (computed project health), P1-3 (EVM & forecasting).
-- **Migration:** 10121 (`10121_report_intelligence_core`, mirror `db/sql/10121_report_intelligence_core.sql`).
+- **Migration:** 10121 (`202701021254_report_intelligence_core`, mirror `db/sql/202701021254_report_intelligence_core.sql`).
 - **Depends on:** R1-2 (settings page surfaces the key; not uploaded yet — this PR seeds the key so the engine can
   compute before then). PMO dependencies are open PRs, not on main: J-1 #3913 (metric dictionary + portfolio rollup),
   J-3 #3914 (approved baseline + cost matching + EVM), J-4 #3915 (Monte Carlo), #3870 (portfolio board), #3873
@@ -35,6 +35,10 @@
   carries `percentiles: [50, 80, 95]` and names them exactly; storing P85 needs a J-4 extension, nothing is
   interpolated. (2) The gate is System Admin or `reports.view` (same enum gap as R1-5: no `notify_contacts`-style
   intelligence action exists in `PermissionAction` yet).
+- **Snapshot RLS:** ENABLE + FORCE; `rls_select` / `rls_seed_write` name their roles explicitly
+  (the application/migrator/reset/door-owner list built from `pg_roles`, sham and pmis spellings),
+  never PUBLIC (the 9997 rule in #4065). Predicates and grants are unchanged by the naming.
+- **Visibility:** `all` is System Admin only (one shared estate snapshot row; a region-limited actor must neither read an admin-computed row nor overwrite it with a partial one); portfolio = J-1 member, project = `pmo_can_view_project`, site = region-visible. A project snapshot carries its portfolio's Monte Carlo only for a portfolio member: the gate applies at compute time and is re-checked for the reader in `report_intelligence_get`, so a snapshot stored by a member or an admin never leaks Monte Carlo to a project viewer who is not a portfolio member (it reads back `available:false`, reason `portfolio_membership_required`).
 - **API:** `POST /reports/intelligence/compute`, `GET /reports/intelligence/snapshot?scope_key=&ref_date=`,
   `GET /reports/intelligence/portfolio/:id`, `GET/PUT /reports/intelligence/settings`
   (`ReportIntelligenceService` / `ReportIntelligenceController`, registered in `app.module.ts`).

@@ -1,6 +1,6 @@
-### الردود المتسلسلة داخل القنوات في كونكت
+### Threaded replies inside channels in Connect
 
-- **بدء ردّ متسلسل في قناة**: من قائمة أي رسالة في قناة يمكن فتح «ردّ متسلسل» يجمع الردود في لوحة جانبية دون تشويش القناة، مع عدّاد ردود يظهر على الرسالة الأصل.
-- **متابعة تلقائية**: من يبدأ الردّ المتسلسل أو يردّ فيه أو يُذكر فيه يتابعه تلقائيًا فيصله جديده، ويمكن إيقاف أي من هذه المتابعات الثلاث من الإعدادات (مفعّلة افتراضيًا لكنها قابلة للإيقاف)، ولكل شخص زرّا متابعة/إلغاء متابعة لكل ردّ متسلسل.
-- **صلاحيات موروثة**: المشاركة والإشراف والإشارات داخل ردود القناة تتبع قناتها الأم تلقائيًا، وأرشفة القناة تؤرشف ردودها المتسلسلة معها، ولا تصل تنبيهات «رسالة جديدة» منفصلة عن ردود القنوات.
-- **إعدادات جديدة**: الإعدادات ← كونكت ← ردود القنوات: التفعيل (معطّل افتراضيًا)، والمتابعات التلقائية الثلاث، مع سجلّ تدقيق لكل تغيير.
+- **Starting a threaded reply in a channel**: from any message menu in a channel you can open a "threaded reply" gathering replies in a side panel without disturbing the channel, with a reply counter showing on the original message.
+- **Automatic following**: whoever starts the threaded reply, replies in it or is mentioned in it follows it automatically and receives its new items, and any of these three followings can be turned off from Settings (enabled by default but can be turned off), and each person has follow/unfollow buttons for each threaded reply.
+- **Inherited permissions**: participation, moderation and mentions inside channel replies follow their parent channel automatically, archiving the channel archives its threaded replies with it, and no separate "new message" alerts arrive from channel replies.
+- **New settings**: Settings ← Connect ← Channel replies: enablement (disabled by default) and the three automatic followings, with an audit log for every change.

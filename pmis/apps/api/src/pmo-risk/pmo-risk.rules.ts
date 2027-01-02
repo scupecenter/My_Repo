@@ -28,14 +28,6 @@ export type ResponseStatus = (typeof RESPONSE_STATUSES)[number];
 export const RISK_BANDS = ["low", "medium", "high", "critical"] as const;
 export type RiskBand = (typeof RISK_BANDS)[number];
 
-export const PMO_TYPES = [
-  "supportive",
-  "controlling",
-  "directive",
-  "strategic",
-] as const;
-export type PmoType = (typeof PMO_TYPES)[number];
-
 export function isResponseStrategy(v: unknown): v is ResponseStrategy {
   return typeof v === "string" && (RESPONSE_STRATEGIES as readonly string[]).includes(v);
 }
@@ -166,8 +158,7 @@ export function clampTopRisks(n: number): number {
 }
 
 // --- Risk appetite and reserve (9924) ---
-export const APPETITE_LEVELS = ['averse', 'minimal', 'cautious', 'moderate', 'open', 'hungry'] as const;
-export type AppetiteLevel = (typeof APPETITE_LEVELS)[number];
+export type AppetiteLevel = 'averse' | 'minimal' | 'cautious' | 'moderate' | 'open' | 'hungry';
 
 export interface EmvRisk { probability_pct: number; impact_amount: number }
 export function expectedMonetaryValue(risks: EmvRisk[]): number {

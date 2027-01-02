@@ -40,7 +40,7 @@ beforeAll(async () => {
   if (regionId !== null && workflowVersionId !== null) {
     const mk = async (code: string, status: string): Promise<string> =>
       (await db.query(
-        `INSERT INTO sites (site_code, name, region_id, workflow_version_id, overall_status, is_active) VALUES ($1, $2, $3, $4, $5::"OverallStatus", true) RETURNING id`,
+        `INSERT INTO sites (site_code, name, region_id, workflow_version_id, overall_status, is_active, updated_at) VALUES ($1, $2, $3, $4, $5::"OverallStatus", true, now()) RETURNING id`,
         [code, code, regionId, workflowVersionId, status])).rows[0].id as string;
     doneSiteId = await mk(`${PREFIX}-done`, 'completed');
     openSiteId = await mk(`${PREFIX}-open`, 'in_progress');
@@ -135,11 +135,12 @@ describe('report intelligence core (10121)', () => {
     }
   });
 
-  it('reports a portfolio as unavailable while J-1 has not landed', async () => {
+  it('reports a missing portfolio as unavailable instead of failing the compute', async () => {
     await begin();
     try {
       await setKeyEnabled(true);
       const portfolio = '11111111-1111-1111-1111-111111111111';
+      const present = await db.query(`SELECT to_regclass('public.pmo_portfolios') IS NOT NULL AS present`);
       const r = await db.query(`SELECT report_intelligence_compute($1::text, CURRENT_DATE) AS j`, [`portfolio:${portfolio}`]);
       const j = r.rows[0].j as {
         health_score: number | null; health_band: string;
@@ -150,9 +151,12 @@ describe('report intelligence core (10121)', () => {
       expect(j.health_score).toBeNull();
       expect(j.health_band).toBe('unknown');
       expect(j.portfolio.available).toBe(false);
-      expect(j.portfolio.reasons).toContain('pmo_portfolios_absent');
+      // J-1 may or may not have landed on this database: either the table
+      // is absent, or it is present and this portfolio id does not exist.
+      expect(j.portfolio.reasons).toContain(
+        present.rows[0].present ? 'portfolio_not_found' : 'pmo_portfolios_absent');
       expect(j.monte_carlo.available).toBe(false);
-      expect(j.sources.portfolio).toBe('absent');
+      expect(j.sources.portfolio).toBe(present.rows[0].present ? 'present' : 'absent');
     } finally {
       await db.query('ROLLBACK');
     }
@@ -162,13 +166,88 @@ describe('report intelligence core (10121)', () => {
     await begin();
     try {
       await setKeyEnabled(true);
+      // An expected error aborts the transaction in PostgreSQL; roll back
+      // to a savepoint after each one so the next assertion can still run.
+      await db.query('SAVEPOINT before_missing_snapshot');
       await expect(db.query(`SELECT report_intelligence_get('portfolio:11111111-1111-1111-1111-111111111111', CURRENT_DATE)`))
         .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_missing_snapshot');
       await beginAs(db, otherId);
+      await db.query('SAVEPOINT before_non_member');
       await expect(db.query(`SELECT report_intelligence_get('portfolio:11111111-1111-1111-1111-111111111111', CURRENT_DATE)`))
         .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_non_member');
     } finally {
       await db.query('ROLLBACK');
+    }
+  });
+
+  it('refuses the shared all scope to a non-admin, for compute and for read', async () => {
+    await begin();
+    try {
+      await setKeyEnabled(true);
+      await beginAs(db, otherId);
+      await db.query('SAVEPOINT before_all_compute');
+      await expect(db.query(`SELECT report_intelligence_compute('all', CURRENT_DATE)`))
+        .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_all_compute');
+      await db.query('SAVEPOINT before_all_get');
+      await expect(db.query(`SELECT report_intelligence_get('all', CURRENT_DATE)`))
+        .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_all_get');
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('withholds stored project Monte Carlo from a non-portfolio-member reader', async () => {
+    await begin();
+    try {
+      const project = '22222222-2222-2222-2222-222222222222';
+      const portfolio = '33333333-3333-3333-3333-333333333333';
+      // The PMO tables/function are absent on this main-shaped database;
+      // stub them inside the transaction (rolled back with it) so the
+      // reader paths run exactly as they will once J-1 lands. The stored
+      // row simulates a snapshot computed by a portfolio member or admin.
+      await db.query(`CREATE TABLE IF NOT EXISTS pmo_portfolio_projects (portfolio_id uuid, project_id uuid)`);
+      await db.query(`CREATE TABLE IF NOT EXISTS pmo_portfolio_members (portfolio_id uuid, user_id uuid)`);
+      await db.query(
+        `CREATE OR REPLACE FUNCTION pmo_can_view_project(uuid, uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT true $$`);
+      await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`,
+        [portfolio, project]);
+      await db.query(
+        `INSERT INTO report_intelligence_snapshots (scope_key, scope_kind, ref_date, health_band, monte_carlo, computed_by)
+         VALUES ($1, 'project', CURRENT_DATE, 'unknown', '{"available": true, "p80_cost": 123}'::jsonb, $2)`,
+        [`project:${project}`, adminId]);
+      // A project viewer who is not a portfolio member must not read the
+      // stored Monte Carlo through the shared snapshot row.
+      await beginAs(db, otherId);
+      const got = await db.query(`SELECT report_intelligence_get($1::text, CURRENT_DATE) AS j`,
+        [`project:${project}`]);
+      expect((got.rows[0].j as { monte_carlo: { available: boolean; reasons: string[] } }).monte_carlo)
+        .toMatchObject({ available: false, reasons: ['portfolio_membership_required'] });
+      // A portfolio member reads the stored Monte Carlo back.
+      await db.query(`INSERT INTO pmo_portfolio_members (portfolio_id, user_id) VALUES ($1, $2)`,
+        [portfolio, otherId]);
+      const gotMember = await db.query(`SELECT report_intelligence_get($1::text, CURRENT_DATE) AS j`,
+        [`project:${project}`]);
+      expect((gotMember.rows[0].j as { monte_carlo: { available: boolean; p80_cost: number } }).monte_carlo)
+        .toMatchObject({ available: true, p80_cost: 123 });
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('names snapshot policy roles explicitly, never PUBLIC', async () => {
+    const r = await db.query(
+      `SELECT policyname, roles FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'report_intelligence_snapshots'
+        ORDER BY policyname`);
+    expect(r.rows.map((x: { policyname: string }) => x.policyname))
+      .toEqual(['rls_seed_write', 'rls_select']);
+    for (const row of r.rows as { roles: string[] }[]) {
+      expect(row.roles.length).toBeGreaterThan(0);
+      expect(row.roles).not.toContain('public');
     }
   });
 

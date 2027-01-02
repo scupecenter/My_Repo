@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Adapted Primer foundation: a blankslate for an empty list or a first-run screen.
+/** Adapted Carbon foundation: a blankslate for an empty list or a first-run screen.
  *  Presentation only: the title, text and action are the caller's, and no data,
  *  permission or filter behaviour changes because a screen shows one. */
 interface BlankslateProps {

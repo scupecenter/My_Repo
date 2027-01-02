@@ -69,6 +69,7 @@ const valueFields = {
     .regex(/^#[0-9A-Fa-f]{6}$/)
     .nullable()
     .optional(),
+  kind: z.enum(['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral', 'lock']).optional(),
   is_default: z.boolean().optional(),
   parent_code: z.string().min(1).max(80).nullable().optional(),
   reason,
@@ -110,6 +111,7 @@ interface ValueRow {
   is_active: boolean;
   version: number;
   colour: string | null;
+  kind: string;
   is_default: boolean;
   parent_code: string | null;
   deactivate_reason: string | null;
@@ -140,7 +142,7 @@ export class ListCataloguesService {
     const codes = cats.map((c) => c.code);
     const values = await this.db.tx.$queryRaw<ValueRow[]>(Prisma.sql`
       SELECT v.catalogue_code, v.id::text AS id, v.code, v.label_en, v.label_ar, v.aliases, v.groups, v.sort_order, v.is_active, v.version,
-        v.colour, v.is_default, p.code AS parent_code, v.deactivate_reason, v.deactivated_at
+        v.colour, v.is_default, p.code AS parent_code, v.deactivate_reason, v.deactivated_at, v.kind
       FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id
       WHERE v.catalogue_code = ANY(${codes}::text[]) ${inactive ? Prisma.empty : Prisma.sql`AND v.is_active`}
       ORDER BY v.catalogue_code, v.sort_order, v.code COLLATE "C"`);
@@ -178,6 +180,7 @@ export class ListCataloguesService {
           is_active: v.is_active,
           version: v.version,
           colour: v.colour,
+          kind: v.kind,
           is_default: v.is_default,
           parent_code: v.parent_code,
           deactivate_reason: v.deactivate_reason,
@@ -310,8 +313,8 @@ export class ListCataloguesService {
     await this.get(code);
     const why = parse(reason, rawReason);
     type ListRow = { line: number; body: Record<string, unknown> };
-    // the columns of TPL-LISTVALUES, in order (migration 0105)
-    const keys = ["code", "label_en", "label_ar", "aliases", "colour", "parent_code", "sort_order"];
+    // the columns of TPL-LISTVALUES, in order (migration 0105, kind column 99995)
+    const keys = ["code", "label_en", "label_ar", "aliases", "colour", "kind", "parent_code", "sort_order"];
     const profile: ImportProfile<ListRow, { applied: number; created: number; updated: number; unchanged: number }> = {
       source: "list-import",
       label: "list values import",
@@ -345,9 +348,9 @@ export class ListCataloguesService {
     const existing = new Map(
       (
         await this.db.tx.$queryRaw<
-          { id: string; code: string; label_en: string; label_ar: string | null; aliases: string[]; colour: string | null; parent_code: string | null; sort_order: number }[]
+          { id: string; code: string; label_en: string; label_ar: string | null; aliases: string[]; colour: string | null; kind: string; parent_code: string | null; sort_order: number }[]
         >(Prisma.sql`
-          SELECT v.id::text AS id, v.code, v.label_en, v.label_ar, v.aliases, v.colour, p.code AS parent_code, v.sort_order
+          SELECT v.id::text AS id, v.code, v.label_en, v.label_ar, v.aliases, v.colour, v.kind, p.code AS parent_code, v.sort_order
           FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id WHERE v.catalogue_code = ${code}`)
       ).map((v) => [v.code, v]),
     );

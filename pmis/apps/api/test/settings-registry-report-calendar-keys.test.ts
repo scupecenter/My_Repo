@@ -59,7 +59,7 @@ describe('settings registry report calendar keys (9943)', () => {
         holidays: [], holiday_policy: 'flag', missed_alert_hours: 24, schedule_version_mode: 'follow',
       },
       owner_door: 'admin_set_reports_calendar',
-      screen: '/settings/data/export', scopes: ['global'],
+      screen: '/admin/settings/data/export', scopes: ['global'],
     });
     expect(item!.editor.label_en).toBeTruthy();
     expect(item!.editor.label_ar).toBeTruthy();
