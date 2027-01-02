@@ -75,10 +75,14 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rls_insert ON %I', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_update ON %I', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_delete ON %I', t);
-    EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT USING (%s)', t, rd);
-    EXECUTE format('CREATE POLICY rls_insert ON %I FOR INSERT WITH CHECK (%s)', t, wr);
-    EXECUTE format('CREATE POLICY rls_update ON %I FOR UPDATE USING (%s) WITH CHECK (%s)', t, wr, wr);
-    EXECUTE format('CREATE POLICY rls_delete ON %I FOR DELETE USING (%s)', t, wr);
+    EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT TO sham_app, pmis_app
+  USING (%s)', t, rd);
+    EXECUTE format('CREATE POLICY rls_insert ON %I FOR INSERT TO sham_app, pmis_app
+  WITH CHECK (%s)', t, wr);
+    EXECUTE format('CREATE POLICY rls_update ON %I FOR UPDATE TO sham_app, pmis_app
+  USING (%s) WITH CHECK (%s)', t, wr, wr);
+    EXECUTE format('CREATE POLICY rls_delete ON %I FOR DELETE TO sham_app, pmis_app
+  USING (%s)', t, wr);
   END LOOP;
 END $$;
 
@@ -360,15 +364,20 @@ VALUES ('plan_markup_applied', 'workflow', NULL,
 
 -- Data reset coverage (0152): plan sheets, pins and markups are site documents that a reset keeps (KEEP, next to me_admin_requests; the files stay in the object store and
 -- the pins reference snags, which are kept). data_reset_plan() is patched in place (0361 pattern), never redefined, once, and raises when the anchor is gone.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''plan_sheets''' IN def) = 0 THEN
-    IF position('''me_admin_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: me_admin_requests was not found'; END IF;
-    def := replace(def, '''me_admin_requests''', '''me_admin_requests'', ''plan_sheets'', ''plan_pins'', ''plan_markups''');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021538_plan_markup).
+SELECT public.cat_reset_table_upsert('plan_sheets', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021538_plan_markup)');
+SELECT public.cat_reset_table_upsert('plan_pins', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021538_plan_markup)');
+SELECT public.cat_reset_table_upsert('plan_markups', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021538_plan_markup)');
 
-GRANT SELECT, UPDATE ON public.plan_sheets, public.plan_pins, public.plan_markups TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.plan_sheets, public.plan_pins, public.plan_markups TO sham_reset_owner;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021538_plan_markup); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.plan_sheets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.plan_sheets FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.plan_sheets FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.plan_pins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.plan_pins FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.plan_pins FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.plan_markups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.plan_markups FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.plan_markups FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
