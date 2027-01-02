@@ -55,10 +55,6 @@ export function ExportSchedulesScreen() {
   const partName = (k: string) => { const p = parts.data?.find((x) => x.key === k); return p ? (ar && p.label_ar ? p.label_ar : p.label_en) : k; };
   const submit = () => {
     if (!f) return;
-    const recipients = recipientsText.split(',').map((x) => x.trim()).filter(Boolean);
-    const body: ExportScheduleInput = { ...(f.id ? { id: f.id } : {}), name: f.name.trim(), cadence: f.cadence, spec: f.spec, enabled: f.enabled, mail: f.mail === true, unattended: f.unattended === true,
-      send_time: f.send_time ?? 8, kind: f.kind ?? 'report', recipients, deleted: f.deleted === true,
-      ...(alertOn && f.alert ? { alert: f.alert } : {}),
     const body: ExportScheduleInput = { ...(f.id ? { id: f.id } : {}), name: f.name.trim(), cadence: f.cadence, spec: f.spec, enabled: f.enabled, mail: f.mail === true, unattended: f.unattended === true, mail_to: f.spec?.pack === 'weekly' ? people.map((p) => p.id) : [],
       ...(f.cadence === 'weekly' ? { weekday: f.weekday } : {}), ...(f.cadence === 'monthly' ? { day_of_month: f.day_of_month } : {}) };
     save.mutate(body, { onSuccess: () => { toast(t('exportSchedules.saved')); setF(null); } });
@@ -119,9 +115,11 @@ export function ExportSchedulesScreen() {
                       <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-forever-${s.id}`}>{t('exportSchedules.delete_forever')}</button>
                     </>
                   ) : (
+                    <>
                       <button type="button" className="btn" onClick={() => openForm(s)} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
                       <button type="button" className="btn" onClick={() => save.mutate(toBody(s, { enabled: !s.enabled }), { onSuccess: () => toast(t(s.enabled ? 'exportSchedules.paused_toast' : 'exportSchedules.resumed_toast')) })} data-testid={`es-pause-${s.id}`}>{s.enabled ? t('exportSchedules.pause') : t('exportSchedules.resume')}</button>{' '}
                       <button type="button" className="btn" onClick={() => save.mutate(toBody(s, { deleted: true }), { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
+                    </>
                   )}
                   <button type="button" className="btn" onClick={() => { setPeople(s.mail_to_people ?? []); setF({ ...EMPTY, ...s, spec: s.spec ?? {} }); }} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
                   <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
