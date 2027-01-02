@@ -566,6 +566,8 @@ describe('the run', () => {
   });
 
   it('two starts at once: exactly one runs; a file move that fails leaves the request files_pending (the database part is committed)', async () => {
+    // a kept outbox journal row: the deletes enqueue system events into automation_event_outbox, which must not roll the reset back (202701021900)
+    await db.query(`INSERT INTO automation_event_outbox (dedupe_key, source, event) VALUES ('reset-keep-probe', 'test', 'reset.keep_probe') ON CONFLICT (dedupe_key) DO NOTHING`);
     failMove.once = true;
     const [a, b] = await Promise.all([post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, tag), post(admin2, `/requests/${id}/run`, { confirm_text: phrase }, tag)]);
     const codes = [a.status, b.status].sort();
@@ -589,6 +591,7 @@ describe('the run', () => {
     const retry = await post(runner, `/requests/${id}/retry-files`, { reason: 'The store is back' });
     expect(retry.status).toBe(202);
     await settle();
+    expect(await q(db, `SELECT 1 FROM automation_event_outbox WHERE dedupe_key = 'reset-keep-probe'`)).toHaveLength(1);
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'data_reset_files_retry' AND entity_id = $1`, [id])).toHaveLength(1);
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'project_data_reset'`)).toHaveLength(1);
   });

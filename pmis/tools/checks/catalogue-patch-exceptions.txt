@@ -40,3 +40,9 @@
 # cat_reset_table classification is unchanged. Remove when the core reads
 # delete order and log counts from cat_reset_table.
 202701021130_reset_site_gate_order
+# 202701021900_reset_outbox_journal: data_reset_core still reads its KEEP/log
+# counts from stored text, so the automation_event_outbox journal (log, 4297)
+# needs the idempotent anchor patch to be counted by id snapshot instead of
+# the global KEEP count; its cat_reset_table classification is unchanged.
+# Remove when the core reads log counts from cat_reset_table.
+202701021900_reset_outbox_journal
