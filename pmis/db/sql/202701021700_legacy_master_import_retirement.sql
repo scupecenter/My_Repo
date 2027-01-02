@@ -45,8 +45,8 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allowed_entities', 'invalid', 'sites, users, companies or document_types.')));
     END IF;
   END LOOP;
-  IF (p_value ->> 'max_rows') !~ '^[0-9]+$' OR (p_value ->> 'max_rows')::integer NOT BETWEEN 0 AND 50000 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/max_rows', 'invalid', '0 (no cap) to 50000.')));
+  IF (p_value ->> 'max_rows') !~ '^[0-9]+$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/max_rows', 'invalid', '0 (no cap) or a positive row count, with no upper bound.')));
   END IF;
   IF (p_value ->> 'max_file_mb') !~ '^[0-9]+$' OR (p_value ->> 'max_file_mb')::integer NOT BETWEEN 1 AND 50 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/max_file_mb', 'invalid', 'Between 1 and 50.')));

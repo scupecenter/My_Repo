@@ -47,7 +47,7 @@ function SettingsCard({ cur }: { cur: MigrationImportSettings }) {
       {label}
     </label>
   );
-  const num = (key: 'max_rows' | 'max_file_mb', label: string, min: number, max: number) => (
+  const num = (key: 'max_rows' | 'max_file_mb', label: string, min: number, max?: number) => (
     <label className="text-sm">
       <span className="font-semibold">{label}</span>
       <input type="number" className="input ms-2 w-28" data-testid={`${P}-${key}`} min={min} max={max} value={draft[key]} disabled={!cur.can_edit}
@@ -71,7 +71,7 @@ function SettingsCard({ cur }: { cur: MigrationImportSettings }) {
         </div>
       </fieldset>
       <div className="flex flex-wrap gap-4">
-        {num('max_rows', t('clientSetup.max_rows'), 0, 50000)}
+        {num('max_rows', t('clientSetup.max_rows'), 0)}
         {num('max_file_mb', t('clientSetup.max_file_mb'), 1, 50)}
         <label className="text-sm">
           <span className="font-semibold">{t('clientSetup.duplicate_policy')}</span>

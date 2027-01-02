@@ -22,7 +22,7 @@ const migrationPutSchema = z.object({
   reason,
   enabled: z.boolean(),
   allowed_entities: z.array(entity).max(4),
-  max_rows: z.number().int().min(0).max(50000), // 0 = no row cap
+  max_rows: z.number().int().min(0), // 0 = no row cap, no upper bound
   max_file_mb: z.number().int().min(1).max(50),
   duplicate_policy: z.enum(['skip', 'update', 'fail']),
   allow_update_existing: z.boolean(),
