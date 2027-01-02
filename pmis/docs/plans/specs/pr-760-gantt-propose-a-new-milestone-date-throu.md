@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: Gantt: propose a new milestone date through Change Control
 - Base branch: `gantt/feat/zoom-export`
-- Migration: 0839_gantt_date_proposal 
+- Migration: 202701021624_gantt_date_proposal 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 

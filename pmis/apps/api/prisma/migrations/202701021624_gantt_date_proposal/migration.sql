@@ -1,4 +1,4 @@
--- 0839_gantt_date_proposal (contract 0.15.839): move the planned date of a milestone from the Gantt, through Change Control (N-057). Mirror: db/sql/839_gantt_date_proposal.sql (byte-identical).
+-- 202701021624_gantt_date_proposal (contract 0.15.839): move the planned date of a milestone from the Gantt, through Change Control (N-057). Mirror: db/sql/839_gantt_date_proposal.sql (byte-identical).
 --
 -- Additive. No new table, no new permission, no widening: the move is a Change Control proposal ('Baseline Re-plan'), entered by the caller as a draft through reg_save_record
 -- like site_propose_change, and it is approved by the same levels as any other change. The date of the milestone's own task changes only when the final approval comes.
@@ -6,7 +6,7 @@
 --      active milestone task (is_milestone_task) of the stage, in the state that still has a planned date to move (not N/A, skipped or approved).
 --   2. p4a_feed_change is patched in place (anchor checked): on the final approval of such a record the planned date is written (ao_task_write), the task and the site are
 --      recalculated (ao_task_recalc) and the change is audited and marked applied. A withdrawal changes nothing.
--- Every new function is SECURITY DEFINER with search_path = pg_catalog, public, pg_temp, owned by pmis_definer, PUBLIC revoked.
+-- Every new function is SECURITY DEFINER with search_path = pg_catalog, public, pg_temp, owned by sham_definer, PUBLIC revoked.
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -89,11 +89,11 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['gd_milestone_task(uuid,text)', 'site_propose_date(uuid,text,date,text)', 'gd_apply_date(uuid)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION site_propose_date(uuid,text,date,text) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION site_propose_date(uuid,text,date,text) TO sham_app;
   END IF;
 END $$;
