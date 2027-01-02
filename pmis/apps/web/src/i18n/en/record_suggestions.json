@@ -1,0 +1,27 @@
+{
+  "record_suggestions": {
+    "title": "Suggestions",
+    "note": "This record is locked. Suggest a change instead of editing it: the holder of the lock right accepts or rejects it. A suggestion never changes the record directly.",
+    "field": "Field",
+    "field_placeholder": "Field code",
+    "value": "Proposed value",
+    "value_placeholder": "The proposed value",
+    "propose": "Suggest a change",
+    "default_reason": "Suggested from the locked record.",
+    "withdraw_reason": "Withdrawn by the suggester.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "withdraw": "Withdraw",
+    "accept_title": "Accept the suggestion",
+    "reject_title": "Reject the suggestion",
+    "accept_note": "The proposed value is written as a system write through the lock guard, and the decision is audited.",
+    "reject_note": "The suggestion is rejected with your reason, and the suggester is notified.",
+    "none": "No suggestions on this record.",
+    "pending_count": "{{count}} pending.",
+    "status_pending": "Pending",
+    "status_accepted": "Accepted",
+    "status_rejected": "Rejected",
+    "status_withdrawn": "Withdrawn",
+    "status_void": "Void — the lock was lifted"
+  }
+}

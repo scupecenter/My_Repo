@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1199,10 +1199,10 @@
       tags: [saved-views]
       operationId: discardMyDraft
       summary: Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
-      description: Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
       responses:
         '204': {description: Discarded (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
+# Contract 0.15.10461 (migration 10461, C4-5) — insert under paths, next to /presence/editing and /record-suggestions.
 # arc20-order: 1876
   /me/default-views:
     get:

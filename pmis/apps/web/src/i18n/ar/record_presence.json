@@ -1,0 +1,7 @@
+{
+  "record_presence": {
+    "lock_warning": "مقفل بواسطة {{by}}: {{reason}}. مسودتك محفوظة — لا تفقد عملك.",
+    "editing_field": "يحرّر {{field}}",
+    "nobody": "لا يوجد أحد آخر هنا."
+  }
+}

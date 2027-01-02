@@ -17045,6 +17045,36 @@
     "system": "النظام",
     "reason": "السبب"
   },
+  "record_presence": {
+    "lock_warning": "مقفل بواسطة {{by}}: {{reason}}. مسودتك محفوظة — لا تفقد عملك.",
+    "editing_field": "يحرّر {{field}}",
+    "nobody": "لا يوجد أحد آخر هنا."
+  },
+  "record_suggestions": {
+    "title": "الاقتراحات",
+    "note": "هذا السجل مقفل. اقترح تغييرًا بدل تحريره: صاحب حق القفل يقبله أو يرفضه. الاقتراح لا يغيّر السجل مباشرة أبدًا.",
+    "field": "الحقل",
+    "field_placeholder": "رمز الحقل",
+    "value": "القيمة المقترحة",
+    "value_placeholder": "القيمة المقترحة",
+    "propose": "اقتراح تغيير",
+    "default_reason": "اقتُرح من السجل المقفل.",
+    "withdraw_reason": "سحبه المقترِح.",
+    "accept": "قبول",
+    "reject": "رفض",
+    "withdraw": "سحب",
+    "accept_title": "قبول الاقتراح",
+    "reject_title": "رفض الاقتراح",
+    "accept_note": "تُكتب القيمة المقترحة كتابةً نظامية عبر حارس القفل، ويُدوَّن القرار في التدقيق.",
+    "reject_note": "يُرفض الاقتراح مع سببك، ويُبلَّغ المقترِح.",
+    "none": "لا توجد اقتراحات على هذا السجل.",
+    "pending_count": "{{count}} معلَّقة.",
+    "status_pending": "معلَّق",
+    "status_accepted": "مقبول",
+    "status_rejected": "مرفوض",
+    "status_withdrawn": "مسحوب",
+    "status_void": "ملغى — رُفع القفل"
+  },
   "records": {
     "pin": "تثبيت",
     "unpin": "إلغاء التثبيت",

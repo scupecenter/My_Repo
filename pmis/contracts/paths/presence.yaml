@@ -52,3 +52,9 @@
         '200': {description: Removed (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /presence/editing/hide:
+    post:
+      tags: [locks]
+      summary: Hide (or show again) the caller's own presence on this record.
+      responses: { '200': { description: 'ok, hidden.' } }
