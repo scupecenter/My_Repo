@@ -145,6 +145,7 @@
     "layout_save": "Save layout",
     "layout_reset": "Reset to default",
     "layout_saved": "Layout saved.",
-    "layout_reset_done": "Layout reset to default."
+    "layout_reset_done": "Layout reset to default.",
+    "m365_gap_link": "Microsoft 365 gap report"
   }
 }

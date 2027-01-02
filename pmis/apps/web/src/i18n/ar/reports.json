@@ -145,6 +145,7 @@
     "layout_save": "حفظ التخطيط",
     "layout_reset": "إعادة إلى الافتراضي",
     "layout_saved": "تم حفظ التخطيط.",
-    "layout_reset_done": "تمت إعادة التخطيط إلى الافتراضي."
+    "layout_reset_done": "تمت إعادة التخطيط إلى الافتراضي.",
+    "m365_gap_link": "تقرير فجوات Microsoft 365"
   }
 }
