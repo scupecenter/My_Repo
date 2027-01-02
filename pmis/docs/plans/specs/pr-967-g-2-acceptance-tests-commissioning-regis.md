@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: G-2: Acceptance Tests & Commissioning register
 - Base branch: `main`
-- Migration: 1131_acceptance_tests_register 1421_acceptance_followups 1422_acc_refresh_site 
+- Migration: 202701021721_acceptance_tests_register 202701021722_acceptance_followups 202701021723_acc_refresh_site 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 

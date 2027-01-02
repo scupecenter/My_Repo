@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** Migration 3822: who holds a privilege on wh_movement_lots. Text checks, no database. */
-const sql = readFileSync(resolve(__dirname, "../../../db/sql/3822_warehouse_lots.sql"), "utf8");
-const mirror = readFileSync(resolve(__dirname, "../prisma/migrations/3822_warehouse_lots/migration.sql"), "utf8");
+const sql = readFileSync(resolve(__dirname, "../../../db/sql/202701021731_warehouse_lots.sql"), "utf8");
+const mirror = readFileSync(resolve(__dirname, "../prisma/migrations/202701021731_warehouse_lots/migration.sql"), "utf8");
 const grants = sql.split("\n").filter((l) => /^\s*GRANT\b.*wh_movement_lots/i.test(l) && !l.trim().startsWith("--"));
 
 describe("wh_movement_lots grants (migration 3822)", () => {

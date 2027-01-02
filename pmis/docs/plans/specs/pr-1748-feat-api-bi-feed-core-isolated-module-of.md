@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 30 files changed, 1498 insertions(+), 69 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1701_bi_feed.sql
+- Migration: 202701021724_bi_feed.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -74,7 +74,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1701_bi_feed/migration.sql`
+- `apps/api/prisma/migrations/202701021724_bi_feed/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/auth/token-routes.ts`
 - `apps/api/src/bi/bi-dataset-source.ts`
@@ -93,7 +93,7 @@ Code:
 - `apps/web/src/pages/settings/Settings.tsx`
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `contracts/openapi.yaml`
-- `db/sql/1701_bi_feed.sql`
+- `db/sql/202701021724_bi_feed.sql`
 Tests:
 - `apps/api/test/bi-feed-audit-token.test.ts`
 - `apps/api/test/bi-feed-routes.test.ts`

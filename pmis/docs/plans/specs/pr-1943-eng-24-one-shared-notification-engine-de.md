@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 30 files changed, 3934 insertions(+), 3 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 3031_eng24_producers_core.sql, 3032_eng24_producers_sched.sql, 3033_eng24_doors_values.sql, 3034_eng24_doors_select.sql, 3035_eng24_doors_ticks.sql, 4919_unified_notifications.sql
+- Migration: 202701021726_eng24_producers_core.sql, 202701021727_eng24_producers_sched.sql, 202701021728_eng24_doors_values.sql, 202701021729_eng24_doors_select.sql, 202701021730_eng24_doors_ticks.sql, 202701021734_unified_notifications.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -49,12 +49,12 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/3031_eng24_producers_core/migration.sql`
-- `apps/api/prisma/migrations/3032_eng24_producers_sched/migration.sql`
-- `apps/api/prisma/migrations/3033_eng24_doors_values/migration.sql`
-- `apps/api/prisma/migrations/3034_eng24_doors_select/migration.sql`
-- `apps/api/prisma/migrations/3035_eng24_doors_ticks/migration.sql`
-- `apps/api/prisma/migrations/4919_unified_notifications/migration.sql`
+- `apps/api/prisma/migrations/202701021726_eng24_producers_core/migration.sql`
+- `apps/api/prisma/migrations/202701021727_eng24_producers_sched/migration.sql`
+- `apps/api/prisma/migrations/202701021728_eng24_doors_values/migration.sql`
+- `apps/api/prisma/migrations/202701021729_eng24_doors_select/migration.sql`
+- `apps/api/prisma/migrations/202701021730_eng24_doors_ticks/migration.sql`
+- `apps/api/prisma/migrations/202701021734_unified_notifications/migration.sql`
 - `apps/api/src/settings/settings-screens.controller.ts`
 - `apps/api/src/settings/settings-screens.service.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -67,12 +67,12 @@ Code:
 - `apps/web/src/mocks/settingsData.ts`
 - `apps/web/src/pages/settings/Notifications.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/3031_eng24_producers_core.sql`
-- `db/sql/3032_eng24_producers_sched.sql`
-- `db/sql/3033_eng24_doors_values.sql`
-- `db/sql/3034_eng24_doors_select.sql`
-- `db/sql/3035_eng24_doors_ticks.sql`
-- `db/sql/4919_unified_notifications.sql`
+- `db/sql/202701021726_eng24_producers_core.sql`
+- `db/sql/202701021727_eng24_producers_sched.sql`
+- `db/sql/202701021728_eng24_doors_values.sql`
+- `db/sql/202701021729_eng24_doors_select.sql`
+- `db/sql/202701021730_eng24_doors_ticks.sql`
+- `db/sql/202701021734_unified_notifications.sql`
 Tests:
 - `apps/api/test/eng24-notifications.test.ts`
 - `apps/web/src/pages/localSignIn.test.tsx`

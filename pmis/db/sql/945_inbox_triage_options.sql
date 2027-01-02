@@ -1,9 +1,9 @@
--- 0945_inbox_triage_options (work item UX-2): the Inbox triage (Done, Later, grouping, keys) is set in Settings > Screens > Interface.
+-- 202701021720_inbox_triage_options (work item UX-2): the Inbox triage (Done, Later, grouping, keys) is set in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
 --   triage {keys, later, group, bulk_confirm} - the Inbox keys on or off, what Later snoozes to (tomorrow, next_sunday, in_a_week) and the default grouping (none, record, kind); defaults true, tomorrow, none, 20 (a bulk action on more items than bulk_confirm asks for a confirmation first).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
--- Mirror: apps/api/prisma/migrations/0945_inbox_triage_options/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021720_inbox_triage_options/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

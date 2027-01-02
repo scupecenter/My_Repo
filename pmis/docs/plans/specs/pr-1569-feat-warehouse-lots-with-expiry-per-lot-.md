@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 29 files changed, 1893 insertions(+), 7 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 3822_warehouse_lots.sql, app_grants.sql
+- Migration: 202701021731_warehouse_lots.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -67,7 +67,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `apps/api/prisma/migrations/3822_warehouse_lots/migration.sql`
+- `apps/api/prisma/migrations/202701021731_warehouse_lots/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/warehouse/warehouse-lots.controller.ts`
 - `apps/api/src/warehouse/warehouse-lots.service.ts`
@@ -86,7 +86,7 @@ Code:
 - `apps/web/src/pages/settings/WarehouseLots.tsx`
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `contracts/openapi.yaml`
-- `db/sql/3822_warehouse_lots.sql`
+- `db/sql/202701021731_warehouse_lots.sql`
 - `db/sql/app_grants.sql`
 Tests:
 - `apps/api/test/warehouse-lots-grants.test.ts`

@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: feat(settings): product name in the browser tab title and the app manifest (0920, 0.15.920)
 - Base branch: `main`
-- Migration: 0920_product_name 
+- Migration: 202701021719_product_name 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { knowledgeConfigOf, parseLessonQuery, textOf } from '../src/knowledge/knowledge.query';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '8603_knowledge_values', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '8603_knowledge_values.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021741_knowledge_values', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021741_knowledge_values.sql'), 'utf8');
 const svc = readFileSync(join(__dirname, '..', 'src', 'knowledge', 'knowledge.service.ts'), 'utf8');
 
 describe('knowledge base query (FT2-16)', () => {
