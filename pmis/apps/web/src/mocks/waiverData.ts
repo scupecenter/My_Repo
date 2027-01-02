@@ -3,7 +3,7 @@
 import type { HistoricalWaiver } from '@/api/historicalWaiver';
 import { db, viewer } from './db';
 
-export interface WaiverState {
+interface WaiverState {
   open: boolean; cutoff_date: string | null; opened_at: string | null; expires_at: string | null; reason: string | null; opened_by: string | null;
   closed_at: string | null; closed_how: 'manual' | 'expired' | null;
 }

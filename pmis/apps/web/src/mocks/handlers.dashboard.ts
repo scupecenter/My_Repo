@@ -3,11 +3,20 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
+import { flowConfig, customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
 
 const B = API_BASE;
+
+const SITE_HEALTH = [
+  { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'TRP-014', site_name: 'Souq al-Juma', region_id: 1, health: 'red', score: 58.4, band: 'red', tasks: 52, docs: 60, snags: 55, delay: 70 },
+  { site_id: '00000000-0000-4000-8000-0000000000a2', site_code: 'BNG-007', site_name: 'Al-Fuwayhat', region_id: 5, health: 'amber', score: 74.9, band: 'amber', tasks: 80, docs: 70, snags: 70, delay: 85 },
+  { site_id: '00000000-0000-4000-8000-0000000000a3', site_code: 'TRP-021', site_name: 'Ghout al-Shaal', region_id: 1, health: 'green', score: 91.2, band: 'green', tasks: 95, docs: 88, snags: 95, delay: 100 },
+  { site_id: '00000000-0000-4000-8000-0000000000a4', site_code: 'MSR-003', site_name: 'Zawiyat al-Dahmani', region_id: 3, health: 'green', score: 96.5, band: 'green', tasks: 97, docs: null as number | null, snags: 100, delay: 100 },
+  { site_id: '00000000-0000-4000-8000-0000000000a5', site_code: 'SBH-002', site_name: 'Old Fort', region_id: 4, health: null as string | null, score: null as number | null, band: null as string | null, tasks: null as number | null, docs: null as number | null, snags: 100, delay: 100 },
+] as { site_id: string; site_code: string; site_name: string; region_id: number; health: string | null; score: number | null; band: string | null; tasks: number | null; docs: number | null; snags: number; delay: number }[];
 
 const COUNTERS_MOCK = {
   available: true,
@@ -29,7 +38,6 @@ const COUNTERS_MOCK = {
   sites_total: 120,
 };
 
-
 /** The mock accounts see every region; the module comes from their navigation list (the real API checks `dashboard.view`). */
 const canUse = (): boolean => !!viewer()?.nav.includes('dashboard');
 /** In the mock the Project Manager account (`pm`, a System Admin) enters manual values and decides delay periods; the real API decides by role, grant and matrix. */
@@ -50,14 +58,15 @@ const fields = (path: string, code: string) => problem(422, 'validation_failed',
 // ---------------------------------------------------------------- mock state (per mock database, so resetDb() starts it again)
 type Value = { id: string; item_code: string; version: number; value_pct: number; effective_date: string; reason: string; created_at: string; by: string; source: string; historical_correction: boolean };
 type Plan = { id: string; item_code: string; version: number; points: ManualPlanPoint[]; reason: string; source: string; created_at: string; by: string };
-type MineTab = { order: string[]; hidden: string[]; version: number };
+type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
-type State = { values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
+type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
+type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
   return s;
 };
 
@@ -65,7 +74,7 @@ const S = (): State => {
 export const pipelineVariant = (): PipelineVariant => S().variant;
 
 /** The value of an item in force on a date (latest effective date on or before it, then the highest version). */
-export function manualInForce(code: string, on: string): Value | undefined {
+function manualInForce(code: string, on: string): Value | undefined {
   return S().values.filter((v) => v.item_code === code && v.effective_date <= on).sort((a, b) => (b.effective_date.localeCompare(a.effective_date)) || b.version - a.version)[0];
 }
 
@@ -102,7 +111,7 @@ function manualList() {
     without_value: items.filter((i) => i.weight > 0 && !i.current).length, without_plan: items.filter((i) => i.weight > 0 && !i.plan).length };
 }
 
-const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'];
+const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'workspace'];
 const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_name: v?.name ?? 'User', employee_id: v?.employee_id ?? null }; };
 
 // Mock of GET /dashboard (contract 0.7.2, 0.11.0). An account without `dashboard` in its navigation gets the module_forbidden answer.
@@ -119,11 +128,11 @@ const widgetHandlers = [
     if (!canUse()) return problem(403, 'forbidden', 'No access');
     const tab = String(params.tab);
     if (!['pmo', 'cw', 'te'].includes(tab)) return fields('/tab', 'unknown_tab');
-    const b = (await request.json()) as { order: string[]; hidden: string[]; version: number };
+    const b = (await request.json()) as { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
     if (dupCards(b.order, b.hidden)) return fields('/cards', 'duplicate');
     const cur = mineOf()[tab];
     if ((cur?.version ?? 0) !== b.version) return problem(412, 'precondition_failed', 'The layout changed since you read it.');
-    const next = { order: b.order, hidden: b.hidden, version: (cur?.version ?? 0) + 1 };
+    const next = { order: b.order, hidden: b.hidden, half: b.half ?? [], sections: b.sections ?? {}, version: (cur?.version ?? 0) + 1 };
     mineOf()[tab] = next;
     return HttpResponse.json({ tab, ...next });
   }),
@@ -165,13 +174,20 @@ const widgetHandlers = [
 ];
 
 export const dashboardHandlers = [
+  // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  // 999686: public share links are off by default in the mock, like the real settings seed.
+  http.get(`${B}/dashboard/share-links/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ public_enabled: false, allowed_targets: ['dashboard'], max_ttl_days: 30, kill_switch: false, allow_contacts: false, allow_prices: false, passcode_required_sensitive: true, rate_limit_per_min: 60, expiry_warning_days: 3, version: 1, can_edit: false }); }),
+  http.put(`${B}/dashboard/share-links/settings`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as Record<string, unknown>; return HttpResponse.json({ ...b, version: 2, can_edit: true }); }),
+  http.post(`${B}/dashboard/share-links/kill-switch`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { on?: boolean }; return HttpResponse.json({ public_enabled: false, allowed_targets: ['dashboard'], max_ttl_days: 30, kill_switch: b.on === true, allow_contacts: false, allow_prices: false, passcode_required_sensitive: true, rate_limit_per_min: 60, expiry_warning_days: 3, version: 2, can_edit: true }); }),
+  http.post(`${B}/dashboard/share-links`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { label?: string; params?: Record<string, string>; is_public?: boolean; target_kind?: string; target_id?: string }; const token = 'mocksharetoken000000000000000000'; return HttpResponse.json({ id: '00000000-0000-4000-8000-000000000179', label: b.label ?? '', params: b.params ?? {}, target_kind: b.target_kind ?? 'dashboard', target_id: b.target_id ?? null, project_id: null, is_public: b.is_public === true, view_count: 0, max_views: null, expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), token, path: b.is_public ? `/api/v1/public/share/${token}` : `/dashboard/shared/${token}` }, { status: 201 }); }),
   http.get(`${B}/dashboard`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const q = new URL(request.url).searchParams;
     return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
   }),
-  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over Libya. The mock accounts see every region.
+  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {
     const g = guard(); if (g) return g;
@@ -215,6 +231,19 @@ export const dashboardHandlers = [
       },
     });
   }),
+  // 0.15.896: the On-Air board of the regions, a fixed demo board for the current month
+  http.get(`${B}/dashboard/on-air-board`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const today = tripoliToday();
+    const row = (rank: number, id: number, code: string, en: string, ar: string, sites: number, total: number, tm: number, lm: number, st: number, best: number) => ({
+      rank, region_id: id, code, name_en: en, name_ar: ar, sites, on_air_total: total, on_air_pct: Math.round((total / sites) * 1000) / 10, this_month: tm, last_month: lm, streak_months: st, best_streak_months: best,
+    });
+    return HttpResponse.json({
+      available: true, as_of: today, month: today.slice(0, 7),
+      items: [row(1, 1, 'Tripoli', 'Tripoli', 'طرابلس', 40, 18, 4, 3, 5, 5), row(2, 4, 'Benghazi', 'Benghazi', 'بنغازي', 30, 11, 2, 2, 3, 4), row(2, 2, 'Middle', 'Middle', 'الوسط', 25, 7, 2, 2, 3, 3), row(4, 7, 'Sebha', 'Sebha', 'سبها', 12, 1, 0, 1, 0, 1)],
+    });
+  }),
   // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
   http.get(`${B}/dashboard/issues-trend`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -233,7 +262,92 @@ export const dashboardHandlers = [
     });
     return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
   }),
+  // 0.15.593: warehouse stock per item group, a fixed demo set (flows scale with the period)
+  http.get(`${B}/dashboard/warehouse-stock`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const u = new URL(request.url);
+    const to = u.searchParams.get('to') ?? tripoliToday(), from = u.searchParams.get('from') ?? to;
+    if (from > to) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/from', code: 'invalid_range' }] });
+    const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+    const k = days / 30;
+    const mk = (group: string, items: number, mixed: boolean, rec: number, iss: number, ret: number, oh: number, res: number) => ({
+      group, items, mixed_units: mixed, received: Math.round(rec * k), issued: Math.round(iss * k), returned: Math.round(ret * k), on_hand: oh, reserved: res, available: oh - res,
+      by_region: [{ region_id: 1, issued: Math.round(iss * k * 0.6), returned: Math.round(ret * k * 0.5) }, { region_id: 5, issued: Math.round(iss * k * 0.4), returned: Math.round(ret * k * 0.5) }],
+    });
+    const groups = [mk('Antennas', 6, false, 120, 80, 6, 340, 20), mk('Cables', 12, true, 4000, 2500, 120, 9200, 300), mk('Power', 9, false, 60, 45, 3, 150, 10)];
+    const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
+    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
+  }),
+  // 0.15.4136 (ISDP-06): EHS / Permit to Work live card, a fixed demo set in the caller's scope
+  http.get(`${B}/dashboard/ehs-ptw`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      available: true, scope_regions: null,
+      ptw_by_status: [{ status: 'Active', count: 6 }, { status: 'Approved', count: 3 }, { status: 'Requested', count: 4 }],
+      ptw_active: 6, ptw_stop_work: 1, ptw_expired_open: 1, ptw_extensions: 3, ptw_expiring_7d: 2,
+      certificates_expiring_30d: 5, certificates_expired: 2, ppe_inspection_due_30d: 7,
+    });
+  }),
+  // 0.15.4136 (ISDP-06): the AI/Ask draft summary of one Permit to Work; read only, never an approval
+  http.get(`${B}/dashboard/ehs-ptw/ai-draft/:record_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      draft: true, register_key: 'permit_to_work', record_id: String(params.record_id),
+      ptw_no: 'PTW-001', work_type: 'TowerClimb', hazard_level: 'High', status: 'Requested',
+      valid_from: tripoliToday(), valid_to: tripoliToday(), hazards: 'Fall from height', controls: 'Harness and rescue plan', executor: null, extension_count: '0',
+      checks: { jsa_tra: 'Done', toolbox_talk: 'Done', ppe_verified: 'Done', certificates_verified: 'Done', rescue_plan: 'Done', loto: 'N/A' },
+      note: 'Draft summary for AI/Ask; a person reviews and approves, the draft never approves.',
+    });
+  }),
+  // 0.15.9999: site health list, a fixed demo set; the real colour comes from the shared thresholds store in the API
+  http.get(`${B}/dashboard/site-health`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const u = new URL(request.url);
+    const health = u.searchParams.get('health'), q = (u.searchParams.get('q') ?? '').toLowerCase();
+    const rg = u.searchParams.get('region_id');
+    const all = SITE_HEALTH.filter((s) => (!rg || String(s.region_id) === rg) && (!q || s.site_code.toLowerCase().includes(q) || s.site_name.toLowerCase().includes(q)));
+    const items = all.filter((s) => !health || s.health === health).slice(0, Number(u.searchParams.get('limit') ?? 50)).map(({ site_id, site_code, site_name, region_id, health: h }) => ({ site_id, site_code, site_name, region_id, health: h }));
+    const n = (b: string | null) => all.filter((s) => s.health === b).length;
+    return HttpResponse.json({
+      total: all.filter((s) => !health || s.health === health).length,
+      counts: { green: n('green'), amber: n('amber'), red: n('red'), unscored: n(null) }, items,
+    });
+  }),
+  // 0.15.0884: the four factors behind one site's health score, the second reading beside the list colour
+  http.get(`${B}/dashboard/site-health/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const s = SITE_HEALTH.find((x) => x.site_id === params.id);
+    if (!s) return problem(404, 'not_found', 'There is no such site');
+    return HttpResponse.json({
+      site_id: s.site_id, site_code: s.site_code, site_name: s.site_name, region_id: s.region_id, score: s.score, band: s.band, bands: { green: 85, amber: 70 },
+      factors: [
+        { code: 'tasks', weight: 40, value: s.tasks, count: s.tasks === null ? 0 : 12, excluded: s.tasks === null },
+        { code: 'docs', weight: 20, value: s.docs, count: s.docs === null ? 0 : 6, excluded: s.docs === null },
+        { code: 'snags', weight: 25, value: s.snags, count: s.snags === 100 ? 0 : 2, excluded: false },
+        { code: 'delay', weight: 15, value: s.delay, count: s.delay === 100 ? 0 : 1, excluded: false },
+      ],
+    });
+  }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
+  // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API
+  http.get(`${B}/dashboard/custom-widgets/:code`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const w = customWidgetItems().find((x) => x.code === params.code);
+    if (!w) return problem(404, 'not_found', 'There is no such widget');
+    const by_state = w.chart && w.chart !== 'none' ? [{ state: 'active', count: 12 }, { state: 'draft', count: 5 }] : [];
+    const value = w.measure === 'count' ? 17 : w.measure === 'share' ? 42.5 : 6.3;
+    return HttpResponse.json({
+      code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
+      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+      ...(w.chart === 'list' ? { rows: [{ entity_id: '00000000-0000-4000-8000-000000000001', site_code: 'S-001', state: 'approved', updated_at: '2026-11-29T08:00:00Z' }, { entity_id: '00000000-0000-4000-8000-000000000002', site_code: 'S-002', state: 'entry', updated_at: '2026-11-28T08:00:00Z' }] } : {}),
+    });
+  }),
   http.get(`${B}/dashboard/ops`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
@@ -286,7 +400,7 @@ export const dashboardHandlers = [
       // 0.15.202: the contractor and supplier scorecard, synthetic figures, no amounts
       contractor_scorecard: {
         available: true, parties: 12,
-        by_level: { ok: 7, amber: 3, red: 1, insufficient: 1 },
+        by_level: { green: 7, amber: 3, red: 1, none: 1 },
         avg_delay_days: 6.4, on_time_pct: 81.2, quality_fail_pct: 4.8,
         snags: { total: 160, open: 34, overdue: 30, returned: 12 },
         quality: { total: 125, failed: 6 },
@@ -294,8 +408,8 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_overdue: 12, quality_failed: 3 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_overdue: 7, quality_failed: 1 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_overdue: 4, quality_failed: 2 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
-          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'ok', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'green', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
         ],
       },
       // 0.15.203: quality, snags and NCR, synthetic figures
@@ -304,6 +418,7 @@ export const dashboardHandlers = [
         snags: { open: 34, closed: 126, avg_close_days: 9.6, returned_open: 5 },
         ncrs: { open: 6, closed: 41, avg_close_days: 14.2 },
         first_pass_pct: 92.4,
+        qc_points: { total: 48, kcp: 30, smart_qc: 18, pass: 41, fail: 7, pending: 5, approved: 36, rejected: 5, rework: 2, skipped: 0, critical_failed: 2, blocking_open: 3, snags_created: 7, ncrs_created: 4, pass_rate: 85.4 },
       },
       // 0.15.207: contractors side by side, synthetic figures
       compare: {
@@ -312,7 +427,7 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_open: 14, snags_overdue: 12, quality_total: 30, quality_failed: 3, quality_fail_pct: 10 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_open: 9, snags_overdue: 7, quality_total: 25, quality_failed: 1, quality_fail_pct: 4 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_open: 6, snags_overdue: 4, quality_total: 20, quality_failed: 2, quality_fail_pct: 10 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
         ],
       },
       // 0.15.206: restricted financial summary, synthetic figures (the mock viewer is a configured reader)
@@ -374,6 +489,15 @@ export const dashboardHandlers = [
       },
     });
   }),
+  http.get(`${B}/dashboard/alerts-strip`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      expiries: [{ register_key: 'permits_hse', name_en: 'Permits and HSE', name_ar: null, field: 'valid_to', expired: 1, soon: 3, lead_days: 30 }],
+      failed_jobs: { count: 0, names: [] },
+      link_health: { links: 0, orphan_rows: 0 },
+      team_certs: { expired: 0, soon: 2, lead_days: 30 },
+    });
+  }),
   http.get(`${B}/dashboard/sparklines`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
@@ -400,6 +524,14 @@ export const dashboardHandlers = [
       streams: SITE_STREAMS, milestones: MAP_MILESTONES, items,
     });
   }),
+  // DB-M: no invented dated history in the demo. Integration tests supply explicit date fixtures.
+  http.get(`${B}/dashboard/flow`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const q = new URL(request.url).searchParams;
+    const invalid = bad(q); if (invalid) return invalid;
+    return HttpResponse.json({ enabled: flowConfig().enabled, config: flowConfig(), ref_date: q.get('ref_date') || tripoliToday(), source: 'dated_facts', week_start: 'monday', throughput: [], cycle: [], lead: { n: 0, excluded: 0, mean_wd: null, median_wd: null } });
+  }),
   // Q116: the pipeline style; in the mock the System Admin is the `pm` account
   http.put(`${B}/dashboard/pipeline-variant`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -419,11 +551,11 @@ export const dashboardHandlers = [
     const d = buildDashboard(q);
     if (fmt === 'csv') {
       const csv = `${String.fromCharCode(0xfeff)}section,item,metric,value\r\nheadline,sites,active,${d.headline.sites_total}\r\n`;
-      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.csv"` } });
+      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.csv"` } });
     }
     // the mock does not build a workbook: a placeholder body with the real content type and name
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
-      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.xlsx"` },
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.xlsx"` },
     });
   }),
 
@@ -519,6 +651,46 @@ export const dashboardHandlers = [
       created_at: new Date().toISOString(), by: viewer()?.key ?? 'pm' };
     S().plans.push(pl);
     return HttpResponse.json({ id: pl.id, item_code: code, version: pl.version, points: pl.points, reason: pl.reason, source: pl.source, created_at: pl.created_at }, { status: 201 });
+  }),
+
+  // ---------------------------------------------------------------- N-067 part 2: the checklist of a task (the mock account `pm` and the site engineer edit)
+  http.get(`${B}/tasks/:id/checklist`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const items = S().checklists[params.id as string] ?? [];
+    return HttpResponse.json({ task_id: params.id, can_edit: canPropose(), done: items.filter((i) => i.done).length, total: items.length, items });
+  }),
+  http.post(`${B}/tasks/:id/checklist`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this task');
+    const b = (await request.json()) as { label?: string };
+    const label = (b.label ?? '').trim();
+    if (!label || label.length > 200) return fields('/label', 'invalid_length');
+    const list = (S().checklists[params.id as string] ??= []);
+    if (list.length >= 50) return fields('/label', 'too_many');
+    const it: CheckItem = { id: crypto.randomUUID(), position: list.length, label, done: false, done_by: null, done_at: null };
+    list.push(it);
+    return HttpResponse.json(it, { status: 201 });
+  }),
+  http.patch(`${B}/tasks/:id/checklist/:iid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this task');
+    const it = (S().checklists[params.id as string] ?? []).find((x) => x.id === params.iid);
+    if (!it) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { done?: boolean };
+    it.done = b.done === true;
+    it.done_by = it.done ? { id: me().id, display_name: me().display_name } : null;
+    it.done_at = it.done ? new Date().toISOString() : null;
+    return HttpResponse.json(it);
+  }),
+  http.delete(`${B}/tasks/:id/checklist/:iid`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this task');
+    const list = S().checklists[params.id as string] ?? [];
+    const at = list.findIndex((x) => x.id === params.iid);
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    list.splice(at, 1);
+    list.forEach((x, n) => { x.position = n; });
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // ---------------------------------------------------------------- Q122

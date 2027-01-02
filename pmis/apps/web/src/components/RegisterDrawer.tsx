@@ -1,21 +1,26 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { DERIVED_OFF, derive, resolveTokens } from '@/lib/derivedDates';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useReinspect, useRaiseNcr, useCloseCapa, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
-import type { RegisterDefinition, RegisterRecord } from '@/api/types';
+import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
+import { DuplicateNumberNote } from './DuplicateNumberNote';
 import { ChangeDiff } from './logs/ChangeDiff';
 import { FieldInput, fieldLabel, issueText, showValue, SiteCodeField, SitePicker } from './RegisterFields';
 import { CommentsPanel } from './Comments';
@@ -23,21 +28,28 @@ import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
-import { RecordDocuments } from './RecordDocuments';
+import { MeetingCarryPanel, RecurrenceChip } from './MeetingCarry';
+import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
-import { useRegisterLinks } from '@/api/p4c';
+import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { fetchLinkDerive } from '@/api/registerLinks';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
+import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { useRecordAutomations } from '@/api/settings';
+import { fmtDateTime } from '@/lib/time';
+import { LoadingSkeleton } from './States';
+import { Select } from '@/components/ui/Select';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -86,7 +98,7 @@ function Warnings({ record, labelOf }: { record: RegisterRecord; labelOf: (code:
           const field = w.path.replace(/^\/data\//, '');
           // 0.12.11: `related_path` names the field a GECOL date is compared with (Q151)
           const other = w.related_path ? labelOf(w.related_path.replace(/^\/data\//, '')) : '';
-          return <li key={`${w.code}-${i}`} data-testid={`reg-warning-${w.code}`}>{t(`regWarnings.${w.code}`, { field: labelOf(field), other, defaultValue: w.message ?? w.code })}</li>;
+          return <li key={`${w.code}-${i}`} data-testid={`reg-warning-${w.code}`}>{t(`regWarnings.${w.code}`, { field: labelOf(field), other, count: (w as { count?: number }).count, defaultValue: w.message ?? w.code })}</li>;
         })}
       </ul>
     </section>
@@ -117,10 +129,10 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
           {merging && (
             <div>
               <label htmlFor="triage-dup" className="text-sm font-semibold">{t('registers.triage_merge_pick')} *</label>
-              <select id="triage-dup" data-testid="triage-dup" className="input" value={dup} onChange={(e) => { setDup(e.target.value); setErr(''); }}>
+              <Select id="triage-dup" data-testid="triage-dup" className="input" value={dup} onChange={(e) => { setDup(e.target.value); setErr(''); }}>
                 <option value="">{t('registers.choose')}</option>
                 {candidates.map((r) => <option key={r.id} value={r.id}>{[r.site_code, r.record_type?.toUpperCase(), `v${r.version_no ?? 1}`].filter(Boolean).join(' · ')}</option>)}
-              </select>
+              </Select>
             </div>
           )}
           <div>
@@ -139,6 +151,45 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
 }
 
 /** The record form, tabs and actions of a register record: the body of the drawer, and (decision V5) the body of the full record page. */
+
+/** 99982: the Automations tab of a record -- enabled rules watching its register and what fired for it. */
+function RecordAutomationsPanel({ recordId }: { recordId: string }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const q = useRecordAutomations(recordId, true);
+  if (q.isLoading) return <p className="text-mute" data-testid="reg-automations-loading">{t('common.loading')}</p>;
+  if (q.isError || !q.data) return <p className="text-mute" data-testid="reg-automations-error">{t('automationFlows.record_error')}</p>;
+  const name = (r: { name_en: string; name_ar: string }) => (ar && r.name_ar ? r.name_ar : r.name_en);
+  return (
+    <div className="space-y-4" data-testid="reg-automations">
+      <section>
+        <h3 className="mb-1 font-semibold">{t('automationFlows.watching')}</h3>
+        {q.data.watching.length === 0 ? <p className="text-mute" data-testid="reg-automations-watching-empty">{t('automationFlows.watching_empty')}</p> : (
+          <ul className="space-y-1 text-sm">
+            {q.data.watching.map((r) => (
+              <li key={r.code} data-testid={`reg-automation-watching-${r.code}`}>
+                {name(r)}{r.is_starter ? ` · ${t('automationFlows.starter')}` : ''}{r.armed_at ? ` · ${t('automationFlows.armed_at', { at: fmtDateTime(r.armed_at, i18n.language) })}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h3 className="mb-1 font-semibold">{t('automationFlows.fired')}</h3>
+        {q.data.fired.length === 0 ? <p className="text-mute" data-testid="reg-automations-fired-empty">{t('automationFlows.fired_empty')}</p> : (
+          <ul className="space-y-1 text-sm">
+            {q.data.fired.map((f, i) => (
+              <li key={`${f.code}-${f.period_key}-${i}`} data-testid={`reg-automation-fired-${f.code}`}>
+                {name(f)} · {fmtDateTime(f.fired_at, i18n.language)} · {f.period_key}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -148,7 +199,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const declaredLinks = useRegisterLinks(key).data;
   const session = useSession().data;
   const matrix = useMatrix().data;
-  const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
+  const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), reinspect = useReinspect(), raiseNcr = useRaiseNcr(), closeCapa = useCloseCapa(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
   const hist = useRecordHistory(key, record?.id ?? null);
   const comments = useRegisterComments(key, record?.id ?? '', !!record?.region_id);
   const addComment = useAddRegisterComment(key, record?.id ?? '');
@@ -161,22 +212,61 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const docsMissing = record?.state === 'entry' ? (recSlots.data?.missing_for_submit ?? []) : [];
   // A10: a shortage row of the dashboard opens a new Procurement record with the site, the request type and a remark that names the item; nothing is saved until the person submits
   const [shortageSp] = useSearchParams();
-  const fromShortage = !record && rawDef.register_key === 'procurement' && shortageSp.get('from') === 'shortage';
+  const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
+  // L6: "+ New" in the Related records panel of another record opens this form with the link field already naming that record (and its site); nothing is saved until the person saves or submits
+  const fromTrip = !record && rawDef.register_key === 'permits_hse' && shortageSp.get('from') === 'trip'; // 1078: plan-row Site Requests prefill
+  const linkField = !record && !copyOf ? shortageSp.get('link_field') : null;
+  const linkTo = linkField && /^[0-9a-f-]{8,40}$/i.test(shortageSp.get('link_to') ?? '') && rawDef.fields.some((f) => f.code === linkField && !f.read_only) && declaredLinks?.some((l) => l.field === linkField) ? shortageSp.get('link_to') : null;
+  const linkSite = linkTo ? shortageSp.get('link_site') : null;
   const [data, setData] = useState<Data>(() => {
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
-    return fromShortage && remark ? { ...base, remark: remark.slice(0, 500) } : base;
+    const kind = shortageSp.get('kind');
+    const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
+    const withTrip = fromTrip && kind ? { ...withLink, request_kind: kind } : withLink;
+    return fromShortage && remark ? { ...withTrip, remark: remark.slice(0, 500) } : withTrip;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
   const [party, setParty] = useState<string>((record ?? copyOf)?.external_party?.id ?? '');
   const companies = useContractorCompanies(rawDef.register_key === 'procurement');
-  const [site, setSite] = useState<SiteSel>(fromShortage && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
+  const [site, setSite] = useState<SiteSel>(linkSite ? { id: linkSite, code: shortageSp.get('link_site_code') ?? '' } : (fromShortage || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
   const [rtype, setRtype] = useState<string>((record ?? copyOf)?.record_type ?? (fromShortage ? 'pr' : ''));
   // 0.15.103: the columns prefilled from the admin's defaults on a new record; a column leaves the set when the person edits it
   const [prefilled, setPrefilled] = useState<Set<string>>(() => (record || copyOf ? new Set() : new Set(Object.keys(columnDefaults(rawDef)))));
+  // B3 (0.15.731): a NEW record with a chosen site prefills the flagged columns (register_fields.prefill_from_last, seeded on the team columns) and, on the
+  // registers whose form picks the contractor, the contractor itself, from the site's latest record; the values are marked prefilled, stay editable and are
+  // never saved by themselves (the server never fills them: an API call or a template import stays as sent)
+  const qc = useQueryClient();
+  const dataRef = useRef(data);
+  const partyRef = useRef(party);
+  useEffect(() => { dataRef.current = data; partyRef.current = party; });
+  useEffect(() => {
+    const id = record || copyOf ? null : (site?.id ?? null);
+    if (!id) return;
+    let live = true;
+    void qc.fetchQuery({
+      queryKey: ['register-last-site-record', key, id], staleTime: 60_000,
+      queryFn: () => api.get<Page<RegisterRecord>>(`/registers/${key}/records`, { query: { site_id: id, limit: 1 } }).then((r) => r.items[0] ?? null),
+    }).then((lr) => {
+      if (!live || !lr?.data) return;
+      const fill: Record<string, unknown> = {};
+      for (const f of rawDef.fields) {
+        if (!(f as { prefill_from_last?: boolean }).prefill_from_last) continue;
+        const cur = dataRef.current[f.code]; const nv = (lr.data as Record<string, unknown>)[f.code];
+        if ((cur === undefined || cur === null || cur === '') && nv !== undefined && nv !== null && nv !== '') fill[f.code] = nv;
+      }
+      if (Object.keys(fill).length) {
+        setData((prev) => ({ ...prev, ...fill }));
+        setPrefilled((p) => new Set([...p, ...Object.keys(fill)]));
+      }
+      if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drawer load keyed by site id and key; loaders must not retrigger it
+  }, [site?.id, key]);
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
-  const [dirty, setDirty] = useState(!!copyOf && !record);
+  const [dirty, setDirty] = useState((!!copyOf || !!linkTo) && !record);
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Record<string, FieldIssue>>({});
   const [rejecting, setRejecting] = useState(false);
@@ -207,8 +297,50 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const labelOf = (code: string) => { if (code === 'record_type') return t('registers.record_type'); const f = def.fields.find((x) => x.code === code); return f ? fieldLabel(f, lang) : code; };
   /** The values sent: those of the chosen record type only. */
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
+  // item 14: derived dates (off by default). A value is filled only into an empty field or one that still holds the value derived earlier, so a typed date always wins.
+  const dd = { ...DERIVED_OFF, ...useUiFeatures().derived_dates };
+  const derivedRef = useRef<Record<string, string>>({});
+  const [derivedNow, setDerivedNow] = useState<string[]>([]);
+  useEffect(() => {
+    if (!editable) return;
+    const fill: Record<string, string> = {};
+    for (const d of derive(key, data, dd)) {
+      const cur = data[d.target];
+      if ((cur === undefined || cur === null || cur === '' || cur === derivedRef.current[d.target]) && cur !== d.value) { fill[d.target] = d.value; derivedRef.current[d.target] = d.value; }
+    }
+    const active = derive(key, { ...data, ...fill }, dd).filter((d) => ({ ...data, ...fill })[d.target] === derivedRef.current[d.target]).map((d) => d.target);
+    setDerivedNow((p) => (p.join() === active.join() ? p : active));
+    if (Object.keys(fill).length) setData((x) => ({ ...x, ...fill }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- derived drawer state keyed by data/editable/key and the warranty fields
+  }, [data, editable, key, dd.warranty_end, dd.equipment_next_due, dd.equipment_interval_months]);
+  /** L7: conflicts the draft would meet later (team and scope, contract, expired permit), shown while it is typed. A warning, never a block. */
+  const warnable = key === 'procurement' || key === 'dismantle';
+  const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // L1: when a record is picked for a declared link, copy the fields the Settings rules name into the fields that are still empty (the person can change them)
+  const fillDerived = async (field: string, entityId: string) => {
+    try {
+      const fills = await fetchLinkDerive(key, field, entityId);
+      if (fills.length === 0) return;
+      setData((d) => { const n = { ...d }; for (const x of fills) if (n[x.to_field] === undefined || n[x.to_field] === null || n[x.to_field] === '') n[x.to_field] = x.value; return n; });
+      setDirty(true);
+    } catch { /* a missing right or a network error only means nothing is filled */ }
+  };
+  // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
+  const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
+  const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
+  const wdmMonths = wdm.data?.months ?? null;
+  const [wdmSeen, setWdmSeen] = useState<number | null>(null);
+  if (wdmMonths !== null && wdmMonths !== wdmSeen) {
+    // adjusted while rendering (no effect): applied once per looked-up value, and never over a value the person typed
+    setWdmSeen(wdmMonths);
+    const empty = data.months === undefined || data.months === null || data.months === '';
+    if ((empty || prefilled.has('months')) && data.months !== wdmMonths) {
+      setPrefilled((p) => new Set(p).add('months'));
+      setData((d) => ({ ...d, months: wdmMonths }));
+    }
+  }
   const nav = useNavigate();
   /** A copy is traced on the new record: one comment names the source (shown in the Comments tab and the Activity list). The create itself already wrote the step and the field history. */
   const afterCopy = (r: RegisterRecord) => {
@@ -234,11 +366,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
   const save = () => {
     setTried(true);
-    if (!site && def.site_scoped) { setServer({ site_id: { code: 'site_required' } }); return; }
+    if (!site && def.site_scoped && def.site_link !== 'optional') { setServer({ site_id: { code: 'site_required' } }); return; }
     if (typeMissing) { setServer({ record_type: { code: 'required' } }); return; }
     const body = visibleData(def, typed(data));
     if (!record) create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: body }, {
-      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); onCreated(r.id); }, onError: fail,
+      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); settle(); onCreated(r.id); }, onError: fail,
     });
     else update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('registers.saved')); setDirty(false); }, onError: fail });
   };
@@ -263,7 +395,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     } else if (dirty) update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: (r) => { setDirty(false); run('submit', r); }, onError: fail });
     else run('submit', record);
   };
-  const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending;
+  const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || reinspect.isPending || raiseNcr.isPending || closeCapa.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending;
   const triageState = record?.triage?.state;
   const triageWaiting = triageState === 'pending' || triageState === 'deferred';
   const triageRun = (o: TriageOp, note?: string, duplicateOf?: string) => {
@@ -290,12 +422,20 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
       </header>
-      {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }]} />}
+      {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }, { id: 'automations', label: t('automationFlows.tab_automations') }]} />}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div {...panelProps('data', tab)} className="space-y-4">
+        {!record && linkTo && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-link-banner">{t('registers.link_banner', { label: shortageSp.get('link_label') || '' })}</p>}
         {!record && copyOf && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-copy-banner"><Copy size={14} className="me-1 inline" aria-hidden />{t('registers.dup_banner', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) })}</p>}
         {record && <EditingNotice kind="record" id={record.id} editing={editable} testid="reg-editing-notice" />}
         {editable && <DraftBar draft={dr} onRestore={(v) => { if (v.data && typeof v.data === 'object') setData(v.data as Data); if (typeof v.record_type === 'string') setRtype(v.record_type); setDirty(true); }} />}
+        {(saveWarn.data?.length ?? 0) > 0 && (
+          <div role="status" data-testid="reg-save-warnings" className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">
+            <p className="font-semibold">{t('p4c.save_warn_title')}</p>
+            <ul className="list-disc ps-5">{saveWarn.data?.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
+            <p className="text-mute">{t('p4c.save_warn_note')}</p>
+          </div>
+        )}
         {OWNER_NOTE[key] && <p className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-owner-note">{t(OWNER_NOTE[key])}</p>}
         {src && record?.site_id && (
           <p className="flex items-center gap-2 rounded-md bg-openBg p-3 text-sm text-openInk" data-testid="reg-source">
@@ -303,6 +443,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <Link className="font-semibold underline" data-testid="reg-source-link" to={`/sites/${record.site_id}?task=${src.id}`}>{src.task_code}</Link>
           </p>
         )}
+        {record && <RecurrenceChip registerKey={key} of={record.recurrence_of} />}
+        {record && key === 'meetings' && <MeetingCarryPanel recordId={record.id} state={record.state} />}
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
@@ -347,7 +489,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
 
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
-        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...d })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...(dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d) })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        {derivedNow.length > 0 && <p className="text-xs text-mute" data-testid="derived-note">{t('ui.dd_suggested', { fields: derivedNow.map((c) => rawDef.fields.find((f) => f.code === c)?.label_en ?? c).join(', ') })}</p>}
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
           {def.site_scoped && (
             <section aria-labelledby="rs-site" className="space-y-2">
@@ -362,12 +505,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           {types.length > 0 && (
             <section aria-labelledby="rs-type" className="space-y-2" data-testid="reg-section-type">
               {!def.site_scoped && <h3 id="rs-type" className="font-semibold">{t('registers.record_type')}</h3>}
-              <div><label htmlFor="reg-record-type" id={def.site_scoped ? 'rs-type' : undefined} className="text-sm text-mute">{t('registers.record_type')}{typeRequired(key) ? ' *' : ''}</label>
+              <div><label htmlFor="reg-record-type" id={def.site_scoped ? 'rs-type' : undefined} className="text-sm text-mute">{t('registers.record_type')}{typeRequired(key) && <RequiredMark />}</label>
                 {editable && !record
-                  ? <select id="reg-record-type" data-testid="reg-record-type" className="input" value={rtype} aria-invalid={!!issues.record_type && tried} aria-required={typeRequired(key)}
+                  ? <Select id="reg-record-type" data-testid="reg-record-type" className="input" value={rtype} aria-invalid={!!issues.record_type && tried} aria-required={typeRequired(key)}
                       onChange={(e) => { setRtype(e.target.value); setDirty(true); setServer((x) => { const m = { ...x }; delete m.record_type; return m; }); }}>
                       <option value="">{t('registers.choose')}</option>{types.map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
-                    </select>
+                    </Select>
                   : <div className="font-semibold" data-testid="reg-view-record_type">{rtype ? typeLabel(rtype) : '—'}</div>}
                 {issues.record_type && tried && <p role="alert" data-testid="reg-error-record_type" className="text-sm text-lateInk">{t('registers.type_required')}</p>}
               </div>
@@ -382,9 +525,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                   const show = iss && (tried || server[f.code] || dirty);
                   return (
                     <div key={f.code} className={(f.type === 'text' && f.code === 'remark') || ['child_list', 'multi_user', 'multi_site'].includes(f.type) ? 'col-span-2' : ''}>
-                      <div className="flex items-center gap-1"><label htmlFor={`reg-field-${f.code}`} className="text-sm text-mute">{fieldLabel(f, lang)}{f.required ? ' *' : ''}</label>
-                        {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
-                        {f.list?.status === 'pending' && <span className="chip bg-waitBg text-[10px] text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
+                      <div className="flex items-center gap-1"><label htmlFor={`reg-field-${f.code}`} className="text-sm text-mute">{fieldLabel(f, lang)}{f.required && <RequiredMark />}</label>
+                        {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-xs text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
+                        {f.list?.status === 'pending' && <span className="chip bg-waitBg text-xs text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
                         {record && <FieldHistory entityType="register_record" entityId={record.entity_id} field={f.code} label={fieldLabel(f, lang)} onRestore={editable && ['text', 'number', 'date', 'yes_no'].includes(f.type) ? (v) => set(f.code, v) : undefined} />}</div>
                       {rk === 'car_dispatcher' && f.code === 'vehicle_id'
                         ? <VehiclePicker value={data.vehicle_id} onChange={(v) => set('vehicle_id', v)} from={data.from_date as string} to={data.to_date as string} vehicleType={data.required_type as string} bookingId={record?.id} disabled={!editable} invalid={!!show} />
@@ -403,10 +546,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register} />
+                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => { set(f.code, v); if (v) void fillDerived(f.code, v); }} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
+                      {editable && (f as { warn_duplicates?: boolean }).warn_duplicates && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>
@@ -420,11 +564,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>
               {editable && rk === 'procurement' ? (
                 <div><label htmlFor="reg-contractor" className="text-sm text-mute">{t('registers.contractor_company')}</label>
-                  <select id="reg-contractor" data-testid="reg-contractor" className="input" value={party} onChange={(e) => { setParty(e.target.value); setDirty(true); }}>
+                  <Select id="reg-contractor" data-testid="reg-contractor" className="input" value={party} onChange={(e) => { setParty(e.target.value); setDirty(true); }}>
                     <option value="">{t('registers.choose')}</option>
                     {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.scopes?.length ? ` (${c.scopes.join(', ')})` : ''}</option>)}
                     {party && !(companies.data ?? []).some((c) => c.id === party) && record?.external_party && <option value={party}>{record.external_party.name}</option>}
-                  </select>
+                  </Select>
                   <p className="text-xs text-mute">{t('registers.contractor_hint')}</p>
                 </div>
               ) : <div className="font-semibold" data-testid="reg-view-contractor">{(rk === 'procurement' ? record?.external_party?.name : record?.procurement_contractor?.name) ?? '—'}</div>}
@@ -439,9 +583,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </section>
         )}
         {record && rk === 'procurement' && record.state === 'approved' && <OrderReceipts entityId={record.entity_id as string} />}
-        {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} />}
+        {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} materialized={record.state === 'approved' && record.data.status === 'Materialized'} />}
         {record && (def.register_key as string) === 'acquisition' && record.site_id && <AcquisitionSiteLocation siteId={record.site_id} data={record.data} />}
-        {record && <RelatedRecords registerKey={rk} entityId={record.entity_id as string} />}
+        {record && <RelatedRecords registerKey={rk} entityId={record.entity_id as string} siteId={record.site_id} siteCode={record.site_code} />}
         {record && rk === 'financial_advances' && <Balance record={record} />}
         {record && rk === 'financial_advances' && record.record_type === 'advance' && record.state === 'approved' && <TopUp record={record} onDone={onCreated} />}
         {record && rk === 'financial_advances' && record.record_type === 'advance' && record.state === 'approved' && ['disbursed', 'settlement_in_progress'].includes(String((record.data as { advance_state?: string }).advance_state)) && <AdvanceChildren record={record} onDone={onCreated} />}
@@ -450,7 +594,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
         {record && (
           <div {...panelProps('documents', tab)}>
-            {tab === 'documents' && <RecordDocuments record={record} />}
+            {tab === 'documents' && <DocumentsPanel target={{ kind: 'record', record }} />}
           </div>
         )}
         {record && (
@@ -458,7 +602,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             {/* a global record (no region) has no thread yet: the server answers 422, so the box is not offered */}
             {record.region_id ? (
               <CommentsPanel items={comments.data?.items} loaded={comments.isSuccess} pending={addComment.isPending} error={addComment.isError ? registerErrorMessage(t, addComment.error) : null}
-                onSend={(body, ids) => addComment.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}) })}
+                cells={def.fields.filter((f) => f.type !== 'file').map((f) => ({ key: f.code, label: labelOf(f.code) }))}
+                onSend={(body, ids, o) => addComment.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...o })}
                 onReact={(commentId, emoji, on) => reactComment.mutate({ commentId, emoji, on })}
                 onToggleResolved={(commentId, resolved) => resolveComment.mutate({ commentId, resolved })} />
             ) : <p className="text-mute" data-testid="reg-comments-global">{t('registers.comments_global')}</p>}
@@ -479,6 +624,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             </ol>
             <ChangeDiff entityType="register_record" entityId={record.entity_id} />
           </section>
+        )}
+        {record && (
+          <div {...panelProps('automations', tab)}>
+            {tab === 'automations' && <RecordAutomationsPanel recordId={record.id} />}
+          </div>
         )}
       </div>
       <footer className="space-y-2 border-t border-line p-4">
@@ -501,6 +651,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
           {record && act('void') && <button className="btn" data-testid="reg-void" disabled={busy} onClick={() => setVoiding(true)}><Ban size={16} />{t('registers.void')}</button>}
+          {record && act('reinspect') && <button className="btn" data-testid="reg-reinspect" disabled={busy} onClick={() => reinspect.mutate(record, { onSuccess: (r) => { toast(t('registers.reinspect_done')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.reinspect')}</button>}
+          {record && act('raise_ncr') && <button className="btn" data-testid="reg-raise-ncr" disabled={busy} onClick={() => raiseNcr.mutate(record, { onSuccess: (r) => { toast(t('registers.raise_ncr_done')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.raise_ncr')}</button>}
+          {record && act('close_capa') && <button className="btn" data-testid="reg-close-capa" disabled={busy} onClick={() => closeCapa.mutate(record, { onSuccess: () => toast(t('registers.close_capa_done')), onError: fail })}><FilePlus2 size={16} />{t('registers.close_capa')}</button>}
           {record && act('cancel_snag') && <button className="btn btn-danger" data-testid="reg-cancel-snag" disabled={busy} onClick={() => setCancelling(true)}><Ban size={16} />{t('registers.cancel_snag')}</button>}
           {record && canClaim && <button className="btn" data-testid="reg-claim" disabled={busy} onClick={() => claim.mutate({ record, op: 'claim' }, { onError: fail })}><HandMetal size={16} />{t('drawer.claim')}</button>}
           {record && mine && <button className="btn" data-testid="reg-release" disabled={busy} onClick={() => claim.mutate({ record, op: 'release' }, { onError: fail })}><UserMinus size={16} />{t('drawer.release')}</button>}
@@ -521,6 +674,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 }
 
 /** `recordId`: an id opens that record, 'new' opens an empty form, null is closed. `nav` = the ids of the list shown behind, for next/previous. */
+/** L2: the number typed in the record (a text field whose code ends in _no, _number or _ref) that the closest-record suggestion matches against. */
+function linkHint(data: Record<string, unknown>, except: string): string {
+  for (const [k, v] of Object.entries(data)) if (k !== except && /(_no|_number|_ref)$/.test(k) && typeof v === 'string' && v.trim() !== '') return v.trim().slice(0, 100);
+  return '';
+}
+
 export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[] }) {
   const { t } = useTranslation();
   const isNew = recordId === 'new';
@@ -532,7 +691,7 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
     <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
       {isNew ? <RegisterRecordBody key={copyOf ? `copy-${copyOf.id}` : 'new'} def={def} record={null} copyOf={copyOf} onCreated={onOpen} />
         : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
-          : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
+          : <div className="p-4"><Dialog.Title className={q.isError ? 'font-bold' : 'sr-only'}>{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title>{!q.isError && <LoadingSkeleton rows={2} testid="drawer-loading" />}</div>}
     </DrawerFrame>
   );
 }

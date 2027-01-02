@@ -1,6 +1,8 @@
 # [DRAFT-SPEC] Item 10 More menu icon grid with search
 
-Source: Ahmed via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Definition from Ahmed own text; main confirmed 7:21 PM.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
+Source: the owner via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Definition from the owner own text; main confirmed 7:21 PM.
 
 ## Agreed requirements
 - The More menu becomes an icon grid with a search box.

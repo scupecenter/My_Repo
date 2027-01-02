@@ -6,7 +6,7 @@ import { api, ApiError } from '@/api/client';
 import type { ListCatalogue, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { pathToField, validateRecord } from '@/lib/registerForms';
 import { meetings, recId } from '@/mocks/registersData';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, selectHasOption, signIn } from '@/test/utils';
 import { RegisterPage } from './Register';
 import { SettingsRoutes } from './settings/Settings';
 
@@ -21,7 +21,7 @@ describe('Settings, lists (Q104)', () => {
     const u = userEvent.setup();
     settings();
     expect(await screen.findByTestId('lists-row-TeamSpecialization')).toBeInTheDocument();
-    expect(screen.getByTestId('settings-section-registers-lists')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-registers-lists')).toHaveClass('sui-tab-link active');
     expect(screen.getByTestId('lists-status-TeamSpecialization')).toHaveTextContent('Confirmed');
     expect(screen.getByTestId('lists-critical-TeamSpecialization')).toBeInTheDocument();
     expect(screen.getByTestId('lists-status-RiskStatus')).toHaveTextContent('Pending review');
@@ -64,7 +64,7 @@ describe('Settings, lists (Q104)', () => {
     await signIn('pm');
     settings({ locale: 'ar' });
     expect(await screen.findByTestId('lists-status-TeamSpecialization')).toHaveTextContent('معتمدة');
-    expect(screen.getByTestId('settings-section-registers-lists')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-registers-lists')).toHaveClass('sui-tab-link active');
     expect(screen.getByTestId('lists-new')).toHaveTextContent('قائمة جديدة');
   });
 });
@@ -80,7 +80,10 @@ describe('Meetings: structured fields and the conversion of the old text (Q12, Q
     expect(screen.getByTestId('reg-list-pending-meeting_type')).toHaveTextContent('Draft list');
     await u.click(screen.getByTestId('reg-field-action_items_list-add'));
     expect(screen.getByTestId('reg-field-action_items_list-0-description')).toBeInTheDocument();
-    expect(screen.getByTestId('reg-field-action_items_list-0-status')).toHaveTextContent('Open');
+    expect(await selectHasOption(u, screen.getByTestId('reg-field-action_items_list-0-status'), 'Open')).toBe(true);
+    // F3 (0883): an action can name the issue and the risk it belongs to, like its task
+    expect(screen.getByTestId('reg-field-action_items_list-0-issue_id')).toBeInTheDocument();
+    expect(screen.getByTestId('reg-field-action_items_list-0-risk_id')).toBeInTheDocument();
     // the old free text is not offered on a new record
     expect(screen.queryByTestId('reg-field-attendees')).toBeNull();
     // a person is picked by name and shown as a chip

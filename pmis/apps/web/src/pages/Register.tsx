@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import {
   ArrowRightLeft,
   BarChart3,
@@ -20,8 +21,12 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
+import { useRagThresholds } from "@/api/ragThresholds";
+import { ragContext } from "@/lib/rag";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -32,6 +37,7 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
+import { useSelectAllMax } from "@/api/display";
 import {
   downloadTemplate,
   useColumnLock,
@@ -40,26 +46,35 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
 } from "@/api/registers";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { cellRule, DEFAULT_REVIEW_RULE, isClosedRisk, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
+import { IssueStoppedPanel } from "@/components/IssueStoppedPanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
+import { FieldHistory } from "@/components/logs/FieldHistory";
+import { useExtra } from "@/lib/uiExtras";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
+import { SelectionStatusBar } from "@/components/SelectionStatusBar";
+import { exportTotalsBlock, loadExportTotals } from "@/lib/selectionTotals";
+import { useEngineVirtualizer, useTableEngine, type EngineCol, type EngineValue } from "@/components/TableEngine";
+import { fmtTotal } from "@/lib/columnTotals";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
@@ -71,10 +86,13 @@ import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
+import { BulkLinkDialog, commonSiteId } from "@/components/BulkLinkDialog";
+import { useRegisterLinks } from "@/api/p4c";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
+import { RecordProjects } from "@/pages/ProjectLinks";
 import {
   ALL_CAP,
   BY_STATE,
@@ -132,10 +150,11 @@ import {
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
+import { Select } from '@/components/ui/Select';
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "tlp", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
@@ -146,6 +165,7 @@ type RegisterView = RecordFilters & {
   chm?: string;
   chk?: string;
   tl?: string;
+  tlp?: string;
   pvr?: string;
   pvc?: string;
   pvm?: string;
@@ -178,7 +198,7 @@ const UnifiedFilter = lazy(() =>
   import("@/components/UnifiedFilter").then((m) => ({ default: m.UnifiedFilter })),
 );
 
-export function RegisterSoon({ name }: { name: string }) {
+function RegisterSoon({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <div data-testid="page-register-soon">
@@ -213,18 +233,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const advTree = decodeFilter(adv);
   const activeFilters =
     Object.values(f).filter(Boolean).length + (advTree ? 1 : 0);
-  const setParams = (kv: Record<string, string>) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        for (const [k, v] of Object.entries(kv)) {
-          if (v) n.set(k, v);
-          else n.delete(k);
-        }
-        return n;
-      },
-      { replace: true },
-    );
+  const setParams = makeSetParams(setSp);
   const set = (k: keyof RecordFilters) => (v: string) => setParams({ [k]: v });
   const clearAll = () =>
     setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "" });
@@ -285,11 +294,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     record_type: tab,
     ...(adv ? { filter: adv } : {}),
   });
+  // C3-4: the server total over the filtered set, shown beside the local selection bar as the reference figure
+  const serverTotals = useRegisterTotals(key, { ...f, record_type: tab, ...(adv ? { filter: adv } : {}) }, picked.size > 0);
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
   const admin = !!me?.is_system_admin;
+  // ENG-19 (0.15.4918): the band edges of the risk matrix view come from the risk_matrix context of the shared thresholds store.
+  const ragItems = useRagThresholds().data?.items;
+  const ragCtx = ragContext(ragItems, "risk_matrix");
+  const riskTh = ragCtx?.enabled ? { green: ragCtx.green, amber: ragCtx.amber } : undefined;
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
@@ -310,7 +325,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       ? [{ key: "record_type", label: t("registers.record_type"), group: "fields", kind: "enum" as const, options: def.record_types.map((x) => ({ value: x, label: x.toUpperCase() })), value: f.record_type, set: set("record_type") }]
       : []),
   ];
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
   const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
@@ -409,6 +424,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     cid.startsWith("f:")
       ? fieldCols.find((x) => `f:${x.code}` === cid)
       : undefined;
+  const histOn = useExtra("cell_history"); // R3-37: per-person switch, off by default
   const label = (id: string) => {
     const fc = fieldCols.find((c) => `f:${c.code}` === id);
     return fc
@@ -434,13 +450,114 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       return n;
     });
   const allPicked = real.length > 0 && real.every((r) => picked.has(r.id));
+  // The one table engine (TanStack) drives the list/grid row model of every register this screen serves: multi-sort
+  // (Shift-click) with Arabic collation over the loaded rows, selection synced with the picked set the bulk actions
+  // use, totals of the numeric fields, the selected-rows CSV scope and virtual scrolling. Search and the filter
+  // tree stay server-side (the rows here are already only what the caller may see, fields only what the catalogue
+  // lists for them), column order/visibility/width/density stay in the TableKit prefs the engine mirrors, and
+  // server paging (load more / select-all-matching) is unchanged.
+  // Stable column definitions (keyed by the register definition, language
+  // and regions only) so the engine row models do not recompute on every
+  // render of this heavy screen.
+  const engineCols: EngineCol<RegisterRecord>[] = useMemo(() => {
+    const fields = def.fields.filter((x) => x.in_list);
+    const ids = ["rowno", "site", "region", "type", ...fields.map((c) => `f:${c.code}`), "state", "ball"];
+    const regionNameOf = (id?: number | null) => {
+      const r = regions.data?.find((x) => x.id === id);
+      return (i18n.language === "ar" && r?.name_ar) || r?.name_en || "-";
+    };
+    const labelOf = (id: string) => {
+      const fc = fields.find((c) => `f:${c.code}` === id);
+      return fc
+        ? fieldLabel(fc, i18n.language)
+        : t(
+            {
+              rowno: "tstd.rowno",
+              site: "sites.code",
+              region: "sites.region",
+              type: "registers.record_type",
+              state: "registers.state",
+              ball: "grid.ball",
+            }[id] ?? id,
+          );
+    };
+    return ids.map((id) => {
+      const fc = id.startsWith("f:") ? fields.find((x) => `f:${x.code}` === id) : undefined;
+      const raw = (r: RegisterRecord): EngineValue => {
+        if (fc) {
+          const v = r.data[fc.code];
+          return typeof v === "number" || typeof v === "boolean" || typeof v === "string" ? v : v === null || v === undefined ? null : showValue(fc, v, i18n.language, t);
+        }
+        switch (id) {
+          case "site": return r.site_code ?? null;
+          case "region": return regionNameOf(r.region_id as number | null);
+          case "type": return r.record_type ?? null;
+          case "state": return t(`regState.${r.state}`);
+          default: return null;
+        }
+      };
+      return {
+        id,
+        label: labelOf(id),
+        value: raw,
+        text: (r) => {
+          const v = raw(r);
+          return v === null || v === undefined ? "" : String(v);
+        },
+        numeric: fc?.type === "number",
+        sortable: id !== "rowno" && id !== "ball",
+        filterable: false, // filtering is the server filter tree above, never a second client filter over one page
+      };
+    });
+  }, [def, i18n.language, regions.data, t]);
+  const engine = useTableEngine<RegisterRecord>({
+    rows: items,
+    cols: engineCols,
+    rowId: (r) => r.id,
+    lang: i18n.language,
+    tbl,
+    selected: picked,
+    onSelectedChange: setPicked,
+    enableRowSelection: (r) => !r.id.startsWith("tmp-"),
+  });
+  const sortedItems = useMemo(() => engine.sortedRows.map((r) => r.original), [engine.sortedRows]);
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const listVirt = useEngineVirtualizer({ count: sortedItems.length, scrollRef: listScrollRef, density: tbl.density });
+  const numericVisible = tbl.cols.filter((c) => engineCols.find((x) => x.id === c.id)?.numeric);
+  const engineTotals = engine.totals;
+  const listTotals = useMemo(() => (numericVisible.length ? engineTotals("sum") : {}), [numericVisible.length, engineTotals]);
+  // N-059: "Select all N matching rows": load the remaining pages of the filters (up to Settings > Screens > Tables > select-all limit) and pick them all, so
+  // the bulk actions and the export run on the whole filtered set through the same loops as a hand-made selection
+  const selectAllMax = useSelectAllMax();
+  const [selectingAll, setSelectingAll] = useState(false);
+  const selectAllMatching = async () => {
+    setSelectingAll(true);
+    try {
+      const cap = Math.min(total, selectAllMax);
+      let res: Awaited<ReturnType<typeof list.fetchNextPage>> | null = null;
+      let have = real.length;
+      let more = list.hasNextPage;
+      while (more && have < cap) {
+        res = await list.fetchNextPage();
+        more = !!res.hasNextPage;
+        have = (res.data?.pages.flatMap((p) => p.items) ?? []).filter((r) => !r.id.startsWith("tmp-")).length;
+      }
+      const all = (res?.data?.pages ?? list.data?.pages ?? []).flatMap((p) => p.items).filter((r) => !r.id.startsWith("tmp-"));
+      setPicked(new Set(all.slice(0, cap).map((r) => r.id)));
+      if (total > cap) toast(t("table.select_all_capped", { count: cap, total }), "err");
+    } finally {
+      setSelectingAll(false);
+    }
+  };
   // 0103 (0.15.22): lock, unlock and void. Lock and void take a reason; the database decides every row. A row that is not eligible or is refused is named, never skipped silently.
   const lockRec = useRecordLock(key);
   const lockCol = useColumnLock(key);
   const voidRec = useRecordOp(key);
-  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
+  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void" | "reject">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
+  const [bulkLink, setBulkLink] = useState(false); // L-A5
+  const declaredLinks = useRegisterLinks(key).data ?? [];
   const [frOpen, setFrOpen] = useState(false); // N-058
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
@@ -452,37 +569,49 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const x = def.fields.find((c) => c.code === code);
     return x ? fieldLabel(x, i18n.language) : code;
   };
-  const runBulk = async (kind: "lock" | "unlock" | "void", reason: string) => {
-    const rows = real.filter((r) => picked.has(r.id));
-    const eligible = (r: RegisterRecord) =>
-      kind === "void"
-        ? !!r.allowed_actions?.includes("void")
-        : (kind === "lock") !== !!r.locked;
+  /** The one bulk runner: each picked record through its own door; done/refused counted and named the same way. */
+  const runBulkRows = async (act: (r: RegisterRecord) => Promise<boolean>) => {
     let done = 0;
     const notDone: string[] = [];
-    for (const r of rows) {
-      if (!eligible(r)) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
+    for (const r of real.filter((x) => picked.has(x.id))) {
       try {
-        if (kind === "void")
-          await voidRec.mutateAsync({ record: r, op: "void", note: reason });
-        else
-          await lockRec.mutateAsync({
-            record: r,
-            locked: kind === "lock",
-            reason,
-          });
-        done += 1;
+        if (await act(r)) done += 1;
+        else notDone.push(r.site_code ?? r.id.slice(0, 8));
       } catch {
         notDone.push(r.site_code ?? r.id.slice(0, 8));
       }
     }
     toast(t("registers.bulk_result", { done, refused: notDone.length }));
-    if (notDone.length)
-      toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+  };
+  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
+    const eligible = (r: RegisterRecord) =>
+      kind === "void" || kind === "reject"
+        ? !!r.allowed_actions?.includes(kind)
+        : (kind === "lock") !== !!r.locked;
+    await runBulkRows(async (r) => {
+      if (!eligible(r)) return false;
+      if (kind === "void" || kind === "reject")
+        await voidRec.mutateAsync({ record: r, op: kind, note: reason });
+      else
+        await lockRec.mutateAsync({
+          record: r,
+          locked: kind === "lock",
+          reason,
+        });
+      return true;
+    });
     setBulk(null);
+  };
+  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
+  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
+  const runBulkDecide = async (kind: "submit" | "approve") => {
+    await runBulkRows(async (r) => {
+      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
+      if (!op) return false;
+      await voidRec.mutateAsync({ record: r, op });
+      return true;
+    });
   };
   const startCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
@@ -524,7 +653,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       // a text field keeps its own Ctrl+Z
-      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.getAttribute("role") === "combobox")) return;
       const u = lastUndo.current;
       if (!u || u.used || undoDeadline(0) > u.until) return;
       e.preventDefault();
@@ -536,33 +665,30 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
   const runBulkSet = async (code: string, value: unknown) => {
     const fc = def.fields.find((x) => x.code === code);
-    let done = 0;
-    const notDone: string[] = [];
-    for (const r of real.filter((x) => picked.has(x.id))) {
+    await runBulkRows(async (r) => {
       const ok = !!fc && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked));
-      if (!ok) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
-      try {
-        await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
-        done += 1;
-      } catch {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-      }
-    }
-    toast(t("registers.bulk_result", { done, refused: notDone.length }));
-    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+      if (!ok) return false;
+      await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
+      return true;
+    });
     setBulkSet(false);
+    setBulkLink(false);
   };
   // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
   const exportPicked = () => {
+    // engine scope: the visible columns, the picked rows, in the current sort order
     const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language))];
-    const lines = real
-      .filter((r) => picked.has(r.id))
-      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t))].map(q).join(","));
-    const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    const pickedRows = real.filter((r) => picked.has(r.id));
+    const lines: string[] = [];
+    // C3-4: the totals travel with the export (device choice, on by default), labelled with their
+    // scope in the file itself; only the columns this reader may see are totalled.
+    if (loadExportTotals()) {
+      const block = exportTotalsBlock(pickedRows, fieldCols.map((c) => ({ code: c.code, label: fieldLabel(c, i18n.language), type: c.type })),
+        { scope: t("totals.export_scope_selected"), fn: (fn) => t(`totals.${fn}`) }, 2);
+      for (const row of block) lines.push(row.map(q).join(","));
+    }
+    const csv = engine.exportCsv(true) + (lines.length ? "\r\n" + lines.join("\r\n") : "");
+    const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${key}-selected.csv`;
@@ -578,6 +704,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {
         onError: (e) => toast(registerErrorMessage(t, e), "err"),
         onSuccess: (saved) => savedToast(t("regviews.moved"), saved, code, before),
+      },
+    );
+  };
+  // N-061: a record dragged to another day of the register calendar: the chosen date field is saved through the normal edit path (If-Match: a stale copy gets the
+  // usual conflict message; locks, field rules and the audit row are the server's); undo for 8 seconds
+  const moveDate = (r: RegisterRecord, date: string) => {
+    if (!calField) return;
+    const code = calField.code;
+    const before = r.data[code];
+    save.mutate(
+      { record: r, patch: { data: { [code]: date } } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) => savedToast(t("regviews.rescheduled", { date }), saved, code, before),
       },
     );
   };
@@ -690,16 +830,25 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   }));
   const fmtNow = new Date();
   // a rule on a column the screen does not offer (hidden from this reader, or gone from the register) never applies
-  const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
+  // Risks: until the person saves rules of their own, a past next review date shows red (built-in rule, RG-RSK)
+  const builtIn = key === "risks" && !tbl.rules && formatCols.some((c) => c.id === DEFAULT_REVIEW_RULE.col);
+  const liveRules = builtIn ? [DEFAULT_REVIEW_RULE] : tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
   const fmtOf = (r: (typeof items)[number], id: string) => {
     const c = fieldCols.find((x) => `f:${x.code}` === id);
     return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t) } : { v: undefined, shown: undefined };
   };
+  // ENG-19 (0.15.4918): a 'rag' rule colours through the shared thresholds store (the context the rule names, while it is on)
+  const ragResolve = (code: string) => ragItems?.find((x) => x.code === code);
+  const ragLabel = (code: string | undefined) => {
+    const x = code ? ragItems?.find((y) => y.code === code) : undefined;
+    return x ? (i18n.language === "ar" ? x.label_ar : x.label_en) : undefined;
+  };
   const cellFmt = (id: string, r: (typeof items)[number]) => {
     const x = fmtOf(r, id);
-    return cellRule(liveRules, id, x.v, fmtNow, x.shown);
+    if (builtIn && isClosedRisk(r.data.status)) return undefined;
+    return cellRule(liveRules, id, x.v, fmtNow, x.shown, ragResolve);
   };
-  const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
+  const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow, ragResolve);
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
@@ -770,44 +919,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </p>
       )}
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
-      <Dialog.Root open={pickOpen} onOpenChange={setPickOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-          <Dialog.Content data-testid="register-column-locks" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
-            <Dialog.Title className="font-bold">{t("registers.column_lock")}</Dialog.Title>
-            <Dialog.Description className="sr-only">{t("registers.column_lock_select")}</Dialog.Description>
-            <select
-              className="input w-full"
-              aria-label={t("registers.column_lock_select")}
-              data-testid="register-column-lock-select"
-              value={colPick}
-              onChange={(e) => setColPick(e.target.value)}
-            >
-              <option value="">{t("registers.column_lock_select")}</option>
-              {def.fields
-                .filter((x) => !x.read_only && !x.locked)
-                .map((x) => (
-                  <option key={x.code} value={x.code}>
-                    {fieldLabel(x, i18n.language)}
-                  </option>
-                ))}
-            </select>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn" onClick={() => setPickOpen(false)}>{t("common.cancel")}</button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={!colPick}
-                data-testid="register-column-lock-continue"
-                onClick={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}
-              >
-                <Lock size={16} aria-hidden />
-                {t("registers.column_lock")}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
+        submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
+        <Select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onInput={(e) => setColPick(e.currentTarget.value)} onChange={(e) => setColPick(e.target.value)}>          <option value="">{t("registers.column_lock_select")}</option>
+          {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
+        </Select>
+      </FormDialog>
       <RejectDialog
         open={colDlg !== null}
         title={
@@ -849,6 +966,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </div>
       )}
       <PmDuePanel registerKey={key} />
+      {key === 'issues' && <IssueStoppedPanel />}
       {/* W8: the shared table toolbar of the site-data screens (registers that list sites) */}
       <TableToolbar
         testid="register-toolbar"
@@ -869,6 +987,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
                 tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
+                tlp: layout === "timeline" ? (sp.get("tlp") ?? "") : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -918,62 +1037,62 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             options={view === "vertical" && layout === "chart" ? (
               <>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.axis")}</span>
-                  <select className="input w-auto py-1" data-testid="register-chart-axis" value={chAxis} onChange={(e) => setParams({ chx: e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-chart-axis" value={chAxis} onChange={(e) => setParams({ chx: e.target.value })}>
                     <option value="">{t("analytics.by_state")}</option>
                     {chAxisFields.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
-                  <select className="input w-auto py-1" data-testid="register-chart-measure" value={chMeasure} onChange={(e) => setParams({ chm: e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-chart-measure" value={chMeasure} onChange={(e) => setParams({ chm: e.target.value })}>
                     <option value="">{t("chartv.count")}</option>
                     {chNumeric.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.kind")}</span>
-                  <select className="input w-auto py-1" data-testid="register-chart-kind" value={chKind} onChange={(e) => setParams({ chk: e.target.value === "bar" ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-chart-kind" value={chKind} onChange={(e) => setParams({ chk: e.target.value === "bar" ? "" : e.target.value })}>
                     <option value="bar">{t("chartv.bar")}</option>
                     <option value="pie">{t("chartv.pie")}</option>
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : view === "vertical" && layout === "pivot" ? (
               <>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_rows")}</span>
-                  <select className="input w-auto py-1" data-testid="register-pivot-rows" value={pvRow} onChange={(e) => setParams({ pvr: e.target.value === BY_STATE ? "" : e.target.value, ...(e.target.value === pvCol ? { pvc: "none" } : {}) })}>
+                  <Select className="input w-auto py-1" data-testid="register-pivot-rows" value={pvRow} onChange={(e) => setParams({ pvr: e.target.value === BY_STATE ? "" : e.target.value, ...(e.target.value === pvCol ? { pvc: "none" } : {}) })}>
                     {pvAxes.map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_cols")}</span>
-                  <select className="input w-auto py-1" data-testid="register-pivot-cols" value={pvCol || "none"} onChange={(e) => setParams({ pvc: e.target.value === pvColDefault || (e.target.value === "none" && !pvColDefault) ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-pivot-cols" value={pvCol || "none"} onChange={(e) => setParams({ pvc: e.target.value === pvColDefault || (e.target.value === "none" && !pvColDefault) ? "" : e.target.value })}>
                     <option value="none">{t("regviews.pivot_no_cols")}</option>
                     {pvAxes.filter((a) => a !== pvRow).map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
-                  <select className="input w-auto py-1" data-testid="register-pivot-measure" value={pvMeasure} onChange={(e) => setParams({ pvm: e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-pivot-measure" value={pvMeasure} onChange={(e) => setParams({ pvm: e.target.value })}>
                     <option value="">{t("chartv.count")}</option>
                     {numericFields(def).map((x) => <option key={x.code} value={x.code}>{t("chartv.sum_of", { field: fieldLabel(x, i18n.language) })}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : view === "vertical" && layout === "calendar" ? (
               <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("calview.field")}</span>
-                <select className="input w-auto py-1" data-testid="register-calendar-field" value={calField?.code ?? ""} onChange={(e) => setParams({ calf: e.target.value === calDates[0]?.code ? "" : e.target.value })}>
+                <Select className="input w-auto py-1" data-testid="register-calendar-field" value={calField?.code ?? ""} onChange={(e) => setParams({ calf: e.target.value === calDates[0]?.code ? "" : e.target.value })}>
                   {calDates.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                </select>
+                </Select>
               </label>
             ) : view === "vertical" && layout === "board" ? (
               <>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.board_by")}</span>
-                  <select className="input w-auto py-1" data-testid="register-board-by" value={boardBy} onChange={(e) => setParams({ board_by: e.target.value === defaultBoardBy(def) ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-board-by" value={boardBy} onChange={(e) => setParams({ board_by: e.target.value === defaultBoardBy(def) ? "" : e.target.value })}>
                     {statusFields(def).map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
                     <option value={BY_STATE}>{t("regviews.by_state")}</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("board.swimlane")}</span>
-                  <select className="input w-auto py-1" data-testid="register-board-lane" value={lane} onChange={(e) => setParams({ lane: e.target.value === "none" ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-board-lane" value={lane} onChange={(e) => setParams({ lane: e.target.value === "none" ? "" : e.target.value })}>
                     {(def.record_types?.length ? ["none", "region", "type"] : ["none", "region"]).map((l) => <option key={l} value={l}>{l === "type" ? t("regviews.lane_type") : t(`board.lane_${l}`)}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : undefined}
@@ -1161,10 +1280,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       )}
       <WhatsNewHint id="register-board-preview-2026-11">{t("whatsnew.register_traits")}</WhatsNewHint>
       <ActiveChips chips={chips} onClear={clearAll} />
+      {engine.sorting.length > 0 && (
+        <p className="mb-2 flex items-center gap-2 text-xs text-mute" data-testid="register-sort-scope">
+          <span>{t("table.sort_loaded", { count: real.length })}</span>
+          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="register-sort-clear" onClick={() => engine.setSorting([])}>{t("states.clear_filters")}</button>
+        </p>
+      )}
       {view === "grid" && (
         <RegisterGrid
           testid="register-grid"
-          rows={real}
+          rows={sortedItems.filter((r) => !r.id.startsWith("tmp-"))}
           columns={[
             { id: "site", label: label("site") },
             { id: "region", label: label("region") },
@@ -1296,7 +1421,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           )}
           {layout === "matrix" && (
-            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} />
+            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} riskTh={riskTh} />
           )}
           {layout === "feed" && (
             <RegisterFeed
@@ -1318,7 +1443,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onDrill={(conds) => setParams({ adv: encodeFilter(pivotDrillTree(conds, advTree)), layout: "", view: "" })} />
           )}
           {layout === "calendar" && (
-            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} />
+            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} admin={admin} onMove={calField ? moveDate : undefined} />
           )}
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
@@ -1326,13 +1451,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "list" && (
           <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
             <div
-              className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
+              ref={listScrollRef}
+              className="relative max-h-[calc(100dvh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
             >
               <HeaderRow
                 api={tbl}
                 label={label}
                 colMenu={grid.colMenu}
+                sortState={engine.sorting}
+                onSort={engine.toggleSort}
+                sortable={(id) => id !== "rowno" && id !== "ball"}
                 select={{
                   checked: allPicked,
                   indeterminate: picked.size > 0,
@@ -1346,10 +1475,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               />
               <div
                 data-testid="register-list"
-                role="list"
+                role={items.length ? "list" : undefined}
                 style={{ minWidth: W }}
               >
-                {items.map((r, i) => {
+                {listVirt.padTop > 0 && <div role="presentation" data-testid="register-pad-top" style={{ height: listVirt.padTop }} />}
+                {sortedItems.slice(listVirt.start, listVirt.end).map((r, vi) => {
+                  const i = listVirt.start + vi;
                   const tmp = r.id.startsWith("tmp-"),
                     on = picked.has(r.id),
                     cur = recordId === r.id;
@@ -1358,21 +1489,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     <div
                       key={r.id}
                       role="listitem"
-                      tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
-                      onKeyDown={(e) => {
-                        if (
-                          (e.key === "Enter" || e.key === " ") &&
-                          e.target === e.currentTarget
-                        ) {
-                          e.preventDefault();
-                          // Enter opens the record, Space shows the quick preview
-                          if (!tmp) {
-                            if (e.key === " ") setPreviewId(r.id);
-                            else setRecord(r.id);
-                          }
-                        }
-                      }}
                       data-row-duplicate={tmp ? undefined : r.id}
                       data-testid={`reg-row-${r.id}`}
                       data-state={r.state}
@@ -1382,15 +1499,35 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-picked={g["data-picked"]}
                       onClick={() => !tmp && setRecord(r.id)}
                       data-fmt-row={rowFmt(r)?.tone}
-                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
+                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t, ragLabel) }) : undefined}
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
                       <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
                         {!tmp && (
+                          <button
+                            type="button"
+                            className="btn pointer-events-none absolute inset-0 z-10 px-1 text-xs opacity-0 focus:pointer-events-auto focus:opacity-100"
+                            aria-label={`${t("table.open_selected")} ${r.site_code ?? r.id}`}
+                            data-testid={`reg-open-${r.id}`}
+                            onClick={(e) => { e.stopPropagation(); setRecord(r.id); }}
+                            onKeyDown={(e) => {
+                              // Enter opens the record (native button click),
+                              // Space shows the quick preview
+                              if (e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setPreviewId(r.id);
+                              }
+                            }}
+                          >
+                            {t("table.open_selected")}
+                          </button>
+                        )}
+                        {!tmp && (
                           <SelectBox
                             checked={on}
-                            onChange={() => flip(r.id)}
+                            onChange={() => engine.table.getRow(r.id)?.toggleSelected()}
                             label={t("table.select_row", {
                               code: r.site_code ?? r.id,
                             })}
@@ -1406,16 +1543,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             data-col={c.id}
                             className={`min-w-0 px-2 ${p.className}`}
                             data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
+                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t, ragLabel) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
-                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
+                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
+                              <span className="group flex min-w-0 items-center gap-1"><span className="min-w-0 flex-1">{cell(c.id, r)}</span>
+                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
+                            ) : cell(c.id, r)}
                           </div>
                         );
                       })}
                     </div>
                   );
                 })}
+                {listVirt.padBottom > 0 && <div role="presentation" data-testid="register-pad-bottom" style={{ height: listVirt.padBottom }} />}
                 {list.isLoading && <LoadingSkeleton />}
                 {list.isSuccess &&
                   !items.length &&
@@ -1431,6 +1572,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   <ErrorState onRetry={() => void list.refetch()} />
                 )}
               </div>
+              {numericVisible.length > 0 && (
+                <div role="row" data-testid="register-totals" title={t("table.totals_loaded")} className="grid items-center border-t-2 border-line bg-card text-sm font-semibold" style={{ gridTemplateColumns: tracks(tbl.cols, true), minWidth: W }}>
+                  <div role="cell" className="sticky start-0 z-10 bg-inherit" />
+                  {tbl.cols.map((c, i) => {
+                    const p = pin(c, true, tbl.cols);
+                    const numeric = engineCols.find((x) => x.id === c.id)?.numeric;
+                    return (
+                      <div key={c.id} role="cell" data-col={c.id} data-testid={`register-total-${c.id}`} className={`min-w-0 truncate px-2 py-1 tabular-nums ${p.className}`} style={p.style}>
+                        {numeric ? fmtTotal(listTotals[c.id] ?? null, i18n.language) : i === 0 ? t("totals.label") : ""}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
           )}
@@ -1443,7 +1598,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             loaded={real.length}
             total={total}
             onClear={() => setPicked(new Set())}
+            onSelectAll={() => void selectAllMatching()}
+            selectAllBusy={selectingAll}
           >
+            <button type="button" className="btn" data-testid="register-bulk-submit" onClick={() => void runBulkDecide("submit")}>
+              {t("registers.submit_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-approve" onClick={() => void runBulkDecide("approve")}>
+              {t("registers.approve_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-reject" onClick={() => setBulk("reject")}>
+              {t("registers.reject_selected")}
+            </button>
             <button
               type="button"
               className="btn"
@@ -1470,6 +1636,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.void_selected")}
             </button>
+            {declaredLinks.length > 0 && (
+              <button type="button" className="btn" data-testid="register-bulk-link" onClick={() => setBulkLink(true)}>
+                {t("registers.bulk_link")}
+              </button>
+            )}
             <button
               type="button"
               className="btn"
@@ -1531,6 +1702,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               {t("table.copy_codes")}
             </button>
           </BulkBar>
+          <BulkLinkDialog
+            key={bulkLink ? "link-open" : "link-closed"}
+            open={bulkLink}
+            registerKey={key}
+            count={picked.size}
+            siteId={commonSiteId(real.filter((x) => picked.has(x.id)))}
+            links={declaredLinks.filter((l) => def.fields.some((f) => f.code === l.field && !f.read_only))}
+            fields={def.fields}
+            onClose={() => setBulkLink(false)}
+            onApply={(c, v) => void runBulkSet(c, v)}
+          />
           <BulkSetFieldDialog
             key={bulkSet ? "open" : "closed"}
             open={bulkSet}
@@ -1567,6 +1749,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           />
         </>
       )}
+      <SelectionStatusBar
+        registerKey={key}
+        columns={fieldCols.map((c) => ({ code: c.code, label: fieldLabel(c, i18n.language), type: c.type }))}
+        rows={real.filter((r) => picked.has(r.id))}
+        loaded={real.length}
+        filtered={total}
+        server={serverTotals.data ?? null}
+      />
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
         <button
@@ -1590,24 +1780,43 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   );
 }
 
-/** The register of `key` in the URL (`/registers/:key`), or of `registerKey` when another page embeds it (the Companies list). */
-export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
+
+/** The register definition for a key, or the exact gate screen (soon / loading / error / away) both register pages show. */
+function useRegisterDef(key: string): { def: RegisterDefinition } | { gate: ReactNode } {
   const { t } = useTranslation();
-  const params = useParams();
-  const key = registerKey ?? params.key ?? "";
   const defs = useRegisterDefs();
-  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
+  if (!isLive(key) && !isCustomKey(key)) return { gate: <RegisterSoon name={key} /> };
+  if (defs.isLoading) return { gate: <LoadingSkeleton rows={3} /> };
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
-    return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
-    ) : (
-      <Navigate to="/my-work" replace />
-    );
-  return <RegisterList key={key} def={def} />;
+    return {
+      gate: defs.isError ? (
+        <p role="alert" className="text-lateInk">
+          {t("errors.generic")}
+        </p>
+      ) : (
+        <Navigate to="/my-work" replace />
+      ),
+    };
+  return { def };
+}
+
+/** The register of `key` in the URL (`/registers/:key`), or of `registerKey` when another page embeds it (the Companies list). */
+export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
+  const params = useParams();
+  const key = registerKey ?? params.key ?? "";
+  const found = useRegisterDef(key);
+  if (!("def" in found)) return found.gate;
+  const def = found.def;
+  return (<>
+    <RegisterList key={key} def={def} />
+    {key === "quality" ? (
+      <div className="mx-auto max-w-5xl p-4">
+        <InitiationDraftsPanel endpoint="/registers/quality/initiation-ai-drafts" testid="initiation-quality-drafts"
+          titleAr="مسودات تأسيس الجودة والقبول المحفوظة" titleEn="Saved initiation quality AI drafts" />
+      </div>
+    ) : null}
+  </>);
 }
 
 /**
@@ -1618,20 +1827,10 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
  * context (no dialog is drawn).
  */
 export function RegisterRecordPage() {
-  const { t } = useTranslation();
   const { key = "", id = "" } = useParams();
-  const defs = useRegisterDefs();
-  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
-  const def = defs.data?.find((d) => d.register_key === key);
-  if (!def)
-    return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
-    ) : (
-      <Navigate to="/my-work" replace />
-    );
+  const found = useRegisterDef(key);
+  if (!("def" in found)) return found.gate;
+  const def = found.def;
   return <RegisterRecordView key={`${key}:${id}`} def={def} id={id} />;
 }
 
@@ -1646,16 +1845,20 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
         {t("openrec.back", { name })}
       </Link>
       {q.data ? (
-        <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
-          <div className="card p-4">
-            <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
-          </div>
-        </Dialog.Root>
+        <>
+          <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
+            <div className="card p-4">
+              <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            </div>
+          </Dialog.Root>
+          <AskAboutRecordButton kind="register-record" id={id} />
+        </>
       ) : (
         <p role={q.isError ? "alert" : undefined} className="card p-4 text-sm text-mute" data-testid="register-record-missing">
           {q.isError ? t("regErrors.not_found") : t("common.loading")}
         </p>
       )}
+      {q.data && <RecordProjects registerKey={def.register_key} recordId={id} />}
     </div>
   );
 }

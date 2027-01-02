@@ -1,6 +1,6 @@
 -- Re-apply a historical Master file with direct approval, and the overall status that follows the milestones (migration 0122, owner decision 2026-11-17;
--- contract 0.15.36). The discard of the open Master batches, the status derivation, its refresh and its trigger are internal (owner pmis_definer, PUBLIC
--- revoked, nothing granted to pmis_app); the only door stays mi_apply_run, which accepts `reapply` only with the direct approval of the historical load (a
+-- contract 0.15.36). The discard of the open Master batches, the status derivation, its refresh and its trigger are internal (owner sham_definer, PUBLIC
+-- revoked, nothing granted to sham_app); the only door stays mi_apply_run, which accepts `reapply` only with the direct approval of the historical load (a
 -- System Admin, a step-up, the waiver open, a reason). Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case HRP-01
@@ -66,16 +66,16 @@ SELECT mi_apply_run(gen_random_uuid(), NULL, 'submit', 'forged load', true, '{"r
 -- @end
 
 -- @case HRP-08
--- @title The shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked, nothing for pmis_app) and the doors kept
+-- @title The shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked, nothing for sham_app) and the doors kept
 -- @category historical-reapply
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('hrp_discard_open', 'site_status_derive', 'site_status_refresh', 'site_status_after_uncancel')
 ), d AS (
-  SELECT pg_get_userbyid(p.proowner) AS owner, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, p.prosecdef
+  SELECT pg_get_userbyid(p.proowner) AS owner, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app, p.prosecdef
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.oid IN ('mi_apply_run(uuid,integer,text,text,boolean,jsonb,jsonb)'::regprocedure, 'mi_apply_step(uuid)'::regprocedure)
 )
@@ -83,10 +83,10 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 4 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
-  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to pmis_app'
-  WHEN (SELECT count(*) FROM d) <> 2 OR EXISTS (SELECT 1 FROM d WHERE NOT app OR owner <> 'pmis_definer' OR NOT prosecdef) THEN 'doors'
+  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to sham_app'
+  WHEN (SELECT count(*) FROM d) <> 2 OR EXISTS (SELECT 1 FROM d WHERE NOT app OR owner <> 'sham_definer' OR NOT prosecdef) THEN 'doors'
   WHEN NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'z_site_status_uncancel' AND tgrelid = 'public.sites'::regclass) THEN 'trigger'
   ELSE 'ok' END;
 -- @end

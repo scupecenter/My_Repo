@@ -3,7 +3,7 @@
 Status: built in this PR (contract 0.15.540, no migration), on top of the finance card (#323, #324 on main).
 
 ## Agreed requirements
-- Source: Ahmed's approved follow-up on the restricted financial summary (item 9), relayed by Main; queued after the phase scope work.
+- Source: the owner's approved follow-up on the restricted financial summary (item 9), relayed by Main; queued after the phase scope work.
 - Add invoice ages to the financial summary: age of each open invoice, and an overdue count.
 - Age = today minus `invoice_date` while the state is not Paid or Cancelled. Overdue = `due_date` < today.
 - Data: register key `invoices` (db/sql/184_invoices_register.sql), fields invoice_date, received_date, due_date, paid_date in `register_records.data`. Derived only, nothing typed.

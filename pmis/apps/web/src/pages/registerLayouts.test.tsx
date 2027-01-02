@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { recId } from '@/mocks/registersData';
 import { server } from '@/mocks/server';
 import { siteMeta } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
@@ -59,7 +59,7 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     expect(table).toHaveAttribute('data-depth', '2');
     expect(screen.getByTestId('wide-col-num').style.position).toBe('sticky');
     expect(screen.getByTestId('wide-col-site').style.position).toBe('sticky');
-    expect(screen.getByTestId('wide-col-num')).toHaveAttribute('rowspan', '2');
+    expect(screen.getByTestId('wide-col-num')).toHaveAttribute('aria-rowspan', '2');
     // every field of the register, the ones the list hides by default too, under its section
     expect(screen.getByTestId('wide-col-f:scope')).toBeTruthy();
     expect(screen.getByTestId('wide-col-f:order_status')).toBeTruthy();
@@ -84,7 +84,7 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     expect(ro.getAttribute('title')).toMatch(/Approved/);
     expect(screen.queryByTestId(`wide-edit-${APPROVED}-f:po_wo_no`)).toBeNull();
     // the state and the ball in court belong to the workflow
-    expect(screen.getByTestId(`wide-row-${ENTRY}`).querySelector('td[data-col="state"]')).not.toHaveAttribute('data-editable');
+    expect(screen.getByTestId(`wide-row-${ENTRY}`).querySelector('[role="cell"][data-col="state"]')).not.toHaveAttribute('data-editable');
     // an entry record: the typed editor, Save, and the new value in the cell
     await u.click(screen.getByTestId(`wide-edit-${ENTRY}-f:po_wo_no`));
     const input = screen.getByTestId(`wide-input-${ENTRY}-f:po_wo_no`);
@@ -166,12 +166,12 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     });
     // the board's grouping and swimlanes live in the Layout panel (decision V1)
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-board-by'), 'state');
+    await pickSelect(u, await screen.findByTestId('register-board-by'), 'state');
     expect(where()).toContain('board_by=state');
     expect(await screen.findByTestId('board-col-entry')).toBeTruthy();
     expect(screen.getByTestId('board-col-approved')).toBeTruthy();
     expect(within(screen.getByTestId('board-col-approved')).getByTestId('board-col-count-approved').textContent).not.toBe('0');
-    await u.selectOptions(screen.getByTestId('register-board-lane'), 'region');
+    await pickSelect(u, screen.getByTestId('register-board-lane'), 'region');
     await u.keyboard('{Escape}');
     expect(where()).toContain('lane=region');
     expect(screen.getAllByTestId(/^board-lane-title-/).length).toBeGreaterThan(0);
@@ -204,12 +204,11 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     await u.click(await screen.findByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'W2 board by region');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent)).toContain('W2 board by region'));
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('views-select'))).map((o) => o.label)).toContain('W2 board by region'));
     await pickView(u, 'register', 'list'); // back to the list
     await screen.findByTestId('register-list-card');
     expect(where()).not.toContain('layout=');
-    const opt = within(screen.getByTestId('views-select')).getAllByRole('option').find((o) => o.textContent === 'W2 board by region') as HTMLOptionElement;
-    await u.selectOptions(screen.getByTestId('views-select'), opt.value);
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'W2 board by region' });
     await screen.findByTestId('register-board');
     expect(where()).toContain('layout=board');
     expect(where()).toContain('board_by=state');
@@ -251,11 +250,11 @@ describe('W2 Meetings (global rows, no site coordinates): no Map, the board fall
     const board = await screen.findByTestId('register-board');
     expect(board).toHaveAttribute('data-by', 'state');
     await userEvent.click(screen.getByTestId('register-view')); // the board options live in the Layout panel (V1)
-    expect(within(await screen.findByTestId('register-board-by')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['state']);
+    expect((await readSelectOptions(userEvent, await screen.findByTestId('register-board-by'))).map((o) => o.value)).toEqual(['state']);
     await waitFor(() => expect(screen.getByTestId('board-col-count-entry').textContent).toBe('1'));
     expect(screen.getByTestId(`board-record-${recId(15)}`)).toBeTruthy();
     // no record type on Meetings: the swimlanes are none and region
-    expect(within(screen.getByTestId('register-board-lane')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['none', 'region']);
+    expect((await readSelectOptions(userEvent, screen.getByTestId('register-board-lane'))).map((o) => o.value)).toEqual(['none', 'region']);
   }, T);
 
   it('remembers the picked view per user on the server and opens it next time; a link with a layout wins', async () => {

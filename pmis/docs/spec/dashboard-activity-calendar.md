@@ -5,7 +5,7 @@ Status: built in this PR (migration 0803, mirror `db/sql/802_dash_activity_calen
 ## Requirement
 A heat calendar of activity: deliveries, approvals and issues per day.
 
-## Definition (agreed with Main before the build; for Ahmed to review)
+## Definition (agreed with Main before the build; for the owner to review)
 - Deliveries: posted warehouse receipts (`wh_movements`, kind receipt, status posted), by the day of `posted_at`.
 - Approvals: tasks approved (`task_instances`, state approved), by `approved_date`. (Not read from `audit_log`: that table is for administrators.)
 - Issues: issues raised (`issues`), by `raised_date`.

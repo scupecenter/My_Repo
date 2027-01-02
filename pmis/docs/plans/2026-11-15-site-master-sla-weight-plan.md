@@ -1,5 +1,7 @@
 # Site Master restructure, SLA and weight in the workflow editor, dropdown lists (F14 to F18)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Owner request of 2026-11-15, based on the Master workbook (sheet Master: 187 columns, 3 header rows, frozen at column Z, SUBTOTAL row 4, 26 list validations, 24 conditional-format rules).
 Missing data in the workbook does not block work; it will be filled later.
 
@@ -9,7 +11,7 @@ Every view below reads and writes the same records (site register, workflow step
 
 Every Site Master list and register gets the same toolbar: Grid (Excel-like) / Vertical (current) toggle, multi Site ID paste search, multi-value filters (same set as the dashboard: region, sub region, phase, batch, scenario, delivery model, contractor, owner, status, milestone), lock/unlock, download, template upload, add column, saved views.
 
-## F14 SLA and project weight inside the workflow editor (branch from claude/wf-gaps)
+## F14 SLA and project weight inside the workflow editor (branch from agent/wf-gaps)
 
 - Creating or editing a task, gate or milestone in the three-column editor shows an SLA section: none / working days / calendar days, duration, start event (previous task done, gate passed, date column, record created), warning threshold %, breach owner and escalation role, pause on "waiting for client". Edit and delete follow the delete rule (hard delete if unused, else deactivate with a reason).
 - Same section: "Counts in project weight" yes/no, weight value, weight group (CW, TE, HOTO...), and a live check that the weights of the group still total 100%.
@@ -26,7 +28,7 @@ New menu, each with Grid / Vertical toggle and the shared toolbar:
 | Master (was All sites) | All 187 columns, same 3-level headers as the Master sheet |
 | Design & Acquisition | RF & DESIGN up to Site Release Date (B to V) |
 | SOW | Site data after Site Release: Project Phase, Delivery Batch, Delivery Scenario, CW SOW, TE SOW (X to AF) |
-| CW | PRE-CW (from CW procurement) and ACTUAL CW with CW PAC, GECOL and HLC (AG to BY) |
+| CW | PRE-CW (from CW procurement) and ACTUAL CW with CW PAC, Grid Power and Optical Fiber (AG to BY) |
 | TE | From RFI through TE installation, On-Air and TE PAC (BZ to EM) |
 | HOTO | After TE PAC up to handover to O&M: cluster optimization, launch, HOTO (EN to EZ) |
 | Dismantle | CW Dismantle and TE Dismantle as two bands (FN to FW) |
@@ -36,7 +38,7 @@ Column ranges are the default mapping; admins can move a column between menus (c
 
 The grid matches the Master sheet look: phase band row, group row, field row, Phase Gate columns highlighted, frozen identity columns (# to Site Name by default, user can change), a totals row of visible rows (count, sum for numbers), conditional colours.
 
-This replaces the Site Master navigation of 2026-11-05 in `CLAUDE.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
+This replaces the Site Master navigation of 2026-11-05 in `owner-answers-2026-11-04.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
 
 CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 
@@ -48,7 +50,7 @@ CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 - Car Dispatcher and Financial Advances can be placed in the workflow with dependencies on tasks and milestones; this uses the #134/F14 editor (register steps), no new engine.
 - CHANGELOG 147, contract 0.15.22.
 
-## F17 Dropdown lists (branch from claude/register-columns-admin, #132)
+## F17 Dropdown lists (branch from agent/register-columns-admin, #132)
 
 - List admin: create, rename, edit values, reorder, colour, deactivate a value with a reason (hard delete only if unused), import values from Excel.
 - Value types: text, date, number, person (staff registry), site, contractor/vendor.
@@ -86,7 +88,7 @@ One-word tab names, related items grouped, no duplicates (18 tabs become 11):
 | Workflow | Workflow editor, structural freeze, idle-task alert |
 | SLA | SLA rules with bulk edit, DLP months |
 | Weights | Weight sets |
-| Registers | Register columns, contractor rules, GECOL order warnings, team/scope match |
+| Registers | Register columns, contractor rules, Grid Power order warnings, team/scope match |
 | DDL | Lists (dropdown values, types, dependent lists, import) |
 | Site360 | Column-to-menu mapping |
 | Documents | Document Library, mail kinds |

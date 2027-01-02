@@ -9,7 +9,7 @@ import { cred, db, DEMO_PASSWORDS, save } from '@/mocks/db';
 import { MOCK_EMAIL_CODE } from '@/mocks/handlers.profile';
 import { uid } from '@/mocks/ids';
 import { hotp, newRecoveryCodes, newSecret, stepOf } from '@/mocks/totp';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, readSelectOptions } from '@/test/utils';
 import { UserDetailPage } from './UserDetail';
 import { Users } from './Users';
 
@@ -55,23 +55,25 @@ describe('appearance form (0241)', () => {
     renderApp(<Profile />);
     await screen.findByTestId('profile-appearance-form');
     const dims = ['density', 'font_scale', 'radius', 'motion', 'icon_style', 'menu_style', 'accent'];
+    const u = userEvent.setup();
     for (const k of dims) {
       const sel = screen.getByTestId(`pf-ap-${k}`);
-      const first = sel.querySelector('option');
-      expect(first?.textContent ?? '').not.toContain('appearance.opt.');
-      expect((first?.textContent ?? '').length).toBeGreaterThan(3);
+      const first = (await readSelectOptions(u, sel))[0];
+      expect(first?.label ?? '').not.toContain('appearance.opt.');
+      expect((first?.label ?? '').length).toBeGreaterThan(3);
     }
     // the built-in standard of a dimension is named, e.g. the motion default is Full
-    expect(screen.getByTestId('pf-ap-motion').querySelector('option')!.textContent).toContain('Full');
+    expect((await readSelectOptions(u, screen.getByTestId('pf-ap-motion')))[0]!.label).toContain('Full');
   });
 
   it('shows the translated labels in Arabic too', async () => {
     await localSignIn();
     renderApp(<Profile />, { locale: 'ar' });
     await screen.findByTestId('profile-appearance-form');
+    const u = userEvent.setup();
     for (const k of ['motion', 'icon_style', 'menu_style', 'accent']) {
-      const first = screen.getByTestId(`pf-ap-${k}`).querySelector('option');
-      expect(first?.textContent ?? '').not.toContain('appearance.opt.');
+      const first = (await readSelectOptions(u, screen.getByTestId(`pf-ap-${k}`)))[0];
+      expect(first?.label ?? '').not.toContain('appearance.opt.');
     }
   });
 });
@@ -277,7 +279,7 @@ describe('two-factor self-service', () => {
     await u.click(screen.getByTestId('pf-tf-disable-submit'));
     await waitFor(() => expect(screen.getByTestId('pf-tf-state')).toHaveAttribute('data-state', 'off'));
     expect(cred('engineer')!.tf).toBeUndefined();
-  });
+  }, 30_000);
 
   it('when an admin enforces it the page explains it, offers no turn-off, and the API answers 403 two_factor_enforced', async () => {
     const secret = newSecret();

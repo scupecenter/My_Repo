@@ -1,0 +1,3 @@
+# ARC-19 reviewed internal writing definer functions with no caller check.
+# One name per line; this list only shrinks. A name belongs here only after
+# review proves no application caller can reach it with another actor's data.

@@ -3,9 +3,9 @@ import { api, ApiError } from './client';
 import type { RegisterRecord } from './types';
 
 /** Contract 0.15.0: fleet availability, assignment readiness, booking extension and advance top-up. */
-export type FleetVehicle = { vehicle_id: string; plate_no: string; vehicle_type?: string | null; model?: string | null; home_region?: string | null; driver_name?: string | null };
+type FleetVehicle = { vehicle_id: string; plate_no: string; vehicle_type?: string | null; model?: string | null; home_region?: string | null; driver_name?: string | null };
 export type Readiness = { readiness: 'awaiting_vehicle' | 'awaiting_advance' | 'awaiting_both' | 'ready_to_mobilize' | null; ready_date?: string | null; approved: boolean };
-export type FleetQuery = { from?: string; to?: string; home_region?: string; vehicle_type?: string; exclude_booking_id?: string };
+type FleetQuery = { from?: string; to?: string; home_region?: string; vehicle_type?: string; exclude_booking_id?: string };
 
 export const useFleetAvailability = (q: FleetQuery) =>
   useQuery({
@@ -29,5 +29,62 @@ export const useTopUp = (id: string) => {
   return useMutation<RegisterRecord, ApiError, { requested_amount?: number; period_to?: string; version: number }>({
     mutationFn: ({ version, ...body }) => api.post(`/registers/financial_advances/records/${id}/top-up`, { body, version }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'financial_advances'] }),
+  });
+};
+
+/** 0.15.803 (migration 0824): the field trip request - a vehicle and/or an advance from any plan step or visit. */
+type TripRequest = {
+  site_id: string;
+  task_id?: string | null;
+  engineer_user_ids: string[];
+  from_date: string;
+  to_date: string;
+  vehicle: boolean;
+  advance: boolean;
+  letter?: boolean;
+  reason: TripReason;
+  note?: string | null;
+};
+export type TripReason = 'installation' | 'handover' | 'inspection' | 'warranty' | 'surprise' | 'theft' | 'other';
+type TripResult = { field_trip_ref: string; bookings: { record_id: string; engineer: string }[]; advances: { record_id: string; engineer: string }[]; existing: { kind: string; engineer: string }[] };
+type TripOpenItem = { kind: 'advance' | 'booking'; entity_id: string; label: string; state: string; amount: number | null };
+
+export const useRequestTrip = () => {
+  const qc = useQueryClient();
+  return useMutation<TripResult, ApiError, TripRequest>({
+    mutationFn: (body) => api.post('/field-trips', { body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['register-records', 'car_dispatcher'] });
+      void qc.invalidateQueries({ queryKey: ['register-records', 'financial_advances'] });
+      void qc.invalidateQueries({ queryKey: ['field-trip-open'] });
+    },
+  });
+};
+
+/** What is already open for one engineer at one site (the extend-instead prompt). */
+export const useTripOpen = (siteId: string | null, engineerId: string | null) =>
+  useQuery({
+    queryKey: ['field-trip-open', siteId, engineerId], enabled: !!siteId && !!engineerId,
+    queryFn: () => api.get<{ items: TripOpenItem[] }>('/field-trips/open', { query: { site_id: siteId, engineer_user_id: engineerId } }).then((r) => r.items),
+  });
+
+/** The plan-row request dots one status per request kind of a site - green done, yellow waiting, red late or rejected. */
+type TripDotState = 'green' | 'yellow' | 'red';
+export type TripKindStatus = { record_id: string; state: TripDotState; holder: string | null; engineer: string | null };
+type TripBlockers = { procurement: boolean; access: boolean };
+type TripStatus = { blockers?: TripBlockers; vehicle: TripKindStatus | null; advance: TripKindStatus | null; letter: TripKindStatus | null };
+
+export const useTripStatus = (siteId: string | null) =>
+  useQuery({
+    queryKey: ['field-trip-status', siteId], enabled: !!siteId,
+    queryFn: () => api.get<TripStatus>('/field-trips/status', { query: { site_id: siteId } }),
+  });
+
+/** The assigned engineer or the requester escalates a waiting request to the register's entry holders. */
+export const useEscalateTrip = () => {
+  const qc = useQueryClient();
+  return useMutation<{ notified: number; message: string }, ApiError, { record_id: string; note?: string; recipient_user_id?: string }>({
+    mutationFn: (body) => api.post('/field-trips/escalate', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['field-trip-status'] }),
   });
 };

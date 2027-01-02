@@ -4,7 +4,7 @@ import type { components } from './schema';
 
 /** Companies K3 (contract 0.15.625, migration 0745): company contacts, documents with expiry, compliance, and the document types of Settings. */
 export type CompanyContact = components['schemas']['CompanyContact'];
-export type CompanyContactInput = components['schemas']['CompanyContactInput'];
+type CompanyContactInput = components['schemas']['CompanyContactInput'];
 export type CompanyDocument = components['schemas']['CompanyDocument'];
 export type CompanyCompliance = components['schemas']['CompanyCompliance'];
 export type CompanyDocumentType = components['schemas']['CompanyDocumentType'];
@@ -43,6 +43,18 @@ export const downloadCompanyDocument = (party: string, id: string) => downloadFi
 export const useCompanyCompliance = (party: string) => useQuery({ queryKey: ['company-compliance', party], queryFn: () => api.get<CompanyCompliance>(`/companies/${party}/compliance`) });
 export const useAllCompanyCompliance = (enabled = true) => useQuery({ queryKey: ['company-compliance', 'all'], enabled, queryFn: () => api.get<{ items: CompanyCompliance[] }>('/companies/compliance').then((r) => r.items) });
 
+/** LS-5 (contract 0.15.1092, migration 1092): the Company Type to party type conversion, a Settings-managed list. */
+export type PartyTypeMapRow = { source: string; party_type: string };
+export type PartyTypeMap = { map: PartyTypeMapRow[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean };
+export const usePartyTypeMap = () => useQuery({ queryKey: ['party-type-map'], queryFn: () => api.get<PartyTypeMap>('/settings/party-type-map') });
+export const useSavePartyTypeMap = () => {
+  const qc = useQueryClient();
+  return useMutation<PartyTypeMap, ApiError, { version: number; body: { reason: string; map: PartyTypeMapRow[] } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/party-type-map', { body, version }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['party-type-map'] }); void qc.invalidateQueries({ queryKey: ['company-document-types'] }); },
+  });
+};
+
 export const useCompanyDocumentTypes = () => useQuery({ queryKey: ['company-document-types'], queryFn: () => api.get<CompanyDocumentTypes>('/settings/company-document-types') });
 export const useSaveCompanyDocumentTypes = () => {
   const qc = useQueryClient();
@@ -56,8 +68,8 @@ export const useSaveCompanyDocumentTypes = () => {
 export type CompanyOnboardingStatus = components['schemas']['CompanyOnboardingStatus'];
 export type CompanyOnboardingItem = components['schemas']['CompanyOnboardingItem'];
 export type CompanyOnboardingItems = components['schemas']['CompanyOnboardingItems'];
-export type CompanyOnboardingProgress = components['schemas']['CompanyOnboardingProgress'];
-export type CompanyImportResult = components['schemas']['CompanyImportResult'];
+type CompanyOnboardingProgress = components['schemas']['CompanyOnboardingProgress'];
+type CompanyImportResult = components['schemas']['CompanyImportResult'];
 export type OnboardingState = CompanyOnboardingStatus['status'];
 export const COMPANY_TEMPLATES = [
   { id: 'TPL-COMPANY-CONTACTS', key: 'contacts' },

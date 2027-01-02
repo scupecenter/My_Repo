@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // The main dashboard (contract 0.7.2) against the mock layer: EN/light and AR/dark (RTL, dark tokens), and a phone-sized screen.
 const CASES = [
@@ -9,7 +10,11 @@ const CASES = [
 
 for (const c of CASES) {
   test(`main dashboard: KPIs, charts, pipeline, filters, reference date, drill-down (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    // Cold start plus the full tour (six charts, filters, a saved snapshot and the drill-down to the Site Register) can pass
+    // the 30 s default on a busy runner (the en/light cold-start reds of 2026-12-07/08), so this one test gets the same
+    // headroom the a11y walk has. Each step keeps its own checks.
+    test.setTimeout(120_000);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-dashboard').click();
     await expect(page.getByTestId('page-dashboard')).toBeVisible();
@@ -51,11 +56,11 @@ for (const c of CASES) {
     await expect(page).toHaveURL(/adv=/);
     await expect(page.getByTestId('filter-chip-0')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByTestId('dash-filter-stream').selectOption('TE');
+    await pickSelect(page, page.getByTestId('dash-filter-stream'), 'TE');
     await expect(page.locator('[data-testid="dash-pipeline"] [data-testid^="pipe-node-"]')).toHaveCount(4);
     // Q126: the view filter beside the stream filter (O&M keeps Final Closure only, so with TE nothing is left)
-    await page.getByTestId('dash-filter-stream').selectOption('');
-    await page.getByTestId('dash-filter-view').selectOption('OM');
+    await pickSelect(page, page.getByTestId('dash-filter-stream'), '');
+    await pickSelect(page, page.getByTestId('dash-filter-view'), 'OM');
     await expect(page.locator('[data-testid="dash-pipeline"] [data-testid^="pipe-node-"]')).toHaveCount(1);
 
     // reference date: a saved snapshot, then back to today
@@ -81,13 +86,22 @@ for (const c of CASES) {
 
 test('main dashboard on a phone: no horizontal page scroll, filters and cards stack', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.addInitScript(() => { localStorage.setItem('pmis.locale', 'en'); localStorage.setItem('pmis.theme', 'light'); });
+  await page.addInitScript(() => { localStorage.setItem('workspace.locale', 'en'); localStorage.setItem('workspace.theme', 'light'); });
   await login(page, 'pm');
   await page.goto('/dashboard');
   await expect(page.getByTestId('dash-progress-value')).toBeVisible();
   await expect(page.getByTestId('dash-filters')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  // When the page is wider than the phone, name the widest elements that are not inside a scroll area, so the failure says what overflows.
+  const wide = overflow > 1
+    ? await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const clipped = (el: Element) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return true; } return false; };
+        return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > vw + 1 && !clipped(e)).slice(0, 8)
+          .map((e) => `${e.tagName} testid=${e.getAttribute('data-testid') ?? ''} right=${Math.round(e.getBoundingClientRect().right)} text=${(e.textContent ?? '').trim().slice(0, 30)}`).join(' | ');
+      })
+    : '';
+  expect(overflow, `elements wider than the phone: ${wide}`).toBeLessThanOrEqual(1);
   const k = await page.getByTestId('dash-kpi-rfi').boundingBox();
   expect(k!.width).toBeGreaterThan(300);
 });

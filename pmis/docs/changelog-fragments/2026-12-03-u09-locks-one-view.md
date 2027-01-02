@@ -1,0 +1,1 @@
+- A unified view of all open locks (ledger records and their columns, warehouse, daily plan and workflow sites (through the door only)) and one lock door routing to the same existing door with the same permission, reason and audit. No new permission, role or access widening.

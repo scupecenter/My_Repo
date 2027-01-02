@@ -1,0 +1,2 @@
+## 2026-11-28 (PsDetailTable): The project-status detail table A1..A8 (contract 0.15.366, migration 0523)
+**Added.** A new dashboard card `ps_detail`, "Project status details", immediately after the health and project-status section: rows for the weight headings (A1..A8) with the progress percentage, weight and sites (done / in scope); each heading's items hidden by default, opened and closed by a button on the row, with "Open all" and "Close all"; and each item row shows its progress. Managed from Settings > Dashboard. Read only; no change to permissions.
