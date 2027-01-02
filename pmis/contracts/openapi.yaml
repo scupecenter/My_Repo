@@ -76728,6 +76728,22 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /settings/integrations/external/{kind}/sync/run:
+    post:
+      tags: [settings]
+      operationId: runSync
+      summary: Run Sync (ExternalSettingsController)
+      description: Served by ExternalSettingsController.runSync in apps/api/src/integrations/external-integrations.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Run Sync result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
