@@ -19,6 +19,10 @@ const KEY = (screen: string) => ['saved-views', screen] as const;
 export const useSavedViews = (screen: string) =>
   useQuery({ queryKey: KEY(screen), queryFn: () => api.get<SavedViewList>('/saved-views', { query: { screen_key: screen } }) });
 
+/** LNK-4-CRIT: one view by id for its shareable link (`/views/<id>`); the server answers 404 for a view the caller may not read. */
+export const useSavedView = (id: string) =>
+  useQuery({ queryKey: ['saved-view', id] as const, enabled: id !== '', retry: false, queryFn: () => api.get<SavedView>(`/saved-views/${encodeURIComponent(id)}`) });
+
 export function useSavedViewOps(screen: string) {
   const qc = useQueryClient();
   const settle = () => void qc.invalidateQueries({ queryKey: KEY(screen) });
