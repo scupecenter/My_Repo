@@ -1,9 +1,9 @@
 # Workspace: business rules (P0)
 
-Sources: Blueprint v1.1 (`docs/reference/GSDN_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (`docs/reference/GSDN_Rebuild_Decisions.md`, cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
+Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
-Sources: Blueprint v1.1 (`docs/reference/GSDN_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (`docs/reference/GSDN_Rebuild_Decisions.md`, cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/docs/spec/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
+Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/docs/spec/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
 Anything not stated in a source is marked **ASSUMPTION** and is listed in `open-questions.md` when it matters.
 Task codes are those in `task-catalogue.csv` (BP §03 step table).
 
@@ -130,7 +130,7 @@ From SLA sheet rows 3–7 and D39 planning links. The task code each one belongs
 | C-2 | GECOL PR → Installation Finish | 7–10 | GECOL = Yes |
 | C-4 | HLC Request → Installation Date | 7–10 | HLC = Yes |
 | RFI | RFI Readiness → Site RFI | 1–1 | RFI applies |
-| E2E-B1 / B2 / B3 | PR (Outsourced) or PO / WO (In-House) → CW PAC | 11–23 / 22–38 / 38–62 | adaption only / RT tower / GF tower (D40) |
+| E2E-B1 / B2 / B3 | PR (Outsourced) or PO / WO (In-House) → CW PAC | 11–23 / 22–38 / 38–62 | adaption only / RT tower / GF tower (D40). Stored in `sla_e2e_bounds` (migration 5080), edited in Settings > SLA with a reason (`/settings/sla-e2e-bounds`), evaluated per site by `sla_e2e_b` (`/sites/{id}/sla-e2e`). No B-5 (STA / ST) bound is added when the site has an analysis: the site compensates inside the other steps. |
 | D-1 | **Site RFI date (MS4)** → TE Access | 3–5 | TE (owner-answers-2026-11-04.md overrides SLA sheet Y, which starts from Site Release) |
 | D-2 … D-4 | TE Access → Survey → DN Submitted → DN Approved | 1–2 each | TE |
 | B04 | DN Approved → TE Dispatch Complete | 0–1 | planning link |

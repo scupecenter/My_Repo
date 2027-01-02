@@ -14,7 +14,7 @@ interface StoppedDto {
 
 /**
  * 0.15.825 (item B5 of the A/B review): the weekly status DRAFT of one site,
- * assembled from what Telecom Site Delivery Workspace already knows: the current and next milestone, the task progress, the open
+ * assembled from what Sham EPM already knows: the current and next milestone, the task progress, the open
  * issues and the computed stopped-at row (0.15.87). Read only: nothing is stored and nothing is sent; the engineer edits the text
  * before any use. Reads follow the Sites regions of the caller, like GET /status-updates; a site the caller may not see is a 404 (B3).
  */
@@ -60,9 +60,15 @@ export class WeeklyDraftService {
     const issues = await this.db.tx.$queryRaw<IssueDto[]>(Prisma.sql`
       SELECT i.id::text, (SELECT r.entity_id::text FROM register_records r WHERE r.id = i.register_record_id) AS register_entity_id, i.title, i.status::text, i.raised_date::text,
              (public.cal_today() - i.raised_date)::int AS age_days,
-             coalesce(u.display_name, i.owner_text) AS owner
-      FROM issues i LEFT JOIN users u ON u.id = i.owner_id
-      WHERE i.site_id = ${siteId}::uuid AND i.status IN ('open', 'in_progress')
+             coalesce(u.display_name, i.data ->> 'owner_text') AS owner
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.id AS register_record_id, r.site_id, r.data,
+              coalesce(r.data ->> 'pending_issue', '?') AS title,
+              (CASE WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(r.data ->> 'issue_status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text AS status,
+              (CASE WHEN r.data ->> 'raised_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (r.data ->> 'raised_date')::date END) AS raised_date,
+              CASE WHEN r.data ->> 'owner_user' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (r.data ->> 'owner_user')::uuid END AS owner_id
+            FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND r.site_id IS NOT NULL ORDER BY r.entity_id, r.version_no DESC) i
+      LEFT JOIN users u ON u.id = i.owner_id
+      WHERE i.site_id = ${siteId}::uuid AND i.raised_date IS NOT NULL AND i.status IN ('open', 'in_progress')
       ORDER BY i.raised_date, i.id`);
 
     // the stopped-at row of 0.15.87 for this one site (computed, never stored): the latest late or blocked open task in workflow order
@@ -160,7 +166,7 @@ function textEn(p: Payload): string {
   lines.push(p.open_issues.length
     ? `Open issues (${p.open_issues.length}): ${p.open_issues.map((i) => `${i.title} (${i.status}, ${i.age_days}d${i.owner ? `, ${i.owner}` : ''})`).join('; ')}.`
     : 'No open issues.');
-  lines.push('DRAFT: edit before use. Assembled by Telecom Site Delivery Workspace; nothing is sent automatically.');
+  lines.push('DRAFT: edit before use. Assembled by Sham EPM; nothing is sent automatically.');
   return lines.join('\n');
 }
 
@@ -181,6 +187,6 @@ function textAr(p: Payload): string {
   lines.push(p.open_issues.length
     ? `المشاكل المفتوحة (${p.open_issues.length}): ${p.open_issues.map((i) => `${i.title} (${i.status === 'open' ? 'مفتوحة' : 'قيد المعالجة'}، ${i.age_days} يوم${i.owner ? `، ${i.owner}` : ''})`).join('؛ ')}.`
     : 'لا مشاكل مفتوحة.');
-  lines.push('مسودة: تُعدَّل قبل الاستخدام. جُمعت في Telecom Site Delivery Workspace ولا تُرسَل تلقائيًا.');
+  lines.push('مسودة: تُعدَّل قبل الاستخدام. جُمعت في Sham EPM ولا تُرسَل تلقائيًا.');
   return lines.join('\n');
 }

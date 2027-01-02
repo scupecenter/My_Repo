@@ -68,7 +68,7 @@ describe('problem+json, request ids, unknown routes', () => {
       expect(res.body).toMatchObject({ status: 500, code: 'internal_error' });
       expect(res.body.request_id).toBe(res.headers['x-request-id']);
       const text = JSON.stringify(res.body);
-      expect(text).not.toMatch(/pmis_app|127\.0\.0\.1|prisma|ECONN|password/i);
+      expect(text).not.toMatch(/sham_app|127\.0\.0\.1|prisma|ECONN|password/i);
     } finally {
       await broken.close();
     }
@@ -131,7 +131,7 @@ describe('GET /me', () => {
       { module_key: 'sites', action: 'view', region_ids: [1, 3] },
       { module_key: 'sites.tasks', action: 'edit', region_ids: [1, 3] },
     ]); // warehouse is outside the assignment's modules: scopes never cross
-    expect(res.body.effective.nav).toEqual(['daily_plan', 'inbox', 'messages', 'sites', 'status_updates']); // the inbox is for everyone, the status updates and the Daily Plan (0149) follow Sites (0.6.0)
+    expect(res.body.effective.nav).toEqual(['ask', 'daily_plan', 'inbox', 'messages', 'sites', 'status_updates']); // Ask and the inbox are for everyone (N-140: the Ask menu entry still waits for ask.features), the status updates and the Daily Plan (0149) follow Sites (0.6.0)
     expect(res.body.effective.matrix_levels).toEqual(expect.arrayContaining([{ module_key: 'sites', level: 'approve', region_ids: [1, 3] }]));
   });
 

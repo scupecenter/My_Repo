@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './States';
 import { AlertTriangle, CheckCircle2, Circle, Clock, Lock, Minus, MinusCircle, PlayCircle, XCircle } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -104,6 +105,8 @@ export function DocumentsGrid() {
         </div>
       </details>
       {g.isError && <p role="alert" className="text-lateInk" data-testid="docs-grid-error">{g.error instanceof ApiError && g.error.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error')}</p>}
+      {g.isLoading ? <LoadingSkeleton rows={4} testid="docs-grid-loading" /> : (
+        <div className="card overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: '70vh' }} onScroll={vr.onScroll} role="region" tabIndex={0} aria-label={t('docsGrid.title')}>
       {g.isLoading ? <p className="text-mute">{t('docsGrid.loading')}</p> : (
         <div className="card overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: '70vh' }} onScroll={vr.onScroll} tabIndex={0} aria-label={t('docsGrid.title')}>
           {/* N-019: the grid is laid out by TableKit's tracks (one column track per document type), the site column is pinned */}

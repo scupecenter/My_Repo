@@ -2,18 +2,23 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter, systemClock } from '../src/auth/rate-limiter';
 import { DbService } from '../src/db/db.service';
-import type { Client as PgClient } from 'pg';
-import { startApp, superDb } from './helpers';
+import { Client as PgClient } from 'pg';
+import { startApp } from './helpers';
 
-/** The rate limiter keeps its windows in PostgreSQL (migration 1380): a restart or a second process sees the same state. */
+/**
+ * The rate limiter keeps its windows in PostgreSQL (migration 1380): a restart or a second process sees the same state.
+ * Runs on its own database (TEST_DATABASE_URL_RL): rl_reset is an unfiltered DELETE, so on the shared database the nine other suites that
+ * reset the store inside their own tests wiped these windows mid-assertion (and this suite wiped theirs).
+ */
 let app: NestExpressApplication;
 let l: RateLimiter;
 let sdb: PgClient;
 let now = 1_000_000;
 beforeAll(async () => {
-  app = await startApp();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_RL as string });
   l = app.get(RateLimiter);
-  sdb = await superDb();
+  sdb = new PgClient({ connectionString: process.env.TEST_SUPER_URL_RL });
+  await sdb.connect();
 });
 beforeEach(async () => {
   now = 1_000_000;
@@ -90,13 +95,13 @@ describe('rate limiter in the database', () => {
   it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE on the doors', async () => {
     const t = await sdb.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'rate_limit_events'`);
     expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
-    const has = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'pmis_app'`);
+    const has = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'sham_app'`);
     if (has.rows.length === 1) {
-      const priv = await sdb.query(`SELECT has_table_privilege('pmis_app', 'rate_limit_events', 'SELECT') AS s, has_table_privilege('pmis_app', 'rate_limit_events', 'INSERT') AS i,
-        has_table_privilege('pmis_app', 'rate_limit_events', 'DELETE') AS d`);
+      const priv = await sdb.query(`SELECT has_table_privilege('sham_app', 'rate_limit_events', 'SELECT') AS s, has_table_privilege('sham_app', 'rate_limit_events', 'INSERT') AS i,
+        has_table_privilege('sham_app', 'rate_limit_events', 'DELETE') AS d`);
       expect(priv.rows[0]).toEqual({ s: false, i: false, d: false });
       for (const f of ['rl_hit(text,bigint,bigint,integer)', 'rl_fail_state(text,bigint,bigint)', 'rl_fail_add(text,bigint,bigint)', 'rl_reset()', 'rl_sweep(bigint)']) {
-        expect((await sdb.query(`SELECT has_function_privilege('pmis_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
+        expect((await sdb.query(`SELECT has_function_privilege('sham_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
       }
     }
   });

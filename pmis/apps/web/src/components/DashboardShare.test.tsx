@@ -14,7 +14,8 @@ vi.mock('@/api/dashboardShares', () => ({
 vi.mock('@/components/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/pages/Dashboard', () => ({ Dashboard: () => <div data-testid="dashboard-stub" /> }));
 
-import { shareParamsOf, ShareDashboardButton, SharedDashboard } from './DashboardShare';
+import { shareParamsOf, ShareDashboardButton } from './DashboardShare';
+import { SharedDashboard } from '@/pages/SharedDashboard';
 
 describe('shareParamsOf', () => {
   it('keeps only the dashboard query parameters, skipping empties', () => {

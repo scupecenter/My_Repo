@@ -1,7 +1,7 @@
 import { useUiFeatures } from './uiFeatures';
 
 /** Contract 0.15.1073 (migration 1073): DB-P9: a default filter per user on the dashboard (Settings > Screens > Dashboard). */
-export interface UiDashDefaultFilter { enabled: boolean; banner: boolean }
+export type UiDashDefaultFilter = { enabled: boolean; banner: boolean }
 
 /** The look before anything is saved (the seed of migration 1073). */
 export const DASH_DEFAULT_FILTER_SEED: UiDashDefaultFilter = { enabled: false, banner: true };

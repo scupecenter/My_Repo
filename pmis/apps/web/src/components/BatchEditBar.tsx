@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BATCH_CONFIRM_ABOVE, countChanges, type BatchDraft } from '@/lib/batchDraft';
+import { BATCH_CONFIRM_ABOVE, countChanges, type BatchDraft, type BatchResult } from '@/lib/batchDraft';
 
-export type BatchResult = { id: string; label: string; status: 'saved' | 'conflict' | 'failed'; message?: string };
+export type { BatchResult };
 
 /**
  * The pending-changes bar of the batch edit: how many edits wait, Review (every edit, old and new value, the conflicts and refusals of the last save),

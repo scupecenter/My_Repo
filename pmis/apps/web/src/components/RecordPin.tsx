@@ -1,7 +1,7 @@
 import { Pin } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePinList } from '@/api/pins';
+import { usePinList } from '@/lib/pins';
 import { recPinKey } from '@/lib/pinKeys';
 import { PINNED_RECORDS_MAX, setRecordPinned, visitRecord, type RecRef } from '@/lib/recordMemory';
 

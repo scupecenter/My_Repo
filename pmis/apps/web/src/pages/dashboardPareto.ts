@@ -9,7 +9,7 @@ export interface ParetoInput {
   count: number;
   sites: number;
 }
-export interface ParetoRow<T extends ParetoInput> {
+interface ParetoRow<T extends ParetoInput> {
   row: T;
   /** Cumulative share of all rows up to and including this one, 0 to 100, one decimal. */
   cum: number;

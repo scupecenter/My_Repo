@@ -1,4 +1,4 @@
--- 4922_link_rule_open_draft: Q7, a link trigger that opens a draft in another register (contract 0.15.3905). Additive.
+-- 4922_link_rule_open_draft: Q7, a link trigger that opens a draft in another register (contract 0.15.4922). Additive.
 -- Mirror: db/sql/4922_link_rule_open_draft.sql (kept identical to prisma/migrations/4922_link_rule_open_draft/migration.sql).
 --
 -- Choice: the link triggers of 0629 only propose a new version of a linked record. This adds a second action on the same table (no new table, role, policy or

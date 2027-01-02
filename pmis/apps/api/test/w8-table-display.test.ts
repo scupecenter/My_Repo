@@ -135,11 +135,11 @@ describe('W8: Settings > Display (table display defaults)', () => {
 
   it('the setting cannot be written around its door (the app role changes nothing; the guard trigger refuses)', async () => {
     const before = (await db.query("SELECT value FROM settings WHERE key = 'table.display'")).rows[0]?.value;
-    try { await db.query("SET ROLE pmis_app; UPDATE settings SET value = '{}' WHERE key = 'table.display'"); } catch { /* refused */ }
+    try { await db.query("SET ROLE sham_app; UPDATE settings SET value = '{}' WHERE key = 'table.display'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT value FROM settings WHERE key = 'table.display'")).rows[0]?.value).toEqual(before);
     // nor can it be deleted
-    try { await db.query("SET ROLE pmis_app; DELETE FROM settings WHERE key = 'table.display'"); } catch { /* refused */ }
+    try { await db.query("SET ROLE sham_app; DELETE FROM settings WHERE key = 'table.display'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'table.display'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });

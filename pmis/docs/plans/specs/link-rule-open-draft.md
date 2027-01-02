@@ -1,4 +1,4 @@
-# Link rule: open a draft when a linked record is approved (contract 0.15.3905)
+# Link rule: open a draft when a linked record is approved (contract 0.15.4922)
 Status: built in this PR (Q7). Additive. No new table, role, RLS policy, permission key or row trigger. Off by default: no rule exists until a System Admin adds one, and a new rule starts switched off.
 
 ## Why

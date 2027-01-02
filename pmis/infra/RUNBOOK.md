@@ -1,7 +1,7 @@
 # Workspace: runbook
 
 This runbook covers the storage protection of uploaded files (owner answer Q134; ADR 0008, amendment 2026-11-02). Every command runs on the
-PMIS server as root unless it says otherwise. Secrets are read from `/etc/gsdn-pmis/pmis.env` and `/etc/gsdn-pmis/backup.env`; never paste
+PMIS server as root unless it says otherwise. Secrets are read from `/etc/sham/sham.env` and `/etc/sham/backup.env`; never paste
 them into a ticket or a chat.
 
 Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-encrypt existing files, 5 key rotation, 6 restore drill,
@@ -21,8 +21,8 @@ Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-en
 Why restic for the backup: it encrypts the repository, deduplicates, and applies the retention policy in one command. rsync would copy the
 files without encryption or history, and the retention would be a script of our own.
 
-**The master key is the one thing that cannot be restored from the backup.** `FILE_ENC_KEY` lives in `pmis.env`. Keep a copy in the
-offline safe (sealed envelope, two people). The restic password (`/etc/gsdn-pmis/restic.password`) is kept there too. Without the master key
+**The master key is the one thing that cannot be restored from the backup.** `FILE_ENC_KEY` lives in `sham.env`. Keep a copy in the
+offline safe (sealed envelope, two people). The restic password (`/etc/sham/restic.password`) is kept there too. Without the master key
 the backed-up stored files are unreadable, and the backups of the database alone do not help.
 
 Object keys are random and never change; the API is the only way in; MinIO's bucket is private (installer). Object lock and MinIO server-side
@@ -37,7 +37,7 @@ sudo bash pmis/tools/install/install-clamav.sh
 ```
 
 What it does: installs `clamav-daemon` and `clamav-freshclam`, enables both, gives the API user the `clamav` group (to read the socket),
-writes `MALWARE_SCAN=clamd`, `CLAMD_SOCKET=/run/clamav/clamd.ctl` and `SCAN_FAILURE=fail_closed` to `pmis.env`, and makes `gsdn-pmis-api`
+writes `MALWARE_SCAN=clamd`, `CLAMD_SOCKET=/run/clamav/clamd.ctl` and `SCAN_FAILURE=fail_closed` to `sham.env`, and makes `sham-api`
 start after `clamav-daemon`.
 
 Checks:
@@ -51,9 +51,9 @@ The first signature download can take several minutes; until clamd has loaded th
 The EICAR test (upload the standard EICAR test string as a PDF-named text file through the document slot) must answer 422 `file_rejected`
 with `reason: malware`, and the System Admins' inbox gets a `malware_upload` alert. Remove the test alert by acknowledging it in Logs > Security alerts (the acknowledgement keeps the record).
 
-To run uploads without a scanner (only with the owner's decision, Q195): set `SCAN_FAILURE=fail_open` in `pmis.env`, then
-`sudo systemctl restart gsdn-pmis-api`. Files stored in that time are rescanned at 04:00; check them with
-`sudo -u gsdn-pmis node /opt/gsdn-pmis/api/dist/documents/storage-cli.js rescan`.
+To run uploads without a scanner (only with the owner's decision, Q195): set `SCAN_FAILURE=fail_open` in `sham.env`, then
+`sudo systemctl restart sham-api`. Files stored in that time are rescanned at 04:00; check them with
+`sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js rescan`.
 
 ## 3. Choose the backup target
 
@@ -65,21 +65,21 @@ The backup is optional at install time (`install-file-backup.sh`). Choose a repo
 
 ```bash
 sudo env FILES_BACKUP_REPO=/mnt/backup-b/gsdn-files bash pmis/tools/install/install-file-backup.sh
-sudo systemctl start gsdn-pmis-files-backup.service     # the first run now, instead of waiting for 02:30
-sudo journalctl -u gsdn-pmis-files-backup -n 30 --no-pager
+sudo systemctl start sham-files-backup.service     # the first run now, instead of waiting for 02:30
+sudo journalctl -u sham-files-backup -n 30 --no-pager
 ```
 
-The installer writes `/etc/gsdn-pmis/backup.env` and creates `/etc/gsdn-pmis/restic.password` once (never printed). **Copy the password
+The installer writes `/etc/sham/backup.env` and creates `/etc/sham/restic.password` once (never printed). **Copy the password
 file to the offline safe the same day.** Check the repository:
 
 ```bash
-sudo -u gsdn-pmis bash -c 'set -a; . /etc/gsdn-pmis/backup.env; export RESTIC_PASSWORD_FILE; restic snapshots --tag files'
+sudo -u sham bash -c 'set -a; . /etc/sham/backup.env; export RESTIC_PASSWORD_FILE; restic snapshots --tag files'
 ```
 
 Each run writes a `job_runs` row named `files_backup` (visible in Logs > Job runs).
 
-**The integrity anchors travel with the files (Q257).** The service reads `/etc/gsdn-pmis/pmis.env`, so the backup also copies the directory
-`LOG_ANCHOR_DIR` (the installer writes `/var/lib/gsdn-pmis/log-anchors`) as a second path of the same snapshot. These files hold the chain head
+**The integrity anchors travel with the files (Q257).** The service reads `/etc/sham/sham.env`, so the backup also copies the directory
+`LOG_ANCHOR_DIR` (the installer writes `/var/lib/sham/log-anchors`) as a second path of the same snapshot. These files hold the chain head
 hash of every integrity check; with the copy off the server and the mail of each head hash to the System Admins, the anchor exists in places the
 database cannot rewrite. If `LOG_ANCHOR_DIR` is unset or missing, the backup is still taken and says so in the journal. The smoke test is
 `bash infra/backup/test-files-backup.sh`.
@@ -91,14 +91,14 @@ Files stored before migration 0048 are plain. Encrypt them once. The step is ide
 ```bash
 # 1. a database backup first (pg_dump of the pmis database, kept off this server)
 # 2. see how many files are still plain (writes nothing)
-sudo -u gsdn-pmis node /opt/gsdn-pmis/api/dist/documents/storage-cli.js encrypt-legacy --dry-run
+sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js encrypt-legacy --dry-run
 # 3. encrypt them (in place, one by one; a mismatch is reported and left as it is)
-sudo -u gsdn-pmis node /opt/gsdn-pmis/api/dist/documents/storage-cli.js encrypt-legacy
+sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js encrypt-legacy
 # 4. verify every stored file decrypts to the recorded SHA-256 and size
-sudo -u gsdn-pmis node /opt/gsdn-pmis/api/dist/documents/storage-cli.js verify
+sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js verify
 ```
 
-The command reads the environment of the API (`pmis.env`) through the service unit. If you run it by hand, load the same variables first.
+The command reads the environment of the API (`sham.env`) through the service unit. If you run it by hand, load the same variables first.
 Step 3 prints `MISMATCH` for a file whose bytes differ from the SHA-256 recorded with the file; such a file is not touched. Investigate it
 before anything else (it may have been changed on disk). Run `verify` at the end: `bad` must be 0.
 
@@ -111,10 +111,10 @@ run step 3 again.
 Rotation changes the master key. It rewraps the data keys only; the stored bytes are not rewritten.
 
 1. Generate the new key: `openssl rand -hex 32`. Put the old key in the offline safe under its id.
-2. Edit `/etc/gsdn-pmis/pmis.env`: set `FILE_ENC_KEY_ID=k2` (a new id), `FILE_ENC_KEY=<new key>`, and
+2. Edit `/etc/sham/sham.env`: set `FILE_ENC_KEY_ID=k2` (a new id), `FILE_ENC_KEY=<new key>`, and
    `FILE_ENC_OLD_KEYS=k1:<old key>` (add older ids with commas). The installer keeps these lines on update.
-3. `sudo systemctl restart gsdn-pmis-api`
-4. Rewrap: `sudo -u gsdn-pmis node /opt/gsdn-pmis/api/dist/documents/storage-cli.js rewrap` (repeats in batches until nothing is left).
+3. `sudo systemctl restart sham-api`
+4. Rewrap: `sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js rewrap` (repeats in batches until nothing is left).
 5. `verify` (section 4, step 4). When `verify` is clean, the old key may be removed from `FILE_ENC_OLD_KEYS` only after a new backup has
    been taken (the backups still hold data keys wrapped with the old key).
 
@@ -130,8 +130,8 @@ a. Restore the newest snapshot into an empty directory with the restore script o
    with the same `backup.env`):
 
 ```bash
-sudo bash -c 'set -a; . /etc/gsdn-pmis/backup.env; set +a; RESTIC_PASSWORD_FILE=/etc/gsdn-pmis/restic.password \
-  bash /opt/gsdn-pmis/pmis/infra/backup/files-restore.sh latest /var/restore/gsdn-files'
+sudo bash -c 'set -a; . /etc/sham/backup.env; set +a; RESTIC_PASSWORD_FILE=/etc/sham/restic.password \
+  bash /opt/sham/pmis/infra/backup/files-restore.sh latest /var/restore/gsdn-files'
 ```
 
 The restored tree keeps the absolute path of the backed-up directory (restic stores paths), so the files are under
@@ -142,8 +142,8 @@ Admins received by mail for that check.
 ```bash
 b. Restore the database from the dump taken the same day (a scratch database, never the live one)
 c. Verify the restored files against the restored database, with the same FILE_ENC_KEY:
-sudo -u gsdn-pmis env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<scratch url> FILE_ENC_KEY=<key> \
-  FILE_ENC_KEY_ID=k1 node /opt/gsdn-pmis/api/dist/documents/storage-cli.js verify
+sudo -u sham env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<scratch url> FILE_ENC_KEY=<key> \
+  FILE_ENC_KEY_ID=k1 node /opt/sham/api/dist/documents/storage-cli.js verify
 ```
 
 Pass: `verify` prints `{"checked":N,"bad":0}` and the file count of the snapshot equals N plus the number of plain legacy files. Fail:
@@ -183,7 +183,7 @@ off the server, one copy in another building, and a tested restore. Q198 covers 
 | Retention, weekly and monthly | 8 weekly and 12 monthly copies, **only when repositories 3 and 4 are configured** | Not in force until then (Q370). |
 | Encryption | `aes-256-cbc` on every repository, one key per repository | Keys in `/etc/pgbackrest/conf.d/secret.conf` (8.4). |
 | Logical copy | `pg_dump -Fc` nightly at 03:00 into a restic repository, retention 14/8/12 | An extra copy for single objects and a second route. Not the point-in-time base. |
-| Alert | `gsdn-pmis-db-check.timer`, every 15 minutes | System Log row, source `backup`, level error; repeated at most every 6 hours while it lasts; an info row when it clears. |
+| Alert | `sham-db-check.timer`, every 15 minutes | System Log row, source `backup`, level error; repeated at most every 6 hours while it lasts; an info row when it clears. |
 
 Why pgBackRest and not WAL-G: one tool for posix, SFTP and S3/MinIO repositories; each repository is encrypted by the tool; retention is per
 repository; WAL goes to every repository and archiving continues when one is down; `check` and `info --output=json` serve monitoring.
@@ -206,10 +206,10 @@ Non-interactive: `sudo env DB_BACKUP_REPO1=/mnt/backup-b/pgbackrest DB_BACKUP_RE
 Checks after the install:
 
 ```bash
-sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=gsdn-pmis info
-sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=gsdn-pmis check
-sudo systemctl start gsdn-pmis-db-basebackup.service      # the first full backup now
-sudo journalctl -u gsdn-pmis-db-basebackup -n 30 --no-pager
+sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham info
+sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham check
+sudo systemctl start sham-db-basebackup.service      # the first full backup now
+sudo journalctl -u sham-db-basebackup -n 30 --no-pager
 ```
 
 For an sftp repository the PostgreSQL user needs a key and a known host on the other building (set up by the network team): the private key
@@ -219,8 +219,8 @@ the secret key and stores them only in `conf.d/secret.conf`.
 ### 8.3 Daily use
 
 - Logs > Job runs (`db_basebackup`, `db_dump`); Logs > System log, source `backup`, for alerts.
-- A manual full or differential backup: `sudo -u postgres /usr/local/lib/gsdn-pmis/db-backup.sh full` (or `diff`).
-- Backups and WAL ranges: `sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=gsdn-pmis info`.
+- A manual full or differential backup: `sudo -u postgres /usr/local/lib/sham/db-backup.sh full` (or `diff`).
+- Backups and WAL ranges: `sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham info`.
 
 ### 8.4 Key custody (Q198)
 
@@ -242,7 +242,7 @@ the server. It refuses port 5432 and Workspace port, the live data directory, an
 
 ```bash
 sudo install -d -o postgres -g postgres /var/restore
-sudo -u postgres /usr/local/lib/gsdn-pmis/db-restore.sh \
+sudo -u postgres /usr/local/lib/sham/db-restore.sh \
   --pgdata /var/restore/pmis-pgdata --port 55433 \
   --target-time '2026-11-04 10:15:00+02' \
   --verify-sql /var/restore/verify.sql          # optional
@@ -264,7 +264,7 @@ server). The restored directory has no configuration files on Ubuntu, so the scr
 archived for 20 minutes (`WAL_LATE_SECONDS`); the last archive attempt failed; a daily repository has no full backup for 26 hours
 (`BACKUP_LATE_HOURS`); the weekly copy is older than 8 days or the monthly copy older than 32 days; the pg_dump copy is older than 26 hours;
 or pgBackRest reports a stanza status other than 0. The row names the repository and the age. Response: read the PostgreSQL log
-(`/var/log/postgresql/postgresql-16-main.log`), then `pgbackrest info` and `journalctl -u gsdn-pmis-db-basebackup`, fix the cause, and run the
+(`/var/log/postgresql/postgresql-16-main.log`), then `pgbackrest info` and `journalctl -u sham-db-basebackup`, fix the cause, and run the
 backup by hand. From migration 0421 the same problem also raises the security alert `backup_late` (one per 6 hours): it appears in the bell of
 the System Admins and is mailed to them by the alert settings (`email_min_severity`; the severity of the rule is set in Settings > Security log
 > Alert rules). A failed background job raises `job_failed` the same way (one per job and day). `mail.notification_kinds` is not involved.
@@ -286,6 +286,32 @@ cluster `pmisbk` on port 55440 and the scratch restore on port 55441:
 ```bash
 sudo bash pmis/infra/backup/test-db-backup.sh
 ```
+
+### 8.7b Optional encrypted copy in a private Drive folder (DRIVE-1)
+
+Off by default. It adds one more copy of the database, kept outside the building, and never replaces 8.1 to 8.7.
+The copy is a pg_dump file encrypted with age (authenticated encryption; install it with `apt-get install age`), sent to one Drive folder by `infra/backup/db-drive-upload.sh`. It needs both:
+
+1. The setting. A System Admin turns on Settings > Data > System values > "Backup copy to Drive" > "Send the backup copy to Drive" (a reason is required, the change is audited).
+   "Copies kept in the folder" (1 to 60, default 7) is on the same card.
+2. The server. In `/etc/pgbackrest/db-backup.env` (paths only, no secret): `DB_DRIVE_FOLDER_ID`, `DB_DRIVE_SA_KEY_FILE` (service account key file) and
+   `DB_DRIVE_ENC_KEY_FILE` (an age identity file: `age-keygen -o FILE; chmod 600 FILE`). Both files are owned by postgres, mode 600; the script refuses anything wider. Share the folder with the
+   service account only (editor). The script refuses a folder that is shared with anyone, a whole domain, a group or any user other than the service account and the folder owner, or that is in the bin. The access token reaches curl through a private config file, never on a command line, and the work folder is made with `mktemp -d` and removed at the end.
+
+Run it after the nightly backup, for example with a timer unit that starts after `sham-db-dump.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
+With the setting off it prints "off" and does nothing. With it on, it stops at the first failed step and uploads nothing after it: the repository check, a successful
+backup in the System Log inside the window, the private-folder check, the encrypted file read back, then the upload with a size and checksum comparison.
+Older copies beyond the keep count are moved to the Drive bin (reversible, never deleted for good) only after a good upload, and only the script's own files (marked on upload). Empty the bin yourself when you want the space back.
+Each run writes one job row (Logs > Job runs, `db_drive_upload`) and one System Log row (source `backup_drive`). That row is not a backup row: the data reset still needs a real backup.
+
+Key custody: the identity file is needed to read a copy. Keep a sealed copy of it away from the server and from the Drive folder (8.4). A copy without its identity cannot be opened.
+Restore from a copy, into a scratch database only:
+
+```bash
+age -d -i <IDENTITY FILE> <DATABASE NAME>-<STAMP>.dump.age | pg_restore -d <SCRATCH DATABASE> --no-owner
+```
+
+Test with stand-ins (no database, no network): `bash infra/backup/test-db-drive-upload.sh`.
 
 ### 8.8 Owner checklist (Q196, Q198)
 
@@ -313,9 +339,11 @@ manual, not scheduled.
 
 ## 9. Session context key rotation (migration 0069, P1-DB-03)
 
-The API signs the context of every database transaction with `PMIS_CONTEXT_KEY` (in `/etc/gsdn-pmis/pmis.env`); the database holds the same key in
-`pmis_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
-that has not expired. That lets you rotate without downtime. Rotate once a year, after anybody who could read `pmis.env` leaves, and at once if the file
+
+The API signs the context of every database transaction with `PMIS_CONTEXT_KEY` (in `/etc/sham/sham.env`); the database holds the same key in
+`sham_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
+that has not expired. That lets you rotate without downtime. Rotate once a year, after anybody who could read `sham.env` leaves, and at once if the file
+
 may have leaked. **Never print the key, paste it into a ticket or put it in a log.** All commands read it from a variable.
 
 1. Make the new key and load it (`pmis` is the default database name; use the one you gave the installer). The old key keeps verifying for one hour, enough to restart the API:
@@ -323,10 +351,10 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
        NEW=$(openssl rand -hex 32)
        printf "SELECT app_ctx_key_install('%s', interval '1 hour');\n" "$NEW" | sudo -u postgres psql -d pmis -qAt >/dev/null
 
-2. Put the new key in `pmis.env` and restart the API (the sed replaces the line without showing it):
+2. Put the new key in `sham.env` and restart the API (the sed replaces the line without showing it):
 
-       sudo sed -i "s/^PMIS_CONTEXT_KEY=.*/PMIS_CONTEXT_KEY=$NEW/" /etc/gsdn-pmis/pmis.env
-       sudo systemctl restart gsdn-pmis-api
+       sudo sed -i "s/^PMIS_CONTEXT_KEY=.*/PMIS_CONTEXT_KEY=$NEW/" /etc/sham/sham.env
+       sudo systemctl restart sham-api
        unset NEW
 
 3. Check: sign in and open any list. A request fails with 500 and the System Log says "session context refused" if the two keys differ.
@@ -334,5 +362,7 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
 5. If the key leaked: install a new one with `interval '0 seconds'` (the old one stops verifying at once; every request fails until the API restarts with the new
    one), then review the Audit Log and the security log for the period (the chains in Logs → Integrity).
 
-A restore of the database from a backup made before the key existed has an empty `pmis_context_keys`: run `install-ubuntu.sh` again (it loads the key from
-`pmis.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `pmis.env`.
+
+A restore of the database from a backup made before the key existed has an empty `sham_context_keys`: run `install-ubuntu.sh` again (it loads the key from
+`sham.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `sham.env`.
+

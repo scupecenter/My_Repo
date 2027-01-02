@@ -71,7 +71,7 @@ describe('link triggers', () => {
   });
 });
 
-describe('link rule that opens a draft (migration 3905, Q7)', () => {
+describe('link rule that opens a draft (migration 4922, Q7)', () => {
   it('is off by default, opens one entry draft per approved record, stops at the cap, refuses a loop and never blocks the approval', async () => {
     const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
         JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
