@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useArchiveOutboundDestination,
+  useDeleteOutboundDestination,
   useOutbound,
   useOutboundChannels,
   useOutboundDeliveries,
@@ -12,6 +13,7 @@ import {
   useSaveOutboundDestination,
   useSetOutboundEnabled,
   type OutboundDelivery,
+  useTestOutboundConnection,
   type OutboundDestination,
   type OutboundKind,
 } from "@/api/outbound";
@@ -32,13 +34,14 @@ type Dlg =
   | { t: "dest"; dest: OutboundDestination | null }
   | { t: "archive"; dest: OutboundDestination }
   | { t: "test"; dest: OutboundDestination }
-  | { t: "requeue"; row: OutboundDelivery };
+  | { t: "requeue"; row: OutboundDelivery }
+  | { t: "testconn"; dest: OutboundDestination }
+  | { t: "delete"; dest: OutboundDestination };
 
 /**
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
  * blocked by the disable_export lock. The payload carries the kind, the title, the ids and the link only. A webhook secret is write-only. Every change has a reason and an audit row.
  */
-const CHAT_EVENTS = ["approval_due", "sla_escalation", "steering_decision"];
 
 /** A chat destination lists its host only (N-094): the stored target is the masked `https://host/…`; the path never renders. */
 const chatHost = (target: string): string => {
@@ -48,6 +51,9 @@ const chatHost = (target: string): string => {
     return target;
   }
 };
+/** AH-52: a chat destination may listen to any kind; webhook and email keep the kinds that are not chat-only (approval_due, sla_escalation stay chat-only). */
+const CHAT_ONLY_EVENTS = ["approval_due", "sla_escalation"];
+export const eventAllowed = (kind: OutboundKind, e: string) => kind === "chat" || !CHAT_ONLY_EVENTS.includes(e);
 
 export function OutboundSettings() {
   const { t } = useTranslation();
@@ -60,6 +66,9 @@ export function OutboundSettings() {
   const chq = useOutboundChannels();
   const test = useTestOutboundDestination();
   const requeue = useRequeueOutboundDelivery();
+  const testConn = useTestOutboundConnection();
+  const deleteDest = useDeleteOutboundDestination();
+  const [proofs, setProofs] = useState<Record<string, { v: 1; exp: number; mac: string }>>({});
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [kind, setKind] = useState<OutboundKind>("webhook");
   const [label, setLabel] = useState("");
@@ -67,7 +76,7 @@ export function OutboundSettings() {
   const [secret, setSecret] = useState("");
   const [events, setEvents] = useState<string[]>([]);
   const [registers, setRegisters] = useState<string[]>([]);
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="outbound-loading" />;
   const s = q.data;
   const close = () => setDlg(null);
@@ -82,7 +91,7 @@ export function OutboundSettings() {
     setSecret("");
     setEvents(d?.events ?? []);
     setRegisters(d?.registers ?? []);
-    setActive(d?.active ?? true);
+    setActive(d?.active ?? false); // OFF by default: test before activating
     setDlg({ t: "dest", dest: d });
   };
   const toggleReg = (e: string) => setRegisters((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
@@ -144,6 +153,14 @@ export function OutboundSettings() {
                   </button>
                   <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
+                  </button>
+                  {(d.kind === "webhook" || d.kind === "chat") && (
+                    <button className="btn" aria-label={`${t("outbound.test_connection")}: ${d.label}`} data-testid={`outbound-testconn-${d.id}`} onClick={() => setDlg({ t: "testconn", dest: d })}>
+                      {t("outbound.test_connection")}
+                    </button>
+                  )}
+                  <button className="btn" aria-label={t("outbound.delete_destination")} data-testid={`outbound-delete-${d.id}`} onClick={() => setDlg({ t: "delete", dest: d })}>
+                    {t("outbound.delete_destination")}
                   </button>
                 </div>
               )}
@@ -244,6 +261,38 @@ export function OutboundSettings() {
           <p className="text-sm">{t("outbound.requeue_note")}</p>
         </FormDialog>
       )}
+      {dlg?.t === "testconn" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-testconn-dialog"
+          title={`${t("outbound.test_connection")}: ${dlg.dest.label}`}
+          busy={testConn.isPending}
+          error={testConn.isError ? errText(testConn.error, t) : null}
+          onSubmit={(reason) => testConn.mutate({ id: dlg.dest.id, reason }, { onSuccess: (r) => {
+            if (r.ok && r.activation_proof) {
+              setProofs((p) => ({ ...p, [dlg.dest.id]: r.activation_proof! }));
+              toast(t("outbound.test_connection_ok"));
+            } else toast(`${t("outbound.test_connection_failed")}: ${r.detail}`);
+            close();
+          } })}
+        >
+          <p className="text-sm">{t("outbound.test_connection_note")}</p>
+        </FormDialog>
+      )}
+      {dlg?.t === "delete" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-delete-dialog"
+          title={t("outbound.delete_destination")}
+          busy={deleteDest.isPending}
+          error={deleteDest.isError ? errText(deleteDest.error, t) : null}
+          onSubmit={(reason) => deleteDest.mutate({ id: dlg.dest.id, reason }, { onSuccess: done })}
+        >
+          <p className="text-sm">{t("outbound.confirm_delete_destination", { label: dlg.dest.label })}</p>
+        </FormDialog>
+      )}
 
       {dlg?.t === "dest" && (
         <FormDialog
@@ -256,7 +305,7 @@ export function OutboundSettings() {
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
-              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, reason } },
+              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, activation_proof: dlg.dest ? proofs[dlg.dest.id] : undefined, reason } },
               { onSuccess: done },
             )
           }
@@ -264,7 +313,7 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => eventAllowed(k, x))); }}>
                 {KINDS.map((k) => <option key={k} value={k} data-testid={k === "chat" ? "outbound-kind-chat" : undefined}>{t(`outbound.kind_${k}`)}</option>)}
                 {(chq.data?.channels ?? []).filter((c) => c.channel.startsWith("custom_")).map((c) => { const def = (c.definition ?? {}) as { label_en?: string; label_ar?: string }; return <option key={c.channel} value={c.channel}>{def.label_en || c.channel}</option>; })}
               </Select>
@@ -289,7 +338,7 @@ export function OutboundSettings() {
             <div className="text-sm">
               {t("outbound.events")}
               <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
-                {s.event_kinds.filter((e) => CHAT_EVENTS.includes(e) === (kind === "chat")).map((e) => (
+                {s.event_kinds.filter((e) => eventAllowed(kind, e)).map((e) => (
                   <label key={e} className="flex items-center gap-2 text-xs">
                     <input type="checkbox" data-testid={`outbound-event-${e}`} checked={events.includes(e)} onChange={() => toggle(e)} />
                     {t(`outbound.event_${e}`)}

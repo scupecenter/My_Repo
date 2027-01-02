@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 /** Google Meet settings (System Admin): connection test and real meeting create/update/cancel (99989). */
@@ -10,6 +10,12 @@ export class GoogleMeetSettingsController {
   @HttpCode(200)
   test(@Body() body: unknown) {
     return this.svc.googleMeetTestConnection(body);
+  }
+
+  @Delete('connection')
+  @HttpCode(200)
+  deleteConnection(@Query('reason') reason: string | undefined) {
+    return this.svc.deleteConnection('google_meet', { reason });
   }
 
   @Post('meetings/:id/create')
@@ -34,6 +40,12 @@ export class GoogleMeetSettingsController {
   @HttpCode(200)
   oauthStart(@Body() body: unknown) {
     return this.svc.googleMeetOauthStart(body);
+  }
+
+  @Post('watch')
+  @HttpCode(200)
+  watch(@Body() body: unknown) {
+    return this.svc.googleMeetWatch(body);
   }
 
   @Post('sync')

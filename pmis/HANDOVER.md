@@ -611,6 +611,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-05 (MB-02 server stamp, migration 7224): a BEFORE INSERT trigger on snag_photos fills stamp_meta from the database for an in-app photo with no client stamp (site, registered coordinates, engineer, task); a client stamp keeps its device fields but its site fields, engineer and task are overwritten by the server before storing. The snag photo DTO always carries stamp (null when none). Test: apps/api/test/snag-photo-stamp.test.ts.
 
 - 2026-12-04 (a11y, stacked on #598): the IntakeForms site-search input had only a div caption and a placeholder; added aria-label. intakeForms.test.tsx 7/7, eslint clean.
+- 2026-12-05 (AH-52 company chat and video, migration 8031, contract 0.15.8031): a chat destination (Slack, Teams) may now listen to any outbound kind, and a System Admin can set one https video meeting link (Settings > Alerts > Video meeting link, setting `meetings.video_link`, OFF by default) shown as "Join video meeting" on meeting records. The personal calendar feed carries no link by design. Files: `db/sql/202701021512_chat_any_event_video_link.sql`, `apps/api/src/settings/video-link.*.ts`, `apps/web/src/pages/settings/VideoLink.tsx`, `components/JoinVideoMeeting.tsx`, `pages/settings/OutboundSettings.tsx`, `docs/specs/chat-video-link.md`.
 
 > **AH-32 (2026-12-05):** no third-party platform or product names in UI text, EN and AR (and the server messages the UI shows); guard test `genericNames.test.ts`. Spec `docs/specs/generic-names.md`.
 

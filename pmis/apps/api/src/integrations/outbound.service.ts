@@ -20,7 +20,9 @@ import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapt
 import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
-import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+
+import { activationProof, activationProofValid, proofFingerprint, ACTIVATION_PROOF_TTL_MS, CONNECTOR_PACKAGES } from "./framework/connector-package";
 
 const EVERY_MS = 30_000;
 
@@ -118,6 +120,24 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
       enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
+    if (b.active && b.kind === "chat" && destinationFormat(b.kind, target) === "teams") {
+      // Test-fingerprint gate (packages 2 Teams chat / 51 extra messaging): activating, or changing
+      // target/events/secret while on, needs a recent successful Test Connection
+      // of exactly this destination. The proof is bound to the sealed secret, so
+      // rotating the secret invalidates it; an unchanged already-active save
+      // (label only) needs no new test. Create OFF, test, then activate.
+      const stored = id ? (await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; active: boolean; secret_enc: string | null } }[]>(Prisma.sql`
+        SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`))[0]!.j : null;
+      const effectiveEnc = enc ?? stored?.secret_enc ?? "";
+      const changed = !stored || !stored.active || stored.kind !== b.kind || stored.target !== target
+        || JSON.stringify([...stored.events].sort()) !== JSON.stringify([...b.events].sort())
+        || effectiveEnc !== (stored.secret_enc ?? "");
+      const gateConfig = { id: did, kind: b.kind, target, events: [...b.events].sort() };
+      if (changed && !activationProofValid(this.key(), b.activation_proof, b.kind, gateConfig, effectiveEnc)) {
+        throw problems.validation([{ path: "/active", code: "invalid",
+          message: "Test this destination successfully before activating it. Save it off, run Test Connection, then activate within 10 minutes without changing target, events or secret." }]);
+      }
+    }
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
         ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
@@ -135,11 +155,69 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** GET /settings/integrations/outbound/deliveries */
-  async deliveries(auth: AuthContext) {
+  async deliveries(auth: AuthContext, limitRaw?: string, cursor?: string) {
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT admin_outbound_deliveries(100::int) AS j`;
-    return { items: r[0]!.j };
+    const limit = Math.min(200, Math.max(1, Number(limitRaw) || 100));
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_outbound_deliveries_page(${limit}::int, ${cursor ?? null}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** Test Connection before activation (Teams chat / extra messaging): synchronous
+   *  pinned-SSRF post through the saved destination while OFF; returns fingerprint proof. */
+  async testConnection(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const did = parse(uuidSchema, id);
+    parse(outboundReasonSchema, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; secret_enc: string | null } }[]>(Prisma.sql`
+      SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`);
+    const t = rows[0]!.j;
+    if (t.kind !== "chat" && t.kind !== "webhook") {
+      return { ok: false, detail: "Test Connection is available for chat and webhook destinations.", fingerprint: null, activation_proof: null };
+    }
+    const url = t.kind === "chat" && t.secret_enc
+      ? decryptSecret(this.key(), did, t.secret_enc).toString("utf8") : t.target;
+    const bad = (t.kind === "chat" ? chatUrlProblem(url) : null) ?? (await checkWebhookUrl(url));
+    if (bad) return { ok: false, detail: `provider URL refused: ${bad}`, fingerprint: null, activation_proof: null };
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return { ok: false, detail: resolved.error, fingerprint: null, activation_proof: null };
+    let status: number;
+    try {
+      const body = JSON.stringify(t.kind === "chat" ? { text: "Test connection" } : { event: "test", title: "Test connection" });
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (t.kind === "webhook" && t.secret_enc) {
+        // Signed exactly like a real delivery, so a verifying receiver accepts it.
+        const ts = String(Math.floor(Date.now() / 1000));
+        const secret = decryptSecret(this.key(), did, t.secret_enc).toString("utf8");
+        headers["x-timestamp"] = ts;
+        headers["x-signature"] = `sha256=${signPayload(secret, ts, body)}`;
+      }
+      status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body });
+    } catch { return { ok: false, detail: "provider request failed", fingerprint: null, activation_proof: null }; }
+    if (status < 200 || status >= 300) return { ok: false, detail: `provider answered ${status}`, fingerprint: null, activation_proof: null };
+    const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
+    const proof = activationProof(this.key(), t.kind,
+      { id: did, kind: t.kind, target: t.target, events: [...t.events].sort() }, t.secret_enc ?? "", exp);
+    return { ok: true, detail: "The provider accepted the test post.", fingerprint: proofFingerprint(proof),
+      activation_proof: proof, activation_proof_expires_at: new Date(exp).toISOString() };
+  }
+
+  /** Full-delete lifecycle: deliveries + destination + sealed secret, audited. */
+  async deleteDestination(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const did = parse(uuidSchema, id);
+    const b = parse(outboundReasonSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_delete_outbound_destination(${did}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** Unified catalogue entries for packages 2/3/4/51 (ar/en, OFF, sealed fields,
+   *  native pagination style per provider: Graph nextLink, Zoom next_page_token,
+   *  Meet nextPageToken). */
+  connectorCatalogue() {
+    return CONNECTOR_PACKAGES; // derived from the one central catalogue
   }
 
   /** GET /settings/integrations/outbound/channels */
@@ -330,13 +408,15 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       }).catch((e) => this.log.warn(`dead-letter sweep failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
       const a = await this.drain();
       const b = await this.drainChannels();
-      return { claimed: a.claimed + b.claimed, sent: a.sent + b.sent, failed: a.failed + b.failed };
+      return { claimed: a.claimed + b.claimed,
+        sent: a.sent + b.sent, failed: a.failed + b.failed };
     })().finally(() => {
       this.busy = null;
     });
     this.busy = p;
     return p;
   }
+
 
   /** The messenger channels (N-063): claim, build the text from the template, call the adapter of the channel, mark the answer. Never throws. */
   private async drainChannels(): Promise<{ claimed: number; sent: number; failed: number }> {
@@ -476,7 +556,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (problem) return { ok: false, http: null, error: problem };
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
-    const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
+    const title = String((d.payload as { title?: unknown } | null)?.title || (d.payload as { kind?: unknown } | null)?.kind || "").slice(0, 300);
     const meta = await requestPinnedHttpsMeta(resolved.target, {
       method: "POST",
       headers: { "content-type": "application/json" },

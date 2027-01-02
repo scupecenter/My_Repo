@@ -203,6 +203,9 @@ import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { DbCallService } from './db/db-call.service';
 import { EsignController, JiraWebhookController, ReleasesController, ScimController, SlackEventsController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController, GoogleMeetWebhookController } from './integrations/external-integrations.controller';
+import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
+import { EsignController, JiraWebhookController, ReleasesController, ScimController, SlackEventsController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController, GoogleMeetWebhookController, ExtraMessagingWebhookController } from './integrations/external-integrations.controller';
+import { ATTENDANCE_AREA_CONTROLLERS, ATTENDANCE_AREA_PROVIDERS } from './attendance/attendance-area.providers';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
 import { SnagsService } from './qc/snags.service';
@@ -335,6 +338,8 @@ import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
+import { VideoLinkController } from './settings/video-link.controller';
+import { VideoLinkService } from './settings/video-link.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
 import { StartChecklistController } from './settings/start-checklist.controller';
 import { StartChecklistService } from './settings/start-checklist.service';
@@ -616,6 +621,7 @@ GuestAccessController,
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       // 0.15.206 (own line: the restricted financial summary)
+      VideoLinkController, // 0.15.8031 video meeting link
       IssuesTrendController, // 0.15.869 (own line)
       ...PMO_RISK_CONTROLLERS, // PMO risk + predictive (pmo-area.providers)
       TaskChecklistController, // 0.15.887 (own line)
@@ -652,6 +658,7 @@ GuestAccessController,
       TeamsWebhookController, // teams (own line)
       ZoomWebhookController, // zoom (own line)
       GoogleMeetWebhookController, // google meet oauth (99979)
+      ExtraMessagingWebhookController, // extra messaging webhooks (package 51)
       // google_meet 99989 (own line)
       IntegrationOAuthCallbackController, // 9991 (own line)
       FeedbackController, // 12702 (own line)
@@ -768,6 +775,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       CodeIntegrityService, // code integrity fingerprint + immediate alert (9656, own line)
+      VideoLinkService, // 0.15.8031 video meeting link
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)

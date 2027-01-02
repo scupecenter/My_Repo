@@ -85,6 +85,7 @@ import { TeamsSettingsController } from './teams-settings.controller';
 import { JiraSettingsController } from './jira-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
+import { ExtraMessagingSettingsController } from './extra-messaging-settings.controller';
 import { IntegrationFrameworkController } from './integration-framework.controller';
 import { SelfHealingController } from './self-healing.controller'; // 12702 (own line)
 import { ForecastMethodController } from './forecast-method.controller';
@@ -156,7 +157,7 @@ export const SETTINGS_CONTROLLERS = [
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
   OutboundController, GithubAdminController, InboundAdminController, ErpAdminController,
   ExternalSettingsController, SlackSettingsController, TeamsSettingsController, JiraSettingsController, ZoomSettingsController,
-  GoogleMeetSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
+  GoogleMeetSettingsController, ExtraMessagingSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
   DashboardFlowSettingsController, ForecastWindowController, WarrantyDefaultMonthsSettingsController, FieldFormsSettingsController,
   PasskeySettingController, SecurityPagesController, ClientErrorsSettingsController, ApiPerfController,
   ScenarioSettingsController, PmoDemandSettingsController, PmoBusinessCaseSettingsController, ContractorsSettingsController,

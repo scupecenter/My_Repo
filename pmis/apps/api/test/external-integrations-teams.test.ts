@@ -222,7 +222,7 @@ describe('team chat integration (9619)', () => {
       notify_on: ['task_created', 'meeting_created', 'meeting_decision'],
     };
     const saved = await api.call('put', '/settings/integrations/external/teams',
-      { enabled: true, config, secret: graphEnvelope, reason });
+      { enabled: false, config, secret: graphEnvelope, reason });
     expect(saved.status).toBe(200);
     expect(JSON.stringify(saved.body)).not.toContain('fake-client-secret-value');
 
@@ -253,6 +253,9 @@ describe('team chat integration (9619)', () => {
       const test = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
       expect(test.status).toBe(200);
       expect(test.body.ok).toBe(true);
+      expect(test.body.fingerprint).toBeTruthy();
+      expect((await api.call('put', '/settings/integrations/external/teams',
+        { enabled: true, config, reason })).status).toBe(200);
 
       const other = await makeUser(db, { assigned: true });
       await db.query("UPDATE users SET status = 'active' WHERE id = $1", [other.id]);
@@ -292,7 +295,7 @@ describe('team chat integration (9619)', () => {
       // OAuth refusal: a new client id (no cached token) with a refusing authority records ok=false.
       tokenOk = false;
       const rotated = await api.call('put', '/settings/integrations/external/teams',
-        { enabled: true, config: { ...config, client_id: '22222222-2222-2222-2222-222222222222' }, secret: graphEnvelope, reason });
+        { enabled: false, config: { ...config, client_id: '22222222-2222-2222-2222-222222222222' }, secret: graphEnvelope, reason });
       expect(rotated.status).toBe(200);
       const refused = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
       expect(refused.status).toBe(200);
@@ -319,6 +322,12 @@ describe('team chat integration (9619)', () => {
     const saved = await api.call('put', '/settings/integrations/external/teams',
       { enabled: false, config, secret: full, reason });
     expect(saved.status).toBe(200);
+    fakeGraph.handler = (url: string) => {
+      const json = (body: unknown, status = 200) => ({ status, body: JSON.stringify(body) });
+      if (new URL(url).hostname === 'login.microsoftonline.com') return json({ access_token: 'fake-token', expires_in: 3600 });
+      if (url.includes('/users/org%40example.test')) return json({ id: 'u-1', displayName: 'Org', userPrincipalName: 'org@example.test' });
+      return json({ value: [{ id: 'x-1', displayName: 'General' }] });
+    };
     const pre = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
     expect(pre.status).toBe(200);
     expect(pre.body.missing).toEqual([]);
@@ -331,9 +340,15 @@ describe('team chat integration (9619)', () => {
     // Partial rotation: only the client secret is re-entered; the webhook URL and the
     // inbound security token survive (the signed inbound door still answers).
     // Unknown and prototype-polluting envelope keys are dropped, never stored.
+    expect((await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config, reason })).status).toBe(200);
     const rotated = await api.call('put', '/settings/integrations/external/teams',
-      { enabled: true, config, secret: '{"client_secret":"rotated-client-secret","__proto__":{"polluted":"yes"},"extra_key":"drop-me"}', reason });
+      { enabled: false, config, secret: '{"client_secret":"rotated-client-secret","__proto__":{"polluted":"yes"},"extra_key":"drop-me"}', reason });
     expect(rotated.status).toBe(200);
+    expect((await api.call('post', '/settings/integrations/external/teams/test-connection', { reason })).body.ok).toBe(true);
+    expect((await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config, reason })).status).toBe(200);
+    fakeGraph.handler = null;
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(rotated.body.has_secret).toBe(true);
     const inbound = await teamsWebhook({ channel: 'General', event_type: 'message', title: 'Hi', text: `rotation ${TAG}` });

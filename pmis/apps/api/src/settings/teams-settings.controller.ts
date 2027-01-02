@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
@@ -24,6 +24,12 @@ export class TeamsSettingsController {
   @HttpCode(200)
   testConnection(@Body() body: unknown) {
     return this.svc.teamsTestConnection(body);
+  }
+
+  @Delete('connection')
+  @HttpCode(200)
+  deleteConnection(@Query('reason') reason: string | undefined) {
+    return this.svc.deleteConnection('teams', { reason });
   }
 
   @Post('subscriptions')

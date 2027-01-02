@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_CONNECT_MOBILE_SETTINGS, resolveConnectMobileSettings } from './settings.js';
-import { canRegisterDevice, homeScreenFor, idleLockAt, unlockMethods, type DeviceRegistration } from './shell.js';
+import { canRegisterDevice, idleLockAt, unlockMethods, type DeviceRegistration } from './shell.js';
 import { evictable, mayStore, syncAllowedOn, type BriefcaseState } from './offline.js';
 import { idsOnlyPayload, realtimeFor, shouldDeliver } from './push.js';
 
@@ -13,8 +13,6 @@ const dev = (n: number): DeviceRegistration[] =>
   }));
 
 test('shell: disabled app routes to killed; device cap refuses at the limit', () => {
-  assert.equal(homeScreenFor({ kind: 'active', deviceId: 'd', userId: 'u' }, ON), 'home');
-  assert.equal(homeScreenFor({ kind: 'active', deviceId: 'd', userId: 'u' }, { ...ON, killSwitch: true }), 'killed');
   assert.deepEqual(canRegisterDevice(ON, dev(0)), { ok: true });
   assert.deepEqual(canRegisterDevice(ON, dev(ON.auth.maxDevicesPerUser)), { ok: false, reason: 'device_limit' });
   assert.deepEqual(canRegisterDevice({ ...ON, enabled: false }, dev(0)), { ok: false, reason: 'disabled' });

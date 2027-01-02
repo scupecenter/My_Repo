@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 /** Zoom settings (System Admin): test, OAuth connect, meetings, invites, recordings, queue. */
@@ -10,6 +10,12 @@ export class ZoomSettingsController {
   @HttpCode(200)
   test(@Body() body: unknown) {
     return this.svc.zoomTestConnection(body);
+  }
+
+  @Delete('connection')
+  @HttpCode(200)
+  deleteConnection(@Query('reason') reason: string | undefined) {
+    return this.svc.deleteConnection('zoom', { reason });
   }
 
   @Post('oauth/start')

@@ -96,6 +96,7 @@ interface OutboundDestinationInput {
   events: string[];
   registers: string[];
   active: boolean;
+  activation_proof?: { v: 1; exp: number; mac: string };
   reason: string;
 }
 
@@ -153,3 +154,20 @@ export function useAddCustomChannel() {
 
 export const useTestOutboundDestination = useTestDestination;
 export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
+interface OutboundTestConnectionResult {
+  ok: boolean; detail: string; fingerprint: string | null;
+  activation_proof: { v: 1; exp: number; mac: string } | null;
+  activation_proof_expires_at?: string;
+}
+export function useTestOutboundConnection() {
+  return useMutation<OutboundTestConnectionResult, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/destinations/${id}/test-connection`, { body: { reason } }),
+  });
+}
+export function useDeleteOutboundDestination() {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.del(`${BASE}/destinations/${id}`, { query: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}

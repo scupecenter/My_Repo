@@ -4073,14 +4073,14 @@ paths:
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom`, `google_meet`, `sharepoint`, `onedrive`, `extra_messaging` or an independent `extra_<provider>` connection (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
         secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
         earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
-        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive]}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive, extra_messaging, extra_discord, extra_mattermost, extra_rocket_chat, extra_webex, extra_jitsi, extra_viber, extra_signal]}}
       requestBody:
         required: true
         content:
@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -42345,6 +42325,16 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      tags: [settings]
+      operationId: deleteOutboundDestination
+      summary: Full-delete a destination (deliveries + sealed secret, audited)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/outbound/destinations/{id}/archive:
     post:
       tags: [settings]
@@ -42378,8 +42368,11 @@ paths:
     get:
       tags: [settings]
       operationId: listOutboundDeliveries
-      summary: The latest 100 deliveries (the log)
-      description: 0.15.475. `admin.settings` view.
+      summary: Deliveries log, cursor-paginated (limit + cursor)
+      description: 0.15.475 + 999989. `admin.settings` view. Answers items, next_cursor and total.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+        - {name: cursor, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200':
           description: OK.
@@ -45742,7 +45735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73641,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76644,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76706,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76716,234 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/integrations/external/extra-messaging/test-connection:
+    post:
+      tags: [settings]
+      operationId: extraMessagingTestConnection
+      summary: Test Connection before activation (package 51, fingerprint proof)
+      description: |
+        Packages 2/3/4/51 (migration 999989): Teams Graph, Zoom, Google Meet and
+        extra messaging (Discord, Mattermost, Rocket.Chat, Webex, Jitsi, Viber,
+        Signal) are wired into the main external-integrations service, OFF by
+        default, sealed secret envelope, native pagination followed inbound
+        (Graph nextLink, Zoom next_page_token, Meet nextPageToken, Discord
+        before-cursor, Mattermost page, Rocket.Chat offset, Webex Link header).
+        Activation needs a successful test of the exact config + secret within
+        10 minutes; success returns a non-secret fingerprint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Test result with fingerprint., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/extra-messaging/notify:
+    post:
+      tags: [settings]
+      operationId: extraMessagingNotify
+      summary: Send one notification through the configured extra-messaging provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [event_type, title, reason], properties: {event_type: {type: string}, title: {type: string}, text: {type: string}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Sent., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/extra-messaging/messages:
+    post:
+      tags: [settings]
+      operationId: extraMessagingMessages
+      summary: Inbound messages with native pagination followed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Messages page set., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/extra-messaging/connection:
+    delete:
+      tags: [settings]
+      operationId: deleteExtraMessagingConnection
+      summary: Full-delete the extra-messaging connection (config + sealed secret wiped)
+      parameters:
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/extra-messaging/packages:
+    get:
+      tags: [settings]
+      operationId: connectorPackages
+      summary: Packages 2/3/4/51 catalogue and mobile status (no secrets)
+      parameters:
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [ar, en]}}
+      responses:
+        '200': {description: Catalogue and mobile status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/extra-messaging/report:
+    get:
+      tags: [settings]
+      operationId: connectorReport
+      summary: Report Center rows for packages 2/3/4/51 (tab 2, automation outbox dead letters, no secrets)
+      responses:
+        '200': {description: Connector report rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/google-meet/watch:
+    post:
+      tags: [settings]
+      operationId: googleMeetWatch
+      summary: Start/renew Google Calendar Watch channel for Meet push notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}
+      responses:
+        '200': {description: Watch channel., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/google-meet/push:
+    post:
+      tags: [settings]
+      operationId: googleMeetPush
+      summary: Google Calendar push notification (channel-token verified, deduped on automation outbox)
+      responses:
+        '200': {description: Accepted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/extra-messaging/{provider}/webhook:
+    post:
+      tags: [settings]
+      operationId: extraMessagingWebhook
+      summary: Extra messaging inbound webhook (Discord/Mattermost/Rocket.Chat/Webex/Jitsi/Viber/Signal, signature verified)
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string, enum: [discord, mattermost, rocket_chat, webex, jitsi, viber, signal]}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Accepted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/integrations/external/teams/connection:
+    delete:
+      tags: [settings]
+      operationId: deleteTeamsConnection
+      summary: Full-delete the Teams connection (config + sealed secret wiped)
+      parameters:
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/zoom/connection:
+    delete:
+      tags: [settings]
+      operationId: deleteZoomConnection
+      summary: Full-delete the Zoom connection (config + sealed secret + OAuth wiped)
+      parameters:
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/google-meet/connection:
+    delete:
+      tags: [settings]
+      operationId: deleteGoogleMeetConnection
+      summary: Full-delete the Google Meet connection (config + sealed secret wiped)
+      parameters:
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/video-link:
+    get:
+      tags: [settings]
+      operationId: getVideoLink
+      summary: The video meeting link setting (8031)
+      description: |
+        Migration 8031 (AH-52). OFF by default. System Admin only.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VideoLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setVideoLink
+      summary: Save the video meeting link (System Admin, reason, If-Match, audited)
+      description: |
+        Migration 8031. https only, up to 500 characters, no spaces; turning it on needs a link. Field errors: `invalid`, `required`.
+      x-db-path: admin_save_video_link
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/VideoLinkInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VideoLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /meetings/{id}/video-link:
+    get:
+      tags: [registers]
+      operationId: getMeetingVideoLink
+      summary: The video link of one meeting record (8031)
+      description: |
+        Migration 8031 (AH-52). The link, or null while the setting is off or the record is not a meeting. Any signed-in user.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/integrations/outbound/destinations/{id}/test-connection:
+    post:
+      tags: [settings]
+      operationId: outboundDestinationTestConnection
+      summary: Test Connection before activation (Teams chat / extra messaging, audited)
+      description: |
+        Packages 2/51. Synchronous pinned-SSRF test post while OFF; success returns a
+        non-secret fingerprint and the activation proof required within 10 minutes.
+        Teams/Zoom/Google Meet catalogue: OFF by default, sealed secret envelope,
+        native pagination (Graph nextLink, Zoom next_page_token, Meet nextPageToken).
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Test result with fingerprint/proof., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112568,19 @@ components:
         recipe:
           type: array
           items: {type: string}
+    VideoLinkInput:
+      type: object
+      required: [enabled, url]
+      properties:
+        enabled: { type: boolean }
+        url: { type: string, maxLength: 500 }
+    VideoLink:
+      description: 'Migration 8031. OFF until a System Admin sets an https link and turns it on.'
+      allOf:
+      - {$ref: '#/components/schemas/VideoLinkInput'}
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }

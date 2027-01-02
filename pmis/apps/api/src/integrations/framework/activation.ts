@@ -206,7 +206,7 @@ interface ExpiryAlert { field: string; expires_at: string; days_left: number; le
 export interface ActivationVerdict {
   template: string | null;
   hosting_mode: HostingMode;
-  smoke_gate: 'enforce' | 'off';
+  smoke_gate: 'enforce';
   smoke: { passed: boolean; checks: SmokeCheck[] };
   scopes: { required: string[]; granted: string[]; missing: string[] };
   expiry_alerts: ExpiryAlert[];
@@ -231,7 +231,7 @@ export function applyTemplateDefaults(config: Json): Json {
   if (!template) return config;
   const out: Json = { ...config };
   if (!asString(out.hosting_mode)) out.hosting_mode = template.defaultHostingMode;
-  if (!asString(out.smoke_gate)) out.smoke_gate = 'enforce';
+  out.smoke_gate = 'enforce'; // never off: activation always proves the connection
   const embedded = out.hosting_mode === 'embedded';
   if (!embedded && !asString(out.base_url) && template.baseUrl) out.base_url = template.baseUrl;
   if (!asString(out.test_path) || out.test_path === '/') {
@@ -299,7 +299,7 @@ export function evaluateActivation(conn: ActivationConnection, now: Date = new D
     ? asString(cfg.hosting_mode)
     : (template?.defaultHostingMode ?? 'cloud')) as HostingMode;
   const embedded = hostingMode === 'embedded';
-  const gate = cfg.smoke_gate === 'off' ? 'off' : (template || cfg.smoke_gate === 'enforce' ? 'enforce' : 'off');
+  const gate = 'enforce' as const; // a stored smoke_gate:'off' is ignored, never a bypass
   const authType = asString(conn.auth_type) || template?.authType || 'api_key';
   const checks: SmokeCheck[] = [];
   const add = (id: string, status: SmokeCheck['status'], detail: string) => checks.push({ id, status, detail });

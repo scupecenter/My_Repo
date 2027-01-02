@@ -170,20 +170,24 @@ describe('zoom integration (99988)', () => {
     // Partial rotation merges over the sealed envelope: rotating the client secret keeps the
     // webhook token (challenge still answers), rotating the token keeps the client secret.
     const rotated = await api.call('put', '/settings/integrations/external/zoom', {
-      enabled: true, config,
+      enabled: false, config,
       secret: JSON.stringify({ client_secret: 'rotated-client-secret-value' }), reason,
     });
     expect(rotated.status).toBe(200);
+    expect((await api.call('post', '/settings/integrations/external/zoom/test', { reason })).body.ok).toBe(true);
+    expect((await api.call('put', '/settings/integrations/external/zoom', { enabled: true, config, reason })).status).toBe(200);
     const challenge = await zoomWebhook({ event: 'endpoint.url_validation', payload: { plainToken: 'plain-9' } },
       { sign: false });
     expect(challenge.status).toBe(200);
     expect(challenge.body.encryptedToken).toBe(
       createHmac('sha256', WEBHOOK_TOKEN).update('plain-9').digest('hex'));
     const rotated2 = await api.call('put', '/settings/integrations/external/zoom', {
-      enabled: true, config,
+      enabled: false, config,
       secret: JSON.stringify({ webhook_secret_token: WEBHOOK_TOKEN }), reason,
     });
     expect(rotated2.status).toBe(200);
+    expect((await api.call('post', '/settings/integrations/external/zoom/test', { reason })).body.ok).toBe(true);
+    expect((await api.call('put', '/settings/integrations/external/zoom', { enabled: true, config, reason })).status).toBe(200);
     const postTest = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
     expect(postTest.status).toBe(200);
     expect(postTest.body.enabled).toBe(true);
@@ -306,12 +310,11 @@ describe('zoom integration (99988)', () => {
     // The same decision enqueued twice (trigger replay / two paths) is one queue row.
     for (let i = 0; i < 2; i++) {
       await db.query(
-        `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
-         VALUES ('decision_link', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
+        `SELECT zoom_queue_enqueue('decision_link', NULL, NULL, $1::jsonb, $2)`,
         [JSON.stringify({ decision: `Approved ${TAG}` }), `decision:test-${TAG}`]);
     }
     const rows = await db.query(
-      `SELECT status FROM zoom_sync_queue WHERE dedup_key = $1`, [`decision:test-${TAG}`]);
+      `SELECT subject ->> 'queue_status' AS status FROM automation_event_outbox WHERE subject ->> 'dedup_key' = $1`, [`decision:test-${TAG}`]);
     expect(rows.rows).toHaveLength(1);
     const done = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
     expect(done.status).toBe(200);
@@ -322,7 +325,7 @@ describe('zoom integration (99988)', () => {
     expect(again.status).toBe(200);
     expect(again.body.total).toBe(0);
     const after = await db.query(
-      `SELECT status FROM zoom_sync_queue WHERE dedup_key = $1`, [`decision:test-${TAG}`]);
+      `SELECT subject ->> 'queue_status' AS status FROM automation_event_outbox WHERE subject ->> 'dedup_key' = $1`, [`decision:test-${TAG}`]);
     expect(after.rows[0].status).toBe('processed');
     // The decision link is written, one row, not just a queue mark.
     const link = await db.query(
@@ -366,10 +369,9 @@ describe('zoom integration (99988)', () => {
     const { api } = await adminApi(app, db);
     // Shared test database: drain stale queued rows from other suites first, so the
     // claim limit cannot starve this row behind an unrelated backlog.
-    await db.query(`DELETE FROM zoom_sync_queue WHERE status IN ('queued', 'processing')`);
+    await db.query(`DELETE FROM automation_event_outbox WHERE subject ? 'zoom_queue' AND status = 'pending'`);
     await db.query(
-      `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
-       VALUES ('create_meeting', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
+      `SELECT zoom_queue_enqueue('create_meeting', NULL, NULL, $1::jsonb, $2)`,
       [JSON.stringify({
         topic: `Retry ${TAG}`, agenda: '',
         starts_at: new Date(Date.now() + 7200_000).toISOString(),
@@ -381,7 +383,7 @@ describe('zoom integration (99988)', () => {
     let first = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
     for (let pass = 0; pass < 20 && !(first.body.retried >= 1); pass++) {
       const row = await db.query(
-        `SELECT attempts FROM zoom_sync_queue WHERE dedup_key = $1`, [`create:retry-${TAG}`]);
+        `SELECT attempts FROM automation_event_outbox WHERE subject ->> 'dedup_key' = $1`, [`create:retry-${TAG}`]);
       if (row.rows[0]?.attempts >= 1) break;
       failNextMeetingCreate = true;
       first = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
@@ -389,20 +391,20 @@ describe('zoom integration (99988)', () => {
     expect(first.status).toBe(200);
     expect(first.body.failed).toBe(0);
     const queued = await db.query(
-      `SELECT status, attempts, next_attempt_at FROM zoom_sync_queue WHERE dedup_key = $1`,
+      `SELECT subject ->> 'queue_status' AS status, attempts, available_at AS next_attempt_at FROM automation_event_outbox WHERE subject ->> 'dedup_key' = $1`,
       [`create:retry-${TAG}`]);
     expect(queued.rows[0].status).toBe('queued');
     expect(queued.rows[0].attempts).toBe(1);
     expect(queued.rows[0].next_attempt_at).not.toBeNull();
     // Backoff elapsed: the next pass creates the meeting and closes the row.
     await db.query(
-      `UPDATE zoom_sync_queue SET next_attempt_at = now() - interval '1 second' WHERE dedup_key = $1`,
+      `UPDATE automation_event_outbox SET available_at = now() - interval '1 second' WHERE subject ->> 'dedup_key' = $1`,
       [`create:retry-${TAG}`]);
     const second = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
     expect(second.status).toBe(200);
     expect(second.body.processed).toBeGreaterThanOrEqual(1);
     const done = await db.query(
-      `SELECT status, attempts FROM zoom_sync_queue WHERE dedup_key = $1`, [`create:retry-${TAG}`]);
+      `SELECT subject ->> 'queue_status' AS status, attempts FROM automation_event_outbox WHERE subject ->> 'dedup_key' = $1`, [`create:retry-${TAG}`]);
     expect(done.rows[0].status).toBe('processed');
     expect(done.rows[0].attempts).toBe(1);
   });
@@ -420,7 +422,7 @@ describe('zoom integration (99988)', () => {
     // Real triggers: a Connect meeting with provider zoom and a decision on it enqueue
     // themselves; the worker tick (no manual endpoint) creates the Zoom meeting, writes the
     // decision link bound to it, and the join URL lands back on the Connect meeting.
-    await db.query(`DELETE FROM zoom_sync_queue WHERE status IN ('queued', 'processing')`);
+    await db.query(`DELETE FROM automation_event_outbox WHERE subject ? 'zoom_queue' AND status = 'pending'`);
     const user = await db.query(`SELECT id FROM users ORDER BY created_at LIMIT 1`);
     const meeting = await db.query(
       `INSERT INTO connect_meetings (title, body, starts_at, ends_at, provider, created_by)
@@ -432,7 +434,7 @@ describe('zoom integration (99988)', () => {
        VALUES ($1, 1, $2, $3) RETURNING id`,
       [meetingId, `Tick decision ${TAG}`, user.rows[0].id]);
     const enqueued = await db.query(
-      `SELECT kind, status FROM zoom_sync_queue WHERE connect_meeting_id = $1 ORDER BY kind`,
+      `SELECT subject ->> 'kind' AS kind, subject ->> 'queue_status' AS status FROM automation_event_outbox WHERE subject ->> 'connect_meeting_id' = $1::text ORDER BY 1`,
       [meetingId]);
     expect(enqueued.rows.map((r: { kind: string }) => r.kind)).toEqual(['create_meeting', 'decision_link']);
     expect(enqueued.rows.every((r: { status: string }) => r.status === 'queued')).toBe(true);
@@ -441,15 +443,15 @@ describe('zoom integration (99988)', () => {
     for (let pass = 0; pass < 20; pass++) {
       await (svc as unknown as { zoomQueueTick: () => Promise<void> }).zoomQueueTick();
       const check = await db.query(
-        `SELECT status FROM zoom_sync_queue WHERE connect_meeting_id = $1`, [meetingId]);
+        `SELECT subject ->> 'queue_status' AS status FROM automation_event_outbox WHERE subject ->> 'connect_meeting_id' = $1::text`, [meetingId]);
       if (check.rows.every((r: { status: string }) => r.status === 'processed')) break;
       await db.query(
-        `UPDATE zoom_sync_queue SET next_attempt_at = NULL WHERE connect_meeting_id = $1 AND status = 'queued'`,
+        `UPDATE automation_event_outbox SET available_at = now() WHERE subject ->> 'connect_meeting_id' = $1::text AND status = 'pending'`,
         [meetingId]);
     }
 
     const rows = await db.query(
-      `SELECT kind, status, attempts, note FROM zoom_sync_queue WHERE connect_meeting_id = $1`, [meetingId]);
+      `SELECT subject ->> 'kind' AS kind, subject ->> 'queue_status' AS status, attempts, subject ->> 'note' AS note FROM automation_event_outbox WHERE subject ->> 'connect_meeting_id' = $1::text`, [meetingId]);
     expect(rows.rows, JSON.stringify(rows.rows)).toHaveLength(2);
     expect(rows.rows.every((r: { status: string }) => r.status === 'processed'), JSON.stringify(rows.rows)).toBe(true);
     const joined = await db.query(
@@ -510,14 +512,14 @@ describe('zoom integration (99988)', () => {
     await db.query(`DELETE FROM zoom_oauth_tokens`);
     await db.query(`DELETE FROM zoom_oauth_states`);
     expect((await api.call('put', '/settings/integrations/external/zoom', {
-      enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
+      enabled: false, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
       secret: envelope, reason,
     })).status).toBe(200);
     let oauthTest = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
     for (let pass = 0; pass < 10 && oauthTest.status !== 403; pass++) {
       await db.query(`DELETE FROM zoom_oauth_tokens`);
       await api.call('put', '/settings/integrations/external/zoom', {
-        enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
+        enabled: false, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
         secret: JSON.stringify({ client_secret: 'test-client-secret-value' }), reason,
       });
       oauthTest = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
@@ -529,7 +531,7 @@ describe('zoom integration (99988)', () => {
     for (let pass = 0; pass < 10 && resurrected.status !== 403; pass++) {
       await db.query(`DELETE FROM zoom_oauth_tokens`);
       await api.call('put', '/settings/integrations/external/zoom', {
-        enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
+        enabled: false, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
 secret: JSON.stringify({ client_secret: 'zoom-client-secret' }), reason,
       });
       resurrected = await api.call('post', '/settings/integrations/external/zoom/meetings', {

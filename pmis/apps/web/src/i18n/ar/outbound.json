@@ -152,6 +152,13 @@
     "kind_teams": "Microsoft Teams",
     "format_slack": "Slack",
     "format_teams": "Microsoft Teams",
-    "format_signed": "ويب هوك موقّع"
+    "format_signed": "ويب هوك موقّع",
+    "test_connection": "اختبار الاتصال",
+    "test_connection_note": "إرسال اختباري فعلي عبر الوجهة المحفوظة حتى وهي متوقفة. يلزم نجاح الاختبار قبل التفعيل، خلال 10 دقائق ودون تغيير الهدف أو الأحداث أو السر.",
+    "test_connection_ok": "نجح اختبار الاتصال. يمكن التفعيل الآن.",
+    "test_connection_failed": "فشل اختبار الاتصال",
+    "delete_destination": "حذف",
+    "confirm_delete_destination": "حذف {{label}} نهائيًا؟ تُزال تسليماته وسره المختوم؛ ويبقى سجل التدقيق.",
+    "test_required_before_active": "احفظها متوقفة، ثم اختبر الاتصال، ثم فعّل خلال 10 دقائق."
   }
 }

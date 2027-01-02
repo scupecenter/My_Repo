@@ -50,6 +50,7 @@ import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './M
 import { EmailChannelSettings } from './EmailChannelSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { InboundSettings } from './InboundSettings';
+import { VideoLinkScreen } from './VideoLink';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
 import { useChangedSections } from '@/api/settingsDefaults';
@@ -713,6 +714,7 @@ export function SettingsRoutes() {
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="inbound" element={<InboundSettings />} />
+          <Route path="video-link" element={<VideoLinkScreen />} />
           <Route path="access-requests" element={<AccessRequestTexts />} />
           <Route path="rules" element={<AlertRules />} />
           <Route path="triggers" element={<LinkTriggers />} />

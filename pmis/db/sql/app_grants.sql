@@ -270,6 +270,7 @@ DO $$ DECLARE t text; BEGIN
     END IF;
   END LOOP;
 END $$;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations FROM sham_app, pmis_app;  -- 612 / 5066 / 860: outbound targets only through admin_save_outbound_destination and admin_archive_outbound_destination; deliveries live in automation_event_outbox (9999891) and the legacy outbound_deliveries table is dropped (999990) (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON alert_rules, alert_rule_fires, alert_rule_runs FROM sham_app, pmis_app;  -- 341 / 613: alert and automation rules, fires and run history only through admin_alert_rule_save, alert_rule_notify, alert_auto_snag and alert_rules_runs_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON automation_flows, automation_flow_fires, automation_event_outbox FROM sham_app, pmis_app;  -- 4297: only through the automation rule doors (security definer)
 REVOKE ALL ON automation_silent_alerts FROM sham_app, pmis_app;  -- 99962/99963: silent-failure alert state only through silent_failure_scan / automation_silent_alerts_json (owner pmis_definer)

@@ -143,7 +143,7 @@ const configSchema = z.object({
   // smoke gate, expiry alerts and the auto-renewed webhook subscription.
   template: z.string().trim().regex(/^[a-z][a-z0-9-]{1,60}$/).optional(),
   hosting_mode: z.enum(['embedded', 'self_hosted', 'cloud']).optional(),
-  smoke_gate: z.enum(['enforce', 'off']).optional(),
+  smoke_gate: z.literal('enforce').optional(), // 'off' is rejected: no smoke-gate bypass
   smoke_max_age_hours: z.number().int().min(1).max(720).optional(),
   expiry_alert_days: z.number().int().min(0).max(365).optional(),
   secret_expires_at: z.string().trim().max(40).optional(),
@@ -410,7 +410,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     // Smoke Test Gate (99979): a templated connector may be enabled only after
     // the gate passed on this exact configuration; changing the config after
     // a pass re-arms the gate, so a broken edit never goes live silently.
-    if (b.enabled && typeof b.config.template_key === 'string') {
+    if (b.enabled) { // every enabled save proves the gate, template or not
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`).catch(() => ({} as Json));
       const hash = createHash('sha256').update(JSON.stringify(b.config)).digest('hex');
       const health = existing.found === true
@@ -433,7 +433,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     // this exact configuration and credential. A new connection, a changed
     // config or a new secret must be saved, tested, then enabled (the enable
     // door runs the smoke test and activates immediately on a pass).
-    if (b.enabled && (config as Json).smoke_gate === 'enforce') {
+    if (b.enabled) { // enforced unconditionally; config cannot switch it off
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`);
       const listed = existing.found === true
         ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch((e: unknown) => { this.log.error(`intfw smoke-gate connection list failed for ${b.key}: ${e instanceof Error ? e.message : 'error'}`); return undefined; }))
