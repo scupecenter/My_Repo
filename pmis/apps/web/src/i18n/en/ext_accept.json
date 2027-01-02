@@ -1,0 +1,12 @@
+{
+  "ext_accept.conflict": "This email address already has an account. Sign in instead.",
+  "ext_accept.done_text": "Your guest account is ready. Sign in with your email and the password you just chose; the channel you were invited to is the only thing you can see.",
+  "ext_accept.done_title": "Welcome",
+  "ext_accept.intro": "You were invited to an external channel. Pick the name the channel sees and a password for your guest account.",
+  "ext_accept.invalid_text": "This invitation link is invalid or has already been used. Ask the person who invited you for a new link.",
+  "ext_accept.invalid_title": "This link does not work",
+  "ext_accept.name": "Your display name",
+  "ext_accept.submit": "Join the channel",
+  "ext_accept.title": "Accept the invitation",
+  "ext_accept.to_login": "Go to sign in"
+}

@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { slaOverrun } from '../src/workflow/task-view.service';
+import { slaOverrun } from '../src/documents/task-view.service';
 import { startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, plainAdmin, setCell, taskDef, type Site } from './wf-helpers';
 

@@ -31,7 +31,7 @@ async function readSend(request: Request): Promise<{ b: ReportSendContactsInput;
     const file = f.get('file');
     return { b: JSON.parse(String(f.get('payload') ?? '{}')) as ReportSendContactsInput, file: file && typeof file === 'object' ? (file as File) : null };
   }
-  return { b: (await request.json().catch(() => ({}))) as ReportSendContactsInput, file: null };
+  return { b: (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportSendContactsInput, file: null };
 }
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
 
@@ -41,14 +41,14 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by'] };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { region_id?: number; group_by?: ReportRun['params']['group_by'] };
     const by = (b.group_by ?? def.group_by) as ReportRun['params']['group_by'];
     const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1] }));
     const groups = new Map<string, number>();
     for (const r of rows) groups.set(String(r[by as 'state' | 'region' | 'site_code'] ?? ''), (groups.get(String(r[by as 'state' | 'region' | 'site_code'] ?? '')) ?? 0) + 1);
     const list = [...groups].map(([key, count]) => ({ key, label: key || '-', count, sums: {} }));
     const out: ReportRun = {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', brand: { logo: CFG.logo, header_en: CFG.header_en, header_ar: CFG.header_ar }, register: (def as { register?: string }).register ?? 'site_master',
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', brand: { logo: CFG.logo, header_en: CFG.header_en, header_ar: CFG.header_ar },
       params: { region_id: b.region_id ?? null, from: null, to: null, company_id: null, group_by: by },
       columns: [
         { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
@@ -63,27 +63,12 @@ export const reportsHandlers = [
     if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
     return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(params.key)}.pdf"` } });
   }),
-  http.post(`${B}/reports/:key/xlsx`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
-    return new HttpResponse('PK', { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${String(params.key)}.xlsx"` } });
-  }),
-  http.post(`${B}/reports/:key/docx`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
-    return new HttpResponse('<html></html>', { headers: { 'Content-Type': 'application/msword', 'Content-Disposition': `attachment; filename="${String(params.key)}.docx"` } });
-  }),
-  http.post(`${B}/reports/:key/png`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
-    return new HttpResponse('PNG', { headers: { 'Content-Type': 'image/png', 'Content-Disposition': `attachment; filename="${String(params.key)}.png"` } });
-  }),
   http.get(`${B}/reports/deliveries`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: DELIVERIES } satisfies ReportDeliveries); }),
   http.post(`${B}/reports/:key/send`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as ReportSendInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportSendInput;
     if (!b.recipients?.length) return problem(422, 'validation_failed', 'Pick 1 to 20 recipients.');
     const now = new Date().toISOString();
     const id = `00000000-0000-4000-8000-${String(DELIVERIES.length + 1).padStart(12, '0')}`;
@@ -106,7 +91,7 @@ export const reportsHandlers = [
   http.put(`${B}/settings/reports/company-contacts`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('If-Match') !== `"${SW.version}"`) return problem(412, 'precondition_failed', 'Stale');
-    const { reason, ...b } = (await request.json().catch(() => ({}))) as { enabled?: boolean; reason?: string; max_attachment_kb?: number; allowed_types?: string[] } & Record<string, unknown>;
+    const { reason, ...b } = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { enabled?: boolean; reason?: string; max_attachment_kb?: number; allowed_types?: string[] } & Record<string, unknown>;
     if (typeof b.enabled !== 'boolean' || !reason || reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     if (b.max_attachment_kb !== undefined && (b.max_attachment_kb < 100 || b.max_attachment_kb > 10240)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/max_attachment_kb', code: 'out_of_range' }] });
     if (b.allowed_types?.some((x) => !(x in FILE_TYPES))) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/allowed_types', code: 'unknown_type' }] });
@@ -150,7 +135,7 @@ export const reportsHandlers = [
   http.get(`${B}/reports/schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ unattended: false, items: SCHEDULES }); }),
   http.put(`${B}/reports/schedules`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as ReportScheduleInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportScheduleInput;
     if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
     if (!b.recipients?.length || (b.cadence === 'weekly' && b.weekday === undefined) || (b.cadence === 'monthly' && b.day_of_month === undefined)) return problem(422, 'validation_failed', 'Check the cadence and the recipients.');
     const item: ReportSchedule = { id: b.id ?? `00000000-0000-4000-8000-${String(SCHEDULES.length + 101).padStart(12, '0')}`, name: b.name, report_key: b.report_key, params: b.params ?? {}, recipients: b.recipients, contact_ids: b.contact_ids ?? [], note: b.note ?? null,
@@ -168,7 +153,7 @@ export const reportsHandlers = [
   http.put(`${B}/settings/reports`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('If-Match') !== `"${CFG.version}"`) return problem(412, 'precondition_failed', 'Stale');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; row_limit?: number; retention_days?: number } & Partial<typeof CFG>;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string; row_limit?: number; retention_days?: number } & Partial<typeof CFG>;
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     if (!Number.isInteger(b.row_limit) || (b.row_limit as number) < 100 || (b.row_limit as number) > 5000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/row_limit', code: 'out_of_range' }] });
     Object.assign(CFG, { logo: !!b.logo, header_en: b.header_en ?? '', header_ar: b.header_ar ?? '', formats: b.formats ?? {}, row_limit: b.row_limit, hidden: b.hidden ?? [], retention_days: b.retention_days ?? 365, version: CFG.version + 1, updated_at: new Date().toISOString() });

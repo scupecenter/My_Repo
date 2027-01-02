@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeUser, superDb } from './helpers';
+import { makeUser, notificationSettingsLock, releaseNotificationSettingsLock, superDb } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
@@ -13,6 +13,7 @@ const REGION = 7;
 // 94 s once and then 0.4 s, and the 30 s and 120 s limits were hit on a loaded runner. One generous limit for every test that runs the tick.
 const TICK_MS = 300000;
 let db: PgClient;
+let settingsLock: PgClient;
 let saved: { had: boolean; value: unknown };
 
 async function setPolicy(p: Record<string, unknown>): Promise<void> {
@@ -28,14 +29,19 @@ const count = async (user: string, kind: string): Promise<number> =>
   (await db.query('SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = $2', [user, kind])).rows[0].n as number;
 
 beforeAll(async () => {
+  // Serialise with the other suites that switch the shared notification settings (see helpers): this
+  // file turns the policy switch off and lowers the hourly cap globally, which suppresses another
+  // suite's notification inserts (RETURNING id yields no row) while it runs in parallel.
+  settingsLock = await notificationSettingsLock();
   db = await superDb();
   const r = await db.query(`SELECT value FROM settings WHERE key = 'notifications.policy'`);
   saved = { had: r.rowCount === 1, value: r.rows[0]?.value };
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   if (saved.had) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'notifications.policy'`, [JSON.stringify(saved.value)]);
   else await db.query(`DELETE FROM settings WHERE key = 'notifications.policy'`);
   await db.end();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 describe('the gate on notifications', () => {
