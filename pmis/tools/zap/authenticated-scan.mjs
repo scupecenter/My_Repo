@@ -20,7 +20,7 @@
  * Local demo instances only. Never point this at a deployed environment or real data.
  *
  * Usage:
- *   ZAP_API=http://127.0.0.1:8090 ZAP_KEY=zaplocal123 API_BASE=http://127.0.0.1:3000 \
+ *   ZAP_API=http://127.0.0.1:8090 ZAP_KEY=<daemon-key> API_BASE=http://127.0.0.1:3000 \
  *     EMPLOYEE_ID=9001 PASSWORD=Walk-Admin-Pass-2026 OUT=docs/audits/out.json node authenticated-scan.mjs
  */
 
@@ -28,10 +28,12 @@ import http from 'node:http';
 import { writeFileSync } from 'node:fs';
 
 const ZAP = process.env.ZAP_API ?? 'http://127.0.0.1:8090';
-const KEY = process.env.ZAP_KEY ?? 'zaplocal123';
+const KEY = process.env.ZAP_KEY;
+if (!KEY) throw new Error('ZAP_KEY is required; there is no default ZAP key (Strix 2026-12-18)');
 const API_BASE = (process.env.API_BASE ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 const EMPLOYEE_ID = process.env.EMPLOYEE_ID ?? '9001';
-const PASSWORD = process.env.PASSWORD ?? 'Walk-Admin-Pass-2026';
+const PASSWORD = process.env.PASSWORD;
+if (!PASSWORD) throw new Error('PASSWORD is required (the demo admin password of the local instance); there is no default (Strix 2026-12-18)');
 const OUT = process.env.OUT ?? 'zap-authenticated-active.json';
 const CONTEXT = 'pmis-authenticated';
 const COOKIE = 'sham_session';
@@ -39,7 +41,7 @@ const ENDPOINTS = ['/me/notification-prefs', '/auth/session', '/dashboard', '/no
 
 async function zap(group, type, name, params = {}) {
   const q = new URLSearchParams({ ...params, apikey: KEY });
-  const r = await fetch(`${ZAP}/JSON/${group}/${type}/${name}/?${q}`);
+  const r = await fetch(`${ZAP}/JSON/${group}/${type}/${name}/?${q}`, { signal: AbortSignal.timeout(30_000) });
   const j = await r.json();
   if (j.code || j.message) throw new Error(`ZAP ${group}/${name}: ${j.code} ${j.message}`);
   return j;
@@ -72,7 +74,7 @@ async function main() {
   const loginData = JSON.stringify({ identifier: '{%username%}', password: '{%password%}' });
   const cfg = `loginUrl=${API_BASE}/api/v1/auth/local/login&loginRequestData=${encodeURIComponent(loginData)}`;
 
-  await zap('context', 'action', 'removeContext', { contextName: CONTEXT }).catch(() => {});
+  await zap('context', 'action', 'removeContext', { contextName: CONTEXT }).catch((err) => { console.warn('[p1] authenticated-scan.mjs operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   const { contextId } = await zap('context', 'action', 'newContext', { contextName: CONTEXT });
   // The daemon stores escaped dots doubled through its form decoder; unescaped dots match fine.
   await zap('context', 'action', 'includeInContext', { contextName: CONTEXT, regex: `${API_BASE}/api/v1.*` });
