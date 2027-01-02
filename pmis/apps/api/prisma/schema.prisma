@@ -3095,6 +3095,9 @@ model MessageAttachment {
   @@map("message_attachments")
 }
 
+
+
+
 model Announcement {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title        String
