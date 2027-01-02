@@ -10,6 +10,9 @@
  * No other Ask file imports from `../ai/`, and no AI file implements Ask logic: the AI carrier's
  * `/ai/ask` surface delegates back to this module's `AskService.answerQuestion`.
  */
+import { Logger } from '@nestjs/common';
+
+const log = new Logger('AiInterface');
 
 interface AiAskSettingsLike {
   // AI-side model tuning only. Citations, answer language and the Ask caps live once in
@@ -73,7 +76,7 @@ export async function loadAiInterface(
   if (!moduleRef || !reader) return null;
   try {
     const aiSpec = '../ai/ai.service';
-    const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
+    const aiMod = (await import(aiSpec).catch((e: unknown) => { log.warn(`AI service module unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; })) as { AiService?: unknown } | null;
     if (!aiMod?.AiService) return null;
     const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
       | {
@@ -89,7 +92,7 @@ export async function loadAiInterface(
       askSettings: async () => {
         // Fail closed: a settings read failure (or a missing reader) must never widen the gate.
         // allow_unanchored opens only on an explicit stored true; max_records already defaults to 0.
-        const s = (await ai.askSettings?.().catch(() => null)) ?? {};
+        const s = (await ai.askSettings?.().catch((e: unknown) => { log.warn(`ai.config.ask settings read failed, failing closed: ${e instanceof Error ? e.message : String(e)}`); return null; })) ?? {};
         return {
           max_records: Number(s.max_records ?? 0),
           max_answer_chars: Number(s.max_answer_chars ?? 8000),
@@ -108,7 +111,8 @@ export async function loadAiInterface(
           { cited_values: citedValues ?? [], portfolio_id: opts?.portfolio_id ?? null }),
       readRecords: reader,
     };
-  } catch {
+  } catch (e) {
+    log.warn(`AI interface load failed: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }
@@ -132,7 +136,7 @@ export async function askCapabilityGateRefusal(
   governance: { raw: unknown } | null,
 ): Promise<string | null> {
   const spec = '../ai/ai-governance';
-  const mod = (await import(spec).catch(() => null)) as {
+  const mod = (await import(spec).catch((e: unknown) => { log.warn(`AI governance module unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; })) as {
     askCapabilityGateRefusal?: (
       gov: unknown, door: string, context: unknown, roles: readonly string[],
     ) => string | null;
@@ -142,6 +146,27 @@ export async function askCapabilityGateRefusal(
     return 'AI capability registry is unavailable (fail-closed)';
   return mod.askCapabilityGateRefusal(
     governance ? mod.normalizeGovernance(governance.raw) : null, door, context, roles);
+}
+
+/**
+ * V14-11: the one prompt-injection signal check, reached through this
+ * interface so no Ask file imports the AI system directly. The model door
+ * (AiService.runFeature) already refuses a built prompt carrying injection
+ * signals; this is the same retrievedContentRefusal for the path where no
+ * prompt is ever built (no record was read within the caller's scope), so
+ * injection text in the question or the earlier turns is still named as
+ * the refusal it is instead of being masked as a plain no-records answer.
+ * It grants nothing and calls no model: can_execute=false everywhere.
+ * A missing governance module returns null here only because the
+ * capability gate above has already refused fail-closed in that case.
+ */
+export async function askInjectionRefusal(text: string): Promise<string | null> {
+  const spec = '../ai/ai-governance';
+  const mod = (await import(spec).catch((e: unknown) => { log.warn(`AI governance module unavailable for injection check: ${e instanceof Error ? e.message : String(e)}`); return null; })) as {
+    retrievedContentRefusal?: (gov: unknown, sourceKinds: string[], text: string) => string | null;
+  } | null;
+  if (!mod?.retrievedContentRefusal) return null;
+  return mod.retrievedContentRefusal(null, ['ask'], text);
 }
 
 export interface AskSource {
