@@ -1,6 +1,6 @@
--- 1244_unsaved_guard_pages: R3-6 rollout completion (decRC-1) - the leave guard and the server form drafts reach the standalone
+-- 202701021643_unsaved_guard_pages: R3-6 rollout completion (decRC-1) - the leave guard and the server form drafts reach the standalone
 -- typed pages (a new site, an employee id, an intake review, a template mapping), so the guard gains the area `pages`.
--- Mirror: apps/api/prisma/migrations/1244_unsaved_guard_pages/migration.sql (kept byte-identical in db/sql/1244_unsaved_guard_pages.sql).
+-- Mirror: apps/api/prisma/migrations/202701021643_unsaved_guard_pages/migration.sql (kept byte-identical in db/sql/202701021643_unsaved_guard_pages.sql).
 --
 -- Additive. The section unsaved_guard of ui.features gains the key pages (boolean, default true): the standalone data-entry pages
 -- outside dialogs, drawers, inline edits and Settings. ui_features_seed() and ui_features_validate(jsonb) are patched in place and
@@ -34,8 +34,8 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
 END $$;

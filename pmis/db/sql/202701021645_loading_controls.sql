@@ -1,4 +1,4 @@
--- 2040_loading_controls (work item LP2, contract 0.15.2040): finer controls for the loading polish of Settings > Screens > Interface.
+-- 202701021645_loading_controls (work item LP2, contract 0.15.2040): finer controls for the loading polish of Settings > Screens > Interface.
 -- ui.features section loading {enabled, level} (migration 1940) gains four optional keys:
 --   count_up (boolean, default true)   the count-up of totals on the first load
 --   skeleton (boolean, default true)   skeleton blocks while data arrives (off: the plain loading line)
@@ -6,7 +6,7 @@
 --   count_up_ms (integer 100..2000, default 600)   the length of the count-up at level full (level subtle uses half of it)
 -- The master switch enabled still turns all three off; the reduced-motion choice always wins.
 -- Extends the validator and the seed of the existing setting only, patched IN PLACE and idempotently. No table, role, permission key or grant.
--- Mirror: apps/api/prisma/migrations/2040_loading_controls/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021645_loading_controls/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -50,9 +50,9 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
 END $$;
 

@@ -1,6 +1,6 @@
 # UX-14, the unified loading rule: skeletons at final size, a one-time count-up, quiet refreshes, spinners in buttons, charts that draw once and slide
 
-Migration 1940 (db/sql/1940_loading_polish.sql), contract 0.15.1940. Additive. No table, no endpoint, no permission change.
+Migration 1940 (db/sql/202701021644_loading_polish.sql), contract 0.15.1940. Additive. No table, no endpoint, no permission change.
 
 The unified loading rule (UX-14), one shared component per concern:
 

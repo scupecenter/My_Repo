@@ -22,12 +22,12 @@ END $$;
 
 DO $$
 BEGIN
-  ALTER FUNCTION qc_geofence_calc(uuid, numeric, numeric) OWNER TO pmis_definer;
+  ALTER FUNCTION qc_geofence_calc(uuid, numeric, numeric) OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION qc_geofence_calc(uuid, numeric, numeric) TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION qc_geofence_calc(uuid, numeric, numeric) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION qc_geofence_radius() TO pmis_app;
+  GRANT EXECUTE ON FUNCTION qc_geofence_calc(uuid, numeric, numeric) TO sham_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION qc_geofence_calc(uuid, numeric, numeric) TO sham_app;
+    GRANT EXECUTE ON FUNCTION qc_geofence_radius() TO sham_app;
   END IF;
 END $$;
 
