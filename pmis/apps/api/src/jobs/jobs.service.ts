@@ -6,6 +6,8 @@ import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from './job-runs.service';
+import { applyContext, jobContext } from '../logs/context';
+import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from './automation-flows.service';
 import { engineDispatchPlan, parseEngineConflictSettings } from './event-coverage-registry';
@@ -44,6 +46,8 @@ export interface DailyJobResult {
   dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
+  /** 4234 (G-C10): entry drafts the daily job created for the due PM schedules that opted into automatic creation */
+  pmSchedules?: number;
   linkProposals?: number;
   /** 4297 (I-1): automation rule actions executed by this run (notifications written plus proposals made plus PM drafts created) */
   automationFlows?: number;
@@ -258,6 +262,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
           // derive_rules evaluates at write time in the database: it holds
           // its priority slot in the plan but has no daily step to run.
         }
+        const ruleNotes = await this.alertRules();
+        if (ruleNotes > 0) result.alertRules = ruleNotes;
+        const proposed = await this.linkTriggers();
+        if (proposed > 0) result.linkProposals = proposed;
+        const created = await this.pmSchedules();
+        if (created > 0) result.pmSchedules = created;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -905,6 +915,40 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('pmo ticks failed');
       await this.syslog.write('error', 'pmo ticks failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4234 (G-C10): the due PM schedules that opted into automatic creation: one entry draft each, as the named user, through the register's own create path. A failure is logged and leaves the other steps alone. */
+  private async pmSchedules(): Promise<number> {
+    if (!(await this.jobEnabled('pm_schedules'))) return 0;
+    // 4234: the job lists the due schedules; each one then runs in its own transaction whose signed job context names the schedule's creator.
+    const n = await this.runs.run('pm_schedules', async (tx) => {
+      const due = (await tx.$queryRaw<{ r: { id: string; by: string }[] | null }[]>`SELECT pm_schedules_auto_due() AS r`)[0]?.r ?? [];
+      let created = 0;
+      for (const s of due) {
+        const ctx = { ...jobContext('pm_schedules'), userId: s.by };
+        try {
+          await this.db.client.$transaction(async (t) => {
+            await applyContext(t, ctx);
+            created += Number((await t.$queryRaw<{ n: number }[]>`SELECT pm_schedule_auto_create_one(${s.id}::text) AS n`)[0]?.n ?? 0);
+          });
+        } catch (e) {
+          const msg = e instanceof Error ? (e.message.split('\n')[0] ?? 'failed') : 'failed';
+          await this.db.client
+            .$transaction(async (t) => {
+              await applyContext(t, ctx);
+              await t.$queryRaw`SELECT pm_schedule_auto_failed(${s.id}::text, ${msg}::text)`;
+            })
+            .catch((err: unknown) => { console.warn('[p1] jobs.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+        }
+      }
+      return created;
+    });
+    if (n === null) {
+      this.log.warn('pm schedules failed');
+      await this.syslog.write('error', 'pm schedules failed', {});
       return 0;
     }
     return n;

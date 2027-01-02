@@ -25,6 +25,8 @@
     "open_register": "Open the register",
     "remove": "Remove schedule",
     "add": "Add schedule",
-    "save_title": "Save the schedules"
+    "save_title": "Save the schedules",
+    "auto_create": "Create automatically when due",
+    "auto_create_by": "Created as (the person the timer creates the draft as)"
   }
 }

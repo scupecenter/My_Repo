@@ -14,6 +14,8 @@ const schedule = z
     unit: z.enum(["week", "month"]),
     next_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     active: z.boolean().optional(),
+    auto_create: z.boolean().optional(),
+    auto_create_by: z.string().uuid().nullable().optional(),
   })
   .strict();
 
