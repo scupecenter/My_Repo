@@ -1,0 +1,1219 @@
+# arc20-order: 384
+  /messages/actions/{message_id}/task-proposals:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: proposeTaskFromMessage
+      summary: Propose a task from this message
+      description: '0.15.2895. Any member of the thread. Never creates a task: the system has no ad-hoc task creation (a future owner decision); a member links the proposal to an existing task. The title defaults to the start of the message text.'
+      x-db-path: msg_task_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: The proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageTaskProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 385
+  /messages/threads/{thread_id}/task-proposals:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: listTaskProposals
+      summary: The task proposals of a thread, newest first
+      description: '0.15.2895. Members only.'
+      x-db-path: msg_task_proposal_list
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 386
+  /messages/task-proposals/{proposal_id}/withdraw:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: withdrawTaskProposal
+      summary: Withdraw a pending proposal (the proposer)
+      description: '0.15.2895.'
+      x-db-path: msg_task_proposal_withdraw
+      responses:
+        '204': { description: 'Withdrawn.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 387
+  /messages/task-proposals/{proposal_id}/link-task:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: linkTaskProposal
+      summary: Link a pending proposal to an existing task
+      description: '0.15.2895. Any member of the thread; the task must exist (the meeting_decision_link_task pattern of 0.15.2120).'
+      x-db-path: msg_task_proposal_link_task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_id]
+              properties:
+                task_id: { type: string, format: uuid }
+      responses:
+        '204': { description: 'Linked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 388
+  /messages/task-proposals-for-task/{task_id}:
+    parameters:
+      - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: taskProposalSources
+      summary: The source messages of a task
+      description: '0.15.2895. The linked proposals that name the task, for the members of the source thread (the task view can show "from a message").'
+      x-db-path: msg_task_proposal_for_task
+      responses:
+        '200':
+          description: The linked proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 389
+  /messages/contacts:
+    get:
+      tags: [messages]
+      operationId: getMessageContacts
+      summary: Who I may start a thread with
+      description: My direct manager and the people who report to me. A System Admin may write to any active user (`can_message_anyone`, use `GET /users/picker`).
+      responses:
+        '200':
+          description: Contacts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageContacts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 390
+  /messages/attachments:
+    post:
+      tags: [messages]
+      operationId: uploadStagedChatAttachment
+      summary: Stage a file for the first message of a thread not yet started
+      description: Multipart `file` (25 MB at most; the magic-bytes sniff refuses executables, scripts, archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive here; voice notes are open PR #2003). The bytes go through the object store, which scans with clamd before storing. The file is linked when the thread starts with `attachment_ids`; until then it is visible to nobody.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Staged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 391
+  /messages/threads:
+    get:
+      tags: [messages]
+      operationId: listMessageThreads
+      summary: My threads, most recent activity first
+      description: My threads, most recent activity first
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Threads.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    required: [unread_total]
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MessageThreadSummary' } }
+                      unread_total: { type: integer, description: 'Threads with a message I have not read.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [messages]
+      operationId: startMessageThread
+      summary: Start a thread with my manager, one of my reports, or (System Admin) anyone
+      description: 403 `action_forbidden` when the recipient is not one of my contacts.
+      x-db-path: msg_start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to_user_id, subject, body]
+              properties:
+                to_user_id: { type: string, format: uuid }
+                subject: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files staged by POST /messages/attachments, linked to the first message.', items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 392
+  /messages/threads/{thread_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: getMessageThread
+      summary: One thread, the original message first, then the replies newest first
+      description: Only the two participants can read a thread; anyone else gets 404. Reading does not mark it read; call `POST .../read`.
+      responses:
+        '200':
+          description: Thread.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [messages]
+      operationId: renameChannel
+      summary: Rename a channel
+      description: '0.15.8057. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.'
+      x-db-path: msg_channel_rename
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject]
+              properties:
+                subject: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: The renamed channel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 393
+  /messages/threads/{thread_id}/replies:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: replyToMessageThread
+      summary: Reply in a thread (participants only)
+      x-db-path: msg_reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files uploaded by POST .../attachments, linked to this reply.', items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
+      responses:
+        '201':
+          description: The thread with the new reply first among the replies.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 394
+  /messages/threads/{thread_id}/read:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: markMessageThreadRead
+      summary: Mark a thread read for me
+      x-db-path: msg_mark_read
+      responses:
+        '204': { description: 'Marked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 395
+  /messages/threads/{thread_id}/pin:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: pinMessageThread
+      summary: Pin or unpin a thread in my own list
+      description: '0.15.9864. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).'
+      x-db-path: msg_thread_pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                'on': { type: boolean }
+      responses:
+        '204': { description: 'The pref is in force.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 396
+  /messages/threads/{thread_id}/follow:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: followMessageThread
+      summary: Follow or unfollow a channel thread
+      description: '0.15.9866. Private per person, while `connect.features.channel_threads` is on: the follow feeds the Following filter of the Threads view and (the notifications surface decides) what a followed thread sends. Only a channel thread follows; a member of its channel. Idempotent: following a followed thread only re-dates it. 403 while off or by a non-member; 404 for an unknown thread; 422 for a direct thread or a top channel.'
+      x-db-path: msg_thread_follow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                'on': { type: boolean }
+      responses:
+        '200':
+          description: The thread with the follow in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 397
+  /messages/threads/{thread_id}/attachments:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: uploadChatAttachment
+      summary: Upload a file for this thread
+      description: Multipart `file` (25 MB at most; same sniff and clamd scan as the staged upload). The file is linked when the next message sends with `attachment_ids`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Uploaded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 398
+  /messages/threads/{thread_id}/attachments/{attachment_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: downloadChatAttachment
+      summary: Download a linked attachment of this thread
+      description: Participants only; a staged (unlinked) file is not downloadable.
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ channels in Connect (0.15.8057, M2)
+# arc20-order: 399
+  /messages/channels:
+    post:
+      tags: [messages]
+      operationId: startMessageChannel
+      summary: Start a channel with at least two other people
+      description: '0.15.8057. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.'
+      x-db-path: msg_start_channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [member_ids, subject, body]
+              properties:
+                member_ids: { type: array, minItems: 2, maxItems: 500, items: { type: string, format: uuid } }
+                subject: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' } }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 400
+  /messages/channels/{channel_id}/threads:
+    parameters:
+      - { name: channel_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: filter, in: query, required: false, schema: { type: string, enum: [all, started, following], default: all }, description: 'all threads, started by me, or the ones I follow.' }
+      - { name: cursor, in: query, required: false, schema: { type: string }, description: 'The keyset cursor of the previous page (next_cursor).' }
+    get:
+      tags: [messages]
+      operationId: listChannelThreads
+      summary: A channel's thread roots
+      description: '0.15.9866. A member of the channel, while `connect.features.channel_threads` is on: the channel''s thread roots newest activity first, 50 a page, each with its reply count, last reply, starter and my follow flag. Reads stay allowed on an archived channel. 403 while off or by a non-member; 422 for an unknown filter or a bad cursor.'
+      x-db-path: msg_thread_roots
+      responses:
+        '200':
+          description: One page of thread roots.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelThreadRootList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 401
+  /messages/channels/features:
+    get:
+      tags: [messages]
+      operationId: getChannelsFeatures
+      summary: The channels switch and its options
+      description: '0.15.8057. Any signed-in user reads it.'
+      x-db-path: channels_features
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 402
+  /messages/threads/{thread_id}/members:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: addChannelMember
+      summary: Add a member to a channel
+      description: '0.15.8057. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.'
+      x-db-path: msg_channel_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The channel with the member added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 403
+  /messages/threads/{thread_id}/members/{user_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [messages]
+      operationId: removeChannelMember
+      summary: Remove a member from a channel
+      description: '0.15.8057. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.'
+      x-db-path: msg_channel_remove
+      responses:
+        '200':
+          description: The channel with the member removed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 404
+  /messages/threads/{thread_id}/leave:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: leaveChannel
+      summary: Leave a channel myself
+      description: '0.15.8057. Access ends at once; a re-add restores the history.'
+      x-db-path: msg_leave_thread
+      responses:
+        '204': { description: 'Left.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 405
+  /messages/threads/{thread_id}/archive:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: archiveChannel
+      summary: Archive or restore a channel
+      description: '0.15.8057. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.'
+      x-db-path: msg_channel_archive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [archived]
+              properties:
+                archived: { type: boolean }
+      responses:
+        '200':
+          description: The channel with the new archived state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 406
+  /messages/threads/{thread_id}/prefs:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: setThreadPrefs
+      summary: Mute a thread for me (optionally until a time)
+      description: '0.15.8057. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.'
+      x-db-path: msg_set_thread_pref
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [muted]
+              properties:
+                muted: { type: boolean }
+                muted_until: { type: string, format: date-time, nullable: true }
+      responses:
+        '200':
+          description: The thread with my new preference.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  # ------------------------------------------------------------------ open messaging "Connect" (0.15.8056, M1)
+# arc20-order: 407
+  /messages/threads/{thread_id}/draft:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: putMessageDraft
+      summary: Save (or, an empty body, clear) my draft of a thread
+      description: '0.15.9878. Only while `connect.features.drafts` is on, only for a participant; an archived channel or a muted thread keeps its draft read-only (a non-empty body refuses 422, an empty body still clears). A send clears the draft. Not an audit row.'
+      x-db-path: msg_draft_put
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 50000, description: 'The draft text; an empty string clears the draft.' }
+                attachment_ids: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: 'Files staged for the draft (FT-10 uploads).' }
+      responses:
+        '200':
+          description: The thread with my draft state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  # ------------------------------------------------------------------ open messaging "Connect" (0.15.2100, M1)
+# arc20-order: 408
+  /messages/features:
+    get:
+      tags: [messages]
+      operationId: getMessagingFeatures
+      summary: The open-messaging switch and its options, for the composer
+      description: '0.15.8056. Any signed-in user reads it; `can_edit` says whether the caller may change it in Settings > Connect.'
+      x-db-path: messaging_features_state
+      responses:
+        '200':
+          description: The options in force (with version, updated_at, updated_by, can_edit).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 409
+  /messages/search:
+    get:
+      tags: [messages]
+      operationId: searchMessages
+      summary: Comms search over the messages of my threads
+      description: '0.15.8056. Row-level security keeps the result inside the caller''s threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.'
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+      responses:
+        '200':
+          description: Hits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MessageSearchHit' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 410
+  /messages/search/features:
+    get:
+      tags: [messages]
+      operationId: getConnectSearchFeatures
+      summary: The chat search switch and paging options
+      description: '0.15.9863. Any signed-in user reads it; while `enabled` is false the search boxes do not show.'
+      x-db-path: connect_search
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectSearch' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 411
+  /messages/pins/features:
+    get:
+      tags: [messages]
+      operationId: getConnectPinsFeatures
+      summary: The pins switch and caps
+      description: '0.15.9864. Any signed-in user reads it; while `enabled` is false no pin action shows.'
+      x-db-path: connect_pins
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectPins' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 412
+  /messages/channel-threads/features:
+    get:
+      tags: [messages]
+      operationId: getConnectChannelThreadsFeatures
+      summary: The channel-threads switch, the auto-follow switches and the panel cap
+      description: '0.15.9866. Any signed-in user reads it; while `enabled` is false no thread action or flow mark shows.'
+      x-db-path: connect_channel_threads
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectChannelThreads' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 413
+  /messages/presence/features:
+    get:
+      tags: [messages]
+      operationId: getConnectPresenceFeatures
+      summary: The presence switch, the thresholds and the visibility defaults
+      description: '0.15.9875. Any signed-in user reads it; while `enabled` is false no dot, menu or hover card shows and no heartbeat is sent.'
+      x-db-path: connect_presence
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectPresence' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 414
+  /messages/link-previews/features:
+    get:
+      tags: [messages]
+      operationId: getLinkPreviewFeatures
+      summary: The link-previews switch, the caps and the lists
+      description: '0.15.9876. Any signed-in user reads it; while `enabled` is false links render as plain links and no card or composer staging shows.'
+      x-db-path: connect_link_previews
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectLinkPreviews' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 456
+  /messages/drafts/features:
+    get:
+      tags: [messages]
+      operationId: getDraftFeatures
+      summary: The drafts switch, the character cap and the save debounce
+      description: '0.15.9878. Any signed-in user reads it; while `enabled` is false the composer keeps no drafts.'
+      x-db-path: connect_drafts
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectDrafts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 457
+  /messages/external/features:
+    get:
+      tags: [messages]
+      operationId: getExternalFeatures
+      summary: The external-channels switch and its limits
+      description: '0.15.9879. Any signed-in user reads it; while `enabled` is false no channel is external and no guest account is created.'
+      x-db-path: connect_external_channels
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectExternalChannels' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 458
+  /messages/external/accept:
+    post:
+      tags: [messages]
+      operationId: acceptExternalInvite
+      summary: Accept an external-channel guest invite (public)
+      description: '0.15.9879. Public and rate-limited: the link''s token is the authority (the 0.15.90 invitation convention). Creates the limited guest account and the guest participant row; a bad, used, revoked or switched-off link answers the same 400.'
+      x-db-path: msg_external_accept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, display_name, password]
+              properties:
+                token: { type: string, minLength: 10, maxLength: 200 }
+                display_name: { type: string, minLength: 1, maxLength: 120 }
+                password: { type: string, minLength: 1, maxLength: 500, format: password }
+      responses:
+        '200':
+          description: The account was created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExternalAcceptResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+# arc20-order: 459
+  /messages/external/invites/{invite_id}/revoke:
+    parameters:
+      - { name: invite_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: revokeExternalInvite
+      summary: Revoke a live external-channel invite
+      description: '0.15.9879. The inviter or a qualified inviter of the channel; audited `connect_external_revoke`. The mailed link dies with it.'
+      x-db-path: msg_external_revoke
+      responses:
+        '200': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 460
+  /messages/external-in:
+    post:
+      tags: [messages]
+      operationId: receiveExternalMail
+      summary: The mail gateway posts a guest reply here (public)
+      description: '0.15.9879. Public and rate-limited (the caller is the mail gateway, like 0.15.901''s email-in): the per-channel token names the channel and the sender must be one of its guests by invited email. Plain text posts into the channel as the guest; refusals answer `refused` without saying which check failed.'
+      x-db-path: msg_external_receive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, from]
+              properties:
+                token: { type: string, maxLength: 200 }
+                from: { type: string, minLength: 3, maxLength: 320 }
+                subject: { type: [string, 'null'], maxLength: 300 }
+                body: { type: [string, 'null'], maxLength: 20000 }
+      responses:
+        '200':
+          description: Posted or refused.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExternalReceiveResult' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+# arc20-order: 461
+  /messages/threads/{thread_id}/external:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: getExternalChannelGuests
+      summary: The channel''s guests and invites (the members tab)
+      description: '0.15.9879. Any participant of the external channel reads the guests; the invites and the inbound mail token show only to a qualified inviter.'
+      x-db-path: msg_external_guests
+      responses:
+        '200':
+          description: The guests and invites.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExternalChannelGuests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 462
+  /messages/threads/{thread_id}/external/invites:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: inviteExternalGuest
+      summary: Invite a guest by email
+      description: '0.15.9879. A qualified inviter of the external channel (`allowed_inviter_roles`); the token rides the invite mail, never a response. Audited `connect_external_invite`.'
+      x-db-path: msg_external_invite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 320 }
+      responses:
+        '200':
+          description: The invite id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 463
+  /messages/threads/{thread_id}/external/guests/{user_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [messages]
+      operationId: removeExternalGuest
+      summary: Remove a guest from the channel
+      description: '0.15.9879. A qualified inviter; audited `connect_external_remove`. The guest keeps their messages and loses the channel without other trace.'
+      x-db-path: msg_external_remove
+      responses:
+        '200': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 464
+  /messages/uploads:
+    post:
+      tags: [messages]
+      operationId: uploadMessageAttachment
+      summary: Upload one file for a later message
+      description: '0.15.8056. Multipart field `file`. The file waits unclaimed until a send names it in `attachment_ids`; type and size come from the messaging settings. The encrypted store and its virus-scan quarantine apply.'
+      x-db-path: msg_attachment_register
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 465
+  /messages/attachments/{attachment_id}/download:
+    parameters:
+      - { name: attachment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: downloadMessageAttachment
+      summary: Download a message attachment (participants only, audited)
+      description: '0.15.8056. 409 `file_pending_scan` while the virus rescan runs; an infected file answers 404.'
+      x-db-path: msg_attachment_open
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 466
+  /messages/{message_id}:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [messages]
+      operationId: editMessage
+      summary: Edit my message inside the edit window
+      description: '0.15.8056. The author only, while `allow_edit` and inside `edit_window_minutes`; the replaced text is kept in `message_versions` and the edit is audited. 403 when off, not the author or not a participant; 422 when the window has closed or the message was deleted.'
+      x-db-path: msg_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '204': { description: 'Edited.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: deleteMessage
+      summary: Delete my message inside the delete window (a tombstone stays)
+      description: '0.15.8056. The author only, while `allow_delete` and inside `delete_window_minutes`; the text leaves the messages table, the last version stays in `message_versions`, attachments unlink from view and the delete is audited.'
+      x-db-path: msg_delete
+      responses:
+        '204': { description: 'Deleted (tombstone).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 467
+  /messages/actions/{message_id}/forward:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: forwardMessage
+      summary: Forward a message to another user
+      description: '0.15.8056. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.'
+      x-db-path: msg_forward
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to_user_id]
+              properties:
+                to_user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The thread holding the forwarded copy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 468
+  /messages/actions/{message_id}/read:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: markMessageRead
+      summary: Stamp one message read by me
+      description: Stamp one message read by me
+      x-db-path: msg_mark_message_read
+      responses:
+        '204': { description: 'Marked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 469
+  /messages/reactions/features:
+    get:
+      tags: [messages]
+      operationId: getReactionsFeatures
+      summary: The reactions switch and the emoji set
+      description: '0.15.9861. Any signed-in user reads it.'
+      x-db-path: messaging_reactions
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingReactions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 470
+  /messages/{message_id}/link-previews/hide:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: hideLinkPreview
+      summary: Remove a preview card from my message for everyone, or bring it back
+      description: '0.15.9876. Only the message author, while `connect.features.link_previews` is on; `url_hash` must match a link the body carries (422 otherwise). `hidden: false` is the Undo. Not an audit row.'
+      x-db-path: msg_link_preview_hide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [url_hash, hidden]
+              properties:
+                url_hash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'The sha256 of the normalized URL, as the card carries it.' }
+                hidden: { type: boolean }
+      responses:
+        '200':
+          description: The thread with the cards in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 471
+  /messages/actions/{message_id}/pin:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: pinMessage
+      summary: Pin or unpin a message in its thread
+      description: '0.15.9864. A participant of the thread, while `connect.features.pins` is on; in a channel only a channel admin unless `channel_pinners` is `everyone`. A pin shows in the Pinned panel and writes a content-free system line when `show_pin_event_in_thread` is on; re-pinning moves the pin to the top; unpinning removes it. 403 while off, by a non-participant, a muted non-admin against the channel rule, or on an archived channel; 404 for an unknown message; 422 for a tombstoned message or a full panel (`max_pinned_messages_per_thread`).'
+      x-db-path: msg_pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                'on': { type: boolean }
+      responses:
+        '200':
+          description: The thread with the pins in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 472
+  /messages/actions/{message_id}/thread:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: startChannelThread
+      summary: Start (or open) the thread of a channel flow message
+      description: '0.15.9866. A member of the channel, while `connect.features.channel_threads` is on and the channel is not archived. The body is optional: an empty start only opens the panel. Starting the thread of a message that already has one opens it (the body then lands as a reply). follow_on_start records the starter''s follow. 403 while off or by a non-member; 404 for an unknown message; 422 for a tombstoned root, a system line, or a message that is not in a top channel.'
+      x-db-path: msg_channel_thread_start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/MessageLinkInput' } }
+      responses:
+        '200':
+          description: The thread (parent message on top, its replies below).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 473
+  /messages/actions/{message_id}/reactions:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: reactToMessage
+      summary: React to a message
+      description: '0.15.9861. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.'
+      x-db-path: msg_react
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [emoji]
+              properties:
+                emoji: { type: string, minLength: 1, maxLength: 16 }
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: removeMyReaction
+      summary: Remove my reaction from a message
+      description: '0.15.9861. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).'
+      x-db-path: msg_unreact
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2681
+  /messages/{message_id}/forward:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: forwardMessage
+      summary: Forward a message to another user
+      description: '0.15.8056. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.'
+      x-db-path: msg_forward
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to_user_id]
+              properties:
+                to_user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The thread holding the forwarded copy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2682
+  /messages/{message_id}/read:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: markMessageRead
+      summary: Stamp one message read by me
+      x-db-path: msg_mark_message_read
+      responses:
+        '204': { description: 'Marked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
