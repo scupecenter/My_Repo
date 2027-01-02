@@ -6,7 +6,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { layoutShape } from './report-layout';
-import { ReportsService } from './reports.service';
+import { reportByKey } from './report-catalogue';
 
 const optionsSchema = z.object({
   view: z.enum(['table', 'cards', 'grouped', 'chart']).optional(),
@@ -31,17 +31,17 @@ const itemSchema = z.object({
  */
 @Injectable()
 export class ReportDesignsService {
-  constructor(private readonly db: DbService, private readonly reports: ReportsService) {}
+  constructor(private readonly db: DbService) {}
 
   async list(key?: string) {
-    if (key !== undefined && !(await this.reports.defOf(key))) throw problems.notFound();
+    if (key !== undefined && !reportByKey(key)) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_design_list(${key ?? null}::text) AS r`);
     return rows[0]!.r;
   }
 
   async save(raw: unknown) {
     const b = parse(itemSchema, raw);
-    if (!(await this.reports.defOf(b.report_key))) throw problems.notFound();
+    if (!reportByKey(b.report_key)) throw problems.notFound();
     try {
       const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_design_save(${JSON.stringify(b)}::jsonb) AS r`);
       return rows[0]!.r;

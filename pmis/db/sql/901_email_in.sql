@@ -1,5 +1,5 @@
--- 0901_email_in: inbound mail staged as review drafts (Settings > Security > Email-in), disabled by default.
--- Mirror: db/sql/901_email_in.sql (kept identical to prisma/migrations/0901_email_in/migration.sql).
+-- 202701021752_email_in: inbound mail staged as review drafts (Settings > Security > Email-in), disabled by default.
+-- Mirror: db/sql/901_email_in.sql (kept identical to prisma/migrations/202701021752_email_in/migration.sql).
 --
 -- WHAT THIS ADDS. A mail gateway (the workspace's dedicated inbound address) POSTs each accepted message to the API; the
 -- message lands in email_in_drafts as a review draft, never as a register record. A System Admin reviews the drafts in
