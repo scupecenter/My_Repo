@@ -23,8 +23,10 @@ CREATE TABLE user_state (
 
 ALTER TABLE user_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_state FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON user_state FOR SELECT USING (app_is_seeding() OR user_id = app_actor());
-CREATE POLICY rls_seed_write ON user_state FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON user_state FOR SELECT TO sham_app, pmis_app
+  USING (app_is_seeding() OR user_id = app_actor());
+CREATE POLICY rls_seed_write ON user_state FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION user_state_check_key(p_key text) RETURNS void
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, public AS $$
@@ -135,4 +137,4 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT, UPDATE ON public.user_state TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.user_state TO sham_reset_owner;
