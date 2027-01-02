@@ -1,5 +1,5 @@
 -- 0668: private notes on a record (item 7 of the approved suggestion list, relayed by main 2026-11-28; contract 0.15.597).
--- Mirror: apps/api/prisma/migrations/0668_private_notes/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021622_private_notes/migration.sql (kept byte-identical).
 --
 -- A note the caller keeps on a task or a register record that nobody else can read: not the owner of the record, not a System Admin through the app.
 -- One note per person and record; saving an empty text keeps the row with an empty body (hide, never delete). Additive; no permission is widened.

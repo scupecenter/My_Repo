@@ -1,9 +1,9 @@
 -- 0668: private notes on a record (item 7 of the approved suggestion list, relayed by main 2026-11-28; contract 0.15.597).
--- Mirror: apps/api/prisma/migrations/0668_private_notes/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021622_private_notes/migration.sql (kept byte-identical).
 --
 -- A note the caller keeps on a task or a register record that nobody else can read: not the owner of the record, not a System Admin through the app.
 -- One note per person and record; saving an empty text keeps the row with an empty body (hide, never delete). Additive; no permission is widened.
---   1. private_notes: door table, written and read only by the two functions below (owner pmis_definer, RLS on, the API role has no table right).
+--   1. private_notes: door table, written and read only by the two functions below (owner sham_definer, RLS on, the API role has no table right).
 --   2. private_note_get(type, id) and private_note_set(type, id, body): always the caller's own row; the record must exist.
 -- Data reset: KEEP (it is a person's own text), like the other personal tables.
 
@@ -20,7 +20,7 @@ ALTER TABLE private_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private_notes FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'private_notes' AND policyname = 'private_notes_door') THEN
-    CREATE POLICY private_notes_door ON private_notes FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY private_notes_door ON private_notes FOR ALL TO sham_definer USING (true) WITH CHECK (true);
   END IF;
 END $$;
 
@@ -62,28 +62,28 @@ BEGIN
   END IF;
 END $$;
 
-ALTER TABLE public.private_notes OWNER TO pmis_definer;
+ALTER TABLE public.private_notes OWNER TO sham_definer;
 REVOKE ALL ON public.private_notes FROM PUBLIC;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.private_notes FROM sham_app, pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.private_notes FROM sham_app, sham_app;
   END IF;
 END $$;
-GRANT SELECT, INSERT, UPDATE ON public.private_notes TO pmis_definer;
-GRANT SELECT ON public.task_instances, public.register_records TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON public.private_notes TO sham_definer;
+GRANT SELECT ON public.task_instances, public.register_records TO sham_definer;
 GRANT SELECT, UPDATE ON public.private_notes TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['private_note_get(text,uuid)', 'private_note_set(text,uuid,text)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION private_note_get(text, uuid) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION private_note_set(text, uuid, text) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION private_note_get(text, uuid) TO sham_app;
+    GRANT EXECUTE ON FUNCTION private_note_set(text, uuid, text) TO sham_app;
   END IF;
 END $$;
