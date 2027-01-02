@@ -8,6 +8,7 @@ import { errText } from '@/components/FormDialog';
 import { PresenceDot } from './PresenceDot';
 import type { PresenceRef } from '@/api/types';
 import '../styles/connect.css';
+import { Select } from '@/components/ui/Select';
 
 /** The clear-after choices of the menu (8072, design docs/spec/connect-presence.md): 30m, 1h, 4h, until midnight, custom. */
 function untilOf(choice: string, custom: string): string | null {
@@ -77,23 +78,23 @@ export function PresenceMenu() {
       <input className="input mt-2 w-full text-xs" data-testid="pres-note" maxLength={140} value={noteShown}
         placeholder={t('pres.note_placeholder')} onChange={(e) => setNote(e.target.value)} />
       <div className="mt-1 flex items-center gap-1">
-        <select className="input flex-1 text-xs" data-testid="pres-clear-after" value={clearAfter} onChange={(e) => setClearAfter(e.target.value)} aria-label={t('pres.clear_after')}>
+        <Select className="input flex-1 text-xs" data-testid="pres-clear-after" value={clearAfter} onChange={(e) => setClearAfter(e.target.value)} aria-label={t('pres.clear_after')}>
           <option value="">{t('pres.clear_never')}</option>
           <option value="30m">{t('pres.clear_30m')}</option>
           <option value="1h">{t('pres.clear_1h')}</option>
           <option value="4h">{t('pres.clear_4h')}</option>
           <option value="today">{t('pres.clear_today')}</option>
           <option value="custom">{t('pres.clear_custom')}</option>
-        </select>
+        </Select>
         {clearAfter === 'custom' && <input type="datetime-local" className="input flex-1 text-xs" data-testid="pres-clear-custom" value={custom} onChange={(e) => setCustom(e.target.value)} aria-label={t('pres.clear_custom')} />}
       </div>
       <label className="mt-2 flex items-center gap-1 text-xs text-mute">{t('pres.visibility')}
-        <select className="input flex-1 text-xs" data-testid="pres-visibility" value={curVis} onChange={(e) => setVisibility(e.target.value as 'default' | 'organization' | 'everyone' | 'nobody')}>
+        <Select className="input flex-1 text-xs" data-testid="pres-visibility" value={curVis} onChange={(e) => setVisibility(e.target.value as 'default' | 'organization' | 'everyone' | 'nobody')}>
           <option value="default">{t('pres.vis_default')}</option>
           <option value="everyone">{t('pres.vis_everyone')}</option>
           <option value="organization">{t('pres.vis_organization')}</option>
           <option value="nobody">{t('pres.vis_nobody')}</option>
-        </select>
+        </Select>
       </label>
     </div>
   );

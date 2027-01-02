@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterDefs } from '@/api/registers';
 import { useSiteMasterSections } from '@/api/siteMaster';
 import { SITE_HUB_NAMES, isSiteHubBuiltin, siteHubListKind, siteHubName, siteHubSubmenus, type SiteHubName } from '@/lib/siteMasterMenus';
+import { Select } from '@/components/ui/Select';
 
 type Hub = { pinned?: number; scopes?: string[]; default_scopes?: string[]; hidden_cols?: number[]; names?: SiteHubName[] };
 
@@ -84,11 +85,11 @@ export function SiteHubEditor({ value, onChange, disabled }: { value: Hub; onCha
               {n.key !== 'hub' && (
                 <span className="flex flex-wrap items-center gap-2" data-testid={`ui-site-hub-ids-${n.key}`}>
                   <label className="flex items-center gap-1 text-xs">{t('ui.site_hub_register')}
-                    <select className="input w-44 font-normal" data-testid={`ui-site-hub-register-${n.key}`} value={n.register_key ?? ''}
+                    <Select className="input w-44 font-normal" data-testid={`ui-site-hub-register-${n.key}`} value={n.register_key ?? ''}
                       onChange={(e) => setId(n.key, { register_key: e.target.value || undefined, field_codes: undefined })}>
                       <option value="">{t('ui.site_hub_register_none')}</option>
                       {(registers.data ?? []).map((r) => <option key={r.register_key} value={r.register_key}>{(ar && r.name_ar) || r.name_en}</option>)}
-                    </select>
+                    </Select>
                   </label>
                   {reg && (
                     <details className="rounded border border-line px-2 py-1 text-xs">

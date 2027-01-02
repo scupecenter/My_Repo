@@ -1,0 +1,13 @@
+{
+  "configChanges": {
+    "title": "Configuration changes",
+    "note": "A read-only list of the changes made to the settings: who changed what, when and why, with the value before and after. Nothing is changed here.",
+    "filter": "Setting key (optional)",
+    "empty": "No setting change found.",
+    "by": "By {{name}} on {{when}}",
+    "system": "the system",
+    "reason": "Reason",
+    "no_values": "No values were recorded for this change.",
+    "more": "Show older changes"
+  }
+}

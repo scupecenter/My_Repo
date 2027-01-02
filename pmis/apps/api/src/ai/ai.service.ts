@@ -1,4 +1,7 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
+import { TickingJobService } from "../platform/ticking-job.service";
+import { DbDoorService } from "../platform/db-door";
+import { gated } from "../jobs/job-gate";
 import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
 import { z } from "zod";
@@ -16,16 +19,18 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, capabilityRegistryRefusal, CUSTOM_REGISTER_KEY_PATTERN, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
-  buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
+  buildCitation, circuitBreakerDecision, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
 import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
 import { SyslogService } from "../db/syslog.service";
 import { visualSettingsBody } from "./ai-visual";
+import { AiRegistry81Service } from "./ai-registry81.service";
+import { candidateGate81 } from "./ai-registry81.rules";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
@@ -156,7 +161,18 @@ const configBody = z.object({
       enabled: z.boolean(), enforced: z.boolean(),
       switches: z.record(z.enum(["qc", "automation", "operations_manager", "contracts", "meetings", "images", "scheduling", "finance", "training", "monitoring", "writing"]),
         z.object({ enabled: z.boolean(), approval: z.enum(["human", "maker_checker"]),
+          // Capability Registry flags (decision 551); optional so older payloads still save,
+          // normalizeGovernance fills read/review/draft=true and can_execute=false.
+          can_read: z.boolean().optional(), can_review: z.boolean().optional(),
+          can_draft: z.boolean().optional(), can_execute: z.boolean().optional(),
           allow_auto_publish: z.boolean(), allow_delete: z.boolean(), allow_financial_approval: z.boolean() }).strict()),
+      // Dynamic custom registers: the general fail-closed AI capability policy.
+      // Optional so older payloads still save (normalizeGovernance fills the
+      // closed default, and set() preserves a stored policy the save omits);
+      // strict, and keys must be register_keys, so nothing else can ride in.
+      // Activation is explicit here only: enabled + the exact register_key.
+      custom_registers: z.object({ enabled: z.boolean(),
+        register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN)).max(200) }).strict().optional(),
     }).strict(),
     automation: z.object({ enabled: z.boolean(), mode: z.enum(["simulate", "approve_each", "auto_limited"]),
       max_actions_per_hour: z.number().int().min(1).max(10000),
@@ -216,14 +232,53 @@ export interface AiState extends Record<string, unknown> {
  * already see, and the client only sends text.
  */
 @Injectable()
-export class AiService {
+export class AiService extends TickingJobService {
+  private readonly evalLog = new Logger('AiEval');
+  /** Item 138 circuit breaker state per provider kind (gateway-local). */
+  private readonly breaker = new Map<string, { failures: number; opened_at: number | null }>();
   constructor(
-    private readonly db: DbService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    db: DbService,
+    @Inject(APP_CONFIG) config: AppConfig,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
-  ) {}
+    dbDoor: DbDoorService,
+    @Optional() private readonly registry81?: AiRegistry81Service,
+  ) { super(db, dbDoor, 'AiEval', config, 3_600_000, 'ai_eval_scheduled'); }
+
+  /** INT-18: weekly scheduled evaluation (job ai_eval_scheduled, seeded OFF; cost-capped by governance). */
+  protected tick(): void {
+    void gated(this.db, 'ai_eval_scheduled', () => this.evalScheduled())
+      .catch((e: unknown) => this.evalLog.warn(`ai_eval_scheduled failed: ${e instanceof Error ? e.message : 'error'}`));
+  }
+
+  /** Runs every golden set once when due (weekly, or after a model/prompt/provider change marks it due). */
+  async evalScheduled(): Promise<{ ran: number; skipped: string | null }> {
+    const gov = await this.governanceSettings().catch((e: unknown) => { this.log.error(`ai eval governance settings read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
+    if (!gov?.evaluation.enabled) return { ran: 0, skipped: 'evaluation off' };
+    const due = await this.one<{ due: boolean }>(Prisma.sql`SELECT ai_eval_due() AS r`).catch(() => ({ due: false }));
+    if (!due?.due) return { ran: 0, skipped: 'not due' };
+    let ran = 0;
+    for (const set of gov.evaluation.golden_sets) {
+      const cases = set.cases.slice(0, gov.evaluation.max_cases);
+      if (!cases.length) continue;
+      const results = await runEvalCases(cases, async (feature, prompt) => {
+        const r = await this.runFeature(feature as AiFeature, prompt, [], [], {});
+        return { text: r.text, id: r.id };
+      });
+      const gate = evalGate(gov, results);
+      await this.one(Prisma.sql`SELECT ai_eval_run_add(${JSON.stringify({
+        set_id: set.id, set_version: set.version ?? null, fingerprint: 'scheduled',
+        provider: null, model: null, prompt_version: gov.versioning.prompt_version,
+        agent_version: gov.versioning.agent_version, total: gate.total, passed: gate.passed,
+        pass_rate: gate.pass_rate, gate: gate.gate, borderline: gate.borderline,
+        review: gate.borderline || (gov.evaluation.require_human_review && gate.gate === 'fail'),
+        results: results.map((r) => ({ id: r.id, category: r.category ?? 'custom', pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
+      })}::jsonb) AS r`);
+      ran += 1;
+    }
+    return { ran, skipped: null };
+  }
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
@@ -245,6 +300,10 @@ export class AiService {
     // A stored/older governance object missing the newer fields reads the default-on defaults (ARCH46-32);
     // an unknown section or field is still refused, never silently dropped.
     let input = raw;
+    // Whether this save itself names the custom-register AI policy. A save
+    // that omits it (an older client) must neither wipe an admin's stored
+    // activation nor open the policy: the stored value is preserved below.
+    let customPolicyNamed = false;
     if (raw && typeof raw === "object" && (raw as { governance?: unknown }).governance) {
       const govRaw = (raw as { governance: Record<string, unknown> }).governance;
       for (const [section, value] of Object.entries(govRaw)) {
@@ -255,6 +314,7 @@ export class AiService {
           if (!(field in known))
             throw problems.validation([{ path: `/governance/${section}/${field}`, code: "invalid", message: "Unknown AI governance field." }]);
       }
+      customPolicyNamed = !!(govRaw.capabilities as { custom_registers?: unknown } | undefined)?.custom_registers;
       input = { ...(raw as Record<string, unknown>), governance: normalizeGovernance(govRaw) };
     }
     const parsed = parse(putBody, input);
@@ -274,6 +334,9 @@ export class AiService {
     // keeps its stored value; only an explicit value in this save changes it.
     const cur = await this.one<AiConfig & { ask?: Partial<AiAskSettings>; governance?: unknown; memory?: Partial<AiMemorySettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
     const governance = normalizeGovernance(body.governance ?? cur.governance);
+    if (body.governance && !customPolicyNamed)
+      governance.capabilities.custom_registers =
+        normalizeGovernance(cur.governance).capabilities.custom_registers;
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the
@@ -284,9 +347,20 @@ export class AiService {
       const before = candidateFingerprint({ provider: cur.provider, local_model: cur.providers.local.default_model, external_model: cur.providers.external.default_model, prompt_version: curGov.versioning.prompt_version, agent_version: curGov.versioning.agent_version });
       const after = candidateFingerprint({ provider: body.provider, local_model: body.providers.local.default_model, external_model: body.providers.external.default_model, prompt_version: governance.versioning.prompt_version, agent_version: governance.versioning.agent_version });
       if (before !== after) {
-        const latest = await this.one<{ gate: string } | null>(Prisma.sql`SELECT ai_eval_latest(${after}::text) AS r`);
+        const latest = await this.one<{ gate: string; total?: number; passed?: number; pass_rate?: number;
+          by_category?: { category: string; total: number; passed: number; pass_rate: number }[] } | null>(
+          Prisma.sql`SELECT ai_eval_latest(${after}::text) AS r`);
         if (!latest || latest.gate !== "pass")
           throw new ProblemException(422, "validation_failed", { detail: "Evaluation gate: run the golden sets against this candidate (POST /settings/ai/eval with candidate) and pass before activating a model/prompt/provider change." });
+        // Item 81: while the layer is on, the candidate run must also clear
+        // the overall + per-category thresholds (citations/refusal/RLS/masking).
+        if (this.registry81) {
+          const refusal = candidateGate81(await this.registry81.settings(), {
+            gate: latest.gate, total: latest.total ?? 0, passed: latest.passed ?? 0,
+            pass_rate: Number(latest.pass_rate ?? 0), by_category: latest.by_category ?? [],
+          });
+          if (refusal) throw new ProblemException(422, "validation_failed", { detail: `Evaluation gate (item 81): ${refusal}.` });
+        }
       }
     }
     const providers = {
@@ -362,7 +436,9 @@ export class AiService {
       const cfg = await this.one<{ platform?: unknown } | null>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
       return normalizePlatform(cfg?.platform);
     } catch {
-      return normalizePlatform(undefined);
+      // Fail-closed: an unreadable platform config refuses every provider
+      // (deterministic fallback only), never the inert cloud-allowed default.
+      return normalizePlatform({ privacy_mode: "disabled" });
     }
   }
 
@@ -577,11 +653,21 @@ export class AiService {
       review,
       results: results.map((r) => ({ id: r.id, category: r.category ?? "custom", pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
     })}::jsonb) AS r`);
+    // Item 81: thresholds + regression vs the previous run of the same set;
+    // a regression emits ai.eval_regressed and names the rollback prompt
+    // version. Inert (null) while the flag is OFF.
+    const verdict81 = this.registry81 ? await this.registry81.evalAfterRun({
+      run_id: run.id, set_id: set?.id ?? null,
+      summary: { total: gate.total, passed: gate.passed, pass_rate: gate.pass_rate,
+                 by_category: evalByCategory(results) },
+      prompt_versions: gov.versioning.prompt_versions,
+    }) : null;
     if (gov.evaluation.block_on_fail && gate.gate === "fail" && !gate.borderline)
       throw new ProblemException(422, "validation_failed", { detail: `Evaluation gate failed: pass rate ${gate.pass_rate} is below ${gate.min_pass_rate}. Run ${run.id} recorded.` });
     return {
       ...gate, run_id: run.id, fingerprint, set_id: set?.id ?? null, set_version: set?.version ?? null,
       by_category: evalByCategory(results), review_queued: run.reviews,
+      ...(verdict81 ? { registry81: verdict81 } : {}),
       results: results.map((r) => ({ id: r.id, category: r.category ?? "custom", pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
     };
   }
@@ -630,7 +716,17 @@ export class AiService {
    * a read call. No ai_calls row: the proposal itself is the audit row (ai_write_requests). Throws when no model answers.
    */
   async runWrite(scope: string, prompt: string): Promise<{ text: string; provider: AiProviderKind; model: string }> {
+    // Item 131 at this model door too: external parties are refused before
+    // keys are read or any model drafts, exactly as runFeature refuses.
+    // The draft stays a proposal for human approval: can_execute=false.
+    const caller = await this.assertInternalCaller();
+    const writeRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (writeRefusal) throw new ProblemException(403, "action_forbidden", { detail: writeRefusal });
     const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    // Band 2: a switched-off writing capability refuses the draft here too,
+    // before the write key is read -- the same refusal runFeature gives.
+    const writeCapRefusal = capabilityRefusal(normalizeGovernance((cfg as { governance?: unknown }).governance), "draft_text");
+    if (writeCapRefusal) throw new ProblemException(403, "action_forbidden", { detail: writeCapRefusal });
     const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_write_key_enc(${scope}::text) AS r`);
     if (!enc[0]?.r) throw new ProblemException(409, 'invalid_transition', { detail: "This scope has no write token yet." });
     const token = decryptSecret(this.encKey(), "ai_write_keys", enc[0].r).toString("utf8");
@@ -672,7 +768,19 @@ export class AiService {
    * semantic_index like any feature call (byte counts, status, prompt text only with keep_text on). No streaming; the
    * reply is one vector. Throws a 502 like runFeature when no provider answers.
    */
-  async runEmbeddings(text: string): Promise<number[]> {
+  /** Item 131: external parties are refused at the one AI gateway entry,
+   * before provider keys are read, cost is counted or any model runs.
+   * Fail-closed: an unresolvable caller context refuses, never passes. */
+  private async assertInternalCaller(): Promise<{ roles?: string[] }> {
+    const caller = await aiPlatformCallerContext(this.db).catch(() => null);
+    if (!caller) throw new ProblemException(403, "action_forbidden", { detail: "AI/Ask is internal only; the caller could not be verified." });
+    const refused = externalPartyRefusal({ roles: caller.roles });
+    if (refused) throw new ProblemException(403, "action_forbidden", { detail: refused });
+    return caller;
+  }
+
+  async runEmbeddings(text: string, opts: { portfolio_id?: string | null } = {}): Promise<number[]> {
+    await this.assertInternalCaller();
     const { cfg, keys } = await this.connection();
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
@@ -685,6 +793,9 @@ export class AiService {
         .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model ?? "" })),
       Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
+    // Item 131: every AI call audit carries its portfolio scope (null while
+    // unscoped) and the hard can_execute=false.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false })}::jsonb)`);
     let lastCode = "error";
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
@@ -733,20 +844,38 @@ export class AiService {
    */
   async runFeature(
     feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = [],
-    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean } = {},
+    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean; portfolio_id?: string | null } = {},
   ): Promise<{
     id: string; text: string; trace: AiTrace | null;
     routing: { order: AiProviderKind[]; reason: string; rule_id: string | null; provider_used: AiProviderKind };
     prompt_version: string | null; agent_version: string | null;
     knowledge: ReturnType<typeof citationFreshness>[];
   }> {
+    // Item 131 first: external isolation before keys, cost or model.
+    const caller = await this.assertInternalCaller();
+    // Capability registry gate at the model door for every feature, not
+    // only ask: the same registered project_draft entry every Ask door runs
+    // under, on the server-resolved roles, so no direct runFeature call
+    // (ask, writing, summarize or any other feature) can bypass the door
+    // gate -- a caller the registry grants nothing is refused 403 here,
+    // before feature switches, keys, cost or any model call, exactly as
+    // runWrite refuses. can_execute stays false (HITL).
+    const featureRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (featureRefusal) throw new ProblemException(403, "action_forbidden", { detail: featureRefusal });
+    // The model gate as a typed 403 before keys are read: AI mode off, the
+    // feature switch off, or no ai view. ai_call_begin stays the authority
+    // and checks again; this early typed refusal is what lets the one Ask
+    // engine answer deterministically instead of surfacing a raw DB error
+    // while AI is switched off.
+    // (Only for a registered feature switch: an unregistered internal
+    // feature name keeps ai_call_begin as its sole authority.)
+    if ((FEATURES as readonly string[]).includes(feature)) await this.assertFeatureOn(feature);
     const { cfg, keys } = await this.connection();
     const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
     // AI platform pre-flight (AI-01/SYS-07/SEC): hierarchy, kill switch, classification/egress,
     // secret block and tool contract before any model call; inert while the platform is off.
     const platform = await this.platformSettings();
     const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
-    const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
     const spentToday = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
     const spentMonth = platform.limits.max_cost_per_month > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
     const gate = platformGate(platform, {
@@ -772,7 +901,7 @@ export class AiService {
         });
     // ISDP-09: a feature may forbid the external provider outright (visual photos); then the
     // external provider is removed from the order before any call, fallback included.
-    const order = opts.allowExternal === false ? decision.order.filter((k) => k !== "external") : decision.order;
+    const order = (opts.allowExternal === false || platform.privacy_mode === "local_only") ? decision.order.filter((k) => k !== "external") : decision.order;
     if (!order.length) throw new ProblemException(403, "action_forbidden", { detail: "The external provider is not allowed for this feature and no local provider is in the routing order." });
     // The active system-prompt version (8404) prefixes the call while versioning is on; rollback is
     // activating an approved earlier version in Settings > AI, audited with the configuration.
@@ -796,6 +925,9 @@ export class AiService {
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
     // on, sampled or not; the routing reason/language/sensitivity ride the same stamp (8404/8407).
     const stamp = {
+      // Item 131: portfolio scope on every AI call audit (null unscoped).
+      portfolio_id: opts.portfolio_id ?? null,
+      can_execute: false,
       trace_id: trace?.trace_id ?? null,
       prompt_version: gov.versioning.enabled ? gov.versioning.prompt_version : trace?.prompt_version ?? null,
       agent_version: gov.versioning.enabled ? gov.versioning.agent_version : trace?.agent_version ?? null,
@@ -803,8 +935,9 @@ export class AiService {
       routing_reason: gov.routing.enabled || opts.forceProvider ? decision.reason : null,
       language, sensitivity,
     };
-    if (trace || gov.versioning.enabled || gov.routing.enabled || opts.forceProvider)
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
+    // Always stamped: the portfolio scope and can_execute=false ride every
+    // ai_calls audit row, sampled or not.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
     const attemptPrices: number[] = [];
@@ -817,6 +950,8 @@ export class AiService {
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      const brk = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
+      if (!circuitBreakerDecision(brk, Date.now()).allow) { lastCode = `${kind}: circuit open`; continue; }
       attempted += 1;
       attemptPrices.push(this.costPer1k(gov, platform, kind, model));
       lastKind = kind;
@@ -824,6 +959,7 @@ export class AiService {
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
+        this.breaker.set(kind, { failures: 0, opened_at: null });
         if (attempted > 1)
           await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);
@@ -848,6 +984,9 @@ export class AiService {
         };
       } catch (e) {
         if (e instanceof ProblemException) throw e;
+        const prev = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
+        const failures = prev.failures + 1;
+        this.breaker.set(kind, { failures, opened_at: failures >= 5 ? Date.now() : prev.opened_at });
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }

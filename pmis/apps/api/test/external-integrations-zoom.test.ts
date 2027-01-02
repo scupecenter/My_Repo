@@ -5,10 +5,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
+import { unifiedScheduler } from '../src/jobs/unified-scheduler';
 // pinnedFetch seam: the provider stub below replaces global fetch, so the pinned transport is
 // routed to it in tests only. Production keeps resolve-then-pin (SSRF/DNS-rebinding blocked).
-vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/integrations/outbound.service')>();
+vi.mock('../src/integrations/pinned-https', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/integrations/pinned-https')>();
   return {
     ...actual,
     resolveWebhookUrl: async (raw: string) => {
@@ -42,7 +43,7 @@ beforeAll(async () => {
       status, headers: { 'Content-Type': 'application/json' },
     });
     if (url.includes('zoom.us/oauth/token')) {
-      return json({ access_token: 'test-access-token', token_type: 'bearer', expires_in: 3600, scope: 'meeting:write' });
+      return json({ access_token: 'test-access-token', token_type: 'bearer', expires_in: 3600, scope: 'meeting:write meeting:read user:read' });
     }
     if (url.includes('/v2/users/me')) return json({ id: 'u1', email: 'host@example.com', account_id: 'acc-1' });
     if (url.includes('/past_meetings/') && url.includes('/participants')) {
@@ -407,13 +408,14 @@ describe('zoom integration (99988)', () => {
   });
 
   it('timer wiring is registered and the tick drains trigger-enqueued meeting + decision', async () => {
-    // Timer: bootstrap with jobs enabled arms the 60s zoom_sync interval; destroy clears it.
+    // Timer: bootstrap with jobs enabled registers the 60s zoom_sync loop on the
+    // unified scheduler wheel; destroy unregisters it.
     const fake = new ExternalIntegrationsService(
-      {} as never, {} as never, { jobsEnabled: true } as never);
+      {} as never, {} as never, { jobsEnabled: true } as never, {} as never);
     fake.onApplicationBootstrap();
-    expect((fake as unknown as { zoomTimer?: unknown }).zoomTimer).toBeDefined();
+    expect(unifiedScheduler.list().find((j) => j.code === 'zoom_sync')?.intervalMs).toBe(60_000);
     await fake.onModuleDestroy();
-    expect((fake as unknown as { zoomTimer?: unknown }).zoomTimer).toBeUndefined();
+    expect(unifiedScheduler.list().some((j) => j.code === 'zoom_sync')).toBe(false);
 
     // Real triggers: a Connect meeting with provider zoom and a decision on it enqueue
     // themselves; the worker tick (no manual endpoint) creates the Zoom meeting, writes the

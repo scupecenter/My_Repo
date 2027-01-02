@@ -1,14 +1,16 @@
 # Installation and setup (customer guide 10)
 
-> For the customer's system administrator. The system is installed on your own servers (on-prem).
-> There is no cloud copy and no other company on your installation: each company has its own
-> installation. The system works with any number of projects — 1, 2, 3, 4, 5 or more — with no
-> fixed limit, so setup never asks you how many projects you will have.
+> For the customer's system administrator. The Telecom Asset Lifecycle Management (ALM)
+> Platform is installed on your own servers (on-prem). There is no multi-tenant cloud copy
+> and no metering: each company has its own installation. The hierarchy is Steering
+> Committee, Portfolio Management, direct projects or optional Programs, PMO & Governance,
+> Project Delivery (PMIS), Asset Handover & Custody, and Operations & Maintenance (O&M).
+> The system works with any number of projects, with no fixed limit.
 
 ## 1. What you receive
 
 - The application (web, API and database) installed on your server by the installer.
-- One license: either a key in the form `SHAM-XXXX-XXXX-XXXX-XXXX` (letters A–Z and digits 0–9), or a vendor-signed license document you import (section 4). A signed license may limit seats and modules; it never limits projects or sites.
+- One license: either a vendor-issued licence key, or a vendor-signed license document you import (section 4). A signed license may limit seats and modules; it never limits projects or sites.
 - This guide, guide 11 (backup, restore and audit) and guide 12 (support, SLA and training).
 
 ## 2. Installation
@@ -37,10 +39,17 @@ You can record a step as done, skipped, or still pending, with a reason each tim
 is written to the audit log. The banner stays until the wizard is complete; the setting
 `sales.setup.show_wizard` turns it off.
 
+After the wizard, configure hierarchy, PMO type, positions, regions, calendars,
+registers, workflow, and notification policy in Settings. External services
+stay off until an administrator enters their data or sealed key on the
+connector screen, passes Test Connection for the exact saved settings, and
+activates them. No server file, environment variable, or extra code is needed
+for activation; deactivate and delete are on the same screen.
+
 ## 4. License activation
 
 1. In Settings > Data > Sales readiness, open the License section.
-2. Type your key exactly as issued (`SHAM-XXXX-XXXX-XXXX-XXXX`) and the name of the customer it
+2. Type your key exactly as issued and the name of the customer it
    was issued to. A perpetual key has no expiry; a time-limited key shows its expiry date.
 3. Give a reason and activate.
 

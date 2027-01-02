@@ -1,8 +1,8 @@
 # Customer Documents
 
-The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+The product is the Telecom Asset Lifecycle Management (ALM) Platform: Steering Committee, Portfolio Management, direct projects or optional Programs, PMO & Governance, Project Delivery (PMIS), Asset Handover & Custody, and Operations & Maintenance (O&M) across the full telecom asset lifecycle. Decommission / Refresh proposals return from O&M to Portfolio Management and the Steering Committee.
 
-> The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
+> These guides describe the installed product and its activation from Settings. A feature that needs an external account, link, or key stays off until an administrator enters the data on its Settings screen, passes the connection test, and activates it; no server setup or extra code is needed afterwards.
 
 ## Available now
 
@@ -29,22 +29,23 @@ The product is an Enterprise Project Management (EPM) platform combining PMO gov
 | [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | Backup, restore and audit |
 | [12-support-sla-and-training.md](12-support-sla-and-training.md) | Support, SLA and training |
 
-## Planned later
+## Operations and activation
 
-| Document | When |
+| Document | Description |
 |---|---|
-| User manual per role | after P2 |
-| Developer code reference (generated from code) | from P1 |
-| Operations runbook | P3 |
+| [Installation and setup](10-installation-and-setup.md) | First administrator, setup wizard, licence, upgrade, and rollback |
+| [Backup, restore and audit](11-backup-restore-and-audit.md) | Backup, restore drill, restore, retention, and sealed audit exports |
+| [Support, SLA and training](12-support-sla-and-training.md) | Support and training |
+| [Connectors and activation](../ops/connectors.md) | Settings-screen activation, sealed secrets, connection test, deactivate, and delete |
 
-المصادر: `owner-answers-2026-11-04.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
+المصادر: `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`.
 ## أدلة الميزات | Feature guides
 
 الدليل بلا رابط غير موجود في هذه النسخة بعد؛ يبقى اسمه ووصفه حتى لا يضيع الموضوع، ويُربط عند وصوله. A guide without a link is not in this copy yet; its name and description stay so the topic is not lost, and it is linked when it lands.
 
 | الدليل \| Guide | الوصف \| Description |
 |---|---|
-Sources: `owner-answers-2026-11-04.md`, `CHANGELOG.md`, `docs/adr/`, `docs/spec/`, `db/erd.md`, `contracts/openapi.yaml`, `HANDOVER.md`. Unconfirmed proposed additions are marked "to be confirmed later" in them.
+Sources: `CHANGELOG.md`, `docs/adr/`, `docs/spec/`, `db/erd.md`, `contracts/openapi.yaml`, `HANDOVER.md`.
 | [link-triggers.md](link-triggers.md) | A register change proposes a new version of a linked record, applied by its holder |
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |

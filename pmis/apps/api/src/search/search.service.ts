@@ -262,8 +262,8 @@ export class SearchService {
     if (cached !== undefined) return cached;
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(
       only
-        ? Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active AND register_key = ${only}`
-        : Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
+        ? Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active AND enabled AND register_key = ${only}`
+        : Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active AND enabled`);
     const col = (c: string) => Prisma.raw(`${alias}.${c}`);
     const clauses: Prisma.Sql[] = [];
     // One batched resolver query for every module in this call (regions + project

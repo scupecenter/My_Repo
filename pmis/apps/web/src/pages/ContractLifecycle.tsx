@@ -11,6 +11,7 @@ import {
   useContractLifecycleSettings, useRejectAmendment, useSaveSiteEsgAsset, useSiteEsgAsset,
   useSiteEsgAssetSettings, useStartRenewal, useTransitionContract,
 } from '@/api/contractLifecycle';
+import { Select } from '@/components/ui/Select';
 
 const EMPTY_CREATE: ContractCreateBody = {
   contract_ref: '', title_en: '', title_ar: '', project_label: '', site_id: '', contractor_record_id: '',
@@ -174,10 +175,10 @@ export function ContractLifecycle() {
           <section className="card space-y-3 p-4">
             <div className="flex flex-wrap gap-2">
               <label className="text-sm">{t('cl.filter_state')}
-                <select className="input ms-1" data-testid="cl-filter-state" value={state} onChange={(e) => setState(e.target.value)}>
+                <Select className="input ms-1" data-testid="cl-filter-state" value={state} onChange={(e) => setState(e.target.value)}>
                   <option value="">{t('cl.all')}</option>
                   {CONTRACT_STATES.map((s) => <option key={s} value={s}>{t(`cl.state_${s}`)}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">{t('cl.filter_search')}
                 <input className="input ms-1" data-testid="cl-filter-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
               <label className="flex items-center gap-1 text-sm">
@@ -283,9 +284,9 @@ export function ContractLifecycle() {
                 {['awarded', 'active', 'suspended', 'renewal_pending'].includes(d.state) && (
                   <div className="grid gap-2 sm:grid-cols-4">
                     <label className="block text-sm font-semibold">{t('cl.amend_type')}
-                      <select className="input mt-1 font-normal" data-testid="cl-amend-type" value={amend.amendment_type} onChange={(e) => setAmend({ ...amend, amendment_type: e.target.value as AmendmentBody['amendment_type'] })}>
+                      <Select className="input mt-1 font-normal" data-testid="cl-amend-type" value={amend.amendment_type} onChange={(e) => setAmend({ ...amend, amendment_type: e.target.value as AmendmentBody['amendment_type'] })}>
                         {(['scope', 'value', 'time', 'parties', 'other'] as const).map((k) => <option key={k} value={k}>{t(`cl.amend_type_${k}`)}</option>)}
-                      </select></label>
+                      </Select></label>
                     <label className="block text-sm font-semibold">{t('cl.amend_title')}
                       <input className="input mt-1 font-normal" data-testid="cl-amend-title" value={amend.title} onChange={(e) => setAmend({ ...amend, title: e.target.value })}  {...fieldAria(errs, '/title')}/>{err('/title')}</label>
                     <label className="block text-sm font-semibold">{t('cl.value_delta')}

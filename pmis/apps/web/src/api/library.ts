@@ -17,8 +17,8 @@ export type LibraryArchive = S['LibraryArchive'];
 export type LibraryArchiveRow = S['LibraryArchiveRow'];
 export type LibraryDocStatus = S['LibraryDocStatus'];
 export type LibraryArchiveSetting = S['LibraryArchiveSetting'];
-export type LibraryArchiveConfig = S['LibraryArchiveConfig'];
-export type ArchiveRowsPage = { items: LibraryArchiveRow[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: { pasted: number; found: number; not_found: string[] } };
+type LibraryArchiveConfig = S['LibraryArchiveConfig'];
+type ArchiveRowsPage = { items: LibraryArchiveRow[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: { pasted: number; found: number; not_found: string[] } };
 
 export const DOC_STATUSES: readonly LibraryDocStatus[] = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved', 'rejected', 'superseded'];
 export const ARCHIVE_COLUMNS = ['site', 'site_name', 'region', 'cluster', 'doc_type', 'doc_number', 'version', 'status', 'task', 'uploaded_by', 'uploaded_at', 'approved_by', 'approved_at', 'signed', 'stamped'] as const;
@@ -109,7 +109,7 @@ export function useSaveArchiveSetting() {
 export const useFormTemplates = (enabled = true) =>
   useQuery({ queryKey: ['library-form-templates'], enabled, retry: false, queryFn: () => api.get<{ items: LibraryFormTemplate[] }>('/library/form-templates').then((r) => r.items) });
 
-export interface TemplateUpload { code: string; name_en: string; name_ar?: string; doc_code: string; trigger_task_code: string; numbering_pattern: string; numbering_reset: 'never' | 'yearly'; bindings: Record<string, string>; reason: string; file: File }
+interface TemplateUpload { code: string; name_en: string; name_ar?: string; doc_code: string; trigger_task_code: string; numbering_pattern: string; numbering_reset: 'never' | 'yearly'; bindings: Record<string, string>; reason: string; file: File }
 export function useTemplateOps() {
   const qc = useQueryClient();
   const done = () => { void qc.invalidateQueries({ queryKey: ['library-form-templates'] }); void qc.invalidateQueries({ queryKey: ['library-forms'] }); };

@@ -11,6 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { emptySystemFooterLink, isFooterContactEmail, systemFooterNotice } from '@/lib/systemFooter';
 import { CLIENT_BRANDING_DEFAULTS, CLIENT_DEFAULT_THEMES, CLIENT_FONT_FAMILIES, CLIENT_FONT_STACKS } from '@/lib/clientBranding';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Client Setup (migration 10860): the one place for everything client-related at installation.
@@ -79,18 +80,18 @@ export function ClientBrandingSettings() {
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('clientSetup.font_family')}</span>
-          <select className="input w-full" data-testid="client-branding-font" value={v.font_family} disabled={dis}
+          <Select className="input w-full" data-testid="client-branding-font" value={v.font_family} disabled={dis}
             style={v.font_family !== 'default' ? { fontFamily: CLIENT_FONT_STACKS[v.font_family] } : undefined}
             onChange={(e) => patch({ font_family: e.target.value as ClientBrandingInput['font_family'] })}>
             {CLIENT_FONT_FAMILIES.map((f) => <option key={f} value={f}>{t(`clientSetup.font_${f}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('clientSetup.default_theme')}</span>
-          <select className="input w-full" data-testid="client-branding-theme" value={v.default_theme} disabled={dis}
+          <Select className="input w-full" data-testid="client-branding-theme" value={v.default_theme} disabled={dis}
             onChange={(e) => patch({ default_theme: e.target.value as ClientBrandingInput['default_theme'] })}>
             {CLIENT_DEFAULT_THEMES.map((th) => <option key={th} value={th}>{t(`clientSetup.theme_${th}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <Text testid="client-branding-footer" label={t('clientSetup.footer_text')} value={v.footer_text} disabled={dis} maxLength={200} onChange={(x) => patch({ footer_text: x })} />
         <Text testid="client-branding-support" label={t('clientSetup.support_email')} value={v.support_email} disabled={dis} maxLength={120} onChange={(x) => patch({ support_email: x })} />
@@ -201,26 +202,26 @@ export function ClientTrialSettings() {
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('clientSetup.demo_data')}</span>
-          <select className="input w-full" data-testid="client-trial-demo" value={v.demo_data} disabled={dis} onChange={(e) => patch({ demo_data: e.target.value as ClientTrialInput['demo_data'] })}>
+          <Select className="input w-full" data-testid="client-trial-demo" value={v.demo_data} disabled={dis} onChange={(e) => patch({ demo_data: e.target.value as ClientTrialInput['demo_data'] })}>
             <option value="none">{t('clientSetup.demo_none')}</option>
             <option value="sample">{t('clientSetup.demo_sample')}</option>
             <option value="full">{t('clientSetup.demo_full')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('clientSetup.expiry_behaviour')}</span>
-          <select className="input w-full" data-testid="client-trial-expiry" value={v.expiry_behaviour} disabled={dis} onChange={(e) => patch({ expiry_behaviour: e.target.value as ClientTrialInput['expiry_behaviour'] })}>
+          <Select className="input w-full" data-testid="client-trial-expiry" value={v.expiry_behaviour} disabled={dis} onChange={(e) => patch({ expiry_behaviour: e.target.value as ClientTrialInput['expiry_behaviour'] })}>
             <option value="notify_only">{t('clientSetup.expiry_notify_only')}</option>
             <option value="read_only">{t('clientSetup.expiry_read_only')}</option>
             <option value="block_signin">{t('clientSetup.expiry_block_signin')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('clientSetup.visible_to')}</span>
-          <select className="input w-full" data-testid="client-trial-visible" value={v.visible_to} disabled={dis} onChange={(e) => patch({ visible_to: e.target.value as ClientTrialInput['visible_to'] })}>
+          <Select className="input w-full" data-testid="client-trial-visible" value={v.visible_to} disabled={dis} onChange={(e) => patch({ visible_to: e.target.value as ClientTrialInput['visible_to'] })}>
             <option value="all">{t('clientSetup.visible_all')}</option>
             <option value="admins">{t('clientSetup.visible_admins')}</option>
-          </select>
+          </Select>
         </label>
         <Text testid="client-trial-banner-text" label={t('clientSetup.banner_text')} value={v.banner_text} disabled={dis} maxLength={200} onChange={(x) => patch({ banner_text: x })} />
       </div>

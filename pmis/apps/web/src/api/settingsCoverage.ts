@@ -41,12 +41,12 @@ export interface ExternalMonitorSettings {
   enabled: boolean; url: string; interval_minutes: number; timeout_ms: number; can_edit: boolean;
 }
 export const useExternalMonitorSettings = () =>
-  useQuery({ queryKey: ['external-monitor-settings'], retry: false, queryFn: () => api.get<ExternalMonitorSettings>('/settings/external-monitor') });
+  useQuery({ queryKey: ['external-monitor-settings'], retry: false, queryFn: () => api.get<ExternalMonitorSettings>('/settings/health-checks?view=external-monitor') });
 export function useSaveExternalMonitorSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<ExternalMonitorSettings> & { reason: string }) =>
-      api.put<ExternalMonitorSettings>('/settings/external-monitor', { body }),
+    mutationFn: ({ reason, ...settings }: Partial<ExternalMonitorSettings> & { reason: string }) =>
+      api.put<ExternalMonitorSettings>('/settings/health-checks', { body: { external_monitor: settings, reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
   });
 }
@@ -54,7 +54,7 @@ export function useSaveExternalMonitorSettings() {
 export interface ExternalMonitorPing { ok: boolean; status: string; http_status: number | null; latency_ms: number; checked_at: string; detail: string }
 export function usePingExternalMonitor() {
   return useMutation({
-    mutationFn: (body: { reason: string }) => api.post<ExternalMonitorPing>('/settings/external-monitor/ping', { body }),
+    mutationFn: (body: { reason: string }) => api.put<ExternalMonitorPing>('/settings/health-checks', { body: { external_monitor_ping: true, reason: body.reason } }),
   });
 }
 export const useHealthCheckSettings = () =>
@@ -133,5 +133,27 @@ export function useAckApiPerfAlert() {
     mutationFn: (v: { id: string; reason: string }) =>
       api.post<ApiPerfSummary>(`/settings/api-perf/alerts/${v.id}/ack`, { body: { reason: v.reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['api-perf'] }),
+  });
+}
+
+/** ARC-21 release signing (Master decisions 804/806/808): public state only.
+ * REPLACE stays a temporary unsigned draft until the first production release,
+ * conditional on complete signing, offline-vault custody and tests; the private
+ * key never enters this system. */
+export interface ReleaseSigningSettings {
+  mode: 'unsigned_draft' | 'signed'; key_custody: 'offline_vault'; rotation_days: number;
+  public_key_fingerprint: string | null; embedded_public_key: 'REPLACE' | 'embedded';
+  trust_bundle_version: number; active_key_id: string | null;
+  verdict: { ok: boolean; reason: string };
+  generation: string; rotation: string; signing: string; trust_bundle: string; verification: string;
+}
+export const useReleaseSigningSettings = () =>
+  useQuery({ queryKey: ['release-signing-settings'], retry: false, queryFn: () => api.get<ReleaseSigningSettings>('/settings/release-signing') });
+export function useSaveReleaseSigningSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Omit<ReleaseSigningSettings, 'verdict' | 'generation' | 'rotation' | 'signing' | 'trust_bundle' | 'verification'> & { reason: string }) =>
+      api.put<ReleaseSigningSettings>('/settings/release-signing', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['release-signing-settings'] }),
   });
 }

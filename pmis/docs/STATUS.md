@@ -2,8 +2,6 @@
 
 Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-12-09 at 14:24 EET. The table retains one separate repository-only entry and includes targeted corrections verified on 2026-12-10; it is not a fresh export or a live completion report.
 
-**Current snapshot (2026-12-23):** Coding is complete and uploaded for **34 of 34** coding items, with 0 remaining by the coding/uploaded criterion. Checking, merging and operational acceptance continue separately in parallel; coding-complete and uploaded is not merged and is not operationally accepted. Snapshot `main` before this descriptive update: `b3c5b6349e3bc55088306d1835cd6f81359a6ec9`. The former agreed scope 118 is closed: 118 executed and 0 remaining, closed by merge with #4060. The 54-item scope (8 security items + 46 architecture-audit items) was 54 executed and pushed in their carriers and 0 remaining by the coding/pushed criterion. The 68 SonarQube issues that failed the ratchet gate on `main` were fixed and merged in #4083 (SonarQube ratchet gate green on its exact head), the register two-perspectives carrier #4068 merged, and duplicate carrier #3265 was closed documented as an empty shell (0 files, 0 lines against `main`), leaving #2306 as the sole carrier of that work. The `pmis/` to `sham/` rename (#3497) is coded and pushed and merges absolutely last, rebuilt over the final `main` if `main` moves first. Pull-request counts move as checking and merging continue; recount live before use. The canonical Master record remains the source of truth for item ownership and status. The item table below remains the retained dated baseline described next; this snapshot line does not regenerate it.
-
 The item table below is the retained dated baseline: 7401 master-list entries exported on 2026-12-09 at 14:24 EET, with targeted corrections verified on 2026-12-10 and one separate repository-only entry. It is not a fresh export and not a live completion report; a row status is not current where its carrier state changed after the baseline. Regenerate the table from the canonical Master record before using it as a completion report, and do not hand-edit rows to imply a newer export.
 
 **Historical proof (2026-12-06, superseded as a current count):** 170 closed-unmerged pull requests were accounted 170/170 at that date — 20 in main, 64 carried by an open pull request, 84 partial resolved (24 artifact, 41 superseded, 19 substantive) and 2 rejected artifacts; unverified 0 and substantive missing 0. The closed-unmerged total at the 2026-12-22 snapshot was 345, so that proof does not describe the current set; recount live before use. Duplicate carrier #3265 was closed documented on 2026-12-22 as an empty shell; #2306 remains the sole open carrier of that work, to merge after exact-head checks and audit.
@@ -1693,7 +1691,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | MSG-1-GAP6 | Carried by open PR | #1916 #2005 #2006 #2007 open |
 | MSG-1-GAP7 | Carried by open PR | #2008 open |
 | MSG-1-GAP8 | Carried by open PR | #1913 open |
-| MUSE-LOCAL-9 | In progress |  |
+| LOCAL-9 | In progress |  |
 | N-001 | Done |  |
 | N-002 | Done |  |
 | N-003 | Carried by open PR | #707 open |

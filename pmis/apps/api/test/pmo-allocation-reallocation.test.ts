@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluatePlan, rankCandidates, type ReallocationCandidate } from '../src/pmo-allocation/reallocation';
+import { evaluatePlan, rankCandidates, type ReallocationCandidate } from '../src/common/reallocation';
 
 /**
  * Deterministic before/after benchmark on one representative telecom sample:

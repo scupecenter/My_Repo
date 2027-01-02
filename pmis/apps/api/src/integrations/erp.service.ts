@@ -7,10 +7,12 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
-import { requestPinnedHttps, resolveWebhookUrl, signPayload } from "./outbound.service";
+import { signPayload } from "./outbound.service";
+import { requestPinnedHttps, resolveWebhookUrl } from "./pinned-https";
 import {
   integrationArchiveSchema,
   integrationEdiTemplateSchema,
@@ -44,11 +46,12 @@ export class ErpIntegrationService extends TickingJobService {
 
   constructor(
     db: DbService,
+    dbDoor: DbDoorService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
-    super(db, "erp-integrations", config, TICK_MS);
+    super(db, dbDoor, "erp-integrations", config, TICK_MS);
   }
 
   private key(): Buffer {
@@ -82,11 +85,13 @@ export class ErpIntegrationService extends TickingJobService {
   /** GET /settings/integration/links and GET /integration/links */
   /** GET /settings/integration/connectors: the one connector registry every connector registers in. */
   async connectors() {
+    await this.access.requireAdmin("admin.integrations", "view");
     return this.door<J>(Prisma.sql`SELECT integration_connectors_json() AS j`);
   }
 
   /** POST /settings/integration/connectors: register/update a connector (reason, If-Match, audited). */
   async registerConnector(ifMatch: string | undefined, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(connectorBody, body);
     return this.door<J>(Prisma.sql`SELECT admin_register_integration_connector(${b.kind}, ${b.label_en}, ${b.label_ar}, ${b.category}, ${JSON.stringify(b.capabilities)}::jsonb, ${b.settings_key ?? null}, ${b.owner_engine ?? null}, ${b.enabled ?? false}::boolean, ${b.reason}, ${ifMatch ? parseIfMatch(ifMatch) : null}::int) AS j`);
   }
@@ -157,6 +162,12 @@ export class ErpIntegrationService extends TickingJobService {
 
   // ------------------------------------------------------------------ value maps
 
+  /** GET /settings/integration/links/:id/value-maps (the whole set plus the link row_version the save takes as If-Match) */
+  async valueMapsGet(linkId: string) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>(Prisma.sql`SELECT integration_value_maps_json(${linkId}::uuid) AS j`);
+  }
+
   /** PUT /settings/integration/links/:id/value-maps (whole-set, If-Match on the link's row_version) */
   async saveValueMaps(linkId: string, ifMatch: string | undefined, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
@@ -212,10 +223,10 @@ export class ErpIntegrationService extends TickingJobService {
   // ------------------------------------------------------------------ inbound source link
 
   /** PUT /settings/integration/inbound-sources/:id/link */
-  async saveInboundLink(sourceId: string, body: unknown) {
+  async saveInboundLink(sourceId: string, ifMatch: string | undefined, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationInboundLinkSchema, body);
-    return this.door<J>(Prisma.sql`SELECT admin_save_inbound_source_link(${sourceId}::uuid, ${b.link_id}::uuid, ${b.match_mode}, ${b.match_key ?? null}, ${b.ops_enabled ?? null}::boolean, ${b.reason}) AS j`);
+    return this.door<J>(Prisma.sql`SELECT admin_save_inbound_source_link(${sourceId}::uuid, ${b.link_id}::uuid, ${b.match_mode}, ${b.match_key ?? null}, ${b.ops_enabled ?? null}::boolean, ${b.reason}, ${parseIfMatch(ifMatch)}::int) AS j`);
   }
 
   // ------------------------------------------------------------------ operations
@@ -257,6 +268,14 @@ export class ErpIntegrationService extends TickingJobService {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReasonOnlySchema, body);
     return this.door<J>(Prisma.sql`SELECT admin_integration_discard(${id}::uuid, ${b.reason}) AS j`);
+  }
+
+  /** POST /integration/outbox/:id/requeue: a dead outbox row is retried, its decision kept (9902). */
+  async requeueOutbox(id: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationReasonOnlySchema, body);
+    if (!/^[0-9]+$/.test(id)) throw new Error("integration outbox: not an id");
+    return this.door<J>(Prisma.sql`SELECT admin_integration_outbox_requeue(${id}::bigint, ${b.reason}) AS j`);
   }
 
   /** POST /integration/links/:id/pause: scheduled runs of the link stop until it is saved enabled again. */
@@ -411,7 +430,7 @@ export class ErpIntegrationService extends TickingJobService {
     try {
       if (run.kind === "push") {
         const out = await this.drain();
-        await this.finish(run.id, "ok", { sent: out.sent, failed: out.failed }, null);
+        await this.finish(run.id, "ok", { sent: out.sent, failed: out.failed, deferred: out.deferred }, null);
       } else if (run.kind === "health") {
         const h = await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_health"));
@@ -420,7 +439,7 @@ export class ErpIntegrationService extends TickingJobService {
         });
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_health"));
-          await tx.$queryRaw(Prisma.sql`UPDATE integration_links SET health = ${JSON.stringify(h)}::jsonb, updated_at = now() WHERE id = ${run.link_id}::uuid`);
+          await tx.$queryRaw(Prisma.sql`SELECT integration_link_health_store(${run.link_id}::uuid, ${JSON.stringify(h)}::jsonb) AS stored`);
         });
         await this.finish(run.id, "ok", { health: true }, null);
       } else {
@@ -439,8 +458,8 @@ export class ErpIntegrationService extends TickingJobService {
   }
 
   /** The outbound drain: claim, fan out the outbox, deliver pinned-https with the HMAC signature, mark per the retry policy. */
-  private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
-    const out = { claimed: 0, sent: 0, failed: 0 };
+  private async drain(): Promise<{ claimed: number; sent: number; failed: number; deferred: number }> {
+    const out = { claimed: 0, sent: 0, failed: 0, deferred: 0 };
     // Fan out unprocessed outbox rows first (idempotent per link+subscription+outbox).
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext("integration_fanout"));
@@ -455,7 +474,18 @@ export class ErpIntegrationService extends TickingJobService {
         });
         done.push(row.id);
       } catch (e) {
-        this.log.warn(`fanout of outbox ${row.id} failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+        // The failure is recorded on the row itself (attempts, last_error, backoff, dead-letter at the cap),
+        // never only in this log: a poison row parks visibly instead of being reclaimed forever (9902).
+        const msg = e instanceof Error ? e.message.split("\n")[0] : "unknown";
+        this.log.warn(`fanout of outbox ${row.id} failed: ${msg}`);
+        try {
+          await this.db.client.$transaction(async (tx) => {
+            await applyContext(tx, jobContext("integration_fanout"));
+            await tx.$queryRaw(Prisma.sql`SELECT integration_outbox_fail(${row.id}::bigint, ${msg}::text)`);
+          });
+        } catch (e2) {
+          this.log.warn(`outbox fail record for ${row.id} failed: ${e2 instanceof Error ? e2.message.split("\n")[0] : "unknown"}`);
+        }
       }
     }
     if (done.length > 0) {
@@ -464,11 +494,11 @@ export class ErpIntegrationService extends TickingJobService {
         await tx.$queryRaw(Prisma.sql`SELECT integration_outbox_done(${done.map(Number)}::bigint[])`);
       });
     }
-    let claimed: { id: string; link_id: string; target: string | null; secret_enc: string | null; payload: unknown; attempts: number }[];
+    let claimed: { id: string; link_id: string; target: string | null; secret_enc: string | null; payload: unknown; attempts: number; retry: { max_attempts?: number } | null }[];
     try {
       claimed = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("integration_send"));
-        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, link_id::text AS link_id, target, secret_enc, payload, attempts FROM integration_outbound_claim(10::int)`);
+        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, link_id::text AS link_id, target, secret_enc, payload, attempts, retry FROM integration_outbound_claim(10::int)`);
       });
     } catch (e) {
       this.log.warn(`integration claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
@@ -499,6 +529,7 @@ export class ErpIntegrationService extends TickingJobService {
           await applyContext(tx, jobContext("integration_send"));
           await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_defer('erp'::text, ${d.id}::uuid, ${Number(gate.retry_after_seconds ?? 60)}::int) AS j`);
         }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+        out.deferred++;
         continue;
       }
       const r = await this.post(d);
@@ -517,7 +548,7 @@ export class ErpIntegrationService extends TickingJobService {
       if (r.ok) out.sent++;
       else out.failed++;
     }
-    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed });
+    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed, deferred: out.deferred, circuit_open: out.deferred });
     return out;
   }
 

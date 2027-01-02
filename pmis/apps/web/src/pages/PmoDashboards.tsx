@@ -7,6 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const ROLES = ['executive', 'pmo', 'delivery'] as const;
 const HUB_TABS = ['boards', 'finance', 'cars', 'requests'] as const;
@@ -236,15 +237,15 @@ export function PmoDashboardsPage() {
         <p className="text-sm" data-testid="pmo-dashboards-mine">{t('pmoDashboards.my_board', { board: mine.data.board_key, source: t(`pmoDashboards.source_${mine.data.source}`) })}</p>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label>{t('pmoDashboards.role')}
-            <select className="input ms-1" value={prefs.data.pmo_role} onChange={(e) => savePrefs.mutate({ pmo_role: e.target.value as (typeof ROLES)[number] })} data-testid="pmo-dashboards-role">
+            <Select className="input ms-1" value={prefs.data.pmo_role} onChange={(e) => savePrefs.mutate({ pmo_role: e.target.value as (typeof ROLES)[number] })} data-testid="pmo-dashboards-role">
               {ROLES.map((r) => <option key={r} value={r}>{t(`pmoDashboards.role_${r}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <label>{t('pmoDashboards.favourite')}
-            <select className="input ms-1" value={prefs.data.favourite_dashboard ?? ''} onChange={(e) => savePrefs.mutate({ favourite_dashboard: e.target.value })} data-testid="pmo-dashboards-favourite">
+            <Select className="input ms-1" value={prefs.data.favourite_dashboard ?? ''} onChange={(e) => savePrefs.mutate({ favourite_dashboard: e.target.value })} data-testid="pmo-dashboards-favourite">
               <option value="">{t('pmoDashboards.no_favourite')}</option>
               {['portfolio', 'intelligence', 'project', ...boards.data.map((b) => b.key)].map((k) => <option key={k} value={k}>{k}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
       </section>
@@ -278,9 +279,9 @@ export function PmoDashboardsPage() {
             ))}
           </ul>
           <label className="block text-sm">{t('pmoDashboards.template')}
-            <select className="input mt-1 w-full" value={tplKey} onChange={(e) => setTplKey(e.target.value)} data-testid="pmo-dashboards-template">
+            <Select className="input mt-1 w-full" value={tplKey} onChange={(e) => setTplKey(e.target.value)} data-testid="pmo-dashboards-template">
               {templates.data.templates.map((tpl) => <option key={tpl.key} value={tpl.key}>{tpl.title_en}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">{t('pmoDashboards.key')}<input className="input mt-1 w-full" value={key} onChange={(e) => setKey(e.target.value)} data-testid="pmo-dashboards-key" /></label>
           <label className="block text-sm">{t('pmoDashboards.name')}<input className="input mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} data-testid="pmo-dashboards-name" /></label>

@@ -75,7 +75,7 @@ describe('external monitor test ping and degraded status', () => {
   it('an admin can send one test ping from Settings before activation, recorded like a heartbeat', () => {
     expect(svc).toContain('async testPing()');
     expect(svc).toContain('not_configured');
-    expect(ctl).toContain("@Post('settings/external-monitor/ping')");
+    expect(ctl).toContain("external_monitor_ping");
     expect(ctl).toContain('can_edit');
   });
   it('the payload status is degraded when the installed version is unknown, never a blind ok', () => {
