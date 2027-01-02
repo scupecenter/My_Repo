@@ -1,0 +1,634 @@
+# arc20-order: 75
+  /exports/calendar/settings:
+    get:
+      tags: [exports]
+      operationId: getCalendarSettings
+      summary: Calendar and subscription settings (0.15.11712)
+      description: 0.15.11712. Full calendar settings (switches, conflict threshold, weekend days, holidays and holiday policy, missed-run alert hours, subscription cap, default send hour, digest, format/channel choices and definition-version mode), with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: saveCalendarSettings
+      summary: Save calendar and subscription settings (0.15.11712)
+      description: 0.15.11712. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 76
+  /exports/schedules/calendar:
+    get:
+      tags: [exports]
+      operationId: getScheduleCalendar
+      summary: Scheduling calendar (0.15.11712)
+      description: 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days (the month/week calendar surface navigates this window), grouped by day with load, weekend and holiday flags, same-hour and recipient conflicts, and missed runs. Pause/resume and reschedule (send hour) act from the calendar through the existing schedule/subscription save doors; missed-run alerts notify the owner once per due instant from the hourly pass.
+      parameters:
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The calendar., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 77
+  /exports/schedules/test-send:
+    post:
+      tags: [exports]
+      operationId: testSendExportSchedule
+      summary: Test-send a schedule draft before saving it (0.15.9907)
+      description: 0.15.9907. Starts the export of the draft schedule now, in the caller's own session, without saving the schedule or marking it. The body is an ExportScheduleInput (without `id`); recipients, when given, are checked the same way as on save. The mailed copy goes to the owner, as for a scheduled run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportScheduleInput'}
+      responses:
+        '202':
+          description: The test export started.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TestSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 78
+  /exports/schedules/{id}/transfer:
+    post:
+      tags: [exports]
+      operationId: transferExportSchedule
+      summary: Transfer a schedule to a new owner (0.15.9907)
+      description: 0.15.9907. The owner or a System Admin; the new owner must be active and hold read grants on the report. Audited as `export_schedule_transfer`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleTransferInput'}
+      responses:
+        '200':
+          description: The caller's schedules after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportScheduleList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 79
+  /exports/subscriptions:
+    get:
+      tags: [exports]
+      operationId: listDeliverySubscriptions
+      summary: Delivery subscriptions of the caller (0.15.11712)
+      description: 0.15.11712. Each subscription with its next due day.
+      responses:
+        '200': {description: The subscriptions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: saveDeliverySubscription
+      summary: Save a delivery subscription (0.15.11712)
+      description: 0.15.11712. Own cadence, format, channel, digest and saved layout for a report, design or pack. Off by default in Settings.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The subscription., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 80
+  /exports/subscriptions/{id}:
+    delete:
+      tags: [exports]
+      operationId: removeDeliverySubscription
+      summary: Remove a delivery subscription (0.15.11712)
+      description: 0.15.11712. Only the subscriber removes their own subscription; the row stays hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 681
+  /exports/zip:
+    post:
+      tags: [documents]
+      operationId: startZipExport
+      summary: Bulk zip of documents, as a background job
+      description: |
+        Scope: one `site_id`, one `stage_code` (across the sites in scope, or one site), one `doc_code` across sites, or an explicit `file_ids` list; combined with `slot_status`.
+        The caller needs `download_documents` and only files in the caller's regions are packed (the job runs with the requester's verified context). Layout `SITE/STAGE/NAME`, with the computed names and a `manifest.csv`
+        (name, original name, SHA-256, version, slot status). Superseded versions are packed only with `include_superseded`. Starting is audited with the scope and the number of files; each download of the zip is audited again.
+        422 `validation_failed` when the scope is empty, or no file matches. The file is kept 7 days, then 410 `export_expired`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ZipExportRequest' }
+      responses:
+        '202':
+          description: Job started (`kind` = `zip_export`; the job id is the export id). On `done`, `result` carries `export_id`, `file_count` and `size_bytes`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 682
+  /exports/zip/{export_id}/download:
+    get:
+      tags: [documents]
+      operationId: downloadZipExport
+      summary: Download a finished zip (audited before streaming)
+      description: Download a finished zip (audited before streaming)
+      parameters:
+        - name: export_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The zip, `PMIS_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/zip:
+              schema: { type: string, contentMediaType: application/zip }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
+
+  # ------------------------------------------------------------------ approvals
+# arc20-order: 757
+  /exports/schedules:
+    get:
+      tags: [exports]
+      operationId: listExportSchedules
+      summary: The caller's scheduled Master exports (0.15.151)
+      description: 0.15.151. Own schedules only, with the next due instant (project time zone) and whether one is due now.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportScheduleList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: saveExportSchedule
+      summary: Create or change a scheduled Master export (0.15.151)
+      description: 0.15.151. Without `id` a schedule is created (at most 5 each); with `id` one of the caller's own is replaced. `weekday` (0 Sunday to 6) for weekly, `day_of_month` (1 to 28) for monthly. `spec.parts` empty or absent means the whole Master. Whether the caller may export the parts is checked when the export starts, not when it is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportScheduleInput'}
+      responses:
+        '200':
+          description: The caller's schedules after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportScheduleList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 758
+  /exports/unattended:
+    get:
+      tags: [exports]
+      operationId: getExportUnattended
+      summary: Whether scheduled exports may run unattended (export.unattended)
+      description: 0.15.584 (migration 0659). Every signed-in user may read it. Default OFF. While it is OFF no schedule runs without its owner opening Exports. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+      responses:
+        '200':
+          description: The switch.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportUnattended'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: setExportUnattended
+      summary: Switch unattended scheduled exports on or off (reason, If-Match, audited)
+      description: 0.15.584. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Saving the value in force is 409 `invalid_transition`. Audited as `export_unattended_update`.
+      x-db-path: admin_set_export_unattended
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportUnattendedInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportUnattended'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 759
+  /exports/schedules/{id}:
+    delete:
+      tags: [exports]
+      operationId: deleteExportSchedule
+      summary: Delete a scheduled Master export (0.15.151)
+      description: 0.15.151. One of the caller's own schedules; the exports it already made stay.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The caller's schedules after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportScheduleList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 762
+  /exports/master:
+    post:
+      tags: [exports]
+      operationId: startMasterExport
+      summary: Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
+      description: |
+        All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
+        Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
+        the comparison. Starting the export is audited.
+
+        **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
+        from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
+        `view` together are 422 `validation_failed`. Each part keeps the Master sheet and column layout. The `export` grant is
+        needed for every requested part; otherwise 403 and `errors[]` lists the denied parts.
+
+        **Field-level rules.** The export applies the same field-level rules as the read paths: custom fields and restricted
+        staff fields (phone and email visibility) the caller cannot read are omitted or nulled. System Admin is the only exception.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MasterExportRequest' }
+      responses:
+        '202':
+          description: Job started (`kind` = `master_export`). On `done` the job `result` carries `export_id`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [exports]
+      operationId: listMasterExports
+      summary: The caller's recent Master exports (within the retention window)
+      description: Only the caller's own exports (0.15.34), newest first; an expired file shows `status` = `expired` for one day after it expires.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Exports, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MasterExport' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 763
+  /exports/parts:
+    get:
+      tags: [exports]
+      operationId: listExportParts
+      summary: The parts the caller may export (the choices of the export dialog)
+      description: Only parts for which the caller holds the `export` grant, in their regions (B3). A System Admin sees all.
+      parameters:
+        - { name: include_columns, in: query, description: 'Add `columns` (the stable column codes of each part) to every item. Columns the caller cannot read (field-level rules) are left out.', schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Parts in dialog order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExportPart' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 764
+  /exports/master/{export_id}/download:
+    get:
+      tags: [exports]
+      operationId: downloadMasterExport
+      summary: Download a finished export (audited before streaming)
+      description: Only the user who started the export downloads it; anyone else (a System Admin included) gets 404 (0.15.34). 409 while the job is not done, 410 `export_expired` after 7 days.
+      parameters:
+        - name: export_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="..."' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
+
+  # ------------------------------------------------------------------ settings (read)
+# arc20-order: 846
+  /exports/external-sources:
+    get:
+      tags: [exports]
+      operationId: listReportExternalSources
+      summary: External data sources of the Report Center (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin. Every configured external https source with its explicit project/region scope, activation state and last test/read outcome. The sealed secret is never returned, only whether one is stored.
+      x-db-path: report_external_sources_json
+      responses:
+        '200': { description: The sources., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [exports]
+      operationId: saveReportExternalSource
+      summary: Create or update one external report source from the screen (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason, audited. Scope, https endpoint link, sealed secret (entered once, never shown back), refresh cadence and activate/deactivate are all screen data; no server environment and no extra code after entry.
+      x-db-path: report_external_source_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name_en, endpoint_url, reason]
+              properties:
+                id: { type: [string, 'null'], format: uuid }
+                code: { type: string }
+                name_en: { type: string }
+                name_ar: { type: string }
+                project_id: { type: [string, 'null'], format: uuid }
+                region_id: { type: [integer, 'null'] }
+                endpoint_url: { type: string }
+                auth_header: { type: string }
+                secret: { type: string, writeOnly: true }
+                clear_secret: { type: boolean }
+                enabled: { type: boolean }
+                refresh_minutes: { type: integer, minimum: 1, maximum: 1440 }
+                reason: { type: string }
+      responses:
+        '200': { description: 'The saved source, secret-free.', content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 847
+  /exports/external-sources/visible:
+    get:
+      tags: [exports]
+      operationId: listVisibleReportExternalSources
+      summary: Enabled external sources inside the caller scope (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): reports viewers. Enabled sources inside the caller reports regions only; a deactivated or out-of-scope source is never listed.
+      x-db-path: report_external_sources_visible_json
+      responses:
+        '200': { description: The visible sources., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 848
+  /exports/external-sources/{id}/test:
+    post:
+      tags: [exports]
+      operationId: testReportExternalSource
+      summary: Test one external source connection (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason. One pinned-https live read with the sealed secret in memory only; ok/blocked/failed is recorded without any secret.
+      x-db-path: report_external_source_test_record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The recorded test outcome., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 849
+  /exports/external-sources/{id}/read:
+    get:
+      tags: [exports]
+      operationId: readReportExternalSource
+      summary: Live-read one external source for the dashboard (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): reports viewers, scope-checked in the database. A deactivated source answers blocked; an out-of-scope source answers not found. The sealed secret never appears in the answer.
+      x-db-path: report_external_source_for_read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The live reading with its as-of stamp., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 850
+  /exports/external-sources/{id}:
+    delete:
+      tags: [exports]
+      operationId: deleteReportExternalSource
+      summary: Delete one external source with its sealed secret (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason, audited. The row and its sealed secret are wiped together.
+      x-db-path: report_external_source_delete
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The deleted source., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2109
+  /exports:
+    post:
+      tags: [exports]
+      operationId: startExport
+      summary: Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
+      description: Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportStartRequest'
+      responses:
+        '200':
+          description: The file of a sync kind.
+        '202':
+          description: The job of an async kind.
+        '403':
+          description: Export is locked (disable_export) or the door is switched off in the engines settings.
+        '422':
+          description: Unknown kind or format, or the kind handler refused the params.
+    get:
+      tags: [exports]
+      operationId: listExports
+      summary: The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
+      description: The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Own jobs only.
+        '401':
+          description: A signed-in user is required.
+# arc20-order: 2110
+  /exports/kinds:
+    get:
+      tags: [exports]
+      operationId: listExportKinds
+      summary: The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
+      description: The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
+      responses:
+        '200':
+          description: The registry.
+        '401':
+          description: A signed-in user is required.
+# arc20-order: 2111
+  /exports/{id}/download:
+    get:
+      tags: [exports]
+      operationId: downloadExport
+      summary: Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
+      description: Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The file.
+        '403':
+          description: Export is locked (disable_export).
+        '404':
+          description: No such export for the caller.
+# arc20-order: 2431
+  /exports/drill/{kind}/{id}:
+    get:
+      tags: [exports]
+      operationId: drillDown
+      summary: Drill down from a report row to its record (0.15.9908)
+      description: 0.15.9908. Resolves the target and re-checks the caller's grants on open (the module view grant and the region). A target the caller may no longer read is 403; a kind whose backing content has not landed is 404 with the dependency named. The trail is the live ancestry; each step is a drill-down of its own.
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string }, description: 'A register key, site, portfolio, programme, project, risk or cost.' }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The record or entity id.' }
+      responses:
+        '200':
+          description: The resolved target.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DrillDownResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2432
+  /exports/layouts/by-key/{report_key}:
+    get:
+      tags: [exports]
+      operationId: getReportLayout
+      summary: The caller's saved layout for a report (0.15.9908)
+      description: 0.15.9908. The layout, or null when none is saved. The key travels URL-encoded.
+      parameters:
+        - { name: report_key, in: path, required: true, schema: { type: string }, description: 'A report key, such as view:<screen>:<id> or src_<register>.' }
+      responses:
+        '200':
+          description: The layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [exports]
+      operationId: saveReportLayout
+      summary: Save the caller's layout for a report (0.15.9908)
+      description: 0.15.9908. Columns in order with a width each (40 to 600); print_columns is the separate print layout, or null for print-like-screen.
+      parameters:
+        - { name: report_key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportLayoutInput'}
+      responses:
+        '200':
+          description: The saved layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [exports]
+      operationId: deleteReportLayout
+      summary: Delete the caller's layout for a report (0.15.9908)
+      description: 0.15.9908. Back to the default layout.
+      parameters:
+        - { name: report_key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
