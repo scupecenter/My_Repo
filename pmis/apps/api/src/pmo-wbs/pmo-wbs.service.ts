@@ -13,10 +13,12 @@ import { DEFAULT_WBS_STRUCTURES_SETTINGS, nextWbsCode, raciErrors, wbsDepth, wbs
 import {
   assessPlcGoverningDateChange, assessPlcTaskCompletion,
   assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath, plcWbsRollup,
-  resolvePlcTaskContext, validatePlcSequenceGraph,
+  assertPlcTask, assertPlcWbsBaselineChange, assertPlcWbsPackage, assertPlcWorkflowAutomation,
+  assertPlcWorkflowPublishable, assertPlcWorkflowTransition, assertPlcWorkflowTransitionAllowed,
+  assertPlcWorkflowVersionUse, reopenPlcTask, resolvePlcTaskContext, validatePlcSequenceGraph,
 } from './plc-wbs-sequence-rules';
 import {
-  assessInit03AiDraft, init03AiDraftSettingsFromStored,
+  assessInit03AiDraft, decideInit03AiDraft, init03AiDraftSettingsFromStored,
   type Init03Action, type Init03Role,
 } from './init03-ai-draft.rules';
 import { assertSinglePlcBinding, validatePlcWbsAssignment } from './plc-wbs-assignment';
@@ -25,6 +27,7 @@ import {
   type ScenarioMetrics,
 } from './launch-scenario.rules';
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nodeSchema = z.object({
   parent_id: uuidSchema.nullable().optional(),
@@ -140,6 +143,7 @@ const launchScenarioPreviewSchema = z.object({
   can_approve: z.boolean().optional(),
 }).strict();
 const plcSequencePreviewSchema = z.object({
+  mirror_preview: z.record(z.string(), z.unknown()).optional(),
   nodes: z.array(z.object({
     id: z.string().trim().min(1).max(200),
     stage_code: z.string().trim().min(1).max(80),
@@ -425,6 +429,18 @@ export class PmoWbsService extends DoorService {
               exceedsTolerance: b.governing_date_change.exceeds_tolerance,
               materialImpact: b.governing_date_change.material_impact,
               approved: b.governing_date_change.approved }) : null,
+        mirror_preview: b.mirror_preview ? (() => { const mp = b.mirror_preview; return {
+          decideInit03AiDraft: 'decideInit03AiDraft' in mp ? mirrorOk(decideInit03AiDraft(...(mp.decideInit03AiDraft as never[]))) : null,
+          assertPlcWbsPackage: 'assertPlcWbsPackage' in mp ? mirrorOk(assertPlcWbsPackage(...(mp.assertPlcWbsPackage as never[]))) : null,
+          assertPlcWbsBaselineChange: 'assertPlcWbsBaselineChange' in mp ? mirrorOk(assertPlcWbsBaselineChange(...(mp.assertPlcWbsBaselineChange as never[]))) : null,
+          assertPlcTask: 'assertPlcTask' in mp ? mirrorOk(assertPlcTask(...(mp.assertPlcTask as never[]))) : null,
+          reopenPlcTask: 'reopenPlcTask' in mp ? mirrorOk(reopenPlcTask(...(mp.reopenPlcTask as never[]))) : null,
+          assertPlcWorkflowTransition: 'assertPlcWorkflowTransition' in mp ? mirrorOk(assertPlcWorkflowTransition(...(mp.assertPlcWorkflowTransition as never[]))) : null,
+          assertPlcWorkflowVersionUse: 'assertPlcWorkflowVersionUse' in mp ? mirrorOk(assertPlcWorkflowVersionUse(...(mp.assertPlcWorkflowVersionUse as never[]))) : null,
+          assertPlcWorkflowTransitionAllowed: 'assertPlcWorkflowTransitionAllowed' in mp ? mirrorOk(assertPlcWorkflowTransitionAllowed(...(mp.assertPlcWorkflowTransitionAllowed as never[]))) : null,
+          assertPlcWorkflowPublishable: 'assertPlcWorkflowPublishable' in mp ? mirrorOk(assertPlcWorkflowPublishable(...(mp.assertPlcWorkflowPublishable as never[]))) : null,
+          assertPlcWorkflowAutomation: 'assertPlcWorkflowAutomation' in mp ? mirrorOk(assertPlcWorkflowAutomation(...(mp.assertPlcWorkflowAutomation as never[]))) : null,
+        }; })() : null,
       };
     } catch (e) {
       throw problems.validation([{ path: '/links', code: 'plc_sequence', message: (e as Error).message }]);

@@ -11,7 +11,9 @@ import { parseDocumentRef } from "../engines/document-esign";
 import {
   DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES,
   actionEscalation, completenessDeficiencies, connectBridgeErrors, decisionAlertPayload,
-  delegationCalc, loosenedKeys, outcomeBinding, parseDecisionReference, resolveSteeringSettings,
+  conditionTaskKeys, decisionFingerprint, delegationCalc, effectKey, initialStage, loosenedKeys,
+  minutesEvidenceEffect, minutesFingerprint, nextStage, outcomeBinding, parseDecisionReference,
+  resolveSteeringSettings, resolveSteeringSettingsWithSources,
   responseActivates, selfApprovalError, tallyVotes, undecidedAction, verifyEventChain,
   verifyEvidencePack, voteEligibility, voteWithoutMeeting, votingBlockedError,
   bridgeMeetingParticipants, type EvidenceItem, type Member,
@@ -19,7 +21,7 @@ import {
 import {
   ALL_MEMBER_ROLES, PROJECT_BOARD_COPILOT_TEMPLATE, PROJECT_BOARD_DEFAULTS,
   PROJECT_BOARD_EVENTS, PROJECT_BOARD_ZERO_CODE_TEMPLATE, boardEscalation,
-  boardEventEchoSuppressed, boardParentCycle, boardScopeErrors, boardSeatErrors,
+  boardEventDedupeKey, boardEventEchoSuppressed, boardParentCycle, boardScopeErrors, boardSeatErrors,
   commandCenterBadge, suggestSeatCandidates, type BoardCommittee,
   type ProjectBoardSettings,
 } from "./project-board.rules";
@@ -294,6 +296,9 @@ export class SteeringCommitteeService {
         voting_blocked: votingBlockedError(cfg, c.enabled !== false),
         vote_without_meeting: voteWithoutMeeting(cfg),
         loosened_keys: loosenedKeys(globalCfg, rowOf(c.settings) as never),
+        settings_with_sources: resolveSteeringSettingsWithSources([
+          { layer: "global", config: rowOf(screen.settings) as never },
+          { layer: "committee", config: rowOf(c.settings) as never }]),
         members: members.map((m) => ({ ...m,
           vote_eligibility: voteEligibility(members as unknown as Member[],
             strOf(m.user_id), cfg, today, !!m.coi_declared_at) })) };
@@ -322,6 +327,8 @@ export class SteeringCommitteeService {
           options: !!strOf(s.options_summary).trim(),
           recommendation: !!strOf(s.recommendation).trim() }, cfg.completeness),
         tally_ts: tallyVotes(members, votes, cfg, today),
+        initial_stage_ts: initialStage(cfg, s.exceeds_pmo_delegation !== false),
+        next_stage_ts: nextStage(strOf(s.stage) || initialStage(cfg), "pass", cfg),
         undecided_action: undecidedAction(cfg, round ?? 1),
         event_chain_verified: verifyEventChain(rowsOf(s.events).map((e) => ({
           seq: Number(e.seq ?? 0), submission_id: strOf(s.id), event: strOf(e.event),
@@ -332,6 +339,13 @@ export class SteeringCommitteeService {
           activates: responseActivates(r.kind as never) })),
         decisions: rowsOf(s.decisions).map((d) => ({ ...d,
           binding_ts: outcomeBinding(d.outcome as never),
+          fingerprint_ts: decisionFingerprint({ submission_id: strOf(s.id),
+            outcome: d.outcome as never, rationale: strOf(d.rationale),
+            pack_sha256: strOf(d.pack_sha256), votes: votes as never[] }),
+          minutes_fingerprint_ts: minutesFingerprint(strOf(d.pack_sha256), strOf(d.minutes_text)),
+          effect_key_ts: effectKey(strOf(d.id), strOf(d.outcome) || "decision"),
+          condition_task_keys_ts: conditionTaskKeys(strOf(d.id), rowsOf(d.conditions).length),
+          minutes_evidence_effect_ts: minutesEvidenceEffect(),
           decision_ref_id: parseDecisionReference(`SC-${strOf(d.id)}`),
           alert_payload: decisionAlertPayload({
             decision_id: strOf(d.id), submission_id: strOf(s.id),
@@ -364,6 +378,8 @@ export class SteeringCommitteeService {
           const own = submissions.filter((s) => s.committee_id === b.id);
           return { ...b,
             scope_problems: boardScopeErrors(b),
+            event_dedupe_key_ts: boardEventDedupeKey(b.id, "pending_submissions",
+              String(Number((b as Row).pending_submissions ?? 0))),
             parent_cycle: boardParentCycle(boards, b.id, b.parent_committee_id ?? null),
             escalation: boardEscalation({
               settings: boardSettings,
