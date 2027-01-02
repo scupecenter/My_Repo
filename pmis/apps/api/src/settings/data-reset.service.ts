@@ -13,6 +13,8 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext, type RequestContext } from '../common/context';
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
+import { applyContext, type RequestContext } from '../logs/context';
+import { makeQuarantine, quarantineFiles, restoreFiles, thumbKeysFor, type RestoreOutcome } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
@@ -244,6 +246,35 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     this.running.add(job);
     void job.finally(() => this.running.delete(job));
     return this.one(Prisma.sql`SELECT data_reset_request_get(${id}::uuid) AS r`);
+  }
+
+  /**
+   * Quarantine with restore (migration 2804): puts the files of a completed reset back from its quarantine. A System Admin, reason and step-up; the database
+   * door audits it, the move never replaces a file and never deletes. Answers the counts; the database rows come back from the archive or the backup.
+   */
+  async restoreFiles(auth: AuthContext, rawId: string, raw: unknown): Promise<Json> {
+    const id = parse(uuidSchema, rawId);
+    const b = parse(reasonBody, raw);
+    await this.stepUp.require(auth);
+    if (!this.storage().supported) throw new ProblemException(409, 'storage_not_supported', { detail: 'The documents are in S3/MinIO.' });
+    const claim = await this.one(Prisma.sql`SELECT admin_data_reset_files_restore_claim(${id}::uuid, ${b.reason}::text) AS r`);
+    const keys = Array.isArray(claim.keys) ? (claim.keys as string[]) : [];
+    const qdir = typeof claim.quarantine_dir === 'string' ? claim.quarantine_dir : '';
+    if (!qdir) throw new ProblemException(409, 'quarantine_unavailable', { detail: 'The request has no quarantine directory.' });
+    const run = this.moving.then(async () => {
+      const results: RestoreOutcome[] = keys.length ? await restoreFiles(this.config.storage.localDir, qdir, keys) : [];
+      const thumbs = await thumbKeysFor(qdir, keys).catch(() => [] as string[]);
+      if (thumbs.length > 0) await restoreFiles(this.config.storage.localDir, qdir, thumbs).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in data-reset.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
+      return results;
+    });
+    this.moving = run.then(() => undefined, () => undefined);
+    const results = await run;
+    let res: Json = {};
+    for (let i = 0; i < Math.max(results.length, 1); i += 500) {
+      res = await this.one(Prisma.sql`SELECT admin_data_reset_files_restore_record(${id}::uuid, ${JSON.stringify(results.slice(i, i + 500))}::jsonb) AS r`);
+    }
+    const sum = (o: string) => results.filter((x) => x.outcome === o).length;
+    return { ...res, restored: sum('restored'), missing: sum('missing'), refused: sum('refused') };
   }
 
   /** A transaction of its own with the verified context of the request (the same user and session), as the dashboard's side reads do. */

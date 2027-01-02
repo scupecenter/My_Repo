@@ -205,6 +205,9 @@
     "backup_not_required_value": "Without a backup",
     "rule_backup_choice": "The requester may instead choose to run without a backup (typed NO BACKUP); the approver sees and approves that choice.",
     "backup_missing_new_request": "Or cancel this request and make a new one without the backup requirement.",
-    "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
+    "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back.",
+    "restore_files_btn": "Put the files back",
+    "restore_files_note": "Puts the quarantined files back in their places from here. A file that exists again is never replaced and nothing is deleted. The database rows come back from the archive or the backup.",
+    "restore_files_done": "Put back: {{restored}}. Not in the quarantine: {{missing}}. Left in place: {{refused}}."
   }
 }

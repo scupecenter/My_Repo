@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { QUARANTINE_PREFIX, makeQuarantine, quarantineFiles, thumbKeysFor } from '../src/settings/data-reset-files';
+import { QUARANTINE_PREFIX, makeQuarantine, quarantineFiles, restoreFiles, thumbKeysFor } from '../src/settings/data-reset-files';
 
 // The quarantine directory of a data reset is named by a stamp of one-second resolution. Two runs in the same second (seen in CI after #211)
 // made the second one fail with 409 quarantine_unavailable: the name must be unique, and an existing directory never reused.
@@ -39,5 +39,26 @@ describe('thumbnails follow their originals into the quarantine', () => {
     expect(out.every((o) => o.outcome === 'moved')).toBe(true);
     expect(existsSync(join(store, 'thumbs/2026/11/other-s240-webp'))).toBe(true);
     expect(existsSync(join(store, 'thumbs/2026/11/abc123-s240-webp'))).toBe(false);
+  });
+});
+
+describe('restoreFiles: the way back from the quarantine', () => {
+  const store = mkdtempSync(join(tmpdir(), 'pmis-quar-restore-'));
+  afterAll(() => rmSync(store, { recursive: true, force: true }));
+
+  it('puts moved files back, never replaces a file that exists again, reports a missing key, never deletes', async () => {
+    mkdirSync(join(store, 'docs/2026/11'), { recursive: true });
+    writeFileSync(join(store, 'docs/2026/11/a1'), 'one');
+    writeFileSync(join(store, 'docs/2026/11/b2'), 'two');
+    const q = await makeQuarantine(store);
+    await quarantineFiles(store, q, ['docs/2026/11/a1', 'docs/2026/11/b2']);
+    expect(existsSync(join(store, 'docs/2026/11/a1'))).toBe(false);
+    writeFileSync(join(store, 'docs/2026/11/b2'), 'newer'); // written after the reset
+    const out = await restoreFiles(store, q, ['docs/2026/11/a1', 'docs/2026/11/b2', 'docs/2026/11/zz', '../escape']);
+    const by = Object.fromEntries(out.map((o) => [o.storage_key, o.outcome]));
+    expect(by).toEqual({ 'docs/2026/11/a1': 'restored', 'docs/2026/11/b2': 'refused', 'docs/2026/11/zz': 'missing', '../escape': 'refused' });
+    expect(readFileSync(join(store, 'docs/2026/11/a1'), 'utf8')).toBe('one');
+    expect(readFileSync(join(store, 'docs/2026/11/b2'), 'utf8')).toBe('newer');
+    expect(readFileSync(join(q, 'docs/2026/11/b2'), 'utf8')).toBe('two'); // still in the quarantine
   });
 });
