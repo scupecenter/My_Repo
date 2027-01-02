@@ -126,6 +126,7 @@ function SitesList() {
   const gridRows = gridPages.flatMap((p) => p.rows);
   // Stable identity per fetched page: SiteMasterGrid reports its selection from an effect keyed on `rows`, so a new array on every render loops forever.
   const gridWideRows = useMemo(() => gridRows.map((r) => ({ id: r.site_id, site_code: r.site_code, row_no: r.row_no, values: r.values, cells: r.cells })), [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps -- gridRows is derived from gridRowsQ.data; keying on the query data avoids a new array identity per render
+  const gridWideRows = useMemo(() => gridRows.map((r) => ({ id: r.site_id, site_code: r.site_code, row_no: r.row_no, values: r.values, cells: r.cells })), [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [siteIdsDraft, setSiteIdsDraft] = useState(() => (sp.get('site_code') ?? '').split(',').join('\n'));
   const applySiteIds = () => {
     const codes = siteIdsDraft.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);

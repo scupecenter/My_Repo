@@ -19,6 +19,10 @@ vi.mock('@/components/EChart', () => ({
 
 /** Contract 0.15.49: saved views of the Site Master menus (site-master-<menu>) and of the dashboard, and the server-side search of a truncated value list. */
 const options = async (u: Parameters<typeof readSelectOptions>[0]) => (await readSelectOptions(u, screen.getByTestId('views-select'))).map((o) => o.label);
+const options = () =>
+  within(screen.getByTestId('views-select'))
+    .getAllByRole('option')
+    .map((o) => o.textContent);
 const TREE = {
   op: 'and',
   items: [{ field: 'delivery_batch', operator: 'in', value: ['B3'] }],
